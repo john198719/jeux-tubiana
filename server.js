@@ -885,7 +885,8 @@ async function startGame() {
   explained = new Set(); phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
-    bc({ t: 'intro', names: players.map(p => p.name) });
+    const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
+    bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => ({ n: p.name, c: colorOf(i), u: portrait(i) })), ms: introMs });
     setOv({ k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
