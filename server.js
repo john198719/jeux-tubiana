@@ -28,12 +28,13 @@ const server = http.createServer((req, res) => {
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ cloud: ghOn(), h: hist.slice(-60).reverse() }));
   }
-  if (u === '/cloudsave' || u === '/cloudload' || u === '/cloudstatus') {
+  if (u === '/cloudsave' || u === '/cloudload' || u === '/cloudstatus' || u === '/cloudlist') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     const send = o => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
     if (u === '/cloudstatus') return send({ on: ghOn(), last: cloudInfo.last, err: cloudInfo.err });
-    return (u === '/cloudsave' ? cloudSave() : cloudLoad()).then(send);
+    if (u === '/cloudlist') return listSnaps().then(send);
+    return (u === '/cloudsave' ? cloudSave() : cloudLoad('btn', new URLSearchParams((req.url.split('?')[1]) || '').get('name'))).then(send);
   }
   if (u === '/backup' || u === '/restore') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
@@ -144,6 +145,7 @@ function ghReq(method, p, body, raw) {
     } catch (e) { res({ s: 0, b: String(e.message) }); }
   });
 }
+const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt jeux-tubiana.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
 const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
 const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
 async function cloudSave(mode) {
@@ -152,20 +154,30 @@ async function cloudSave(mode) {
   let r = await ghReq('GET', R + '/git/ref/heads/backup');
   if (r.s === 404) {
     const m = await ghReq('GET', R + '/git/ref/heads/main'); if (m.s !== 200) return { ok: false, msg: 'Dépôt ou jeton invalide (' + m.s + ').' };
-    const c = await ghReq('POST', R + '/git/refs', { ref: 'refs/heads/backup', sha: JSON.parse(m.b).object.sha }); if (c.s >= 300) return { ok: false, msg: 'Branche non créée (' + c.s + ').' };
+    const c = await ghReq('POST', R + '/git/refs', { ref: 'refs/heads/backup', sha: JSON.parse(m.b).object.sha }); if (c.s >= 300) return { ok: false, msg: 'Branche « backup » non créée. ' + ghMsg(c) + ' Astuce : tu peux aussi la créer à la main sur GitHub (bouton des branches, tape « backup », Create branch).' };
   } else if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé (' + r.s + ') : vérifie le jeton.' };
   r = await ghReq('GET', R + '/contents/backup.json?ref=backup'); const sha = r.s === 200 ? JSON.parse(r.b).sha : undefined;
   const w = await ghReq('PUT', R + '/contents/backup.json', { message: 'sauvegarde ' + new Date().toISOString(), content: Buffer.from(txt).toString('base64'), branch: 'backup', ...(sha ? { sha } : {}) });
-  if (w.s >= 300) return { ok: false, msg: 'Échec de l’envoi (' + w.s + ').' };
-  cloudHash = hashOf(); cloudInfo = { last: new Date().toISOString(), err: '' };
+  if (w.s >= 300) return { ok: false, msg: 'Échec de l’envoi. ' + ghMsg(w) };
+  if (mode !== 'auto' || Date.now() - (cloudInfo.snap || 0) > 3600000) { const nm = 'backups/' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json'; const w2 = await ghReq('PUT', R + '/contents/' + nm, { message: 'copie ' + nm, content: Buffer.from(txt).toString('base64'), branch: 'backup' }); if (w2.s < 300) { cloudInfo.snap = Date.now(); trimSnaps(); } }
+  cloudHash = hashOf(); cloudInfo = { last: new Date().toISOString(), err: '', snap: cloudInfo.snap };
   logH(mode === 'auto' ? 'export-cloud-auto' : 'export-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
   return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size };
 }
-async function cloudLoad(mode) {
+async function listSnaps() {
   if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
-  const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/backup.json?ref=backup', null, true);
+  const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/backups?ref=backup');
+  if (r.s === 404) return { ok: true, list: [] };
+  if (r.s !== 200) return { ok: false, msg: ghMsg(r) };
+  try { const a = JSON.parse(r.b).filter(x => /^[\w.-]+\.json$/.test(x.name)).sort((x, y) => x.name < y.name ? 1 : -1); return { ok: true, list: a.map(x => ({ name: x.name, sha: x.sha, label: x.name.replace(/\.json$/, '').replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d)-(\d\d)-(\d\d)$/, '$3/$2/$1 $4:$5:$6 UTC') })) }; } catch (e) { return { ok: false, msg: 'Liste illisible.' }; }
+}
+async function trimSnaps() { const l = await listSnaps(); if (!l.ok) return; for (const x of l.list.slice(25)) await ghReq('DELETE', '/repos/' + GH_REPO + '/contents/backups/' + x.name, { message: 'nettoyage', sha: x.sha, branch: 'backup' }); }
+async function cloudLoad(mode, name) {
+  if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
+  const file = name && /^[\w.-]+\.json$/.test(name) ? 'backups/' + name : 'backup.json';
+  const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/' + file + '?ref=backup', null, true);
   if (r.s === 404) return { ok: false, msg: 'Aucune sauvegarde trouvée.' };
-  if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé (' + r.s + ').' };
+  if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé. ' + ghMsg(r) };
   try { const d = JSON.parse(r.b); if (!d || d.app !== 'tubiana-battle') throw 0; applyData(d); syncThemes(); saveStudio(); pushLobby(); logH(mode === 'boot' ? 'import-cloud-auto' : 'import-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages'); return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }; }
   catch (e) { return { ok: false, msg: 'Sauvegarde illisible.' }; }
 }
@@ -198,7 +210,7 @@ function lobbyFor(c) {
     t: 'lobby', chars: CH.map(charPub),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
-      nq: cfg.nq, level: cfg.level,
+      nq: cfg.nq, level: cfg.level, gen: !!GKEY,
       rounds: Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) })).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length
   };
@@ -289,6 +301,36 @@ wss.on('connection', ws => {
       case 'creset': {
         if (!c.admin || phase !== 'lobby') return;
         chHidden.clear(); Object.keys(chOv).forEach(k => delete chOv[k]); rebuildChars(); saveStudio(); syncAll(); break;
+      }
+      case 'gen': {
+        if (!c.pid) return;
+        const reply = o => send(ws, Object.assign({ t: 'genres' }, o));
+        if (!GKEY) return reply({ ok: false, msg: 'Génération non activée : la clé GEMINI_API_KEY est absente sur Render.' });
+        const theme = normTheme(m.theme), n = Math.max(1, Math.min(20, m.n | 0 || 10)), level = Math.max(1, Math.min(3, m.level | 0 || 2));
+        if (!String(m.theme || '').trim()) return reply({ ok: false, msg: 'Écris un titre de thème.' });
+        const now = Date.now(), mine = (genLog.get(c.pid) || []).filter(x => now - x < 600000); genGlobal = genGlobal.filter(x => now - x < 3600000);
+        if (mine.length >= 6) return reply({ ok: false, msg: 'Doucement : 6 générations par 10 minutes maximum.' });
+        if (genGlobal.length >= 40) return reply({ ok: false, msg: 'Trop de générations cette heure, réessaie plus tard.' });
+        if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
+        if (ownerCount(c.pid) >= 150) return reply({ ok: false, msg: 'Limite atteinte (150 créations).' });
+        if (!studioT.has(theme) && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
+        c.genBusy = true; mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
+        genQuestions(String(m.theme).trim().slice(0, 60), n, level).then(r => {
+          c.genBusy = false;
+          if (!r.ok) return reply({ ok: false, msg: r.msg });
+          const have = new Set([...studioQ.values()].map(x => normT(x.q))); let added = 0;
+          for (const it of r.items) {
+            if (ownerCount(c.pid) >= 150 || studioQ.size >= 400) break;
+            const q = String(it && it.q || '').trim().slice(0, 160), good = String(it && it.good || '').trim().slice(0, 60), bad = (Array.isArray(it && it.bad) ? it.bad : []).map(x => String(x || '').trim().slice(0, 60)).filter(Boolean).slice(0, 3);
+            const all = [good, ...bad]; if (!q || !good || bad.length !== 3 || new Set(all.map(normT)).size !== 4 || have.has(normT(q))) continue;
+            const o = shuffle(all.map((t, k) => ({ t, ok: k === 0 }))), id = 'g' + Math.random().toString(36).slice(2, 10);
+            if (!studioT.has(theme)) studioT.set(theme, { name: theme, emoji: '✨', owner: c.pid });
+            studioQ.set(id, { id, theme, q, opts: o.map(x => x.t), ok: o.findIndex(x => x.ok), owner: c.pid }); have.add(normT(q)); added++;
+          }
+          syncThemes(); saveStudio(); pushLobby();
+          reply(added ? { ok: true, n: added, theme } : { ok: false, msg: 'Aucune question valable reçue, réessaie.' });
+        }).catch(() => { c.genBusy = false; reply({ ok: false, msg: 'Erreur pendant la génération.' }); });
+        break;
       }
       case 'sput': {
         if (!c.pid) return;
@@ -609,6 +651,39 @@ async function roundBlur(n) {
   return rank[rank.length - 1];
 }
 
+
+/* ---------- GÉNÉRATION AUTOMATIQUE DE QUESTIONS (Google Gemini, clé gratuite) ---------- */
+const GKEY = process.env.GEMINI_API_KEY || '', GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
+const GMODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']);
+const genLog = new Map(); let genGlobal = [];
+function gPost(model, body) {
+  return new Promise(res => {
+    try {
+      const u = new URL(GBASE + '/v1beta/models/' + model + ':generateContent'), mod = u.protocol === 'https:' ? require('https') : require('http'), data = JSON.stringify(body);
+      const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
+        let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 400000) rq.destroy(); }); r.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { } res({ status: r.statusCode, j }); });
+      });
+      rq.setTimeout(45000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
+    } catch (e) { res({ status: 0 }); }
+  });
+}
+async function genQuestions(theme, n, level) {
+  const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
+  const prompt = `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${n} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question. Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: .7, responseMimeType: 'application/json' } };
+  let last = { status: 0 };
+  for (const model of GMODELS) {
+    const r = await gPost(model, body); last = r;
+    if (r.status === 200) {
+      const t = r.j && r.j.candidates && r.j.candidates[0] && r.j.candidates[0].content && r.j.candidates[0].content.parts && r.j.candidates[0].content.parts.map(p => p.text || '').join('') || '';
+      try { const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) return { ok: true, items: a }; } catch (e) { }
+      return { ok: false, msg: 'Réponse illisible, réessaie.' };
+    }
+    if (r.status === 429) return { ok: false, msg: 'Quota gratuit atteint, réessaie dans quelques minutes.' };
+    if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
+  }
+  return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
+}
 const qLv = q => q[6] === 0 ? 0 : (q[6] || 2); // 0 = question du studio (tous niveaux)
 function byLevel(src, target) {
   if (!target) return src;
