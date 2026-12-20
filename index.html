@@ -452,6 +452,7 @@ function onMsg(m){
   case 'sfx':if(m.n==='found')splay('found',1);break;
   case 'sack':stMsg(m.ok?'✔ Reçu et sauvegardé sur le serveur':'⚠ '+m.msg,m.ok);break;
   case 'turn':turnBanner(m);break;
+  case 'pre':preImgs(m.urls);break;
   case 'sdata':{studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
   case 'lobby':setChars(m.chars);lobby=m;if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
@@ -542,11 +543,16 @@ function updateLobby(){
 function stopBlur(){cancelAnimationFrame(blurRAF);blurRAF=0}
 let optTxt=[],rev=null;
 function updRv(){const me=lanes[you];$('#stage').classList.toggle('rv',you<0||!!(me&&!me.alive))}
+const PRE={};function preImgs(u){(u||[]).forEach(x=>{if(typeof x==='string'&&x&&!PRE[x]){const i=new Image();i.src=x;PRE[x]=i}})}
+let lastTtl='',lastCp='';
 function setStage(html,title){
- const st=$('#stage');stopBlur();st.innerHTML=html;lobbyBuilt=false;rev=null;
+ const st=$('#stage');stopBlur();
+ const mc=html.match(/class="cpic[^"]*"><img alt="" src="([^"]+)"/),same=!!(mc&&mc[1]===lastCp&&title===lastTtl);lastCp=mc?mc[1]:'';lastTtl=title||'';
+ (html.match(/src="https?:[^"]+"/g)||[]).forEach(x=>preImgs([x.slice(5,-1)]));
+ st.innerHTML=html;lobbyBuilt=false;rev=null;
  optTxt=[...st.querySelectorAll('.opts .opt span')].map(x=>x.textContent);updRv();
  if(title)$('#ttl').textContent=title;
- st.classList.remove('sin2');void st.offsetWidth;st.classList.add('sin2');if(phase==='game')SFX.whoosh();
+ if(!same){st.classList.remove('sin2');void st.offsetWidth;st.classList.add('sin2');if(phase==='game')SFX.whoosh()}
  stageT0=performance.now();goSeen=!!st.querySelector('.rz.go');
  if(goSeen)SFX.go();
  const pic=st.querySelector('.pic[data-scene],.pic[data-img]');
@@ -813,7 +819,7 @@ function stChange(e){
 let sq=[];
 let robotP=null,robotSrc=null;
 function robotLoad(){if(window.ROBOT)return Promise.resolve();if(!robotP)robotP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='robot.js';s.onload=res;s.onerror=rej;document.head.append(s)});return robotP}
-function eng(){let e='auto';try{e=localStorage.getItem('fnb_eng')||'auto'}catch(x){}if(e==='auto')return(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&vStream)?'robot':'natif';return e}
+function eng(){let e='auto';try{e=localStorage.getItem('fnb_eng')||'auto'}catch(x){}if(e==='auto')return 'natif';return e}
 function robotSay(text,pt,rate,vol,done){
  if(muted||!AC){done&&done();return}
  try{if(AC.state==='suspended')AC.resume()}catch(e){}
