@@ -65,7 +65,15 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').'); }); }
+  if (u === '/images-test') { // page de contrôle : 12 images tirées comme dans le jeu, avec la bonne réponse
+    return landmarkQs(12).then(qs => {
+      const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const cells = qs.map(q => '<div style="display:inline-block;width:230px;margin:6px;vertical-align:top;font:14px sans-serif"><img src="/' + e(q.img) + '" style="width:230px;height:160px;object-fit:cover;border-radius:8px"><br><b>' + e(q.txt[q.ci]) + '</b><br><small>' + q.txt.filter((_, i) => i !== q.ci).map(e).join(' · ') + '</small></div>').join('');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
+    });
+  }
+  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : pool.bin / pool.json non trouvés dans public)') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
@@ -583,7 +591,9 @@ async function landmarkQs(k) {
   const su = new Set(), got2 = got.filter(g => !su.has(g.img) && su.add(g.img) && !su.has(g.label) && su.add(g.label));
   if (got2.length < k && POOL.length) { // complète avec la banque intégrée
     const have = new Set(got2.map(g => g.t)), lab = new Set(got2.map(g => g.label));
-    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0]) && (!cats || cats.has(e[2]))))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
+    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0]) && (!cats || cats.has(e[2]))))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); have.add(e[0]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
+    // thème sans photo dans la banque : on prend n'importe quelle photo plutôt que de revenir aux 6 photos fixes
+    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0])))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
   }
   return got2.slice(0, k).map(g => {
     usedImg.add(g.t);
