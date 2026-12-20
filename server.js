@@ -187,7 +187,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', reflex: 'RÉFLEXE' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0 };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 50, vv: 100 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
@@ -210,7 +210,7 @@ function lobbyFor(c) {
     t: 'lobby', chars: CH.map(charPub),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
-      nq: cfg.nq, level: cfg.level, gen: !!GKEY,
+      nq: cfg.nq, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
       rounds: Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) })).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length
   };
@@ -301,6 +301,11 @@ wss.on('connection', ws => {
       case 'creset': {
         if (!c.admin || phase !== 'lobby') return;
         chHidden.clear(); Object.keys(chOv).forEach(k => delete chOv[k]); rebuildChars(); saveStudio(); syncAll(); break;
+      }
+      case 'vol': {
+        if (!c.admin) return;
+        cfg.vm = Math.max(0, Math.min(100, m.m | 0)); cfg.vv = Math.max(0, Math.min(100, m.v | 0));
+        bc({ t: 'vol', m: cfg.vm, v: cfg.vv }); break;
       }
       case 'gen': {
         if (!c.pid) return;
@@ -893,6 +898,7 @@ async function startGame() {
     while (aliveIdx().length > 1) {
       const n = roundIdx + 1, a = aliveIdx().length;
       players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
+      if (roundIdx > 0) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: vsMs }); await sleep(vsMs + 300); }
       const rf = nextRound(), loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
       await eliminate(loser, n); roundIdx++;
     }
