@@ -415,14 +415,14 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.25;g.connect(AC.destination);AC._m=g}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.07;g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(window.speechSynthesis&&speechSynthesis.speaking)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.015:.07,AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','bed','found','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
-function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
+function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?v*1.6:v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8)};
 let bedS=null,bedG=null;
-function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.055,AC.currentTime+1.5)}catch(e){bedS=null}}
+function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.02,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
 let spOK=false;
 function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
@@ -430,7 +430,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSpeech,{passive:true}));
 
 /* ---------- état ---------- */
-let ws=null,isAdmin=false,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
+let robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
 let stageT0=0,goSeen=false,blurRAF=0,tapQueue=0,lobbyBuilt=false;
 const myColor=()=>mk>=0?CH[mk].color:'#ffffff';
 const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
@@ -494,14 +494,14 @@ function buildLobby(){
  CH.forEach((c,k)=>{
   const w=el('div','cw'),card=el('div','card',`<img src="${src(c.id)}" alt=""><span class="bd"></span><span class="nm"></span>`);
   card.style.setProperty('--c',c.color);w.style.setProperty('--c',c.color);
-  card.onpointerdown=()=>{if(card.classList.contains('taken'))return;SFX.pop();send({t:'pick',k,name:($('#myname')||{}).value||''})};
+  card.onpointerdown=()=>{if(card.classList.contains('taken'))return;SFX.pop();send({t:'pick',k,name:nmEdited?(($('#myname')||{}).value||''):''})};
   const adm=el('div','cadm');adm.style.display=isAdmin?'flex':'none';
   const b=el('button','','🤖 + robot');b.onclick=()=>send({t:'bot',k});adm.append(b);
   w.append(card,adm);grid.append(w);
  });
  st.append(grid);
  const nm=el('input','nin2');nm.id='myname';nm.placeholder='Ton prénom';nm.maxLength=12;nm.style.display='none';
- let tmr=0;nm.oninput=()=>{clearTimeout(tmr);tmr=setTimeout(()=>send({t:'name',name:nm.value}),300)};
+ let tmr=0;nm.oninput=()=>{nmEdited=true;clearTimeout(tmr);tmr=setTimeout(()=>send({t:'name',name:nm.value}),300)};
  st.append(nm);
  st.append(el('div','help','<b>Touche ton portrait</b> pour entrer dans la partie. Tu peux écrire ton prénom. Quand tout le monde est prêt, l’administrateur lance la partie.'));
  const go=el('button','btn','▶ COMMENCER LA PARTIE');go.id='go';go.onclick=()=>send({t:'start'});go.style.display=isAdmin?'':'none';st.append(go);
@@ -525,14 +525,14 @@ function updateLobby(){
   w.querySelector('.cadm').style.display=isAdmin&&(!c||c.bot)?'flex':'none';
  });
  mk=mine;you=mine;
- const nm=$('#myname');if(nm){nm.style.display=mine>=0?'':'none';nm.style.setProperty('--me',myColor());if(mine>=0&&document.activeElement!==nm&&!nm.value)nm.value=lobby.cards[mine].name}
+ const nm=$('#myname');if(nm){nm.style.display=mine>=0?'':'none';nm.style.setProperty('--me',myColor());if(mine!==nmLast){nmLast=mine;if(mine>=0&&document.activeElement!==nm&&(!nmEdited||!nm.value))nm.value=lobby.cards[mine].name;if(mine<0&&!nmEdited)nm.value=''}}
  $('.lstat').innerHTML=`🟢 ${lobby.online} connecté${lobby.online>1?'s':''} · ✔ ${lobby.total} dans la partie`+(mine<0?'<br><span style="color:var(--yel)">👆 Touche ton portrait !</span>':'');
  const go=$('#go');if(go){go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
   const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}" data-k="${key}" data-id="${x.id}"${isAdmin?'':' disabled'}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
-  const nq=lobby.cfg.nq||5,nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isAdmin?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+nqh+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isAdmin?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
-  const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});
+  const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isAdmin?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isAdmin?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
+  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+nqh+lvh+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isAdmin?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
   cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isAdmin)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
  }
  if(isAdmin&&$('.brand')&&!$('.adm'))$('.brand').append(el('span','adm','ADMIN'));
@@ -665,14 +665,17 @@ function openStudio(){
  if(!studio.themes.length&&lobby&&lobby.cfg&&lobby.cfg.studio&&(lobby.cfg.studio.q||lobby.cfg.studio.p))send({t:'sget'});
 }
 function stBase(){try{((lobby&&lobby.cfg&&lobby.cfg.themes)||[]).forEach(t=>{if(String(t.id).startsWith('u:'))return;if(!studio.themes.some(x=>x.name===t.l))studio.themes.push({name:t.l,emoji:t.e,base:1})})}catch(e){}}
-function stRender(){stBase();
+const HL={'export-cloud':'☁ Sauvegarde (bouton)','export-cloud-auto':'☁ Sauvegarde automatique','import-cloud':'☁ Restauration (bouton)','import-cloud-auto':'☁ Restauration automatique au démarrage','export-fichier':'💾 Export fichier','import-fichier':'📂 Import fichier'};
+function loadHist(){fetch('/history?code='+encodeURIComponent(ADMIN_CODE)).then(r=>r.json()).then(j=>{const e=$('#hist');if(!e)return;e.innerHTML=j.h.length?j.h.map(x=>{const d=new Date(x.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<div style="padding:3px 0;border-bottom:1px solid #ffffff22;text-align:left">${x.ok?'✔':'⚠'} <b>${esc(d)}</b> · ${esc(HL[x.k]||x.k)}<br><small>${esc(x.d)}</small></div>`}).join(''):'Aucun export ou import pour le moment.'}).catch(()=>{const e=$('#hist');if(e)e.textContent='Historique indisponible.'})}
+function stRender(){stRender0();if(document.querySelector('#hist'))loadHist()}
+function stRender0(){stBase();
  const o=$('#studio');if(!o)return;let body='';
  const opt=(k,v,chk)=>`<label class="ar"><input type="radio" name="ok" value="${k}"${chk===k?' checked':''}><b>${SH[k]}</b><input class="an" maxlength="60" placeholder="Réponse ${SH[k]}" value="${esc(v||'')}"></label>`;
  const top=(back)=>`<div class="sttabs">${back?'<button data-a="home">‹ Thèmes</button>':'<button class="on" data-a="home">🎨 Mes thèmes</button>'}${back?'':'<button data-a="save">💾</button>'}<button data-a="close" class="cl">✕</button></div><div id="stmsg"></div>`;
  if(stView==='home'){
   body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid"><button class="tcard" data-a="ntype" data-t="q"><span class="te">❓</span><b>4 RÉPONSES</b><small>question A B C D</small></button><button class="tcard" data-a="ntype" data-t="l"><span class="te">🎯</span><b>12 COUPS</b><small>1 question, 10 propositions</small></button><button class="tcard" data-a="ntype" data-t="p"><span class="te">🖼️</span><b>IMAGE FLOUE</b><small>photo + 4 réponses</small></button></div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''}</small></button>`}).join('')+
-   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div class="hint" id="cstat"></div><div class="sth">💾 FICHIER</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
+   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
  }else if(stView==='char'){
@@ -754,8 +757,8 @@ function stClick(e){
  if(a==='ntype'){if(!studio.themes.length){stView='new';stEmo='✨';stRender();stMsg('Crée d’abord un thème.');return}stTab=b.dataset.t;stTheme=stTheme&&studio.themes.some(x=>x.name===stTheme)?stTheme:studio.themes[0].name;stFth='';stEdit=null;stImg='';stForm=true;stView='theme';stRender();$('#studio').scrollTop=0;return}
  if(a==='newt'){stView='new';stEmo='✨';stRender();return}
  if(a==='emo'){stEmo=b.dataset.e;const n=$('#tnm').value;stRender();$('#tnm').value=n;return}
- if(a==='csv'||a==='cld'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'})}).catch(()=>stMsg('⚠ Erreur réseau'));return}
- if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'})}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
+ if(a==='csv'||a==='cld'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'});loadHist()}).catch(()=>stMsg('⚠ Erreur réseau'));return}
+ if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'});loadHist()}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
  if(a==='mkt'){const n=($('#tnm').value||'').trim().toUpperCase().slice(0,24);if(!n){stMsg('Écris le nom du thème.');return}
   if(studio.themes.some(t=>t.name===n)){stMsg('Ce thème existe déjà.');return}
@@ -815,8 +818,8 @@ function robotSay(text,pt,rate,vol,done){
  if(muted||!AC){done&&done();return}
  try{if(AC.state==='suspended')AC.resume()}catch(e){}
  robotLoad().then(()=>{const a=ROBOT.speak(String(text),{pitch:Math.max(10,Math.min(80,Math.round(pt*48))),speed:Math.round(150+rate*14),wordgap:1});if(!a){done&&done();return}
-  return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||2.4;s.buffer=buf;s.connect(g);g.connect(OUT());if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;s.onended=()=>{done&&done()};s.start()})}).catch(()=>{done&&done()})}
-let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=.7;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
+  return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||1.3;s.buffer=buf;s.connect(g);g.connect(AC.destination);if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;robotOn=true;s.onended=()=>{robotOn=false;done&&done()};s.start()})}).catch(()=>{done&&done()})}
+let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=1;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
 function introShow(m){
  SFX.fan();
  const nm=(m.names||[]).map(x=>String(x).toLowerCase());
@@ -852,7 +855,7 @@ function turnBanner(m){
 let vcs=null;function pickV(){const a=(window.speechSynthesis&&speechSynthesis.getVoices())||[];vcs=a.find(x=>/^fr[-_]FR/i.test(x.lang))||a.find(x=>/^fr/i.test(x.lang))||null}
 if('speechSynthesis' in window){pickV();try{speechSynthesis.onvoiceschanged=pickV}catch(e){}}
 function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=>{sqId++;robotSay(t,pt,1.05,2.8)},d);return}if(!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();sqId++;
- const go=(n)=>{let st=false;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=.7;u.onstart=()=>{st=true};
+ const go=(n)=>{let st=false;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=1;u.onstart=()=>{st=true};
   try{S.cancel();S.resume()}catch(e){}
   setTimeout(()=>{try{S.speak(u)}catch(e){}},60);
   if(n<2)setTimeout(()=>{if(!st&&!muted){try{S.cancel()}catch(e){}go(n+1)}},1400);else setTimeout(()=>{if(!st&&!muted&&fb)fb()},1500)};

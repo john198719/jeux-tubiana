@@ -22,11 +22,26 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const server = http.createServer((req, res) => {
   let u = decodeURIComponent((req.url || '/').split('?')[0]);
   if (u === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (u === '/version') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
+  if (u === '/history') {
+    const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
+    if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ cloud: ghOn(), h: hist.slice(-60).reverse() }));
+  }
+  if (u === '/cloudsave' || u === '/cloudload' || u === '/cloudstatus') {
+    const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
+    if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
+    const send = o => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
+    if (u === '/cloudstatus') return send({ on: ghOn(), last: cloudInfo.last, err: cloudInfo.err });
+    return (u === '/cloudsave' ? cloudSave() : cloudLoad()).then(send);
+  }
   if (u === '/backup' || u === '/restore') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     if (u === '/backup') {
       const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
+      logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
+      d.hs = hist;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
       return res.end(JSON.stringify(d));
     }
@@ -37,7 +52,7 @@ const server = http.createServer((req, res) => {
       if (big) return;
       try {
         const d = JSON.parse(body); if (!d || d.app !== 'tubiana-battle') throw new Error('format');
-        applyData(d); syncThemes(); saveStudio(); pushLobby();
+        applyData(d); syncThemes(); saveStudio(); pushLobby(); logH('import-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
         res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }));
       } catch (e) { res.writeHead(400); res.end('Fichier invalide'); }
     });
@@ -50,7 +65,7 @@ const server = http.createServer((req, res) => {
   let f = path.join(PUB, path.normalize(u));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
-  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || /\.(html|jpg|png|mp3)$/i.test(bn)) f = path.join(__dirname, bn); }
+  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || /\.(html|jpg|png|mp3)$/i.test(bn)) f = path.join(__dirname, bn); }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -82,8 +97,9 @@ let saveTm = null;
 function saveStudio() {
   clearTimeout(saveTm);
   saveTm = setTimeout(() => {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
     catch (e) { /* hébergeur sans disque : les créations restent dans le navigateur de l'admin */ }
+    scheduleCloud();
   }, 400);
 }
 const normTheme = x => (String(x || '').trim().slice(0, 24).toUpperCase()) || 'MES QUESTIONS';
@@ -92,7 +108,7 @@ const tk = n => BASE_BY_LABEL[n] || 'u:' + n;
 const customThemes = () => [...studioT.keys()].filter(n => !BASE_BY_LABEL[n]).map(n => 'u:' + n);
 const allThemes = () => BASE_THEMES.concat(customThemes());
 const themeInfo = id => { if (!String(id).startsWith('u:')) return THEMES[id] || ['❓', '']; const n = String(id).slice(2), t = studioT.get(n); return [t ? t.emoji : '✨', n]; };
-const allQs = () => QS.concat([...studioQ.values()].map(q => [tk(q.theme), q.q, q.opts[q.ok], ...q.opts.filter((_, k) => k !== q.ok)]));
+const allQs = () => QS.concat([...studioQ.values()].map(q => [tk(q.theme), q.q, q.opts[q.ok], ...q.opts.filter((_, k) => k !== q.ok), 0]));
 const knownThemes = new Set(BASE_THEMES);
 function syncThemes() {
   const all = allThemes();
@@ -101,15 +117,65 @@ function syncThemes() {
   [...knownThemes].forEach(t => { if (!all.includes(t)) knownThemes.delete(t); });
   if (!cfg.themes.size) BASE_THEMES.forEach(t => cfg.themes.add(t));
 }
+let hist = [];
+const logH = (k, ok, d) => { hist.push({ t: new Date().toISOString(), k, ok: !!ok, d: String(d || '').slice(0, 120) }); hist = hist.slice(-150); saveStudio(); };
 function applyData(d) {
+  (d.hs || []).forEach(h => { if (!hist.some(x => x.t === h.t && x.k === h.k)) hist.push(h); }); hist.sort((a, b) => a.t < b.t ? -1 : 1); hist = hist.slice(-150);
   (d.t || []).forEach(t => studioT.set(t.name, t)); (d.q || []).forEach(q => { studioQ.set(q.id, q); if (!studioT.has(q.theme)) studioT.set(q.theme, { name: q.theme, emoji: '✨' }); });
   (d.l || []).forEach(l => { studioL.set(l.id, l); if (!studioT.has(l.theme)) studioT.set(l.theme, { name: l.theme, emoji: '✨' }); });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
   (d.cc || []).forEach(c => chCustom.set(c.id, c)); Object.assign(chOv, d.co || {}); (d.ch || []).forEach(x => chHidden.add(x)); rebuildChars();
 }
 try { applyData(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch (e) { }
+
+/* ---------- sauvegarde dans le « cloud » (branche backup du dépôt GitHub) ---------- */
+const GH_TOKEN = process.env.GITHUB_TOKEN || '', GH_REPO = process.env.GITHUB_REPO || '', GH_API = process.env.GH_API || 'https://api.github.com';
+const ghOn = () => !!(GH_TOKEN && GH_REPO);
+let cloudInfo = { last: '', err: '' }, cloudTm = null, cloudHash = '';
+function ghReq(method, p, body, raw) {
+  return new Promise(res => {
+    try {
+      const u = new URL(GH_API + p), mod = u.protocol === 'https:' ? require('https') : require('http'), pl = body ? JSON.stringify(body) : null;
+      const rq = mod.request({ method, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, headers: { 'User-Agent': 'tubiana-battle', Authorization: 'Bearer ' + GH_TOKEN, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', ...(pl ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(pl) } : {}) }, timeout: 60000 }, r => {
+        const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => res({ s: r.statusCode, b: Buffer.concat(ch).toString('utf8') }));
+      });
+      rq.on('error', e => res({ s: 0, b: String(e.message) })); rq.on('timeout', () => { rq.destroy(); res({ s: 0, b: 'timeout' }); });
+      if (pl) rq.write(pl); rq.end();
+    } catch (e) { res({ s: 0, b: String(e.message) }); }
+  });
+}
+const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
+const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
+async function cloudSave(mode) {
+  if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
+  const R = '/repos/' + GH_REPO, txt = JSON.stringify(backupData());
+  let r = await ghReq('GET', R + '/git/ref/heads/backup');
+  if (r.s === 404) {
+    const m = await ghReq('GET', R + '/git/ref/heads/main'); if (m.s !== 200) return { ok: false, msg: 'Dépôt ou jeton invalide (' + m.s + ').' };
+    const c = await ghReq('POST', R + '/git/refs', { ref: 'refs/heads/backup', sha: JSON.parse(m.b).object.sha }); if (c.s >= 300) return { ok: false, msg: 'Branche non créée (' + c.s + ').' };
+  } else if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé (' + r.s + ') : vérifie le jeton.' };
+  r = await ghReq('GET', R + '/contents/backup.json?ref=backup'); const sha = r.s === 200 ? JSON.parse(r.b).sha : undefined;
+  const w = await ghReq('PUT', R + '/contents/backup.json', { message: 'sauvegarde ' + new Date().toISOString(), content: Buffer.from(txt).toString('base64'), branch: 'backup', ...(sha ? { sha } : {}) });
+  if (w.s >= 300) return { ok: false, msg: 'Échec de l’envoi (' + w.s + ').' };
+  cloudHash = hashOf(); cloudInfo = { last: new Date().toISOString(), err: '' };
+  logH(mode === 'auto' ? 'export-cloud-auto' : 'export-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
+  return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size };
+}
+async function cloudLoad(mode) {
+  if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
+  const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/backup.json?ref=backup', null, true);
+  if (r.s === 404) return { ok: false, msg: 'Aucune sauvegarde trouvée.' };
+  if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé (' + r.s + ').' };
+  try { const d = JSON.parse(r.b); if (!d || d.app !== 'tubiana-battle') throw 0; applyData(d); syncThemes(); saveStudio(); pushLobby(); logH(mode === 'boot' ? 'import-cloud-auto' : 'import-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages'); return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }; }
+  catch (e) { return { ok: false, msg: 'Sauvegarde illisible.' }; }
+}
+function scheduleCloud() {
+  if (!ghOn()) return; clearTimeout(cloudTm);
+  cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
+}
+if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', reflex: 'RÉFLEXE' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5 };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
@@ -132,7 +198,7 @@ function lobbyFor(c) {
     t: 'lobby', chars: CH.map(charPub),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
-      nq: cfg.nq,
+      nq: cfg.nq, level: cfg.level,
       rounds: Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) })).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length
   };
@@ -177,7 +243,7 @@ wss.on('connection', ws => {
         const k = m.k | 0; if (k < 0 || k >= CH.length) return;
         const cur = claims.findIndex(x => x && x.pid === c.pid);
         if (claims[k] && claims[k].pid !== c.pid) return; // déjà pris
-        if (cur >= 0 && cur !== k) { claims[k] = { pid: c.pid, name: claims[cur].name }; claims[cur] = null; }
+        if (cur >= 0 && cur !== k) { claims[k] = { pid: c.pid, name: claims[cur].name === CH[cur].nick ? CH[k].nick : claims[cur].name }; claims[cur] = null; }
         else if (cur < 0) claims[k] = { pid: c.pid, name: cleanName(m.name, k) };
         else claims[k] = null; // retoucher sa carte la libère
         syncAll(); break;
@@ -281,6 +347,7 @@ wss.on('connection', ws => {
       case 'cfg': {
         if (phase !== 'lobby' || !c.admin) return;
         if (m.nq !== undefined) { cfg.nq = Math.max(1, Math.min(15, m.nq | 0 || 5)); }
+        else if (m.level !== undefined) { cfg.level = Math.max(0, Math.min(4, m.level | 0)); pushLobby(); }
         else if (m.theme !== undefined) {
           const id = String(m.theme);
           if (m.all === true) allThemes().forEach(t => cfg.themes.add(t));
@@ -364,7 +431,7 @@ let explained = new Set();
 function announce(n, title, rule, ic) {
   if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(2600).then(() => setOv(null)); }
   explained.add(title);
-  const dur = Math.min(11500, Math.max(5000, 2000 + String(rule).length * 55));
+  const dur = Math.min(8000, Math.max(4200, 1800 + String(rule).length * 52));
   setOv({ k: 'ann', n, title, rule, ic: ic || '🎮', dur });
   return sleep(dur).then(() => setOv(null));
 }
@@ -379,7 +446,12 @@ function optsHtml(arr) { return `<div class="opts">${arr.map((t, k) => `<div cla
 /* ---------- ÉTAPE : IMAGE FLOUE (5 images) ---------- */
 
 // ---- Vrais monuments (photos Wikipédia, récupérées à la demande) ----
-const LANDM = [['Tour_Eiffel','Tour Eiffel'],['Arc_de_triomphe_de_l\'Étoile','Arc de triomphe'],['Cathédrale_Notre-Dame_de_Paris','Notre-Dame de Paris'],['Château_de_Versailles','Château de Versailles'],['Mont-Saint-Michel','Mont-Saint-Michel'],['Colisée','Colisée de Rome'],['Tour_de_Pise','Tour de Pise'],['Sagrada_Família','Sagrada Família'],['Big_Ben','Big Ben'],['Tower_Bridge','Tower Bridge'],['Statue_de_la_Liberté','Statue de la Liberté'],['Empire_State_Building','Empire State Building'],['Golden_Gate_Bridge','Golden Gate Bridge'],['Burj_Khalifa','Burj Khalifa'],['Opéra_de_Sydney','Opéra de Sydney'],['Taj_Mahal','Taj Mahal'],['Grande_Muraille_de_Chine','Grande Muraille de Chine'],['Machu_Picchu','Machu Picchu'],['Christ_Rédempteur_(Rio_de_Janeiro)','Christ Rédempteur'],['Parthénon','Parthénon'],['Porte_de_Brandebourg','Porte de Brandebourg'],['Atomium','Atomium'],['Pyramide_du_Louvre','Pyramide du Louvre'],['Basilique_du_Sacré-Cœur_de_Paris','Sacré-Cœur'],['Pont_du_Gard','Pont du Gard'],['Palais_des_papes_d\'Avignon','Palais des papes'],['Pyramide_de_Khéops','Pyramide de Khéops'],['Cathédrale_Saint-Basile-le-Bienheureux','Basilique Saint-Basile'],['Château_de_Chambord','Château de Chambord'],['Cité_de_Carcassonne','Cité de Carcassonne'],['Viaduc_de_Millau','Viaduc de Millau'],['Château_de_Neuschwanstein','Château de Neuschwanstein']];
+const LANDM0 = [['Tour_Eiffel','Tour Eiffel'],['Arc_de_triomphe_de_l\'Étoile','Arc de triomphe'],['Cathédrale_Notre-Dame_de_Paris','Notre-Dame de Paris'],['Château_de_Versailles','Château de Versailles'],['Mont-Saint-Michel','Mont-Saint-Michel'],['Colisée','Colisée de Rome'],['Tour_de_Pise','Tour de Pise'],['Sagrada_Família','Sagrada Família'],['Big_Ben','Big Ben'],['Tower_Bridge','Tower Bridge'],['Statue_de_la_Liberté','Statue de la Liberté'],['Empire_State_Building','Empire State Building'],['Golden_Gate_Bridge','Golden Gate Bridge'],['Burj_Khalifa','Burj Khalifa'],['Opéra_de_Sydney','Opéra de Sydney'],['Taj_Mahal','Taj Mahal'],['Grande_Muraille_de_Chine','Grande Muraille de Chine'],['Machu_Picchu','Machu Picchu'],['Christ_Rédempteur_(Rio_de_Janeiro)','Christ Rédempteur'],['Parthénon','Parthénon'],['Porte_de_Brandebourg','Porte de Brandebourg'],['Atomium','Atomium'],['Pyramide_du_Louvre','Pyramide du Louvre'],['Basilique_du_Sacré-Cœur_de_Paris','Sacré-Cœur'],['Pont_du_Gard','Pont du Gard'],['Palais_des_papes_d\'Avignon','Palais des papes'],['Pyramide_de_Khéops','Pyramide de Khéops'],['Cathédrale_Saint-Basile-le-Bienheureux','Basilique Saint-Basile'],['Château_de_Chambord','Château de Chambord'],['Cité_de_Carcassonne','Cité de Carcassonne'],['Viaduc_de_Millau','Viaduc de Millau'],['Château_de_Neuschwanstein','Château de Neuschwanstein']];
+const LANDM = LANDM0.map(x => [x[0], x[1], 'mon']).concat([["Alhambra", "Alhambra de Grenade", "mon"], ["Acropole_d'Athènes", "Acropole d'Athènes", "mon"], ["Palais_de_Buckingham", "Palais de Buckingham", "mon"], ["Cité_interdite", "Cité interdite", "mon"], ["Pétra", "Pétra", "mon"], ["Angkor_Vat", "Angkor Vat", "mon"], ["Chichén_Itzá", "Chichén Itzá", "mon"], ["Stonehenge", "Stonehenge", "mon"], ["Sphinx_de_Gizeh", "Sphinx de Gizeh", "mon"], ["Fontaine_de_Trevi", "Fontaine de Trevi", "mon"], ["Basilique_Saint-Pierre_de_Rome", "Basilique Saint-Pierre", "mon"], ["Château_de_Chenonceau", "Château de Chenonceau", "mon"], ["Opéra_Garnier", "Opéra Garnier", "mon"], ["Grande_Arche_de_la_Défense", "Grande Arche de la Défense", "mon"], ["Tour_Montparnasse", "Tour Montparnasse", "mon"], ["Centre_Pompidou", "Centre Pompidou", "mon"], ["Pont_Neuf", "Pont Neuf", "mon"], ["Pont_de_Normandie", "Pont de Normandie", "mon"], ["Mur_des_Lamentations", "Mur des Lamentations", "mon"], ["Dôme_du_Rocher", "Dôme du Rocher", "mon"], ["Mosquée_bleue_d'Istanbul", "Mosquée bleue", "mon"], ["Sainte-Sophie", "Sainte-Sophie", "mon"], ["Musée_du_Louvre", "Musée du Louvre", "mon"], ["Moulin_Rouge", "Moulin Rouge", "mon"], ["Phare_d'Alexandrie", "Phare d'Alexandrie", "mon"], ["Tour_CN", "Tour CN de Toronto", "mon"], ["Space_Needle", "Space Needle", "mon"], ["Mont_Rushmore", "Mont Rushmore", "mon"], ["Petronas_Towers", "Tours Petronas", "mon"], ["Marina_Bay_Sands", "Marina Bay Sands", "mon"], ["Temple_d'Or_d'Amritsar", "Temple d'Or", "mon"], ["Kinkaku-ji", "Pavillon d'Or de Kyoto", "mon"], ["Palais_du_Potala", "Palais du Potala", "mon"], ["Cathédrale_de_Cologne", "Cathédrale de Cologne", "mon"], ["Duomo_de_Florence", "Duomo de Florence", "mon"], ["Cathédrale_Saint-Étienne_de_Vienne", "Cathédrale de Vienne", "mon"], ["Pont_Charles", "Pont Charles", "mon"], ["Manneken-Pis", "Manneken-Pis", "mon"], ["Petite_Sirène_(Copenhague)", "Petite Sirène", "mon"], ["Kronborg", "Château d'Hamlet", "mon"], ["Château_de_Fontainebleau", "Château de Fontainebleau", "mon"], ["Château_de_Chantilly", "Château de Chantilly", "mon"], ["Hôtel_des_Invalides", "Hôtel des Invalides", "mon"], ["Panthéon_de_Paris", "Panthéon de Paris", "mon"], ["Place_Stanislas", "Place Stanislas", "mon"], ["Palais_Idéal_du_facteur_Cheval", "Palais idéal du facteur Cheval", "mon"], ["Basilique_Notre-Dame_de_Fourvière", "Basilique de Fourvière", "mon"], ["Cathédrale_Notre-Dame_de_Reims", "Cathédrale de Reims", "mon"], ["Cathédrale_Notre-Dame_de_Strasbourg", "Cathédrale de Strasbourg", "mon"], ["Abbaye_de_Cluny", "Abbaye de Cluny", "mon"], ["Pont_d'Avignon", "Pont d'Avignon", "mon"], ["Arènes_de_Nîmes", "Arènes de Nîmes", "mon"], ["Phare_de_Cordouan", "Phare de Cordouan", "mon"], ["Stade_de_France", "Stade de France", "mon"], ["Camp_Nou", "Camp Nou", "mon"], ["Stade_Roland-Garros", "Roland-Garros", "mon"], ["Colosse_de_Rhodes", "Colosse de Rhodes", "mon"], ["Burj_Al_Arab", "Burj Al Arab", "mon"], ["Sky_Tower", "Sky Tower d'Auckland", "mon"], ["Lion", "Lion", "ani"], ["Tigre", "Tigre", "ani"], ["Éléphant", "Éléphant", "ani"], ["Girafe", "Girafe", "ani"], ["Zèbre", "Zèbre", "ani"], ["Panda_géant", "Panda géant", "ani"], ["Koala", "Koala", "ani"], ["Kangourou", "Kangourou", "ani"], ["Dauphin", "Dauphin", "ani"], ["Requin_blanc", "Requin blanc", "ani"], ["Baleine_à_bosse", "Baleine à bosse", "ani"], ["Manchot_empereur", "Manchot empereur", "ani"], ["Ours_polaire", "Ours polaire", "ani"], ["Loup_gris", "Loup", "ani"], ["Renard_roux", "Renard roux", "ani"], ["Hérisson", "Hérisson", "ani"], ["Écureuil_roux", "Écureuil", "ani"], ["Aigle_royal", "Aigle royal", "ani"], ["Chouette_hulotte", "Chouette hulotte", "ani"], ["Flamant_rose", "Flamant rose", "ani"], ["Paon_bleu", "Paon", "ani"], ["Ara_macao", "Perroquet ara", "ani"], ["Toucan_toco", "Toucan", "ani"], ["Crocodile_du_Nil", "Crocodile", "ani"], ["Caméléon_commun", "Caméléon", "ani"], ["Papillon_monarque", "Papillon monarque", "ani"], ["Coccinelle", "Coccinelle", "ani"], ["Abeille", "Abeille", "ani"], ["Cheval", "Cheval", "ani"], ["Vache", "Vache", "ani"], ["Hippopotame", "Hippopotame", "ani"], ["Rhinocéros_blanc", "Rhinocéros", "ani"], ["Gorille", "Gorille", "ani"], ["Chimpanzé", "Chimpanzé", "ani"], ["Orang-outan", "Orang-outan", "ani"], ["Maki_catta", "Lémurien", "ani"], ["Paresseux", "Paresseux", "ani"], ["Guépard", "Guépard", "ani"], ["Léopard", "Léopard", "ani"], ["Jaguar", "Jaguar", "ani"], ["Panthère_noire", "Panthère noire", "ani"], ["Lynx_boréal", "Lynx", "ani"], ["Loutre_de_mer", "Loutre", "ani"], ["Castor", "Castor", "ani"], ["Ours_brun", "Ours brun", "ani"], ["Cerf_élaphe", "Cerf", "ani"], ["Sanglier", "Sanglier", "ani"], ["Chamois", "Chamois", "ani"], ["Bouquetin_des_Alpes", "Bouquetin", "ani"], ["Dromadaire", "Dromadaire", "ani"], ["Lama", "Lama", "ani"], ["Alpaga", "Alpaga", "ani"], ["Raton_laveur", "Raton laveur", "ani"], ["Suricate", "Suricate", "ani"], ["Fennec", "Fennec", "ani"], ["Hyène_tachetée", "Hyène", "ani"], ["Phacochère", "Phacochère", "ani"], ["Gnou", "Gnou", "ani"], ["Buffle_d'Afrique", "Buffle", "ani"], ["Bison_d'Amérique", "Bison", "ani"], ["Yak", "Yak", "ani"], ["Tortue_verte", "Tortue marine", "ani"], ["Iguane_vert", "Iguane", "ani"], ["Serpent", "Serpent", "ani"], ["Grenouille_rousse", "Grenouille", "ani"], ["Salamandre_tachetée", "Salamandre", "ani"], ["Pieuvre", "Pieuvre", "ani"], ["Méduse", "Méduse", "ani"], ["Hippocampe", "Hippocampe", "ani"], ["Poisson-clown", "Poisson-clown", "ani"], ["Raie_manta", "Raie manta", "ani"], ["Homard_européen", "Homard", "ani"], ["Crabe", "Crabe", "ani"], ["Étoile_de_mer", "Étoile de mer", "ani"], ["Escargot", "Escargot", "ani"], ["Fourmi", "Fourmi", "ani"], ["Libellule", "Libellule", "ani"], ["Scarabée", "Scarabée", "ani"], ["Cigogne_blanche", "Cigogne", "ani"], ["Cygne_tuberculé", "Cygne", "ani"], ["Canard_colvert", "Canard", "ani"], ["Pélican", "Pélican", "ani"], ["Perroquet_gris_du_Gabon", "Perroquet gris", "ani"], ["Colibri", "Colibri", "ani"], ["Autruche_d'Afrique", "Autruche", "ani"], ["Coq_domestique", "Coq", "ani"], ["Pigeon_biset", "Pigeon", "ani"], ["Moineau_domestique", "Moineau", "ani"], ["Hibou_grand-duc", "Grand-duc", "ani"], ["Faucon_pèlerin", "Faucon", "ani"], ["Pizza", "Pizza", "fru"], ["Croissant", "Croissant", "fru"], ["Baguette_de_pain", "Baguette", "fru"], ["Hamburger", "Hamburger", "fru"], ["Sushi", "Sushi", "fru"], ["Crêpe", "Crêpe", "fru"], ["Fondue_savoyarde", "Fondue savoyarde", "fru"], ["Raclette", "Raclette", "fru"], ["Couscous", "Couscous", "fru"], ["Paella", "Paella", "fru"], ["Spaghetti", "Spaghetti", "fru"], ["Lasagnes", "Lasagnes", "fru"], ["Tarte_Tatin", "Tarte Tatin", "fru"], ["Macaron", "Macaron", "fru"], ["Banane", "Banane", "fru"], ["Pomme", "Pomme", "fru"], ["Fraise", "Fraise", "fru"], ["Ananas", "Ananas", "fru"], ["Pastèque", "Pastèque", "fru"], ["Raisin", "Raisin", "fru"], ["Citron", "Citron", "fru"], ["Cerise", "Cerise", "fru"], ["Kiwi", "Kiwi", "fru"], ["Mangue", "Mangue", "fru"], ["Avocat_(fruit)", "Avocat", "fru"], ["Tomate", "Tomate", "fru"], ["Carotte", "Carotte", "fru"], ["Brocoli", "Brocoli", "fru"], ["Champignon_de_Paris", "Champignon", "fru"], ["Maïs", "Maïs", "fru"], ["Oignon", "Oignon", "fru"], ["Ail", "Ail", "fru"], ["Piment", "Piment", "fru"], ["Chocolat", "Chocolat", "fru"], ["Pop-corn", "Pop-corn", "fru"], ["Camembert", "Camembert", "fru"], ["Pain_au_chocolat", "Pain au chocolat", "fru"], ["Gaufre", "Gaufre", "fru"], ["Churros", "Churros", "fru"], ["Kebab", "Kebab", "fru"], ["Tacos", "Tacos", "fru"], ["Hot-dog", "Hot-dog", "fru"], ["Pancake", "Pancake", "fru"], ["Donut", "Donut", "fru"], ["Cupcake", "Cupcake", "fru"], ["Tiramisu", "Tiramisu", "fru"], ["Crème_brûlée", "Crème brûlée", "fru"], ["Cassoulet", "Cassoulet", "fru"], ["Bouillabaisse", "Bouillabaisse", "fru"], ["Choucroute", "Choucroute", "fru"], ["Quiche_lorraine", "Quiche lorraine", "fru"], ["Ratatouille", "Ratatouille", "fru"], ["Poutine", "Poutine", "fru"], ["Falafel", "Falafel", "fru"], ["Houmous", "Houmous", "fru"], ["Pad_thaï", "Pad thaï", "fru"], ["Ramen", "Ramen", "fru"], ["Raviolis", "Raviolis", "fru"], ["Risotto", "Risotto", "fru"], ["Pomme_de_terre", "Pomme de terre", "fru"], ["Noix_de_coco", "Noix de coco", "fru"], ["Artichaut", "Artichaut", "fru"], ["Aubergine", "Aubergine", "fru"], ["Poivron", "Poivron", "fru"], ["Citrouille", "Citrouille", "fru"], ["Tramway", "Tramway", "veh"], ["TGV", "TGV", "veh"], ["Montgolfière", "Montgolfière", "veh"], ["Hélicoptère", "Hélicoptère", "veh"], ["Sous-marin", "Sous-marin", "veh"], ["Voilier", "Voilier", "veh"], ["Bicyclette", "Vélo", "veh"], ["Locomotive_à_vapeur", "Locomotive à vapeur", "veh"], ["Airbus_A380", "Airbus A380", "veh"], ["Boeing_747", "Boeing 747", "veh"], ["Concorde", "Concorde", "veh"], ["Ariane_5", "Fusée Ariane", "veh"], ["Station_spatiale_internationale", "Station spatiale", "veh"], ["Télescope_spatial_Hubble", "Télescope Hubble", "veh"], ["Citroën_2CV", "2CV", "veh"], ["Volkswagen_Coccinelle", "Coccinelle Volkswagen", "veh"], ["Motocyclette", "Moto", "veh"], ["Tracteur", "Tracteur", "veh"], ["Bulldozer", "Bulldozer", "veh"], ["Camion", "Camion", "veh"], ["RMS_Titanic", "Titanic", "veh"], ["Paquebot", "Paquebot", "veh"], ["Kayak", "Kayak", "veh"], ["Gondole_(bateau)", "Gondole", "veh"], ["Ambulance", "Ambulance", "veh"], ["Camion_de_pompiers", "Camion de pompiers", "veh"], ["Trottinette", "Trottinette", "veh"], ["Planche_à_roulettes", "Skateboard", "veh"], ["Fusée_Saturn_V", "Fusée Saturn V", "veh"], ["Navette_spatiale_américaine", "Navette spatiale", "veh"], ["Métro_de_Paris", "Métro de Paris", "veh"], ["Téléphérique", "Téléphérique", "veh"], ["Funiculaire", "Funiculaire", "veh"], ["Char_à_voile", "Char à voile", "veh"], ["Deltaplane", "Deltaplane", "veh"], ["Parachute", "Parachute", "veh"], ["Scooter", "Scooter", "veh"], ["Taxi", "Taxi", "veh"], ["Autobus", "Bus", "veh"], ["Monocycle", "Monocycle", "veh"], ["Guitare", "Guitare", "ins"], ["Piano", "Piano", "ins"], ["Violon", "Violon", "ins"], ["Violoncelle", "Violoncelle", "ins"], ["Trompette", "Trompette", "ins"], ["Saxophone", "Saxophone", "ins"], ["Flûte_traversière", "Flûte traversière", "ins"], ["Harpe", "Harpe", "ins"], ["Accordéon", "Accordéon", "ins"], ["Batterie_(musique)", "Batterie", "ins"], ["Clarinette", "Clarinette", "ins"], ["Harmonica", "Harmonica", "ins"], ["Banjo", "Banjo", "ins"], ["Orgue", "Orgue", "ins"], ["Xylophone", "Xylophone", "ins"], ["Cornemuse", "Cornemuse", "ins"], ["Ukulélé", "Ukulélé", "ins"], ["Trombone", "Trombone", "ins"], ["Tuba", "Tuba", "ins"], ["Contrebasse", "Contrebasse", "ins"], ["Mandoline", "Mandoline", "ins"], ["Sitar", "Sitar", "ins"], ["Djembé", "Djembé", "ins"], ["Maracas", "Maracas", "ins"], ["Cor_d'harmonie", "Cor", "ins"], ["Hautbois", "Hautbois", "ins"], ["Tambourin", "Tambourin", "ins"], ["Guitare_électrique", "Guitare électrique", "ins"], ["Synthétiseur", "Synthétiseur", "ins"], ["Cymbale", "Cymbale", "ins"], ["Mont_Everest", "Everest", "nat"], ["Mont_Blanc", "Mont Blanc", "nat"], ["Grand_Canyon", "Grand Canyon", "nat"], ["Chutes_du_Niagara", "Chutes du Niagara", "nat"], ["Chutes_Victoria", "Chutes Victoria", "nat"], ["Uluru", "Uluru", "nat"], ["Etna", "Etna", "nat"], ["Vésuve", "Vésuve", "nat"], ["Mont_Fuji", "Mont Fuji", "nat"], ["Sahara", "Désert du Sahara", "nat"], ["Grande_Barrière_de_corail", "Grande Barrière de corail", "nat"], ["Baie_d'Hạ_Long", "Baie d'Ha Long", "nat"], ["Old_Faithful", "Geyser Old Faithful", "nat"], ["Aurore_polaire", "Aurore polaire", "nat"], ["Cappadoce", "Cappadoce", "nat"], ["Pamukkale", "Pamukkale", "nat"], ["Météores", "Météores", "nat"], ["Falaises_d'Étretat", "Falaises d'Étretat", "nat"], ["Dune_du_Pilat", "Dune du Pilat", "nat"], ["Gorges_du_Verdon", "Gorges du Verdon", "nat"], ["Calanques_de_Marseille", "Calanques", "nat"], ["Mer_de_Glace", "Mer de Glace", "nat"], ["Lac_d'Annecy", "Lac d'Annecy", "nat"], ["Cirque_de_Gavarnie", "Cirque de Gavarnie", "nat"], ["Puy_de_Dôme", "Puy de Dôme", "nat"], ["Camargue", "Camargue", "nat"], ["Île_de_Pâques", "Île de Pâques", "nat"], ["Cervin", "Cervin", "nat"], ["Kilimandjaro", "Kilimandjaro", "nat"], ["Lac_Baïkal", "Lac Baïkal", "nat"], ["Fjord_de_Geiranger", "Fjord de Geiranger", "nat"], ["Geirangerfjord", "Fjord norvégien", "nat"], ["Cratère_du_Ngorongoro", "Ngorongoro", "nat"], ["Pic_du_Midi_de_Bigorre", "Pic du Midi", "nat"], ["Forêt_amazonienne", "Forêt amazonienne", "nat"], ["Salar_d'Uyuni", "Salar d'Uyuni", "nat"], ["Lac_Tahoe", "Lac Tahoe", "nat"], ["Plage_de_Copacabana", "Copacabana", "nat"], ["Atoll", "Atoll", "nat"], ["Iceberg", "Iceberg", "nat"], ["Drapeau_de_la_France", "France", "dra"], ["Drapeau_de_l'Italie", "Italie", "dra"], ["Drapeau_de_l'Allemagne", "Allemagne", "dra"], ["Drapeau_de_l'Espagne", "Espagne", "dra"], ["Drapeau_du_Portugal", "Portugal", "dra"], ["Drapeau_de_la_Belgique", "Belgique", "dra"], ["Drapeau_des_Pays-Bas", "Pays-Bas", "dra"], ["Drapeau_de_la_Suisse", "Suisse", "dra"], ["Drapeau_du_Royaume-Uni", "Royaume-Uni", "dra"], ["Drapeau_de_l'Irlande", "Irlande", "dra"], ["Drapeau_de_la_Suède", "Suède", "dra"], ["Drapeau_de_la_Norvège", "Norvège", "dra"], ["Drapeau_du_Danemark", "Danemark", "dra"], ["Drapeau_de_la_Finlande", "Finlande", "dra"], ["Drapeau_de_la_Grèce", "Grèce", "dra"], ["Drapeau_de_la_Pologne", "Pologne", "dra"], ["Drapeau_de_la_Russie", "Russie", "dra"], ["Drapeau_de_l'Ukraine", "Ukraine", "dra"], ["Drapeau_de_la_Turquie", "Turquie", "dra"], ["Drapeau_du_Maroc", "Maroc", "dra"], ["Drapeau_de_l'Algérie", "Algérie", "dra"], ["Drapeau_de_la_Tunisie", "Tunisie", "dra"], ["Drapeau_de_l'Égypte", "Égypte", "dra"], ["Drapeau_d'Israël", "Israël", "dra"], ["Drapeau_du_Liban", "Liban", "dra"], ["Drapeau_du_Japon", "Japon", "dra"], ["Drapeau_de_la_Chine", "Chine", "dra"], ["Drapeau_de_la_Corée_du_Sud", "Corée du Sud", "dra"], ["Drapeau_de_l'Inde", "Inde", "dra"], ["Drapeau_du_Brésil", "Brésil", "dra"], ["Drapeau_de_l'Argentine", "Argentine", "dra"], ["Drapeau_du_Mexique", "Mexique", "dra"], ["Drapeau_du_Canada", "Canada", "dra"], ["Drapeau_des_États-Unis", "États-Unis", "dra"], ["Drapeau_de_l'Australie", "Australie", "dra"], ["Drapeau_de_l'Afrique_du_Sud", "Afrique du Sud", "dra"], ["Drapeau_du_Sénégal", "Sénégal", "dra"], ["Drapeau_de_la_Côte_d'Ivoire", "Côte d'Ivoire", "dra"], ["Drapeau_du_Cameroun", "Cameroun", "dra"], ["Drapeau_de_la_Colombie", "Colombie", "dra"], ["Drapeau_de_Cuba", "Cuba", "dra"]]);
+LANDM.push(...([["Game_Boy", "Game Boy", "r90"], ["Tamagotchi", "Tamagotchi", "r90"], ["Nokia_3310", "Nokia 3310", "r90"], ["PlayStation_(console)", "PlayStation", "r90"], ["Super_Nintendo", "Super Nintendo", "r90"], ["Nintendo_64", "Nintendo 64", "r90"], ["Discman", "Discman", "r90"], ["IMac_G3", "iMac", "r90"], ["Furby", "Furby", "r90"], ["Mega_Drive", "Sega Mega Drive", "r90"], ["Dreamcast", "Dreamcast", "r90"], ["Game_Gear", "Game Gear", "r90"], ["Video_Home_System", "Cassette VHS", "r90"], ["Disque_compact", "CD", "r90"], ["Patin_à_roulettes_en_ligne", "Rollers en ligne", "r90"], ["Windows_95", "Windows 95", "r90"], ["Tetris", "Tetris", "r90"], ["Appareil_photographique_jetable", "Appareil photo jetable", "r90"], ["Minitel", "Minitel", "r90"], ["Bipeur", "Bipeur", "r90"], ["Magnétoscope", "Magnétoscope", "r90"], ["Game_Boy_Color", "Game Boy Color", "r90"], ["Yo-yo", "Yo-yo", "r90"], ["Beyblade", "Beyblade", "r90"], ["Walkman", "Walkman", "r80"], ["Rubik's_Cube", "Rubik's Cube", "r80"], ["Atari_2600", "Atari 2600", "r80"], ["Commodore_64", "Commodore 64", "r80"], ["Game_%26_Watch", "Game & Watch", "r80"], ["Minitel", "Minitel", "r80"], ["Magnétoscope", "Magnétoscope", "r80"], ["Cassette_audio", "Cassette audio", "r80"], ["Nintendo_Entertainment_System", "Nintendo NES", "r80"], ["Amstrad_CPC", "Amstrad CPC", "r80"], ["ZX_Spectrum", "ZX Spectrum", "r80"], ["Pac-Man", "Pac-Man", "r80"], ["Space_Invaders", "Space Invaders", "r80"], ["Radiocassette", "Radiocassette", "r80"], ["Caméscope", "Caméscope", "r80"], ["DeLorean_DMC-12", "DeLorean", "r80"], ["Concorde_(avion)", "Concorde", "r80"], ["Renault_5", "Renault 5", "r80"], ["Disque_compact", "CD", "r80"], ["Citroën_2_CV", "2 CV", "r80"], ["Disque_vinyle", "Disque vinyle", "r70"], ["Platine_vinyle", "Platine vinyle", "r70"], ["Lampe_à_lave", "Lampe à lave", "r70"], ["Citroën_DS", "Citroën DS", "r70"], ["Citroën_2_CV", "2 CV", "r70"], ["Volkswagen_Combi", "Combi Volkswagen", "r70"], ["Concorde_(avion)", "Concorde", "r70"], ["Pong", "Pong", "r70"], ["Cassette_audio", "Cassette audio", "r70"], ["Magnétophone", "Magnétophone", "r70"], ["Synthétiseur", "Synthétiseur", "r70"], ["Guitare_électrique", "Guitare électrique", "r70"], ["Boule_à_facettes", "Boule à facettes", "r70"], ["Mini_(automobile)", "Mini", "r70"], ["Fiat_500", "Fiat 500", "r70"], ["Renault_4", "Renault 4L", "r70"], ["Peugeot_504", "Peugeot 504", "r70"], ["Rubik's_Cube", "Rubik's Cube", "r70"], ["Skateboard", "Skateboard", "r70"], ["Radiocassette", "Radiocassette", "r70"], ["Palais_des_festivals_et_des_congrès_de_Cannes", "Palais des festivals de Cannes", "cin"], ["Hollywood_Sign", "Panneau Hollywood", "cin"], ["Oscars_du_cinéma", "Oscars", "cin"], ["Claquette_(cinéma)", "Clap de cinéma", "cin"], ["Caméra_de_cinéma", "Caméra de cinéma", "cin"], ["Projecteur_de_cinéma", "Projecteur de cinéma", "cin"], ["Pop-corn", "Pop-corn", "cin"], ["TCL_Chinese_Theatre", "Chinese Theatre", "cin"], ["Studios_Universal", "Universal Studios", "cin"], ["Grand_Rex", "Grand Rex", "cin"], ["Cinecittà", "Cinecittà", "cin"], ["Hollywood_Walk_of_Fame", "Walk of Fame", "cin"], ["Lunettes_3D", "Lunettes 3D", "cin"], ["Cinémathèque_française", "Cinémathèque française", "cin"], ["Perche_(audiovisuel)", "Perche à son", "cin"], ["Studios_de_Babelsberg", "Studios de Babelsberg", "cin"], ["Ballon_de_football", "Ballon de football", "spo"], ["Ballon_de_basket-ball", "Ballon de basket", "spo"], ["Balle_de_tennis", "Balle de tennis", "spo"], ["Raquette_de_tennis", "Raquette de tennis", "spo"], ["Ballon_de_rugby", "Ballon de rugby", "spo"], ["Volant_de_badminton", "Volant de badminton", "spo"], ["Gant_de_boxe", "Gant de boxe", "spo"], ["Patin_à_glace", "Patin à glace", "spo"], ["Snowboard", "Snowboard", "spo"], ["Javelot", "Javelot", "spo"], ["Haltère", "Haltère", "spo"], ["Stade_de_France", "Stade de France", "spo"], ["Stade_Roland-Garros", "Roland-Garros", "spo"], ["Parc_des_Princes", "Parc des Princes", "spo"], ["Camp_Nou", "Camp Nou", "spo"], ["Stade_de_Wembley", "Wembley", "spo"], ["Old_Trafford", "Old Trafford", "spo"], ["Stade_Santiago-Bernabéu", "Santiago Bernabéu", "spo"], ["Allianz_Arena", "Allianz Arena", "spo"], ["Maillot_jaune", "Maillot jaune", "spo"], ["Drapeau_olympique", "Anneaux olympiques", "spo"], ["Flamme_olympique", "Flamme olympique", "spo"], ["Skateboard", "Skateboard", "spo"], ["Planche_de_surf", "Planche de surf", "spo"], ["Échiquier", "Échiquier", "spo"], ["Arc_(arme)", "Arc", "spo"], ["Pizza", "Pizza", "pla"], ["Sushi", "Sushi", "pla"], ["Hamburger", "Hamburger", "pla"], ["Croissant_(viennoiserie)", "Croissant", "pla"], ["Baguette_(pain)", "Baguette", "pla"], ["Crêpe", "Crêpe", "pla"], ["Raclette", "Raclette", "pla"], ["Fondue_savoyarde", "Fondue savoyarde", "pla"], ["Tarte_Tatin", "Tarte Tatin", "pla"], ["Macaron", "Macaron", "pla"], ["Paella", "Paella", "pla"], ["Couscous_(plat)", "Couscous", "pla"], ["Pad_thaï", "Pad thaï", "pla"], ["Ramen", "Ramen", "pla"], ["Kebab", "Kebab", "pla"], ["Taco", "Tacos", "pla"], ["Lasagnes", "Lasagnes", "pla"], ["Spaghetti", "Spaghetti", "pla"], ["Hot-dog", "Hot-dog", "pla"], ["Pomme_de_terre_frite", "Frites", "pla"], ["Quiche_lorraine", "Quiche lorraine", "pla"], ["Pot-au-feu", "Pot-au-feu", "pla"], ["Ratatouille_(plat)", "Ratatouille", "pla"], ["Choucroute", "Choucroute", "pla"], ["Éclair_(pâtisserie)", "Éclair", "pla"], ["Crème_brûlée", "Crème brûlée", "pla"], ["Tiramisu", "Tiramisu", "pla"], ["Cheesecake", "Cheesecake", "pla"], ["Falafel", "Falafel", "pla"], ["Houmous", "Houmous", "pla"], ["Guacamole", "Guacamole", "pla"], ["Brownie", "Brownie", "pla"], ["Gaufre", "Gaufre", "pla"], ["Beignet", "Beignet", "pla"], ["Camembert_(fromage)", "Camembert", "pla"], ["Roquefort_(fromage)", "Roquefort", "pla"], ["Mozzarella", "Mozzarella", "pla"], ["Cassoulet", "Cassoulet", "pla"], ["Bouillabaisse", "Bouillabaisse", "pla"], ["Tajine", "Tajine", "pla"], ["Pancake", "Pancake", "pla"], ["Doughnut", "Donut", "pla"], ["Mille-feuille_(pâtisserie)", "Mille-feuille", "pla"], ["Profiterole", "Profiteroles", "pla"], ["Paris-brest", "Paris-Brest", "pla"], ["Baklava", "Baklava", "pla"], ["Gyoza", "Gyoza", "pla"], ["Tempura", "Tempura", "pla"], ["Sapin_de_Noël", "Sapin de Noël", "fet"], ["Bûche_de_Noël", "Bûche de Noël", "fet"], ["Galette_des_Rois", "Galette des rois", "fet"], ["Jack-o'-lantern", "Citrouille d'Halloween", "fet"], ["Hanoukkia", "Hanoukkia", "fet"], ["Chofar", "Chofar", "fet"], ["Matsa", "Matsa", "fet"], ["Souccah", "Souccah", "fet"], ["Sevivon", "Sevivon", "fet"], ["Feu_d'artifice", "Feu d'artifice", "fet"], ["Œuf_de_Pâques", "Œuf de Pâques", "fet"], ["Muguet", "Muguet", "fet"], ["Crèche_de_Noël", "Crèche de Noël", "fet"], ["Boule_de_Noël", "Boule de Noël", "fet"], ["Père_Noël", "Père Noël", "fet"], ["Masque_de_carnaval", "Masque de carnaval", "fet"], ["Confetti", "Confettis", "fet"], ["Kippa", "Kippa", "fet"], ["Challah", "Challah", "fet"], ["Loulav", "Loulav", "fet"], ["Étrog", "Étrog", "fet"], ["Gâteau_d'anniversaire", "Gâteau d'anniversaire", "fet"], ["Lanterne_céleste", "Lanterne céleste", "fet"], ["Guirlande_lumineuse", "Guirlande lumineuse", "fet"], ["Violon", "Violon", "mus"], ["Piano", "Piano", "mus"], ["Guitare", "Guitare", "mus"], ["Saxophone", "Saxophone", "mus"], ["Trompette", "Trompette", "mus"], ["Harpe", "Harpe", "mus"], ["Flûte_traversière", "Flûte traversière", "mus"], ["Clarinette", "Clarinette", "mus"], ["Violoncelle", "Violoncelle", "mus"], ["Batterie_(musique)", "Batterie", "mus"], ["Accordéon", "Accordéon", "mus"], ["Contrebasse", "Contrebasse", "mus"], ["Trombone", "Trombone", "mus"], ["Tuba", "Tuba", "mus"], ["Harmonica", "Harmonica", "mus"], ["Xylophone", "Xylophone", "mus"], ["Cor_d'harmonie", "Cor d'harmonie", "mus"], ["Hautbois", "Hautbois", "mus"], ["Orgue", "Orgue", "mus"], ["Banjo", "Banjo", "mus"], ["Ukulélé", "Ukulélé", "mus"], ["Cornemuse", "Cornemuse", "mus"], ["Mandoline", "Mandoline", "mus"], ["Opéra_Garnier", "Opéra Garnier", "mus"], ["Philharmonie_de_Paris", "Philharmonie de Paris", "mus"], ["Opéra_de_Sydney", "Opéra de Sydney", "mus"]]));
+const IMGCAT = { gen: null, hist: ['mon'], sci: ['ani', 'ins', 'nat', 'fru'], art: ['mus', 'mon'], m70: ['r70'], m80: ['r80'], m90: ['r90'], cringe: ['r80', 'r90'], cine: ['cin'], food: ['pla', 'fru'], geo: ['mon', 'nat', 'dra'], sport: ['spo'], fete: ['fet'] };
+function imgCats() { const s = new Set(); let all = false; [...cfg.themes].forEach(t => { const id = String(t); if (!(id in IMGCAT) || IMGCAT[id] === null) { all = true; return; } IMGCAT[id].forEach(c => s.add(c)); }); return all || !s.size ? null : s; }
+const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map();
 function getJson(u, ms = 4500) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (jeu familial prive; node) Mozilla/5.0', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); } catch (e) { res(null); } }); }
 async function landmarkImg(t) {
@@ -393,9 +465,15 @@ async function landmarkImg(t) {
   return u;
 }
 async function landmarkQs(k) {
-  const pick5 = shuffle(LANDM).slice(0, k + 3), got = [];
-  await Promise.all(pick5.map(async e => { const u = await landmarkImg(e[0]); if (u) got.push({ img: u, label: e[1] }); }));
-  return got.slice(0, k).map(g => { const o = shuffle([g.label, ...shuffle(LANDM.map(x => x[1]).filter(x => x !== g.label)).slice(0, 3)]); return { img: g.img, txt: o, ci: o.indexOf(g.label) }; });
+  const cats = imgCats(), base = cats ? LANDM.filter(e => cats.has(e[2])) : LANDM;
+  let pool = base.filter(e => !usedImg.has(e[0])); if (pool.length < k + 4) { base.forEach(e => usedImg.delete(e[0])); pool = base.slice(); }
+  const pick = shuffle(pool).slice(0, k + 4), got = [];
+  await Promise.all(pick.map(async e => { const u = await landmarkImg(e[0]); if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }));
+  return got.slice(0, k).map(g => {
+    usedImg.add(g.t);
+    const same = shuffle(LANDM.filter(x => x[2] === g.cat && x[1] !== g.label).map(x => x[1])), other = shuffle(base.filter(x => x[2] !== g.cat).map(x => x[1]));
+    const o = shuffle([g.label, ...same.concat(other).slice(0, 3)]); return { img: g.img, txt: o, ci: o.indexOf(g.label) };
+  });
 }
 
 /* ---------- IMAGE CACHÉE : 20 cases, on ouvre une case puis on propose une réponse ---------- */
@@ -418,6 +496,7 @@ async function cacheImgs(k) {
   const mine = shuffle([...studioP.values()].filter(p => cfg.themes.has(tk(p.theme)))).slice(0, Math.max(3, Math.ceil(k / 3))).map(photoQ).map(q => ({ img: q.img, accept: q.accept, label: q.label }));
   const web = (await landmarkQs(k)).map(q => ({ img: q.img, accept: [q.txt[q.ci]], label: q.txt[q.ci] }));
   const all = shuffle(mine.concat(web)).slice(0, k);
+  if (imgCats() && all.length) return all;
   return all.concat(builtinQs(k - all.length).map(q => ({ img: q.img, accept: q.accept, label: q.label })));
 }
 const isAdminPid = pid => { for (const [ws, c] of conns) if (c.admin && c.pid === pid && ws.readyState === 1) return true; return false; };
@@ -438,7 +517,7 @@ function askGuess(i, it, nOpen) {
   });
 }
 async function roundCases(n) {
-  await announce(n, 'IMAGE CACHÉE', 'Une photo est cachée derrière 20 cases.\nÀ ton tour : ouvre une case, puis propose une réponse.\nParle dans ton micro ou écris-la, puis valide.\nUne fausse réponse = un ♥ en moins. Deux et tu es éliminé !', '🧩');
+  await announce(n, 'IMAGE CACHÉE', 'Une photo est cachée derrière 20 cases.\nOuvre une case, puis propose une réponse.\nDeux erreurs et tu es éliminé !', '🧩');
   const al = shuffle(aliveIdx()), lives = {}, wrong = {};
   al.forEach(i => { lives[i] = 2; wrong[i] = 0; players[i].ls = '♥♥'; });
   const imgs = await cacheImgs(cfg.nq);
@@ -484,7 +563,7 @@ function photoQ(p) {
   return { img: p.img, txt: o, ci: o.indexOf(p.name), accept: [p.name], label: p.name };
 }
 async function roundBlur(n) {
-  await announce(n, 'IMAGE FLOUE', 'Une photo floue apparaît et devient nette peu à peu.\nTrouve ce que c’est parmi 4 propositions.\nPlus tu réponds vite, plus tu marques de points.\nLe dernier du classement est éliminé !', '🔍');
+  await announce(n, 'IMAGE FLOUE', 'Une photo floue devient nette peu à peu.\nTrouve ce que c’est, vite !\nLe dernier est éliminé !', '🔍');
   const al = aliveIdx(), DUR = 12000, tot = {}; let NQ = cfg.nq;
   al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
   let qs;
@@ -493,7 +572,7 @@ async function roundBlur(n) {
   const web = await landmarkQs(NQ);
   qs = shuffle(mine.slice(0, 3).concat(web)).slice(0, NQ);
   if (qs.length < NQ) qs = shuffle(qs.concat(mine.slice(3))).slice(0, NQ);
-  if (qs.length < NQ) qs = qs.concat(builtinQs(NQ - qs.length));
+  if (qs.length < NQ && !(imgCats() && qs.length)) qs = qs.concat(builtinQs(NQ - qs.length));
   NQ = qs.length;
   for (let qi = 0; qi < NQ; qi++) {
     const q = qs[qi]; noCtl(); pushLanes();
@@ -522,10 +601,19 @@ async function roundBlur(n) {
   return rank[rank.length - 1];
 }
 
-function nextQuestion(lastTheme) {
+const qLv = q => q[6] === 0 ? 0 : (q[6] || 2); // 0 = question du studio (tous niveaux)
+function byLevel(src, target) {
+  if (!target) return src;
+  for (const L of [target, ...[1, 2, 3].filter(x => x !== target).sort((a, b) => Math.abs(a - target) - Math.abs(b - target))]) {
+    const p = src.filter(q => qLv(q) === L || qLv(q) === 0); if (p.length) return p;
+  }
+  return src;
+}
+function nextQuestion(lastTheme, target = 0) {
   const on = allThemes().filter(t => cfg.themes.has(t)), AQ = allQs();
-  let pool = AQ.filter(q => on.includes(q[0]) && !usedQ.has(q[1]));
-  if (!pool.length) { usedQ.clear(); pool = AQ.filter(q => on.includes(q[0])); }
+  const base = AQ.filter(q => on.includes(q[0]));
+  let pool = byLevel(base.filter(q => !usedQ.has(q[1])), target);
+  if (!pool.length) { usedQ.clear(); pool = byLevel(base, target); }
   if (!pool.length) pool = QS.filter(q => BASE_THEMES.includes(q[0]));
   const ths = [...new Set(pool.map(q => q[0]))], th2 = pick(ths.filter(t => t !== lastTheme).length ? ths.filter(t => t !== lastTheme) : ths);
   const q = pick(pool.filter(x => x[0] === th2)); usedQ.add(q[1]); saveStudio(); return q;
@@ -533,12 +621,12 @@ function nextQuestion(lastTheme) {
 
 /* ---------- ÉTAPE : QUESTIONS RAPIDES (tous en même temps, 4 réponses) ---------- */
 async function roundQuiz(n, final) {
-  await announce(n, final ? 'DUEL FINAL' : 'QUESTIONS ÉCLAIR', final ? 'Il ne reste que deux joueurs !\nUne question, 4 réponses A B C D.\nRéponds juste et vite : le plus lent ou le moins juste est éliminé.\nUn seul restera !' : 'Une question, 4 réponses A B C D.\nTout le monde répond en même temps.\nPlus tu es juste et rapide, plus tu marques de points.\nLe dernier du classement est éliminé !', final ? '🥊' : '⚡');
+  await announce(n, final ? 'DUEL FINAL' : 'QUESTIONS ÉCLAIR', final ? 'Duel final !\nRéponds juste et vite.\nUn seul restera !' : 'Une question, 4 réponses.\nRéponds juste et vite.\nLe dernier est éliminé !', final ? '🥊' : '⚡');
   const al = aliveIdx(), DUR = 12000, tot = {}, NQ = cfg.nq; let lastT = null;
   al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
   for (let qi = 0; qi < NQ; qi++) {
-    const raw = nextQuestion(lastT); lastT = raw[0]; const th = themeInfo(raw[0]);
-    const opts = shuffle(raw.slice(2).map((t, k) => ({ t, ok: k === 0 }))); const ci = opts.findIndex(o => o.ok);
+    const tg = cfg.level === 4 ? (qi < NQ / 3 ? 1 : qi < 2 * NQ / 3 ? 2 : 3) : cfg.level, raw = nextQuestion(lastT, tg); lastT = raw[0]; const th = themeInfo(raw[0]);
+    const opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))); const ci = opts.findIndex(o => o.ok);
     noCtl(); pushLanes();
     setStage(`<div class="theme">${th[0]} ${esc(th[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="${DUR}"><i></i></div>${optsHtml(opts.map(o => o.t))}`, `ÉTAPE ${n} · QUESTION ${qi + 1}/${NQ}`);
     al.forEach(i => setCtl(i, { mode: 'opts' }));
@@ -576,7 +664,7 @@ function nextList(lastTheme) {
   const ths = [...new Set(pool.map(l => l.theme))], th2 = pick(ths.filter(t => t !== lastTheme).length ? ths.filter(t => t !== lastTheme) : ths), l = pick(pool.filter(x => x.theme === th2)); usedL.add(l.q); saveStudio(); return l;
 }
 async function roundListe(n) {
-  await announce(n, 'LES 12 COUPS', 'Une question et 10 propositions.\n9 sont bonnes, une seule est un piège !\nChacun son tour, choisis une proposition.\nTombe sur le piège et tu es éliminé !', '🎯');
+  await announce(n, 'LES 12 COUPS', '10 propositions : 9 bonnes, un seul piège !\nChacun son tour, choisis.\nTombe sur le piège et tu es éliminé !', '🎯');
   const al = shuffle(aliveIdx()), DUR = 14000, found = {};
   al.forEach(i => { found[i] = 0; players[i].ls = '✔ 0'; });
   let turn = 0, lastTheme = null;
@@ -627,11 +715,11 @@ async function roundCoups(n) {
   const al = shuffle(aliveIdx()), lives = {}, wrong = {}, DUR = 12000;
   al.forEach(i => { lives[i] = 2; wrong[i] = 0; players[i].ls = '♥♥'; });
   let lastTheme = null, turn = 0, asked = 0; const cap = al.length * 4;
-  const nextQ = () => { const q = nextQuestion(lastTheme); lastTheme = q[0]; return q; };
+  const nextQ = () => { const q = nextQuestion(lastTheme, cfg.level === 4 ? 0 : cfg.level); lastTheme = q[0]; return q; };
   while (true) {
     const i = al[turn++ % al.length], p = players[i];
     const raw = nextQ(), th = themeInfo(raw[0]);
-    const opts = shuffle(raw.slice(2).map((t, k) => ({ t, ok: k === 0 })));
+    const opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 })));
     const okIdx = opts.findIndex(o => o.ok);
     noCtl(); al.forEach(k => { players[k].turn = k === i; }); pushLanes();
     setStage(`<div class="theme">${th[0]} ${esc(th[1])}</div><div class="turnb" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""><span>${p.bot ? '🤖 ' : ''}À TOI, ${esc(p.name)} !</span></div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="${DUR}"><i></i></div>${optsHtml(opts.map(o => o.t))}`, `ÉTAPE ${n} · TOUR PAR TOUR`);
@@ -662,7 +750,7 @@ async function roundCoups(n) {
 
 /* ---------- ÉTAPE : RÉFLEXE (5 manches) ---------- */
 async function roundReflex(n) {
-  await announce(n, 'RÉFLEXE NÉON', 'Attends que l’écran passe au vert.\nTape dès que tu vois GO !\nTrop tôt = pénalité.\nLe plus lent est éliminé !', '⚡');
+  await announce(n, 'RÉFLEXE NÉON', 'Attends le vert, puis tape !\nTrop tôt = pénalité.\nLe plus lent est éliminé !', '⚡');
   const al = aliveIdx(), tot = {}, NM = Math.min(cfg.nq, 8);
   al.forEach(i => { tot[i] = 0; players[i].ls = '0 ms'; });
   for (let m = 1; m <= NM; m++) {
@@ -716,8 +804,8 @@ async function startGame() {
   try {
     bc({ t: 'intro', names: players.map(p => p.name) });
     setOv({ k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
-    const introLen = 110 + players.map(p => p.name).join(', ').length + players.length * 4;
-    await sleep(Math.min(15500, 2500 + introLen * 68)); setOv(null);
+    const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
+    await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
     while (aliveIdx().length > 1) {
       const n = roundIdx + 1, a = aliveIdx().length;
       players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();

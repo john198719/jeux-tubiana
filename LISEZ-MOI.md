@@ -136,3 +136,14 @@ Si le serveur Render redémarre et que tout est vide : Studio → **📂 RESTAUR
 3. Ouvre `https://TON-SITE.onrender.com/photos-test` : doit afficher OK.
 4. Admin : `https://TON-SITE.onrender.com/?admin=TON_CODE`. Famille : `https://TON-SITE.onrender.com`.
 5. Avant la soirée, ouvre le lien 1 minute plus tôt (le serveur gratuit s’endort).
+
+## Sauvegarde dans le jeu (cloud)
+Studio → ☁ SAUVEGARDER / ☁ RESTAURER. Enregistre tout dans la branche `backup` de ton dépôt GitHub (sans redéployer le jeu). Sauvegarde automatique ~45 s après chaque modification, et restauration automatique si le serveur redémarre vide.
+Configuration (une fois) : créer un jeton GitHub (Settings → Developer settings → Personal access tokens → Fine-grained → seul le dépôt jeux-tubiana → Contents : Read and write), puis dans Render → Environment : `GITHUB_TOKEN` = le jeton, `GITHUB_REPO` = `john198719/jeux-tubiana`.
+
+## Nouveautés (dernière version)
+- Historique des exports/imports avec date et heure : dans le Studio (en bas) ou `/history?code=TON_CODE`.
+- Images floue/cachée : les images suivent les thèmes cochés (ex. années 90 = Game Boy, Tamagotchi, Nokia 3310…). Plus de 570 images possibles.
+- 625 questions, 132 listes "12 coups".
+- Le nom du joueur ne se recopie plus sur un autre personnage ; musique plus basse, voix plus forte.
+- Niveau des questions (menu dans le lobby, admin) : Mélange, Facile, Moyen, Difficile, Progressif (facile → difficile pendant l'étape). 236 faciles, 389 moyennes, 144 difficiles.
