@@ -298,6 +298,16 @@ wss.on('connection', ws => {
         else if (claims[k].bot) claims[k] = null;
         pushLobby(); break;
       }
+      case 'release': { // admin / chef : libère le portrait d'un joueur (absent ou non)
+        if (phase !== 'lobby' || !isMgr(c)) return;
+        const k = m.k | 0, x = claims[k]; if (!x || x.bot || x.pid === c.pid) return;
+        claims[k] = null; pushLobby(); break;
+      }
+      case 'freeoff': { // admin / chef : libère tous les portraits des joueurs déconnectés
+        if (phase !== 'lobby' || !isMgr(c)) return;
+        const on = onlinePids(); claims.forEach((x, k) => { if (x && !x.bot && !on.has(x.pid)) claims[k] = null; });
+        pushLobby(); break;
+      }
       case 'va': { // chat vocal : tous les connectés au salon, seulement les joueurs pendant la partie
         if (!cfg.voice || !c.pid) return;
         const me = players.findIndex(p => p.pid === c.pid); if (phase === 'game' && me < 0) return;

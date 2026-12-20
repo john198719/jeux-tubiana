@@ -573,7 +573,8 @@ function buildLobby(){
   card.style.setProperty('--c',c.color);w.style.setProperty('--c',c.color);
   card.onpointerdown=()=>{if(card.classList.contains('taken'))return;SFX.pop();send({t:'pick',k,name:nmEdited?(($('#myname')||{}).value||''):''})};
   const adm=el('div','cadm');adm.style.display=isMgr?'flex':'none';
-  const b=el('button','','🤖 + robot');b.onclick=()=>send({t:'bot',k});adm.append(b);
+  const b=el('button','bt','🤖 + robot');b.onclick=()=>send({t:'bot',k});adm.append(b);
+  const rb=el('button','rel','⏏ libérer');rb.style.display='none';rb.onclick=()=>{const c=lobby&&lobby.cards[k];if(c&&c.online&&!rb.dataset.arm){rb.dataset.arm='1';rb.textContent='Confirmer ?';setTimeout(()=>{delete rb.dataset.arm},3000);return}delete rb.dataset.arm;send({t:'release',k})};adm.append(rb);
   w.append(card,adm);grid.append(w);
  });
  st.append(grid);
@@ -583,6 +584,7 @@ function buildLobby(){
  st.append(el('div','help','<b>Touche ton portrait</b> pour entrer dans la partie. Tu peux écrire ton prénom. Quand tout le monde est prêt, l’administrateur ou le chef de partie lance la partie.'));
  const go=el('button','btn','▶ COMMENCER LA PARTIE');go.id='go';go.onclick=()=>send({t:'start'});go.style.display=isMgr?'':'none';st.append(go);
  const rp=el('div','rolep');rp.id='rolep';st.append(rp);
+ const fo=el('button','btn alt','🧹 LIBÉRER LES PORTRAITS DES ABSENTS');fo.id='freeoff';fo.style.display='none';fo.onclick=()=>send({t:'freeoff'});st.append(fo);
  const cp=el('div','cfgp');cp.id='cfgp';st.append(cp);
  {const sb=el('button','btn alt','🎨 STUDIO DE CRÉATION');sb.id='stbtn';sb.onclick=openStudio;st.append(sb)}
  const w2=el('div','wait','⏳ En attente de l’administrateur ou du chef de partie…');w2.id='wt';w2.style.display=isMgr?'none':'';st.append(w2);
@@ -599,12 +601,15 @@ function updateLobby(){
   else if(c.mine){bd.textContent='✔ MOI';card.classList.add('me');mine=k}
   else if(c.bot){bd.textContent='🤖 ROBOT';card.classList.add('taken')}
   else{bd.textContent=(c.online?'🟢':'⚪')+' PRIS';card.classList.add('taken')}
-  const b=w.querySelector('.cadm button');if(b)b.textContent=c&&c.bot?'✕ retirer le robot':'🤖 + robot';
-  w.querySelector('.cadm').style.display=isMgr&&(!c||c.bot)?'flex':'none';
+  const b=w.querySelector('.cadm .bt'),rb=w.querySelector('.cadm .rel'),human=!!c&&!c.bot&&!c.mine;
+  if(b){b.textContent=c&&c.bot?'✕ retirer le robot':'🤖 + robot';b.style.display=human?'none':''}
+  if(rb){rb.style.display=human?'':'none';if(!rb.dataset.arm)rb.textContent=c&&c.online?'⏏ exclure':'⏏ libérer'}
+  w.querySelector('.cadm').style.display=isMgr&&(!c||c.bot||human)?'flex':'none';
  });
  mk=mine;you=mine;
  const nm=$('#myname');if(nm){nm.style.display=mine>=0?'':'none';nm.style.setProperty('--me',myColor());if(mine!==nmLast){nmLast=mine;if(mine>=0&&document.activeElement!==nm&&(!nmEdited||!nm.value))nm.value=lobby.cards[mine].name;if(mine<0&&!nmEdited)nm.value=''}}
  $('.lstat').innerHTML=`🟢 ${lobby.online} connecté${lobby.online>1?'s':''} · ✔ ${lobby.total} dans la partie`+(mine<0?'<br><span style="color:var(--yel)">👆 Touche ton portrait !</span>':'');
+ const fo=$('#freeoff');if(fo)fo.style.display=isMgr&&lobby.cards.some(c=>c&&!c.bot&&!c.online&&!c.mine)?'':'none';
  const wt=$('#wt');if(wt)wt.style.display=isMgr?'none':'';
  const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>send({t:b.dataset.r})})}}
  const go=$('#go');if(go){go.style.display=isMgr?'':'none';go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
