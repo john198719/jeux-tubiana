@@ -304,7 +304,7 @@ wss.on('connection', ws => {
       }
       case 'vol': {
         if (!c.admin) return;
-        cfg.vm = Math.max(0, Math.min(100, m.m | 0)); cfg.vv = Math.max(0, Math.min(100, m.v | 0));
+        cfg.vm = Math.max(0, Math.min(100, m.m | 0)); cfg.vv = Math.max(0, Math.min(200, m.v | 0));
         bc({ t: 'vol', m: cfg.vm, v: cfg.vv }); break;
       }
       case 'gen': {

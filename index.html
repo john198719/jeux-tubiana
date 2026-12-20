@@ -419,12 +419,12 @@ const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=nu
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
 
-function setVol(m,v){VM=Math.max(0,Math.min(100,+m));VV=Math.max(0,Math.min(100,+v));
- try{if(AC&&AC._m)AC._m.gain.setTargetAtTime(.07*(VM/50),AC.currentTime,.05)}catch(e){}
+function setVol(m,v){VM=Math.max(0,Math.min(100,+m));VV=Math.max(0,Math.min(200,+v));
+ try{if(AC&&AC._m)AC._m.gain.setTargetAtTime(.1*(VM/50),AC.currentTime,.05)}catch(e){}
  document.querySelectorAll('.vlm').forEach(x=>{if(document.activeElement!==x)x.value=VM});document.querySelectorAll('.vlv').forEach(x=>{if(document.activeElement!==x)x.value=VV});
  document.querySelectorAll('.vlmt').forEach(x=>x.textContent=VM+'%');document.querySelectorAll('.vlvt').forEach(x=>x.textContent=VV+'%')}
 let volTm=0;function volSend(){clearTimeout(volTm);volTm=setTimeout(()=>send({t:'vol',m:VM,v:VV}),150)}
-function volHtml(){return '<div class="cfgt">🔊 VOLUME (POUR TOUS)</div>'+(isAdmin?'<div class="vrow">🎵 Musique <input type="range" class="vlm" min="0" max="100" step="5" value="'+VM+'"><b class="vlmt">'+VM+'%</b></div><div class="vrow">🗣 Voix <input type="range" class="vlv" min="0" max="100" step="5" value="'+VV+'"><b class="vlvt">'+VV+'%</b></div>':'<div class="hint">🎵 Musique '+VM+'% · 🗣 Voix '+VV+'% (réglé par l’admin)</div>')}
+function volHtml(){return '<div class="cfgt">🔊 VOLUME (POUR TOUS)</div>'+(isAdmin?'<div class="vrow">🎵 Musique <input type="range" class="vlm" min="0" max="100" step="5" value="'+VM+'"><b class="vlmt">'+VM+'%</b></div><div class="vrow">🗣 Voix <input type="range" class="vlv" min="0" max="200" step="10" value="'+VV+'"><b class="vlvt">'+VV+'%</b></div><div class="hint">Voix du téléphone : maximum à 100 %. Au-delà de 100 %, seule « VOIX JEU » devient plus forte.</div>':'<div class="hint">🎵 Musique '+VM+'% · 🗣 Voix '+VV+'% (réglé par l’admin)</div>')}
 function volBind(root){if(!isAdmin)return;const a=root.querySelector('.vlm'),b=root.querySelector('.vlv');if(a)a.oninput=()=>{setVol(+a.value,VV);volSend()};if(b)b.oninput=()=>{setVol(VM,+b.value);volSend()}}
 function volFloat(){let f=$('#volf');const show=isAdmin&&phase==='game';if(!show){if(f)f.style.display='none';return}
  if(!f){f=el('div');f.id='volf';f.innerHTML='<button id="volb">🔊</button><div id="volp" style="display:none">'+volHtml()+'</div>';document.body.append(f);$('#volb').onclick=()=>{const p=$('#volp');p.style.display=p.style.display==='none'?'block':'none'};volBind(f)}f.style.display=''}
@@ -443,7 +443,7 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.07;g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(window.speechSynthesis&&speechSynthesis.speaking)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.015*(VM/50):.07*(VM/50),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*(VM/50);g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(window.speechSynthesis&&speechSynthesis.speaking)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.02*(VM/50):.1*(VM/50),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','bed','found','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
@@ -862,7 +862,7 @@ function robotSay(text,pt,rate,vol,done){
  try{if(AC.state==='suspended')AC.resume()}catch(e){}
  robotLoad().then(()=>{const a=ROBOT.speak(String(text),{pitch:Math.max(10,Math.min(80,Math.round(pt*48))),speed:Math.round(150+rate*14),wordgap:1});if(!a){done&&done();return}
   return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=(vol||1.3)*(VV/100);s.buffer=buf;s.connect(g);g.connect(AC.destination);if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;robotOn=true;s.onended=()=>{robotOn=false;done&&done()};s.start()})}).catch(()=>{done&&done()})}
-let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=Math.max(.9,Math.min(1.1,pt));u.rate=rate;u.volume=VV/100;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
+let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=Math.max(.9,Math.min(1.1,pt));u.rate=rate;u.volume=Math.min(1,VV/100);u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
 
 let vsT=0;
 function vsHide(){clearTimeout(vsT);const e=$('#vsx');if(e)e.remove()}
@@ -917,7 +917,7 @@ let vcs=null;function pickV(){const a=((window.speechSynthesis&&speechSynthesis.
 try{if(localStorage.getItem('fnb_eng')==='robot'&&!localStorage.getItem('fnb_eng_v2')){localStorage.removeItem('fnb_eng')}localStorage.setItem('fnb_eng_v2','1')}catch(e){}
 if('speechSynthesis' in window){pickV();try{speechSynthesis.onvoiceschanged=pickV}catch(e){}}
 function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=>{sqId++;robotSay(t,pt,1.05,2.8)},d);return}if(!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();sqId++;
- const go=(n)=>{let st=false;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=Math.max(.9,Math.min(1.1,pt));u.rate=1.05;u.volume=VV/100;u.onstart=()=>{st=true};
+ const go=(n)=>{let st=false;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=Math.max(.9,Math.min(1.1,pt));u.rate=1.05;u.volume=Math.min(1,VV/100);u.onstart=()=>{st=true};
   try{S.cancel();S.resume()}catch(e){}
   setTimeout(()=>{try{S.speak(u)}catch(e){}},60);
   if(n<2)setTimeout(()=>{if(!st&&!muted){try{S.cancel()}catch(e){}go(n+1)}},1400);else setTimeout(()=>{if(!st&&!muted&&fb)fb()},1500)};
