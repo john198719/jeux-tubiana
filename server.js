@@ -20,8 +20,12 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
 // Banque de photos intégrée (public/pool.bin + public/pool.json) : aucune connexion internet nécessaire
-let POOL = [], POOLBIN = null;
-try { POOL = JSON.parse(fs.readFileSync(path.join(PUB, 'pool.json'), 'utf8')); POOLBIN = fs.readFileSync(path.join(PUB, 'pool.bin')); console.log('Banque de photos : ' + POOL.length + ' images'); } catch (e) { POOL = []; POOLBIN = null; console.log('Banque de photos absente (public/pool.bin et pool.json)'); }
+let POOL = [], POOLBIN = null, POOLERR = '';
+for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche la banque dans public/ puis à la racine
+  try { const j = JSON.parse(fs.readFileSync(path.join(dir, 'pool.json'), 'utf8')), b = fs.readFileSync(path.join(dir, 'pool.bin')); const bad = j.find(x => x[3] + x[4] > b.length); if (bad) throw new Error('pool.bin incomplet (' + b.length + ' octets, trop petit) : renvoie-le sur GitHub'); POOL = j; POOLBIN = b; POOLERR = ''; break; }
+  catch (e) { if (!POOLERR || !/ENOENT/.test(String(e.message))) POOLERR = String(e.message).replace(/\/[^ ']*\//g, '') ; }
+}
+console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
 const server = http.createServer((req, res) => {
   let u = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -70,10 +74,10 @@ const server = http.createServer((req, res) => {
       const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const cells = qs.map(q => '<div style="display:inline-block;width:230px;margin:6px;vertical-align:top;font:14px sans-serif"><img src="/' + e(q.img) + '" style="width:230px;height:160px;object-fit:cover;border-radius:8px"><br><b>' + e(q.txt[q.ci]) + '</b><br><small>' + q.txt.filter((_, i) => i !== q.ci).map(e).join(' · ') + '</small></div>').join('');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
+      res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + e(POOLERR) + ')') + ' · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
     });
   }
-  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : pool.bin / pool.json non trouvés dans public)') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
+  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
