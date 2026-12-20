@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     if (u === '/backup') {
-      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
+      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
       d.hs = hist;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
   }
   if (u === '/intrus-test') { // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
     const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const cells = INTRUS_ALL.map(x => '<div style="margin:8px 0;padding:8px;border:1px solid #555;border-radius:8px;font:14px sans-serif"><b>' + e(x[0]) + '</b> (intrus : <b>' + e(x[1]) + '</b>)<br>Mots : ' + x[2].map(e).join(', ') + '<br>Mots de l’intrus : ' + x[3].map(e).join(', ') + '<br><small>Indices pour tous : ' + x[4].map(e).join(' · ') + '<br>Indices du camp commun : ' + x[5].map(e).join(' · ') + '<br>Indices de l’intrus : ' + x[6].map(e).join(' · ') + '</small></div>').join('');
+    const cells = INTRUS_ALL.concat([...studioG.values()].filter(g => g.kind === 'i').map(g => [g.a + ' (Studio)', g.b, g.wa, g.wb, g.sh, g.ao, g.bo])).map(x => '<div style="margin:8px 0;padding:8px;border:1px solid #555;border-radius:8px;font:14px sans-serif"><b>' + e(x[0]) + '</b> (intrus : <b>' + e(x[1]) + '</b>)<br>Mots : ' + x[2].map(e).join(', ') + '<br>Mots de l’intrus : ' + x[3].map(e).join(', ') + '<br><small>Indices pour tous : ' + x[4].map(e).join(' · ') + '<br>Indices du camp commun : ' + x[5].map(e).join(' · ') + '<br>Indices de l’intrus : ' + x[6].map(e).join(' · ') + '</small></div>').join('');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Qui est l’intrus ? : ' + INTRUS_ALL.length + ' jeux de mots</h3>' + cells);
   }
@@ -116,13 +116,13 @@ function rebuildChars() {
 const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v : 'chars/' + c.id + '.jpg';
 const charPub = c => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
-const studioQ = new Map(), studioP = new Map(), studioT = new Map(), studioL = new Map(); // créations de l'admin
+const studioQ = new Map(), studioP = new Map(), studioT = new Map(), studioL = new Map(), studioG = new Map(); // studioG : jeux de l'intrus (kind i) et mots à dessiner (kind d) // créations de l'admin
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DATA_FILE = path.join(DATA_DIR, 'studio.json');
 let saveTm = null;
 function saveStudio() {
   clearTimeout(saveTm);
   saveTm = setTimeout(() => {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
     catch (e) { /* hébergeur sans disque : les créations restent dans le navigateur de l'admin */ }
     scheduleCloud();
   }, 400);
@@ -148,6 +148,7 @@ function applyData(d) {
   (d.hs || []).forEach(h => { if (!hist.some(x => x.t === h.t && x.k === h.k)) hist.push(h); }); hist.sort((a, b) => a.t < b.t ? -1 : 1); hist = hist.slice(-150);
   (d.t || []).forEach(t => studioT.set(t.name, t)); (d.q || []).forEach(q => { studioQ.set(q.id, q); if (!studioT.has(q.theme)) studioT.set(q.theme, { name: q.theme, emoji: '✨' }); });
   (d.l || []).forEach(l => { studioL.set(l.id, l); if (!studioT.has(l.theme)) studioT.set(l.theme, { name: l.theme, emoji: '✨' }); });
+  (d.g || []).forEach(g => { if (g && g.id && (g.kind === 'i' || g.kind === 'd')) { studioG.set(g.id, g); if (!studioT.has(g.theme)) studioT.set(g.theme, { name: g.theme, emoji: '✨' }); } });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
   (d.cc || []).forEach(c => chCustom.set(c.id, c)); Object.assign(chOv, d.co || {}); (d.ch || []).forEach(x => chHidden.add(x)); rebuildChars();
 }
@@ -171,7 +172,7 @@ function ghReq(method, p, body, raw) {
 }
 const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt jeux-tubiana.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
 const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
-const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
+const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
 async function cloudSave(mode) {
   if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
   const R = '/repos/' + GH_REPO, txt = JSON.stringify(backupData());
@@ -210,7 +211,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', reflex: 'RÉFLEXE', intrus: 'QUI EST L’INTRUS ?' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 50, vv: 100 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -218,6 +219,7 @@ syncThemes();
 let players = [];
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
+const drawState = { active: false, drawer: -1, strokes: [], hint: '' }; let dgH = null;
 const conns = new Map(); // ws -> {pid,admin,last}
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
 const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
@@ -229,7 +231,7 @@ function pushRole() { for (const [ws, c] of conns) send(ws, { t: 'role', role: r
 
 const ownMax = c => c.admin ? 1000 : 150;
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
-const ownerCount = pid => [studioQ, studioP, studioL].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
+const ownerCount = pid => [studioQ, studioP, studioL, studioG].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const bc = m => { const s = JSON.stringify(m); for (const ws of conns.keys()) if (ws.readyState === 1) ws.send(s); };
 const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid) send(ws, m); };
@@ -260,6 +262,7 @@ function syncTo(ws) {
   else {
     send(ws, { t: 'stage', html: V.stage, title: V.title });
     send(ws, { t: 'lanes', lanes: V.lanes });
+    if (drawState.active) { send(ws, { t: 'dsync', strokes: drawState.strokes }); send(ws, { t: 'dhint', h: drawState.hint }); }
     send(ws, { t: 'ov', ov: V.ov });
     if (you >= 0) send(ws, Object.assign({ t: 'ctl' }, players[you].ctl));
   }
@@ -422,31 +425,31 @@ wss.on('connection', ws => {
       }
       case 'sdel': {
         if (!c.pid) return; const id = String(m.id || '');
-        [studioQ, studioP, studioL].forEach(mp => { if (mp.has(id) && canEdit(mp.get(id), c)) mp.delete(id); }); saveStudio(); pushLobby(); break;
+        [studioQ, studioP, studioL, studioG].forEach(mp => { if (mp.has(id) && canEdit(mp.get(id), c)) mp.delete(id); }); saveStudio(); pushLobby(); break;
       }
       case 'sdelt': {
         if (!c.pid) return; const n = normTheme(m.name);
-        [studioQ, studioP, studioL].forEach(mp => [...mp.values()].forEach(x => x.theme === n && canEdit(x, c) && mp.delete(x.id)));
-        if (![studioQ, studioP, studioL].some(mp => [...mp.values()].some(x => x.theme === n))) studioT.delete(n);
+        [studioQ, studioP, studioL, studioG].forEach(mp => [...mp.values()].forEach(x => x.theme === n && canEdit(x, c) && mp.delete(x.id)));
+        if (![studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === n))) studioT.delete(n);
         syncThemes(); saveStudio(); pushLobby(); break;
       }
       case 'gen2': { // génération IA dans un thème : kind q (4 réponses), l (12 coups), p (sujets de photos floues)
         if (!c.pid) return;
-        const kind = ['q', 'l', 'p'].includes(m.kind) ? m.kind : 'q', reply = o => send(ws, Object.assign({ t: 'genres', kind }, o));
+        const kind = ['q', 'l', 'p', 'i', 'd'].includes(m.kind) ? m.kind : 'q', reply = o => send(ws, Object.assign({ t: 'genres', kind }, o));
         if (!GKEY) return reply({ ok: false, msg: 'Génération non activée : la clé GEMINI_API_KEY est absente sur Render.' });
         const raw = String(m.theme || '').trim().slice(0, 60); if (!raw) return reply({ ok: false, msg: 'Thème inconnu.' });
         const theme = normTheme(raw), level = Math.max(1, Math.min(3, m.level | 0 || 2));
-        let n = Math.max(5, Math.min(100, m.n | 0 || 10));
+        let n = Math.max(5, Math.min(kind === 'i' ? 30 : 100, m.n | 0 || 10));
         const per = GEN_PER[kind], calls = Math.ceil(n / per), now = Date.now(), mine = (genLog.get(c.pid) || []).filter(x => now - x < 600000); genGlobal = genGlobal.filter(x => now - x < 3600000);
         if (mine.length + calls > 15) return reply({ ok: false, msg: 'Doucement : 15 appels IA par 10 minutes maximum.' });
         if (genGlobal.length + calls > 80) return reply({ ok: false, msg: 'Trop de générations cette heure, réessaie plus tard.' });
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
-        if (kind !== 'p') { const room = Math.min(ownMax(c) - ownerCount(c.pid), kind === 'q' ? 1500 - studioQ.size : 600 - studioL.size); if (room <= 0) return reply({ ok: false, msg: 'Limite de créations atteinte.' }); n = Math.min(n, room); }
+        if (kind !== 'p') { const room = Math.min(ownMax(c) - ownerCount(c.pid), kind === 'q' ? 1500 - studioQ.size : kind === 'l' ? 600 - studioL.size : 1500 - studioG.size); if (room <= 0) return reply({ ok: false, msg: 'Limite de créations atteinte.' }); n = Math.min(n, room); }
         if (!studioT.has(theme) && !BASE_BY_LABEL[theme] && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
         c.genBusy = true; const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine);
         (async () => {
           const have = new Set(), items = [], avoid = [];
-          const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
+          const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'i' ? [...studioG.values()].filter(x => x.kind === 'i' && x.theme === theme).map(x => x.a + ' / ' + x.b) : kind === 'd' ? [...studioG.values()].filter(x => x.kind === 'd' && x.theme === theme).map(x => x.w) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
           old.forEach(x => have.add(normT(x))); avoid.push(...old.slice(-30));
           let stop = '', tries = 0;
           while (items.length < n && tries < nCalls + 2) {
@@ -464,6 +467,16 @@ wss.on('connection', ws => {
                 const q = String(it && it.q || '').trim().slice(0, 160), good = [...new Set((Array.isArray(it && it.good) ? it.good : []).map(x => String(x || '').trim().slice(0, 40)).filter(Boolean))].slice(0, 9), bad = String(it && it.bad || '').trim().slice(0, 40);
                 if (!q || good.length < 5 || !bad || good.some(x => normT(x) === normT(bad)) || have.has(normT(q))) continue;
                 have.add(normT(q)); avoid.push(q); items.push({ q, good, bad }); add++;
+              } else if (kind === 'i') {
+                const cl = (v, k, L) => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').trim().slice(0, L)).filter(Boolean))].slice(0, k);
+                const a = String(it && it.a || '').trim().slice(0, 50), b = String(it && it.b || '').trim().slice(0, 50), wb = cl(it && it.wb, 5, 30), nb = new Set(wb.map(normT));
+                const wa = cl(it && it.wa, 12, 30).filter(x => !nb.has(normT(x))), sh = cl(it && it.sh, 9, 70), ao = cl(it && it.ao, 6, 70), bo = cl(it && it.bo, 6, 70), key = normT(a + ' ' + b);
+                if (!a || !b || normT(a) === normT(b) || wa.length < 7 || wb.length < 3 || sh.length < 5 || ao.length < 2 || bo.length < 2 || have.has(key) || /\b(elle|elles)\b/i.test(sh.join(' '))) continue;
+                have.add(key); avoid.push(a + ' / ' + b); items.push({ a, b, wa, wb, sh, ao, bo }); add++;
+              } else if (kind === 'd') {
+                const w = String(it && it.w || '').replace(/[<>&"`]/g, '').trim().slice(0, 30), alt = cl2(it && it.alt);
+                if (!w || w.length < 2 || have.has(normT(w)) || DRAW_WORDS.some(x => normT(x.w) === normT(w))) continue;
+                have.add(normT(w)); avoid.push(w); items.push({ w, alt }); add++;
               } else {
                 const label = String(it && it.label || '').trim().slice(0, 40), wiki = String(it && it.wiki || label).trim().slice(0, 80);
                 if (!label || have.has(normT(label))) continue;
@@ -476,6 +489,8 @@ wss.on('connection', ws => {
           if (!items.length) return reply({ ok: false, msg: stop || 'Aucun élément valable reçu, réessaie.' });
           if (kind === 'p') return reply({ ok: true, theme, subjects: items, msg: stop ? 'arrêté : ' + stop : '' });
           for (const it of items) {
+            if (kind === 'i') { const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'i', theme, a: it.a, b: it.b, wa: it.wa, wb: it.wb, sh: it.sh, ao: it.ao, bo: it.bo, owner: c.pid }); continue; }
+            if (kind === 'd') { const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'd', theme, w: it.w, alt: it.alt, owner: c.pid }); continue; }
             if (kind === 'q') {
               const o = shuffle([it.good, ...it.bad].map((t, k) => ({ t, ok: k === 0 }))), id = 'g' + Math.random().toString(36).slice(2, 10);
               studioQ.set(id, { id, theme, q: it.q, opts: o.map(x => x.t), ok: o.findIndex(x => x.ok), owner: c.pid });
@@ -492,7 +507,7 @@ wss.on('connection', ws => {
       }
       case 'sget': {
         if (!c.pid) return; const mine = x => c.admin || x.owner === c.pid;
-        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine) }); break;
+        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine) }); break;
       }
       case 'cfg': {
         if (phase !== 'lobby' || !isMgr(c)) return;
@@ -527,6 +542,28 @@ wss.on('connection', ws => {
         rq.from.delete(ws); if (!rq.from.size) rq.done(); break;
       }
       case 'guess': { if (!guessH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; guessH(i, { text: String(m.text || '').slice(0, 60), voice: !!m.voice }); break; }
+      case 'gadd': { // ajout manuel de mots à dessiner (séparés par des virgules ou des retours à la ligne)
+        if (!c.pid) return; const theme = normTheme(String(m.theme || '').slice(0, 60)); if (!theme) return;
+        const words = [...new Set(String(m.words || '').split(/[,;\n]/).map(x => x.replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(x => x.length >= 2))].slice(0, 60);
+        const have = new Set([...studioG.values()].filter(x => x.kind === 'd').map(x => normT(x.w)));
+        const room = Math.min(ownMax(c) - ownerCount(c.pid), 1500 - studioG.size); if (room <= 0) return send(ws, { t: 'genres', kind: 'd', ok: false, msg: 'Limite de créations atteinte.' });
+        let k = 0; for (const w of words) { if (k >= room || have.has(normT(w))) continue; have.add(normT(w)); const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'd', theme, w, alt: [], owner: c.pid }); k++; }
+        if (!studioT.has(theme) && !BASE_BY_LABEL[theme]) studioT.set(theme, { name: theme, emoji: '✨', owner: c.pid });
+        syncThemes(); saveStudio(); pushLobby(); send(ws, { t: 'genres', kind: 'd', ok: true, n: k, theme, manual: true }); break;
+      }
+      case 'dr': { // trait du dessinateur : relayé à tous les autres
+        if (!drawState.active) return;
+        const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return;
+        const now = Date.now(); if (now - (c.ldr || 0) < 25) return; c.ldr = now;
+        const pts = (Array.isArray(m.p) ? m.p : []).slice(0, 60).filter(q => Array.isArray(q)).map(q => [Math.max(0, Math.min(1000, q[0] | 0)), Math.max(0, Math.min(750, q[1] | 0))]);
+        if (!pts.length) return;
+        const ch = { t: 'dr', n: !!m.n, c: /^#[0-9a-fA-F]{6}$/.test(String(m.c)) ? String(m.c) : '#000000', w: Math.max(2, Math.min(60, (m.w | 0) || 6)), p: pts };
+        if (drawState.strokes.length < 4000) drawState.strokes.push(ch);
+        for (const [w] of conns) if (w !== ws && w.readyState === 1) send(w, ch);
+        break;
+      }
+      case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
+      case 'dg': { if (!dgH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; dgH(i, String(m.text || '').slice(0, 40)); break; }
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
       case 'press': {
         if (!laneH) return;
@@ -627,7 +664,7 @@ function roundAvail() { // quelles manches ont du contenu pour les thèmes coch�
   const hasQ = allQs().some(q => on.has(q[0])), hasL = LS.some(l => on.has(l.theme)) || [...studioL.values()].some(l => on.has(tk(l.theme)));
   const hasP = [...studioP.values()].some(p => on.has(tk(p.theme))), cats = imgCats();
   const hasI = hasP || LANDM.some(e => (!cats || cats.has(e[2])) && (e[0].startsWith('pool:') || lmCache.get(e[0]) || wikiUsable()));
-  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, reflex: true, intrus: true };
+  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, intrus: true, draw: true };
 }
 const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
@@ -875,8 +912,11 @@ async function genJson(prompt) {
   }
   return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
 }
-const GEN_PER = { q: 25, l: 8, p: 40 }; // éléments demandés par appel à l'IA
+const cl2 = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(Boolean))].slice(0, 4);
+const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50 }; // éléments demandés par appel à l'IA
 function genPrompt(kind, theme, k, level, avoid) {
+  if (kind === 'i') return `Tu prépares le jeu « Qui est l'intrus ? » en français, en famille. Thème général : « ${theme} ». Donne exactement ${k} jeux de mots DIFFÉRENTS. Chaque jeu = deux familles de mots VOISINES mais distinctes (par exemple « Fruits » et « Légumes »), liées au thème. Champs JSON : "a" = nom de la famille commune, "b" = nom de la famille de l'intrus, "wa" = 9 mots de la famille a, "wb" = 4 mots de la famille b (aucun mot en commun avec wa), "sh" = 7 indices VAGUES qui sont VRAIS pour TOUS les mots de wa ET de wb (ils servent à tromper : ne mentionne jamais la famille), "ao" = 4 indices vrais pour tous les mots de wa mais pas pour ceux de wb, "bo" = 4 indices vrais pour tous les mots de wb mais pas pour ceux de wa. Chaque indice est une courte phrase commençant par « Il » ou « On » (jamais « Elle »), sans nom de mot du jeu. Vérifie que chaque indice est vrai pour CHAQUE mot concerné ; sinon supprime-le. Réponds uniquement par un tableau JSON : [{"a":"","b":"","wa":[],"wb":[],"sh":[],"ao":[],"bo":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '');
+  if (kind === 'd') return `Tu prépares le jeu « Dessine-moi » en français : un joueur dessine un mot, les autres le devinent. Thème : « ${theme} ». Donne exactement ${k} mots DIFFÉRENTS faciles à dessiner (objets, animaux, lieux, personnages, actions simples) en lien avec le thème ; pas de noms de personnes réelles, pas de mots abstraits. Champs JSON : "w" = le mot (1 à 3 mots, au singulier), "alt" = 0 à 3 synonymes acceptés. Réponds uniquement par un tableau JSON : [{"w":"","alt":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.map(x => '« ' + String(x).slice(0, 40) + ' »').join(' ; ') + '.' : '');
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const av = avoid.length ? ' Ne répète pas ce qui existe déjà : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '';
   if (kind === 'l') return `Tu écris des questions « liste » en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${k} questions ${lv}, toutes différentes, du type « Quels sont les … ? » ou « Lesquels de ces … sont … ? ». Pour chaque question : exactement 9 bonnes propositions (vraies, exactes, vérifiables, différentes) et UNE seule fausse proposition plausible (le piège). Propositions courtes (moins de 40 caractères). N'invente rien.${av} Réponds uniquement avec un tableau JSON : [{"q":"question ?","good":["b1","b2","b3","b4","b5","b6","b7","b8","b9"],"bad":"le piège"}].`;
@@ -1237,7 +1277,9 @@ const INTRUS_ALL = (() => {
   return out;
 })();
 const usedIntrus = [];
+const custG = kind => [...studioG.values()].filter(g => g.kind === kind && cfg.themes.has(tk(g.theme)));
 function pickIntrusSet() {
+  const cu = custG('i'); if (cu.length && Math.random() < .7) { const g = pick(cu); return [g.a, g.b, g.wa, g.wb, g.sh, g.ao, g.bo]; } // les jeux du Studio (thèmes cochés) passent en priorité
   let idx = INTRUS_ALL.map((_, k) => k).filter(k => !usedIntrus.includes(k));
   if (!idx.length) { usedIntrus.length = 0; idx = INTRUS_ALL.map((_, k) => k); }
   const k = pick(idx); usedIntrus.push(k); return INTRUS_ALL[k];
@@ -1305,8 +1347,83 @@ async function roundIntrus(n) {
   return loser;
 }
 
+
+/* ---------- ÉTAPE : DESSINE-MOI ---------- */
+const DRAW_RAW = {
+  'Animaux': 'chat|minou,chien|toutou,lapin,souris,cheval,vache,cochon|porc,mouton,poule,canard,oiseau,hibou,pingouin|manchot,girafe,éléphant,lion,tigre,singe,serpent,tortue,grenouille,poisson,requin,dauphin,baleine,crabe,pieuvre|poulpe,escargot,papillon,abeille,araignée,coccinelle,fourmi,hérisson,écureuil,ours,loup,renard,kangourou,crocodile,dinosaure,licorne,escargot,cygne,paon,perroquet,chauve-souris,méduse,étoile de mer,hippopotame,zèbre,coq,âne,chèvre',
+  'Objets': 'chaise,table,lit,lampe,télévision|télé,téléphone,ordinateur,clé|clef,porte,fenêtre,horloge|pendule,réveil,parapluie,lunettes,montre,chapeau,sac à dos|cartable,valise,balai,seau,arrosoir,marteau,tournevis,scie,ciseaux,crayon,stylo,livre,cahier,règle,gomme,bougie,miroir,peigne,brosse à dents,savon,serviette,oreiller,couverture,tapis,rideau,fauteuil,canapé,étagère,ballon,cerf-volant,guitare,piano,tambour,trompette,violon,micro,appareil photo,loupe,boussole,ampoule,prise,fer à repasser,aspirateur,frigo|réfrigérateur,four,casserole,poêle,fourchette,cuillère,couteau,assiette,verre,tasse,bouteille,panier,cadenas,ancre,drapeau,cloche,bouée,jumelles',
+  'Nourriture': 'pizza,hamburger,frites,sandwich,gâteau,glace,bonbon,chocolat,pomme,banane,fraise,cerise,raisin,orange,citron,ananas,pastèque,poire,carotte,tomate,champignon,maïs,oignon,salade,fromage,œuf|oeuf,pain,croissant,baguette,crêpe,gaufre,biscuit|cookie,beignet,popcorn|pop-corn,spaghetti|pâtes,saucisse,poulet,poisson,brochette,soupe,café,thé,lait,jus d’orange,tarte,sucette,barbe à papa,hot-dog,pastèque,noix,avocat,piment,citrouille',
+  'Nature': 'soleil,lune,étoile,nuage,pluie,neige,arc-en-ciel,éclair|orage,montagne,volcan,rivière,cascade,île,plage,désert,forêt,arbre,palmier,sapin,fleur,rose,tournesol,champignon,cactus,feuille,herbe,vague,tornade,feu|flamme,planète,fusée,étoile filante,glaçon,bonhomme de neige,igloo,grotte,pont,cabane',
+  'Lieux': 'maison,château,église,école,hôpital,gare,aéroport,phare,moulin,tour Eiffel,pyramide,cirque,zoo,piscine,stade,supermarché|magasin,boulangerie,restaurant,hôtel,tente,camping,ferme,pont,tunnel,cinéma,musée,bibliothèque,igloo,cabane,tour,fusée,bateau pirate',
+  'Métiers': 'pompier,policier,médecin,infirmier,cuisinier,boulanger,facteur,pilote,astronaute,pirate,magicien,clown,roi,reine,princesse,chevalier,sorcier,fantôme,robot,vampire,sirène,cowboy,détective,jardinier,peintre,photographe,coiffeur,professeur,musicien,agriculteur',
+  'Sports et loisirs': 'football|foot,basket,tennis,ping-pong,natation,plongée,ski,patin à glace,vélo,skateboard,surf,boxe,golf,pêche,escalade,yoga,danse,course,saut à la corde,trampoline,échecs,cartes,dés,puzzle,pétanque,bowling,randonnée,équitation,voile,karaté,haltères,toboggan,balançoire,cerf-volant',
+  'Transports': 'voiture,camion,bus,train,tramway,métro,vélo,moto,trottinette,avion,hélicoptère,bateau,sous-marin,voilier,montgolfière,fusée,ambulance,tracteur,camion de pompiers,taxi,télésiège|télécabine,ancre,skateboard',
+  'Vêtements': 'chaussette,chaussure,botte,pantalon,short,jupe,robe,pull,manteau,écharpe,gant,bonnet,casquette,cravate,ceinture,lunettes de soleil,maillot de bain,pyjama,tablier,couronne,nœud papillon,bague,collier,sac à main',
+  'Corps et divers': 'main,pied,œil,nez,oreille,bouche,dent,cœur,cerveau,squelette,bras,jambe,doigt,cheveux,moustache,barbe,larme,sourire,bébé,bulle,bombe,cadeau,ballon de baudruche,gâteau d’anniversaire,sapin de Noël,père Noël,citrouille d’Halloween,fantôme,masque,carte au trésor,coffre au trésor,épée,bouclier,arc et flèche,canne à pêche,téléphone portable,jeu vidéo,manette,casque audio,radio',
+  'Actions': 'dormir,manger,courir,nager,danser,chanter,pleurer,rire,sauter,pêcher,cuisiner,lire,écrire,téléphoner,photographier,conduire,voler,grimper,tomber,faire du vélo,se brosser les dents,prendre une douche,jardiner,peindre,éternuer,bâiller,applaudir,saluer,faire un câlin,faire du feu'
+};
+const DRAW_WORDS = (() => { const out = [], seen = new Set(); for (const [cat, str] of Object.entries(DRAW_RAW)) for (const it of str.split(',')) { const a = it.trim().split('|').map(x => x.trim()).filter(Boolean); if (!a.length || seen.has(a[0].toLowerCase())) continue; seen.add(a[0].toLowerCase()); out.push({ w: a[0], alt: a.slice(1), cat }); } return out; })();
+const usedDraw = new Set();
+function pickDrawWord(three) {
+  const cu = custG('d').filter(g => !usedDraw.has(g.w)); if (cu.length && Math.random() < .7) { const g = pick(cu); usedDraw.add(g.w); return { w: g.w, alt: g.alt || [], cat: themeInfo(tk(g.theme))[1] || g.theme }; } // trois mots au hasard possibles ; on évite les répétitions
+  let pool = DRAW_WORDS.filter(x => !usedDraw.has(x.w)); if (pool.length < 20) { usedDraw.clear(); pool = DRAW_WORDS.slice(); }
+  const x = pick(pool); usedDraw.add(x.w); return x;
+}
+const dNorm = t => normT(String(t).replace(/^(un|une|le|la|les|l|des|du|de|d)\s+/i, '').replace(/^(un|une|le|la|les)\s+/i, '')).replace(/ /g, '');
+function lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 1) return 2; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+function dMatch(text, x) { // la proposition correspond-elle au mot (ou à un synonyme) ? petite faute de frappe tolérée sur les mots longs
+  const g = dNorm(text); if (!g) return false;
+  return [x.w, ...x.alt].some(w => { const n = dNorm(w); return g === n || g === n + 's' || g + 's' === n || (n.length >= 6 && g.length >= 6 && lev(g, n) <= 1); });
+}
+const dHint = (w, n) => { let k = 0; return w.split('').map(ch => /[\p{L}\p{N}]/u.test(ch) ? (k++ < n ? ch.toUpperCase() : '_') : (ch === ' ' ? '/' : ch)).join(' '); };
+async function roundDraw(n) {
+  await announce(n, 'DESSINE-MOI', 'Un joueur dessine un mot en secret.\nLes autres le devinent en l’écrivant.\nPlus tu es rapide, plus tu gagnes de points !', '🎨');
+  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), DUR = 55000;
+  const drawers = shuffle(humans).slice(0, Math.min(humans.length, al.length <= 4 ? al.length : 3));
+  const tot = {}; al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
+  try {
+    for (let ti = 0; ti < drawers.length; ti++) {
+      const d = drawers[ti], X = pickDrawWord(), found = {}, g0 = gameId, guessers = al.filter(i => i !== d), t0 = Date.now();
+      drawState.active = true; drawState.drawer = d; drawState.strokes = []; drawState.hint = dHint(X.w, 0);
+      players.forEach(p => { p.done = false; p.turn = false; }); players[d].turn = true; pushLanes();
+      bc({ t: 'dsync', strokes: [] });
+      setStage(`<div class="theme">🎨 ${esc(X.cat.toUpperCase())}</div><div class="turnb" style="--c:${colorOf(d)}"><img src="${portrait(d)}" alt=""><span>${esc(players[d].name)} DESSINE !</span></div><canvas id="dcv" width="1000" height="750"></canvas><div class="dhint" id="dh">${esc(drawState.hint)}</div><div class="bar" data-dur="${DUR}"><i></i></div>`, `ÉTAPE ${n} · DESSIN ${ti + 1}/${drawers.length}`);
+      al.forEach(i => setCtl(i, i === d ? { mode: 'draw', word: X.w.toUpperCase() } : { mode: 'dguess', found: false }));
+      await new Promise((res, rej) => {
+        const tm = []; let fin = false;
+        const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
+        const win = (i) => {
+          if (found[i]) return; const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
+          found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
+          players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
+          setCtl(i, { mode: 'dguess', found: true, pts, word: X.w.toUpperCase() }); bubble(i, '✔ TROUVÉ ! +' + pts); bc({ t: 'sfx', n: 'found' }); pushLanes();
+          if (guessers.every(k => found[k])) tm.push(setTimeout(end, 1200 / TS));
+        };
+        dgH = (i, text) => {
+          if (i === d || found[i]) return; const p = players[i], now = Date.now(); if (now - (p.lg || 0) < 400) return; p.lg = now;
+          if (dMatch(text, X)) win(i); else bubble(i, String(text).replace(/[<>&"'`]/g, '').slice(0, 22));
+        };
+        guessers.forEach(i => { if (players[i].bot && Math.random() < .6) tm.push(setTimeout(() => win(i), rnd(.3, .85) * DUR / TS)); });
+        tm.push(setTimeout(() => { drawState.hint = dHint(X.w, 1); bc({ t: 'dhint', h: drawState.hint }); }, DUR * .45 / TS));
+        tm.push(setTimeout(() => { drawState.hint = dHint(X.w, 2); bc({ t: 'dhint', h: drawState.hint }); }, DUR * .75 / TS));
+        tm.push(setTimeout(end, (DUR + 800) / TS));
+      });
+      drawState.active = false; noCtl(); players.forEach(p => { p.turn = false; });
+      const fl = guessers.filter(k => found[k]), nf = guessers.filter(k => !found[k]);
+      al.forEach(i => { players[i].ls = tot[i].pts + ' pts'; }); pushLanes();
+      setStage(`<div class="theme">🎨 C’ÉTAIT…</div><div class="qtxt" style="font-size:44px">${esc(X.w.toUpperCase())}</div><div class="list">${fl.map(k => `<div class="row" style="--c:${colorOf(k)}"><img src="${portrait(k)}" alt=""><span class="n">${esc(players[k].name)}</span><span class="v" style="font-size:18px">+${found[k].pts}</span></div>`).join('')}${nf.length ? `<div class="qtxt" style="font-size:20px">Pas trouvé : ${nf.map(k => esc(players[k].name)).join(', ')}</div>` : ''}</div>`, `ÉTAPE ${n} · DESSIN ${ti + 1}/${drawers.length}`);
+      await sleep(4800);
+    }
+  } finally { drawState.active = false; dgH = null; }
+  noCtl();
+  const rank = al.slice().sort((a, b) => tot[b].pts - tot[a].pts || tot[a].ms - tot[b].ms);
+  await recap(rank.map(i => [i, tot[i].pts + ' pts']), 'CLASSEMENT');
+  const low = tot[rank[rank.length - 1]].pts, cand = rank.filter(i => tot[i].pts === low);
+  return pick(cand);
+}
+
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, reflex: roundReflex, intrus: roundIntrus };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
@@ -1319,7 +1436,7 @@ async function startGame() {
   let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
-  const nextRound = () => { const alN = aliveIdx().length, P0 = enabled.filter(r => r !== 'intrus' || alN >= 3), P = P0.length ? P0 : ['reflex']; bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
+  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
   explained = new Set(); phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
@@ -1342,7 +1459,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error(e); }
 }
 function backToLobby() {
-  gameId++; laneH = null; players = []; phase = 'lobby';
+  gameId++; laneH = null; dgH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }

@@ -186,6 +186,14 @@ button{font-family:inherit;cursor:pointer}
 #emo button:active{transform:scale(1.25)}
 #ctl{display:none;position:relative;z-index:2;padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
 #ctl.on{display:block}
+
+#dcv{background:#fff;border:3px solid var(--yel);border-radius:12px;width:min(100%,520px);aspect-ratio:4/3;touch-action:none;box-shadow:0 0 18px #ff2bd6aa;flex:none;height:auto}
+.dhint{font:400 clamp(24px,7vw,38px)/1 'Bangers',sans-serif;letter-spacing:6px;color:var(--yel);text-shadow:0 0 10px #ff2bd6aa}
+.dpal{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
+.dpal button{width:36px;height:36px;border-radius:50%;border:3px solid #fff4;font:700 16px sans-serif;color:#fff;background:#12051f;padding:0}
+.dpal button.sel{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.12)}
+.dpal button.sz{border-radius:10px}
+.gch{display:flex;flex-wrap:wrap;gap:6px}.gc{display:inline-flex;align-items:center;gap:4px;border:2px solid #7a5fb0;border-radius:14px;padding:2px 6px;background:#12051f;font:700 15px 'Rajdhani',sans-serif}.gc .tx{padding:0 4px;min-height:0}
 .cmsg{text-align:center;font:400 clamp(20px,5vw,28px)/1.1 'Bangers',sans-serif;letter-spacing:2px;min-height:30px;margin-bottom:5px;text-shadow:2px 2px 0 #000}
 .g4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .g4 button{height:clamp(70px,14vh,120px);border-radius:16px;border:3px solid var(--me);background:#12051fdd;color:var(--me);font:400 clamp(40px,11vw,64px)/1 'Bungee',sans-serif;box-shadow:0 0 12px var(--me);padding:0}
@@ -495,13 +503,13 @@ function onMsg(m){
   case 'intro':introShow(m);break;
   case 'sfx':if(m.n==='found')splay('found',1);break;
   case 'genprog':stMsg('✨ IA en cours… '+m.done+'/'+m.total,1);break;
-  case 'genres':stAiBusy=false;if(m.ok){if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
+  case 'genres':stAiBusy=false;if(m.ok){if(m.kind==='i'||m.kind==='d'){stMsg('✔ '+m.n+(m.kind==='i'?' jeu(x) de l’intrus':' mot(s) à dessiner')+' ajouté(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme';stTheme=m.theme;if(m.manual){const w=$('#gwd');if(w)w.value=''}}else if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
   case 'sack':if(Date.now()<stQuiet)break;stMsg(m.ok?'✔ Reçu et sauvegardé sur le serveur':'⚠ '+m.msg,m.ok);break;
   case 'turn':turnBanner(m);break;
   case 'pre':preImgs(m.urls);break;
   case 'vol':setVol(m.m,m.v);break;
   case 'vs':vsShow(m.vs,m.ms);{const nn=(m.vs||[]).map(x=>String(x.n).toLowerCase());if(nn.length>1)sayQ([nn.length<=4?nn.join(' contre '):nn.join(', ')],1,1.08)}break;
-  case 'sdata':{studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
+  case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
   case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
@@ -511,6 +519,10 @@ function onMsg(m){
   case 'reveal':doReveal(m);break;
   case 'ov':renderOv(m.ov);break;
   case 'bub':bubble(m.i,m.text);break;
+  case 'dr':dstrokes.push({n:m.n,c:m.c,w:m.w,p:m.p});dPaint(m,dRem);break;
+  case 'drc':dstrokes=[];dRedraw();break;
+  case 'dsync':dstrokes=m.strokes||[];dRedraw();break;
+  case 'dhint':{const hh=$('#dh');if(hh)hh.textContent=m.h}break;
   case 'react':spawnReact(m.i,m.e);break;
   case 'tomato':if(m.i!==you||you<0)throwTom(5);break;
   case 'taps':updTaps(m);break;
@@ -620,7 +632,7 @@ function updateLobby(){
  const cp=$('#cfgp');if(cp&&lobby.cfg){
   const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${x.na?' title="Rien à jouer avec les thèmes cochés"':''}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
   const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
   volBind(cp);const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
   cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
  }
@@ -648,6 +660,7 @@ function setStage(html,title){
   (function f(){const p=Math.min(1,(performance.now()-t0)/dur);pic.style.filter='blur('+(34*Math.pow(1-p,1.5)).toFixed(1)+'px) saturate('+(.55+.45*p).toFixed(2)+')';if(p<1)blurRAF=requestAnimationFrame(f)})();}
  const bar=st.querySelector('.bar[data-dur]');
  if(bar){const i=bar.firstChild,dur=+bar.dataset.dur;i.style.transition='none';i.style.width='100%';requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.transition='width '+dur+'ms linear';i.style.width='0%'}))}
+ if(st.querySelector('#dcv'))dRedraw();
  renderCtl();
 }
 function avatar(i,act){
@@ -679,6 +692,41 @@ function renderLanes(){
   d.querySelector('.ls').textContent=l.ls||'\u00a0';
  });
 }
+
+/* ---------- DESSINE-MOI ---------- */
+let dstrokes=[],dCol='#000000',dW=8,dDraw=false,dPts=[],dFirst=true,dTm=0;
+const dRem={last:null},dMine={last:null};
+function dLine(ctx,c,w,a,b){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+function dPaint(ch,st){const cv=$('#dcv');if(!cv)return;const ctx=cv.getContext('2d');if(ch.n)st.last=null;
+ (ch.p||[]).forEach(pt=>{if(st.last===null)dLine(ctx,ch.c,ch.w,pt,pt);else dLine(ctx,ch.c,ch.w,st.last,pt);st.last=pt})}
+function dRedraw(){const cv=$('#dcv');if(!cv)return;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);dRem.last=null;dMine.last=null;dstrokes.forEach(ch=>dPaint(ch,dRem))}
+function dCanDraw(){return ctl.mode==='draw'&&you>=0&&lanes[you]&&lanes[you].alive}
+function dFlush(){dTm=0;while(dPts.length){const p=dPts.splice(0,50);send({t:'dr',n:dFirst,c:dCol,w:dW,p});dFirst=false}}
+function dAdd(e){const cv=$('#dcv');if(!cv)return;const r=cv.getBoundingClientRect();
+ const pt=[Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)/r.width*1000))),Math.max(0,Math.min(750,Math.round((e.clientY-r.top)/r.height*750)))];
+ const ch={n:dFirst&&!dPts.length,c:dCol,w:dW,p:[pt]};
+ if(dPts.length===0&&dFirst)dMine.last=null;
+ dPaint({n:false,c:dCol,w:dW,p:[pt]},dMine);dstrokes.push({n:dFirst&&!dPts.length,c:dCol,w:dW,p:[pt]});dPts.push(pt);
+ if(!dTm)dTm=setTimeout(dFlush,60)}
+$('#stage').addEventListener('pointerdown',e=>{const cv=e.target.closest&&e.target.closest('#dcv');if(!cv||!dCanDraw())return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}dDraw=true;dFirst=true;dPts=[];dAdd(e)});
+$('#stage').addEventListener('pointermove',e=>{if(dDraw)dAdd(e)});
+['pointerup','pointercancel'].forEach(ev=>$('#stage').addEventListener(ev,()=>{if(!dDraw)return;dDraw=false;if(dTm){clearTimeout(dTm)}dFlush()}));
+function dBtn(b){const d=b.dataset.d,v=b.dataset.v;
+ if(d==='send'){const i=$('#gtx');const t=i?i.value:'';if(!t.trim())return;send({t:'dg',text:t});i.value='';i.focus();return}
+ if(d==='c'){dCol=v}else if(d==='w'){dW=+v;if(dCol==='#ffffff')dW=Math.max(dW,24)}else if(d==='e'){dCol='#ffffff';dW=Math.max(dW,28)}else if(d==='x'){send({t:'drc'});return}
+ renderCtl()}
+const DCOLS=['#000000','#ff2b4a','#ff7a1a','#ffd400','#2bff8a','#00b4ff','#7c3aed','#ff2bd6','#8b5a2b'];
+function drawCtl(){
+ let h='<div class="cmsg">🎨 À TOI DE DESSINER : <b style="color:#ffd400">'+esc(ctl.word||'')+'</b></div><div class="dpal">';
+ DCOLS.forEach(c=>{h+=`<button data-d="c" data-v="${c}" class="${dCol===c?'sel':''}" style="background:${c}"></button>`});
+ h+=`<button data-d="e" class="${dCol==='#ffffff'?'sel':''}">🧽</button>`;
+ [[4,'•'],[10,'●'],[22,'⬤']].forEach(([w,t])=>{h+=`<button data-d="w" data-v="${w}" class="sz${dW===w?' sel':''}">${t}</button>`});
+ h+='<button data-d="x" class="sz">🗑</button></div><div class="cmsg" style="font-size:15px;margin-top:6px">Ne dessine ni lettres ni chiffres !</div>';
+ $('#ctl').innerHTML=h}
+function guessCtl(){const c=$('#ctl');
+ if(ctl.found){c.dataset.gk='';c.innerHTML='<div class="cmsg" style="color:#2bff8a">✔ TROUVÉ ! +'+(ctl.pts||0)+'<br><span style="font-size:18px;color:#fff">'+esc(ctl.word||'')+'</span></div><div class="cmsg" style="font-size:16px">Attends les autres…</div>';return}
+ if(c.dataset.gk==='dg'&&$('#ctl .gs'))return;c.dataset.gk='dg';
+ c.innerHTML='<div class="cmsg">💡 Qu’est-ce que c’est ?</div><div class="gs"><input id="gtx" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="Ta proposition…"><button class="gb send" data-d="send">✔ ENVOYER</button></div>'}
 /* ---------- boutons du joueur ---------- */
 function renderCtl(){
  pttUpdate();
@@ -719,12 +767,15 @@ function renderCtl(){
   const lbl=ctl.locked?'':(ctl.wait?'ATTENDS…':(reflex?'TAP !':'TAP TAP TAP !'));
   const msg=ctl.fb?`<span style="color:${ctl.fb.bad?'#ff3b5c':'#2bff8a'}">${ctl.fb.text}</span>`:(reflex?'Tape dès que ça devient VERT':'Tape le plus vite possible !');
   c.innerHTML=`<div class="cmsg">${msg}</div><button class="tapbig"${ctl.locked||ctl.wait?' disabled':''}>${lbl||'✔'}</button>`;
+ }else if(ctl.mode==='draw'){drawCtl();
+ }else if(ctl.mode==='dguess'){guessCtl();
  }else c.innerHTML='<div class="cmsg" style="color:#cfc">👀 Regarde l’écran…</div>';
  buildEmo();
 }
 $('#ctl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gtx'){const b=$('#ctl .gb.send');if(b)b.dispatchEvent(new Event('pointerdown',{bubbles:true,cancelable:true}))}});
 $('#ctl').addEventListener('pointerdown',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.d){e.preventDefault();dBtn(b);return}
  if(b.dataset.g){e.preventDefault();const g=b.dataset.g;if(g==='t'){const v=($('#gtx')||{}).value||'';if(!v.trim())return;stopRec();send({t:'guess',text:v});ctl={...ctl,act:false,msg:'Vérification…'}}else if(g==='v'){toggleRec(b);return}else{send({t:'guess',text:''});ctl={...ctl,act:false,msg:'Tu passes…'}}renderCtl();return}
  if(b.classList.contains('tapbig')){
   if($('.rz')){const early=!goSeen;ctl={...ctl,locked:true};send({t:'press',b:0,ms:performance.now()-stageT0,early});renderCtl()}
@@ -742,7 +793,7 @@ function cDraw(cv,w,hh){const g=cv.getContext('2d');g.fillStyle='#12051f';g.fill
 let stCimOld=null;
 function cPrev(){const cv=$('#cpv');if(cv)cDraw(cv,240,300)}
 function stCloadOld(u,cb){const im=new Image();im.onload=()=>{stCimOld=im;cb&&cb()};im.src=u}
-let studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
+let stG=[],studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
 function stNorm(o){o=o||{};const qs=Array.isArray(o.qs)?o.qs:[],pics=Array.isArray(o.pics)?o.pics:[],ls=Array.isArray(o.ls)?o.ls:[],th=Array.isArray(o.themes)?o.themes.filter(t=>t&&t.name):[];
  pics.forEach(p=>{if(!p.theme)p.theme='MES PHOTOS'});qs.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});ls.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});
  [...qs,...pics,...ls].forEach(x=>{if(!th.some(t=>t.name===x.theme))th.push({name:x.theme,emoji:'✨'})});return{themes:th,qs,pics,ls}}
@@ -797,7 +848,7 @@ function stRender0(){stBase();
   const bar=(a)=>`<div class="stbar"><button class="btn" data-a="${a}">✔ ENREGISTRER</button><button class="btn alt" data-a="cancel">ANNULER</button></div>`;
   const rowBtns=id=>`<button class="tx" data-a="${stTab==='q'?'qed':stTab==='l'?'led':'ped'}" data-id="${id}">✎ Modifier</button><button class="tx dl" data-a="del" data-id="${id}">${stArm==='d'+id?'SÛR ?':'🗑 Supprimer'}</button>`;
   const addBtn=lbl=>`<button class="btn" data-a="addnew" style="width:100%;margin:8px 0">＋ ${lbl}</button>`;
-  if(stTab==='q'){
+  if(stTab==='i'||stTab==='d'){f=stGView(t)}else if(stTab==='q'){
    if(!stForm){
     f=addBtn('NOUVELLE QUESTION (4 RÉPONSES)')+`<div class="sth">MES QUESTIONS (${c.q})</div>`+(c.q?studio.qs.filter(x=>x.theme===t.name).map(x=>`<div class="sit"><div class="st"><b>${esc(x.q)}</b><small>✔ ${esc(x.opts[x.ok])}</small></div><div class="rb">${rowBtns(x.id)}</div></div>`).join(''):'<div class="hint">Aucune question pour l’instant. Appuie sur « Nouvelle question ».</div>');
    }else{
@@ -824,7 +875,7 @@ function stRender0(){stBase();
    }
   }
   if(!stForm)f=stAiBlock()+f;
-  body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}><button data-a="tab" data-t="q" class="${stTab==='q'?'on':''}">❓ 4 réponses</button><button data-a="tab" data-t="l" class="${stTab==='l'?'on':''}">🎯 12 coups</button><button data-a="tab" data-t="p" class="${stTab==='p'?'on':''}">🖼️ Image floue</button></div>`+f;
+  body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}><button data-a="tab" data-t="q" class="${stTab==='q'?'on':''}">❓ 4 réponses</button><button data-a="tab" data-t="l" class="${stTab==='l'?'on':''}">🎯 12 coups</button><button data-a="tab" data-t="p" class="${stTab==='p'?'on':''}">🖼️ Image floue</button><button data-a="tab" data-t="i" class="${stTab==='i'?'on':''}">🕵️ Intrus</button><button data-a="tab" data-t="d" class="${stTab==='d'?'on':''}">🎨 Dessin</button></div>`+f;
  }
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
  if(stView==='char')cPrev();
@@ -832,12 +883,17 @@ function stRender0(){stBase();
 }
 /* ---------- génération par IA dans un thème ---------- */
 let stAiK='',stAiN=10,stAiLv=2,stAiBusy=false;
-const AIN=[5,10,15,20,25,30,40,50,60,70,80,90,100],AIPER={q:25,l:8,p:40},nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-function stAiBlock(){
- const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':'questions';
- return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue (photos)</option></select><div class="srow"><select id="ain" class="sin">${AIN.map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+const AIN=[5,10,15,20,25,30,40,50,60,70,80,90,100],AIPER={q:25,l:8,p:40,i:5,d:50},nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function stGView(t){
+ const L=stG.filter(x=>x.kind===stTab&&x.theme===t.name);
+ if(stTab==='i')return `<div class="sth">MES JEUX DE L’INTRUS (${L.length})</div>`+(L.length?L.map(x=>`<div class="sit"><div class="st"><b>${esc(x.a)} ⟷ ${esc(x.b)}</b><small>${esc((x.wa||[]).slice(0,5).join(', '))}… · intrus : ${esc((x.wb||[]).join(', '))}</small></div><div class="rb"><button class="tx dl" data-a="gdel" data-id="${x.id}">${stArm==='d'+x.id?'SÛR ?':'🗑 Supprimer'}</button></div></div>`).join(''):'<div class="hint">Aucun jeu pour l’instant : utilise « Générer par IA » ci-dessus.</div>');
+ return `<div class="sth">➕ AJOUTER DES MOTS À DESSINER</div><textarea id="gwd" class="sin" rows="3" maxlength="600" placeholder="Un ou plusieurs mots séparés par des virgules (ex : guitare, volcan, bonhomme de neige)"></textarea><button class="btn" data-a="gadd" style="width:100%;margin:6px 0">＋ AJOUTER</button><div class="sth">MES MOTS À DESSINER (${L.length})</div>`+(L.length?'<div class="gch">'+L.map(x=>`<span class="gc">${esc(x.w)}<button class="tx dl" data-a="gdel" data-id="${x.id}">${stArm==='d'+x.id?'SÛR ?':'✕'}</button></span>`).join('')+'</div>':'<div class="hint">Aucun mot pour l’instant.</div>');
 }
-function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
+function stAiBlock(){
+ const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':k==='i'?'jeux':k==='d'?'mots':'questions';
+ return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+}
+function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':k==='i'?' · l’IA invente des familles de mots : relis-les et supprime les jeux douteux':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
 async function stWikiThumbs(subs){
  const out=new Map(),api='https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=480&origin=*';
  for(let i=0;i<subs.length;i+=20){
@@ -901,13 +957,15 @@ function stClick(e){
  if(a==='csv'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'});loadHist()}).catch(()=>stMsg('⚠ Erreur réseau'));return}
  if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'});loadHist()}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
+if(a==='gdel'){const gid=b.dataset.id;if(stArm!=='d'+gid){stArm='d'+gid;stRender();setTimeout(()=>{if(stArm==='d'+gid){stArm='';if(stView==='theme')stRender()}},3000);return}stArm='';stG=stG.filter(x=>x.id!==gid);send({t:'sdel',id:gid});stRender();return}
+ if(a==='gadd'){const w=($('#gwd')||{}).value||'';if(!w.trim()){stMsg('Écris au moins un mot.');return}send({t:'gadd',theme:stTheme,words:w});return}
 if(a==='gen2'){if(stAiBusy){stMsg('Une génération est déjà en cours.');return}const k=$('#aik').value,n=+$('#ain').value,lv=+$('#ailv').value;stAiK=k;stAiN=n;stAiLv=lv;stAiBusy=true;stMsg('Génération en cours… '+(n>=50?'(1 à 2 minutes)':'(10 à 40 secondes)'),1);send({t:'gen2',kind:k,theme:stTheme,n,level:lv});setTimeout(()=>{stAiBusy=false},180000);return}
  if(a==='gen'){const th=($('#gth').value||'').trim();if(!th){stMsg('Écris le titre du thème.');return}stMsg('Génération en cours… (10 à 30 secondes)',1);send({t:'gen',theme:th,n:+$('#gn').value,level:+$('#glv').value});return}
  if(a==='mkt'){const n=($('#tnm').value||'').trim().toUpperCase().slice(0,24);if(!n){stMsg('Écris le nom du thème.');return}
   if(studio.themes.some(t=>t.name===n)){stMsg('Ce thème existe déjà.');return}
   const t={name:n,emoji:stEmo};studio.themes.push(t);stSave();send({t:'sput',kind:'t',item:t});stTheme=n;stView='theme';stTab='q';stRender();return}
  if(a==='delt'){if(stArm!=='delt'){stArm='delt';stRender();setTimeout(()=>{if(stArm==='delt'){stArm='';stRender()}},3000);return}
-  stArm='';studio.themes=studio.themes.filter(t=>t.name!==stTheme);studio.qs=studio.qs.filter(x=>x.theme!==stTheme);studio.pics=studio.pics.filter(x=>x.theme!==stTheme);studio.ls=studio.ls.filter(x=>x.theme!==stTheme);stSave();send({t:'sdelt',name:stTheme});stView='home';stRender();return}
+  stArm='';studio.themes=studio.themes.filter(t=>t.name!==stTheme);stG=stG.filter(x=>x.theme!==stTheme);studio.qs=studio.qs.filter(x=>x.theme!==stTheme);studio.pics=studio.pics.filter(x=>x.theme!==stTheme);studio.ls=studio.ls.filter(x=>x.theme!==stTheme);stSave();send({t:'sdelt',name:stTheme});stView='home';stRender();return}
  if(a==='tab'){stTab=b.dataset.t;stAiK='';stEdit=null;stImg='';stFth='';stForm=false;stRender();return}
  if(a==='batch'){stBatch=[];stEdit=null;stImg='';stFth='';stForm=true;stRender();$('#studio').scrollTop=0;return}
  if(a==='bdel'){stBatch.splice(+id,1);stRender();return}
