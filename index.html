@@ -414,16 +414,19 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.9;g.connect(AC.destination);AC._m=g}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.45;g.connect(AC.destination);AC._m=g}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','bed','found'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8)};
 let bedS=null,bedG=null;
-function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.17,AC.currentTime+1.5)}catch(e){bedS=null}}
+function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.1,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
-document.addEventListener('pointerdown',initAudio,{once:true});
+let spOK=false;
+function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
+ if(!spOK&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);spOK=true}catch(e){}}}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSpeech,{passive:true}));
 
 /* ---------- état ---------- */
 let ws=null,isAdmin=false,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
@@ -800,12 +803,12 @@ function stChange(e){
 
 (()=>{let tm=0;const sg=$('#stopg');if(sg)sg.onclick=()=>{if(!sg.classList.contains('arm')){sg.classList.add('arm');sg.textContent='⏹ ARRÊTER ?';tm=setTimeout(()=>{sg.classList.remove('arm');sg.textContent='⏹'},3500);return}clearTimeout(tm);sg.classList.remove('arm');sg.textContent='⏹';send({t:'reset'})}})();
 let sq=[];
-let sqId=0;function sayQ(list,pt,rate){if(muted||!('speechSynthesis' in window))return;const my=++sqId;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=1;u.onend=()=>setTimeout(nx,250);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
+let sqId=0;function sayQ(list,pt,rate){if(muted||!('speechSynthesis' in window))return;const my=++sqId;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=.9;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
 function introShow(m){
  SFX.fan();
  const nm=(m.names||[]).map(x=>String(x).toLowerCase());
  const who=nm.length>1?nm.slice(0,-1).join(', ')+' et '+nm[nm.length-1]:nm[0]||'';
- sayQ(['Mesdames et messieurs !','Bienvenue au Tubiana Battle !','Dans l’arène ce soir : '+who+'.','Que le meilleur gagne !'],.45,.8);
+ sayQ(['Mesdames et messieurs ! Bienvenue au Tubiana Battle !','Dans l’arène ce soir : '+who+'.','Que le meilleur gagne !'],.5,.98);
 }
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function stopRec(){if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}const b=$('#ctl .gb.voice');if(b){b.classList.remove('rec');b.textContent='🎙 PARLER'}}
@@ -835,7 +838,7 @@ function turnBanner(m){
 }
 let vcs=null;function pickV(){const a=(window.speechSynthesis&&speechSynthesis.getVoices())||[];vcs=a.find(x=>/^fr[-_]FR/i.test(x.lang))||a.find(x=>/^fr/i.test(x.lang))||null}
 if('speechSynthesis' in window){pickV();try{speechSynthesis.onvoiceschanged=pickV}catch(e){}}
-function say(t,d=0,pt=.75){if(muted||!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=1;if(S.speaking||S.pending)S.cancel();S.resume();setTimeout(()=>{try{S.speak(u)}catch(e){}},60)}catch(e){}},d)}
+function say(t,d=0,pt=.75){if(muted||!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=.9;sqId++;S.cancel();S.resume();setTimeout(()=>{try{S.speak(u)}catch(e){}},60)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
 let vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
@@ -922,10 +925,11 @@ function updCd(m){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let ovKey='';
 function renderOv(ov){
+ if(!ov||ov.k!=='ann')sqId++;
  const ok=ov?JSON.stringify(ov):'';if(ok&&ok===ovKey&&$('#ov').classList.contains('show'))return;ovKey=ok;
  const o=$('#ov');o.onpointerdown=null;$('#app').classList.remove('gray');
  if(!ov){o.className='';o.innerHTML='';return}
- if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.0)}
+ if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.08)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
   o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();say(ov.say||pick(TAUNTS(ov.name||'')),4200);

@@ -364,7 +364,7 @@ let explained = new Set();
 function announce(n, title, rule, ic) {
   if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(2600).then(() => setOv(null)); }
   explained.add(title);
-  const dur = Math.min(17000, Math.max(6500, 2500 + String(rule).length * 78));
+  const dur = Math.min(11500, Math.max(5000, 2000 + String(rule).length * 55));
   setOv({ k: 'ann', n, title, rule, ic: ic || '🎮', dur });
   return sleep(dur).then(() => setOv(null));
 }
@@ -717,7 +717,7 @@ async function startGame() {
     bc({ t: 'intro', names: players.map(p => p.name) });
     setOv({ k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 110 + players.map(p => p.name).join(', ').length + players.length * 4;
-    await sleep(Math.min(40000, 7500 + introLen * 100)); setOv(null);
+    await sleep(Math.min(15500, 2500 + introLen * 68)); setOv(null);
     while (aliveIdx().length > 1) {
       const n = roundIdx + 1, a = aliveIdx().length;
       players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
