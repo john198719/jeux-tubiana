@@ -59,7 +59,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u === '/photos-test') { return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia'); }); }
+  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').'); }); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
@@ -195,6 +195,13 @@ let players = [];
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
 const conns = new Map(); // ws -> {pid,admin,last}
+let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
+const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
+const isMgr = c => !!c && (!!c.admin || (!!c.pid && c.pid === hostPid)); // droits de gestion (hors personnages)
+function hostLive() { return !!hostPid && onlinePids().has(hostPid); }
+function hostName() { if (!hostPid) return ''; const x = claims.find(x => x && x.pid === hostPid) || players.find(p => p.pid === hostPid); return x ? x.name : 'UN JOUEUR'; }
+function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: isMgr(c), host: live ? hostName() : '', hostMe: !c.admin && !!c.pid && c.pid === hostPid, hold: adminHold && adminOnline() }; }
+function pushRole() { for (const [ws, c] of conns) send(ws, { t: 'role', role: roleFor(c) }); }
 
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
@@ -212,7 +219,8 @@ function lobbyFor(c) {
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
       nq: cfg.nq, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
       rounds: Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) })).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
-    online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length
+    online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
+    role: roleFor(c)
   };
 }
 function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) send(ws, lobbyFor(c)); }
@@ -222,7 +230,7 @@ function youIndex(pid) {
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', voice: cfg.voice, chars: CH.map(charPub), admin: c.admin, you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', voice: cfg.voice, chars: CH.map(charPub), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
     send(ws, { t: 'stage', html: V.stage, title: V.title });
@@ -246,7 +254,7 @@ wss.on('connection', ws => {
       const pid = String(m.pid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       if (!pid) return;
       conns.set(ws, { pid, admin: !!ADMIN && String(m.admin || '') === ADMIN, last: 0 });
-      syncTo(ws); pushLobby(); return;
+      syncTo(ws); pushLobby(); pushRole(); clientWarm(); return;
     }
     if (!c) return;
     switch (m.t) {
@@ -266,7 +274,7 @@ wss.on('connection', ws => {
         claims[k].name = cleanName(m.name, k); pushLobby(); break;
       }
       case 'bot': {
-        if (phase !== 'lobby' || !c.admin) return;
+        if (phase !== 'lobby' || !isMgr(c)) return;
         const k = m.k | 0; if (k < 0 || k >= CH.length) return;
         if (!claims[k]) claims[k] = { pid: 'bot' + k, name: CH[k].nick, bot: true };
         else if (claims[k].bot) claims[k] = null;
@@ -303,7 +311,7 @@ wss.on('connection', ws => {
         chHidden.clear(); Object.keys(chOv).forEach(k => delete chOv[k]); rebuildChars(); saveStudio(); syncAll(); break;
       }
       case 'vol': {
-        if (!c.admin) return;
+        if (!isMgr(c)) return;
         cfg.vm = Math.max(0, Math.min(100, m.m | 0)); cfg.vv = Math.max(0, Math.min(200, m.v | 0));
         bc({ t: 'vol', m: cfg.vm, v: cfg.vv }); break;
       }
@@ -392,7 +400,7 @@ wss.on('connection', ws => {
         send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine) }); break;
       }
       case 'cfg': {
-        if (phase !== 'lobby' || !c.admin) return;
+        if (phase !== 'lobby' || !isMgr(c)) return;
         if (m.nq !== undefined) { cfg.nq = Math.max(1, Math.min(15, m.nq | 0 || 5)); }
         else if (m.level !== undefined) { cfg.level = Math.max(0, Math.min(4, m.level | 0)); pushLobby(); }
         else if (m.theme !== undefined) {
@@ -407,10 +415,24 @@ wss.on('connection', ws => {
         }
         pushLobby(); break;
       }
-      case 'start': if (c.admin && phase === 'lobby' && claims.filter(Boolean).length >= 2) startGame(); break;
-      case 'reset': if (c.admin) backToLobby(); break;
+      case 'start': if (isMgr(c) && phase === 'lobby' && claims.filter(Boolean).length >= 2) startGame(); break;
+      case 'reset': if (isMgr(c)) backToLobby(); break;
+      case 'host': { // un joueur se déclare chef de partie (le premier qui coche)
+        if (!c.pid || c.admin) return;
+        if (m.on) { if (phase === 'lobby' && !(adminHold && adminOnline()) && (!hostPid || hostPid === c.pid || !hostLive())) hostPid = c.pid; }
+        else if (hostPid === c.pid) hostPid = '';
+        pushLobby(); pushRole(); break;
+      }
+      case 'take': if (c.admin) { hostPid = ''; adminHold = true; pushLobby(); pushRole(); } break; // le super admin reprend la main : le chef perd ses droits
+      case 'free': if (c.admin) { adminHold = false; pushLobby(); pushRole(); } break; // le super admin rend la main : un joueur peut redevenir chef
+      case 'lmres': {
+        const rq = lmReq.get(m.id | 0); if (!rq || !rq.from.has(ws)) return;
+        const ok = rq.from.get(ws);
+        (Array.isArray(m.r) ? m.r : []).slice(0, 30).forEach(p => { if (Array.isArray(p) && ok.has(String(p[0])) && okWikiUrl(String(p[1] || ''))) lmCache.set(String(p[0]), String(p[1])); });
+        rq.from.delete(ws); if (!rq.from.size) rq.done(); break;
+      }
       case 'guess': { if (!guessH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; guessH(i, { text: String(m.text || '').slice(0, 60), voice: !!m.voice }); break; }
-      case 'judge': if (c.admin && judgeH) judgeH(!!m.ok); break;
+      case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
       case 'press': {
         if (!laneH) return;
         const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return;
@@ -425,7 +447,7 @@ wss.on('connection', ws => {
       }
     }
   });
-  ws.on('close', () => { conns.delete(ws); pushLobby(); if (phase !== 'lobby') pushLanes(); });
+  ws.on('close', () => { conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
 
@@ -501,23 +523,50 @@ const IMGCAT = { gen: null, hist: ['mon'], sci: ['ani', 'ins', 'nat', 'fru'], ar
 function imgCats() { const s = new Set(); let all = false; [...cfg.themes].forEach(t => { const id = String(t); if (!(id in IMGCAT) || IMGCAT[id] === null) { all = true; return; } IMGCAT[id].forEach(c => s.add(c)); }); return all || !s.size ? null : s; }
 const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
+let wikiErr = '', wikiStreak = 0, wikiBadUntil = 0; // diagnostic Wikipédia côté serveur
+const wikiBad = () => Date.now() < wikiBadUntil;
+const okWikiUrl = u => /^https:\/\/upload\.wikimedia\.org\/[\w%.\/()\-,'!~*]+$/.test(u) && u.length < 400;
 async function getJson(u, ms = 6000) { let r = await getJson1(u, ms); if (!r) { await new Promise(x => setTimeout(x, 800)); r = await getJson1(u, ms + 3000); } return r; }
-function getJson1(u, ms) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (jeu familial prive; node) Mozilla/5.0', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); } catch (e) { res(null); } }); }
+function getJson1(u, ms) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (https://github.com/john198719/jeux-tubiana; jeu familial prive) node', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { wikiErr = 'HTTP ' + r.statusCode; r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { wikiErr = 'délai dépassé'; rq.destroy(); res(null); }); rq.on('error', e => { wikiErr = String(e && (e.code || e.message) || 'erreur réseau'); res(null); }); } catch (e) { res(null); } }); }
 async function landmarkImg(t) {
   if (lmCache.get(t)) return lmCache.get(t);
+  if (wikiBad()) return ''; // le serveur ne joint pas Wikipédia : on laisse les navigateurs des joueurs s'en charger
   if (lmFail.has(t) && Date.now() - lmFail.get(t) < 120000) return '';
-  const j = await getJson(WIKI + '/api/rest_v1/page/summary/' + encodeURIComponent(t));
-  let u = j && j.thumbnail && j.thumbnail.source || '';
-  if (!u) { const j2 = await getJson(WIKI + '/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=800&redirects=1&titles=' + encodeURIComponent(t)); const pg = j2 && j2.query && j2.query.pages; const f = pg && Object.values(pg)[0]; u = f && f.thumbnail && f.thumbnail.source || ''; }
-  u = u.replace(/\/(\d+)px-/, '/800px-');
-  if (!/^https:\/\/upload\.wikimedia\.org\/[\w%.\/()\-,'!~*]+$/.test(u)) u = '';
-  if (u) lmCache.set(t, u); else lmFail.set(t, Date.now());
+  let u = '';
+  const j2 = await getJson(WIKI + '/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=960&redirects=1&titles=' + encodeURIComponent(t));
+  const pg = j2 && j2.query && j2.query.pages; const f = pg && Object.values(pg)[0]; u = f && f.thumbnail && f.thumbnail.source || '';
+  if (!u) { const j = await getJson(WIKI + '/api/rest_v1/page/summary/' + encodeURIComponent(t)); u = j && j.thumbnail && j.thumbnail.source || ''; }
+  if (!okWikiUrl(u)) u = '';
+  if (u) { lmCache.set(t, u); wikiStreak = 0; wikiBadUntil = 0; }
+  else { lmFail.set(t, Date.now()); if (++wikiStreak >= 4) wikiBadUntil = Date.now() + 300000; }
   return u;
+}
+// Quand le serveur ne peut pas joindre Wikipédia, les navigateurs des joueurs (qui y accèdent) retrouvent les adresses des images.
+const lmReq = new Map(); let lmReqId = 0, lmWarmAt = 0;
+function askClientResolve(titles, ms = 8000) {
+  return new Promise(resolve => {
+    const ts = [...new Set(titles)].filter(t => !lmCache.get(t)).slice(0, 60);
+    const tg = shuffle([...conns].filter(([w, c]) => w.readyState === 1 && c.pid)).slice(0, 3);
+    if (!ts.length || !tg.length) return resolve();
+    const id = ++lmReqId, from = new Map(); let fin = false;
+    const done = () => { if (fin) return; fin = true; clearTimeout(to); lmReq.delete(id); resolve(); };
+    const to = setTimeout(done, ms);
+    tg.forEach(([w]) => from.set(w, new Set()));
+    ts.forEach((t, i) => from.get(tg[i % tg.length][0]).add(t));
+    lmReq.set(id, { from, done });
+    for (const [w, set] of from) send(w, { t: 'lmneed', id, titles: [...set].slice(0, 20) });
+  });
+}
+function clientWarm() { // prépare à l'avance des images depuis les navigateurs
+  if (!wikiBad() || lmCache.size >= 150 || Date.now() - lmWarmAt < 20000) return;
+  lmWarmAt = Date.now();
+  askClientResolve(shuffle(LANDM.map(e => e[0])).slice(0, 40), 15000).catch(() => { });
 }
 async function landmarkQs(k) {
   const cats = imgCats(), base = cats ? LANDM.filter(e => cats.has(e[2])) : LANDM;
   let pool = base.filter(e => !usedImg.has(e[0])); if (pool.length < k + 4) { base.forEach(e => usedImg.delete(e[0])); pool = base.slice(); }
   const pick = shuffle(pool).slice(0, k + 4), got = [];
+  if (wikiBad() && pick.some(e => !lmCache.get(e[0]))) await askClientResolve(pick.map(e => e[0]));
   await Promise.all(pick.map(async e => { const u = await landmarkImg(e[0]); if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }));
   const su = new Set(), got2 = got.filter(g => !su.has(g.img) && su.add(g.img) && !su.has(g.label) && su.add(g.label));
   return got2.slice(0, k).map(g => {
@@ -527,6 +576,7 @@ async function landmarkQs(k) {
   });
 }
 
+setInterval(clientWarm, 30000);
 // préchauffage : récupère des images en arrière-plan au démarrage
 setTimeout(async () => { const L = shuffle(LANDM.slice()).slice(0, 45); let i = 0; await Promise.all([0, 1, 2].map(async () => { while (i < L.length) { const e = L[i++]; await landmarkImg(e[0]); } })); console.log('Images Wikipédia préchargées :', [...lmCache.values()].filter(Boolean).length); }, 3000);
 
@@ -877,6 +927,7 @@ async function roundReflex(n) {
 /* ---------- boucle de partie ---------- */
 const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, reflex: roundReflex };
 async function startGame() {
+  clientWarm();
   const gid = ++gameId;
   players = []; CH.forEach((c, k) => { const x = claims[k]; if (x) players.push({ k, pid: x.pid, name: x.name, bot: !!x.bot, alive: true, ls: '', turn: false, done: false, ctl: { mode: 'none' } }); });
   if (players.length < 2) { players = []; return; }

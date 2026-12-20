@@ -147,3 +147,17 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 - 625 questions, 132 listes "12 coups".
 - Le nom du joueur ne se recopie plus sur un autre personnage ; musique plus basse, voix plus forte.
 - Niveau des questions (menu dans le lobby, admin) : Mélange, Facile, Moyen, Difficile, Progressif (facile → difficile pendant l'étape). 236 faciles, 389 moyennes, 144 difficiles.
+- Studio : bouton « Générer » (titre + nombre de questions) avec une clé gratuite Google Gemini : variable GEMINI_API_KEY sur Render.
+- Sauvegarde cloud : chaque sauvegarde est datée ; « Restaurer » propose la liste et restaure celle choisie (les 25 dernières sont gardées).
+- Présentation des joueurs au début : écran « VS » plein écran (2 = gauche/droite, 3 = colonnes, 4 et plus = lignes avec un VS chacune).
+- Volume : l'admin règle la musique et la voix pour tout le monde (curseurs dans le lobby, et bouton 🔊 en bas à gauche pendant la partie).
+
+## Chef de partie (jouer sans l'administrateur)
+- Dans le salon, un joueur coche **« Je suis le chef de cette partie »** : le premier qui coche devient chef (un seul à la fois, les autres voient son nom).
+- Le chef peut tout faire comme l'admin (thèmes, manches, niveau, nombre de questions, volume, robots, lancer, arrêter, rejouer) **sauf** gérer les personnages et supprimer les créations des autres.
+- L'administrateur (avec son code) voit la partie en cours. Bouton **👑 PRENDRE LA MAIN** (salon ou en haut pendant la partie) : le chef perd ses droits immédiatement et personne ne peut le redevenir. **RENDRE LA MAIN AUX JOUEURS** les réactive. Si l'admin se déconnecte, la main est rendue automatiquement.
+- Si le chef quitte (plus connecté), un autre joueur peut cocher à sa place.
+
+## Images floues / cachées : toujours aléatoires
+- Si le serveur ne peut pas joindre Wikipédia (`/photos-test` affiche ECHEC et la cause), ce sont maintenant les **navigateurs des joueurs connectés** qui retrouvent les adresses des photos (Wikipédia est accessible depuis leurs téléphones). Les 536 sujets restent donc utilisables, tirés au hasard sans répétition.
+- Les 6 photos intégrées (café, chat, fleur, fusée, raton, temple) ne servent plus qu'en tout dernier recours.

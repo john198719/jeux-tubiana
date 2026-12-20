@@ -213,8 +213,17 @@ button{font-family:inherit;cursor:pointer}
 #conn{position:fixed;left:0;right:0;top:0;z-index:300;background:#ff2b5a;color:#fff;text-align:center;padding:4px;font-size:14px;display:none}
 #conn.on{display:block}
 .lstat{font:400 clamp(16px,4vw,20px)/1.1 'Bangers',sans-serif;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 8px #00e5ff99;text-align:center}
-.card.taken{filter:grayscale(.55) brightness(.8);cursor:default}
-.card.me{transform:scale(1.04);box-shadow:0 0 14px var(--c),0 0 40px var(--c),0 0 70px var(--c),inset 0 0 16px #0009}
+.card{filter:grayscale(1) brightness(.8);transform:scale(.92);border-color:#6b6b78;box-shadow:inset 0 0 16px #0009;transition:transform .2s,filter .3s,box-shadow .3s,border-color .3s}
+.card .nm,.card .bd{background:#6b6b78;color:#fff;box-shadow:none}
+.card.taken{filter:grayscale(1) brightness(.5);cursor:default}
+.cards{padding:6px 5px;box-sizing:border-box}
+.card .bd{white-space:nowrap}
+.card.me{filter:none;transform:scale(1.08);z-index:3;border-color:var(--c);box-shadow:0 0 14px var(--c),0 0 40px var(--c),0 0 70px var(--c),inset 0 0 16px #0009}
+.card.me .nm{background:var(--c);color:#14041f;box-shadow:0 0 12px var(--c)}
+.card.me .bd{background:var(--c);color:#14041f}
+.rolep{width:100%;max-width:820px;text-align:center;margin:8px 0;font:600 15px 'Rajdhani',sans-serif;color:var(--cyan)}
+.hostl{display:inline-flex;align-items:center;gap:8px;font:700 16px 'Rajdhani',sans-serif;color:#fff;padding:8px 14px;border:1.5px solid var(--cyan);border-radius:99px;background:#0b2a38}
+.hostl input{width:20px;height:20px;accent-color:var(--cyan)}
 .cadm{display:flex;justify-content:center}
 .cadm button{width:100%;border:2px dashed var(--c);background:#0007;color:var(--c);border-radius:8px;font:700 13px 'Rajdhani',sans-serif;padding:3px}
 .wait{font:400 clamp(16px,4vw,22px)/1.2 'Bangers',sans-serif;letter-spacing:2px;color:var(--yel);text-align:center;animation:pulse2 1.6s ease-in-out infinite}
@@ -400,7 +409,7 @@ textarea.sin{resize:none}
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
-  <header id="top"><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
+  <header id="top"><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
   <main id="stage"></main>
   <footer id="lanes"></footer>
   <div id="emo"></div>
@@ -425,9 +434,9 @@ function setVol(m,v){VM=Math.max(0,Math.min(100,+m));VV=Math.max(0,Math.min(200,
  document.querySelectorAll('.vlm').forEach(x=>{if(document.activeElement!==x)x.value=VM});document.querySelectorAll('.vlv').forEach(x=>{if(document.activeElement!==x)x.value=VV});
  document.querySelectorAll('.vlmt').forEach(x=>x.textContent=VM+'%');document.querySelectorAll('.vlvt').forEach(x=>x.textContent=VV+'%')}
 let volTm=0;function volSend(){clearTimeout(volTm);volTm=setTimeout(()=>send({t:'vol',m:VM,v:VV}),150)}
-function volHtml(){return '<div class="cfgt">🔊 VOLUME (POUR TOUS)</div>'+(isAdmin?'<div class="vrow">🎵 Musique <input type="range" class="vlm" min="0" max="100" step="5" value="'+VM+'"><b class="vlmt">'+VM+'%</b></div><div class="vrow">🗣 Voix <input type="range" class="vlv" min="0" max="200" step="10" value="'+VV+'"><b class="vlvt">'+VV+'%</b></div><div class="hint">Voix du téléphone : maximum à 100 %. Au-delà de 100 %, seule « VOIX JEU » devient plus forte.</div>':'<div class="hint">🎵 Musique '+VM+'% · 🗣 Voix '+VV+'% (réglé par l’admin)</div>')}
-function volBind(root){if(!isAdmin)return;const a=root.querySelector('.vlm'),b=root.querySelector('.vlv');if(a)a.oninput=()=>{setVol(+a.value,VV);volSend()};if(b)b.oninput=()=>{setVol(VM,+b.value);volSend()}}
-function volFloat(){let f=$('#volf');const show=isAdmin&&phase==='game';if(!show){if(f)f.style.display='none';return}
+function volHtml(){return '<div class="cfgt">🔊 VOLUME (POUR TOUS)</div>'+(isMgr?'<div class="vrow">🎵 Musique <input type="range" class="vlm" min="0" max="100" step="5" value="'+VM+'"><b class="vlmt">'+VM+'%</b></div><div class="vrow">🗣 Voix <input type="range" class="vlv" min="0" max="200" step="10" value="'+VV+'"><b class="vlvt">'+VV+'%</b></div><div class="hint">Voix du téléphone : maximum à 100 %. Au-delà de 100 %, seule « VOIX JEU » devient plus forte.</div>':'<div class="hint">🎵 Musique '+VM+'% · 🗣 Voix '+VV+'% (réglé par l’admin)</div>')}
+function volBind(root){if(!isMgr)return;const a=root.querySelector('.vlm'),b=root.querySelector('.vlv');if(a)a.oninput=()=>{setVol(+a.value,VV);volSend()};if(b)b.oninput=()=>{setVol(VM,+b.value);volSend()}}
+function volFloat(){let f=$('#volf');const show=isMgr&&phase==='game';if(!show){if(f)f.style.display='none';return}
  if(!f){f=el('div');f.id='volf';f.innerHTML='<button id="volb">🔊</button><div id="volp" style="display:none">'+volHtml()+'</div>';document.body.append(f);$('#volb').onclick=()=>{const p=$('#volp');p.style.display=p.style.display==='none'?'block':'none'};volBind(f)}f.style.display=''}
 setInterval(volFloat,1000);
 
@@ -462,7 +471,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSpeech,{passive:true}));
 
 /* ---------- état ---------- */
-let lastSay=0,VM=50,VV=100,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
+let lastSay=0,VM=50,VV=100,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
 let stageT0=0,goSeen=false,blurRAF=0,tapQueue=0,lobbyBuilt=false;
 const myColor=()=>mk>=0?CH[mk].color:'#ffffff';
 const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
@@ -477,7 +486,7 @@ function connect(){
 }
 function onMsg(m){
  switch(m.t){
-  case 'hi':setChars(m.chars);voiceOn=m.voice!==false;isAdmin=m.admin;you=m.you;mk=m.mk;setPhase(m.phase);stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll();break;
+  case 'hi':setChars(m.chars);voiceOn=m.voice!==false;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll();break;
   case 'va':vPlay(m.i,m.d);break;
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
@@ -489,7 +498,9 @@ function onMsg(m){
   case 'vol':setVol(m.m,m.v);break;
   case 'vs':vsShow(m.vs,m.ms);{const nn=(m.vs||[]).map(x=>String(x.n).toLowerCase());if(nn.length>1)sayQ([nn.length<=4?nn.join(' contre '):nn.join(', ')],1,1.08)}break;
   case 'sdata':{studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
-  case 'lobby':setChars(m.chars);lobby=m;if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
+  case 'role':applyRole(m.role);break;
+  case 'lmneed':lmResolve(m);break;
+  case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'ctl':ctl=m;renderCtl();if(m.fb&&m.fb.good!==undefined)(m.fb.good?SFX.ok:SFX.ko)();break;
@@ -502,6 +513,36 @@ function onMsg(m){
   case 'cd':updCd(m);break;
  }
 }
+function roleUi(){
+ const b=$('.brand');if(b){const o=b.querySelector('.adm');if(o)o.remove();if(isMgr)b.append(el('span','adm',isAdmin?'ADMIN':'CHEF'))}
+ const g=phase!=='lobby',sg=$('#stopg');if(sg)sg.style.display=isMgr&&g?'':'none';
+ const tb=$('#takeb');if(tb)tb.style.display=isAdmin&&g&&role&&role.host?'':'none';
+}
+function applyRole(r){
+ if(!r)return;role=r;isAdmin=!!r.admin;isMgr=!!r.mgr;roleUi();
+ if(phase==='lobby'){if(lobby&&lobbyBuilt)updateLobby()}else volFloat();
+}
+function roleHtml(){
+ const r=role;if(!r)return'';
+ if(r.admin){
+  if(r.hold)return '<b>👑 Tu as la main.</b> Aucun joueur ne peut devenir chef.<br><button class="chip all" data-r="free">RENDRE LA MAIN AUX JOUEURS</button>';
+  return (r.host?'<b>Chef de partie : '+esc(r.host)+'</b> (il gère la partie sans toi)':'<span class="hint">Aucun chef de partie.</span>')+'<br><button class="chip all" data-r="take">👑 PRENDRE LA MAIN'+(r.host?' (retirer le chef)':'')+'</button>';
+ }
+ const dis=r.hold||(r.host&&!r.hostMe);
+ return '<label class="hostl"><input type="checkbox" id="hostck"'+(r.hostMe?' checked':'')+(dis?' disabled':'')+'> Je suis le chef de cette partie</label>'+(r.hold?'<div class="hint">👑 L’administrateur a la main.</div>':r.host&&!r.hostMe?'<div class="hint">Chef de partie : <b>'+esc(r.host)+'</b></div>':r.hostMe?'<div class="hint">Tu choisis les thèmes, le niveau et tu lances la partie.</div>':'<div class="hint">Coche pour gérer la partie sans l’administrateur.</div>');
+}
+/* images : le serveur ne joint pas Wikipédia, ce navigateur retrouve les adresses des photos */
+async function lmResolve(m){
+ const titles=(m.titles||[]).slice(0,20).map(String),r=[];
+ try{
+  const u='https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=960&redirects=1&origin=*&titles='+encodeURIComponent(titles.map(t=>t.replace(/_/g,' ')).join('|'));
+  const j=await (await fetch(u)).json(),q=j.query||{},nm={},rd={},by={};
+  (q.normalized||[]).forEach(x=>{nm[x.from]=x.to});(q.redirects||[]).forEach(x=>{rd[x.from]=x.to});
+  Object.values(q.pages||{}).forEach(p=>{if(p&&p.thumbnail&&p.thumbnail.source)by[p.title]=p.thumbnail.source});
+  titles.forEach(t=>{let k=t.replace(/_/g,' ');k=nm[k]||k;k=rd[k]||k;if(by[k])r.push([t,by[k]])});
+ }catch(e){}
+ send({t:'lmres',id:m.id,r});
+}
 function setPhase(p){
  phase=p;const g=p!=='lobby';
  $('#lanes').classList.toggle('on',g);$('#emo').classList.toggle('on',g&&you>=0||g);
@@ -509,7 +550,7 @@ function setPhase(p){
  $('#stage').style.justifyContent=g?'center':'flex-start';
  if(p==='lobby'){lobbyBuilt=false;lanes=[];ctl={mode:'none'};stopBlur();renderOv(null);$('#ttl').textContent='SALON';if(lobby){buildLobby();updateLobby()}}
  if(g&&p==='game')bedOn();else bedOff();
- const sg=$('#stopg');if(sg){sg.style.display=isAdmin&&g?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}
+ const sg=$('#stopg');if(sg){sg.style.display=isMgr&&g?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}roleUi();
  buildEmo();renderCtl();pttUpdate();
 }
 
@@ -531,7 +572,7 @@ function buildLobby(){
   const w=el('div','cw'),card=el('div','card',`<img src="${src(c.id)}" alt=""><span class="bd"></span><span class="nm"></span>`);
   card.style.setProperty('--c',c.color);w.style.setProperty('--c',c.color);
   card.onpointerdown=()=>{if(card.classList.contains('taken'))return;SFX.pop();send({t:'pick',k,name:nmEdited?(($('#myname')||{}).value||''):''})};
-  const adm=el('div','cadm');adm.style.display=isAdmin?'flex':'none';
+  const adm=el('div','cadm');adm.style.display=isMgr?'flex':'none';
   const b=el('button','','🤖 + robot');b.onclick=()=>send({t:'bot',k});adm.append(b);
   w.append(card,adm);grid.append(w);
  });
@@ -539,11 +580,12 @@ function buildLobby(){
  const nm=el('input','nin2');nm.id='myname';nm.placeholder='Ton prénom';nm.maxLength=12;nm.style.display='none';
  let tmr=0;nm.oninput=()=>{nmEdited=true;clearTimeout(tmr);tmr=setTimeout(()=>send({t:'name',name:nm.value}),300)};
  st.append(nm);
- st.append(el('div','help','<b>Touche ton portrait</b> pour entrer dans la partie. Tu peux écrire ton prénom. Quand tout le monde est prêt, l’administrateur lance la partie.'));
- const go=el('button','btn','▶ COMMENCER LA PARTIE');go.id='go';go.onclick=()=>send({t:'start'});go.style.display=isAdmin?'':'none';st.append(go);
+ st.append(el('div','help','<b>Touche ton portrait</b> pour entrer dans la partie. Tu peux écrire ton prénom. Quand tout le monde est prêt, l’administrateur ou le chef de partie lance la partie.'));
+ const go=el('button','btn','▶ COMMENCER LA PARTIE');go.id='go';go.onclick=()=>send({t:'start'});go.style.display=isMgr?'':'none';st.append(go);
+ const rp=el('div','rolep');rp.id='rolep';st.append(rp);
  const cp=el('div','cfgp');cp.id='cfgp';st.append(cp);
  {const sb=el('button','btn alt','🎨 STUDIO DE CRÉATION');sb.id='stbtn';sb.onclick=openStudio;st.append(sb)}
- const w2=el('div','wait','⏳ En attente de l’administrateur…');w2.id='wt';w2.style.display=isAdmin?'none':'';st.append(w2);
+ const w2=el('div','wait','⏳ En attente de l’administrateur ou du chef de partie…');w2.id='wt';w2.style.display=isMgr?'none':'';st.append(w2);
 }
 function updateLobby(){
  if(!lobby)return;
@@ -558,18 +600,20 @@ function updateLobby(){
   else if(c.bot){bd.textContent='🤖 ROBOT';card.classList.add('taken')}
   else{bd.textContent=(c.online?'🟢':'⚪')+' PRIS';card.classList.add('taken')}
   const b=w.querySelector('.cadm button');if(b)b.textContent=c&&c.bot?'✕ retirer le robot':'🤖 + robot';
-  w.querySelector('.cadm').style.display=isAdmin&&(!c||c.bot)?'flex':'none';
+  w.querySelector('.cadm').style.display=isMgr&&(!c||c.bot)?'flex':'none';
  });
  mk=mine;you=mine;
  const nm=$('#myname');if(nm){nm.style.display=mine>=0?'':'none';nm.style.setProperty('--me',myColor());if(mine!==nmLast){nmLast=mine;if(mine>=0&&document.activeElement!==nm&&(!nmEdited||!nm.value))nm.value=lobby.cards[mine].name;if(mine<0&&!nmEdited)nm.value=''}}
  $('.lstat').innerHTML=`🟢 ${lobby.online} connecté${lobby.online>1?'s':''} · ✔ ${lobby.total} dans la partie`+(mine<0?'<br><span style="color:var(--yel)">👆 Touche ton portrait !</span>':'');
- const go=$('#go');if(go){go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
+ const wt=$('#wt');if(wt)wt.style.display=isMgr?'none':'';
+ const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>send({t:b.dataset.r})})}}
+ const go=$('#go');if(go){go.style.display=isMgr?'':'none';go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
-  const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}" data-k="${key}" data-id="${x.id}"${isAdmin?'':' disabled'}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
-  const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isAdmin?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isAdmin?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isAdmin?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}" data-k="${key}" data-id="${x.id}"${isMgr?'':' disabled'}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
+  const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
+  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
   volBind(cp);const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
-  cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isAdmin)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
+  cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
  }
  if(isAdmin&&$('.brand')&&!$('.adm'))$('.brand').append(el('span','adm','ADMIN'));
 }
@@ -856,6 +900,7 @@ function stChange(e){
    stSave();stPushAll();stView='home';stRender();stMsg('✔ Importé',1)}catch(err){stMsg('Fichier non valide.')}};fr.readAsText(t.files[0])}
 }
 
+(()=>{const tb=$('#takeb');if(tb)tb.onclick=()=>send({t:'take'})})();
 (()=>{let tm=0;const sg=$('#stopg');if(sg)sg.onclick=()=>{if(!sg.classList.contains('arm')){sg.classList.add('arm');sg.textContent='⏹ ARRÊTER ?';tm=setTimeout(()=>{sg.classList.remove('arm');sg.textContent='⏹'},3500);return}clearTimeout(tm);sg.classList.remove('arm');sg.textContent='⏹';send({t:'reset'})}})();
 let sq=[];
 let robotP=null,robotSrc=null;
@@ -906,7 +951,7 @@ function toggleRec(b){
 }
 function judgeBar(m){
  let j=$('#judge');if(!j){j=el('div');j.id='judge';document.body.append(j);j.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;send({t:'judge',ok:b.dataset.ok==='1'});j.className=''})}
- if(m.hide||!isAdmin){j.className='';return}
+ if(m.hide||!isMgr){j.className='';return}
  j.innerHTML=`<div><small>🗣 ${esc(m.name)} répond à voix haute</small><b>Bonne réponse : ${esc(m.answer)}</b></div><button data-ok="1" class="y">✔ VALIDER</button><button data-ok="0" class="n">✘ REFUSER</button>`;j.className='on';SFX.pop();
 }
 function turnBanner(m){
@@ -1027,7 +1072,7 @@ function renderOv(ov){
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
-  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt"><img src="${src(ov.id)}" alt=""></div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isAdmin?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
+  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt"><img src="${src(ov.id)}" alt=""></div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
   SFX.fan();const wf=()=>splay(pick(['v_w1','v_w2','v_w3']),3);if(ov.say)say(ov.say,4000,.75,wf);else setTimeout(()=>splay(pick(['v_w1','v_w2','v_w3']),3),1800);confetti(o.querySelector('canvas'));
   const a=$('#again');if(a)a.onclick=()=>send({t:'reset'});
  }
