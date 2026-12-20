@@ -77,6 +77,12 @@ const server = http.createServer((req, res) => {
       res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + e(POOLERR) + ')') + ' · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
     });
   }
+  if (u === '/intrus-test') { // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
+    const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const cells = INTRUS_ALL.map(x => '<div style="margin:8px 0;padding:8px;border:1px solid #555;border-radius:8px;font:14px sans-serif"><b>' + e(x[0]) + '</b> (intrus : <b>' + e(x[1]) + '</b>)<br>Mots : ' + x[2].map(e).join(', ') + '<br>Mots de l’intrus : ' + x[3].map(e).join(', ') + '<br><small>Indices pour tous : ' + x[4].map(e).join(' · ') + '<br>Indices du camp commun : ' + x[5].map(e).join(' · ') + '<br>Indices de l’intrus : ' + x[6].map(e).join(' · ') + '</small></div>').join('');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Qui est l’intrus ? : ' + INTRUS_ALL.length + ' jeux de mots</h3>' + cells);
+  }
   if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
@@ -204,7 +210,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', reflex: 'RÉFLEXE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', reflex: 'RÉFLEXE', intrus: 'QUI EST L’INTRUS ?' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 50, vv: 100 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -221,6 +227,7 @@ function hostName() { if (!hostPid) return ''; const x = claims.find(x => x && x
 function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: isMgr(c), host: live ? hostName() : '', hostMe: !c.admin && !!c.pid && c.pid === hostPid, hold: adminHold && adminOnline() }; }
 function pushRole() { for (const [ws, c] of conns) send(ws, { t: 'role', role: roleFor(c) }); }
 
+const ownMax = c => c.admin ? 1000 : 150;
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -236,7 +243,7 @@ function lobbyFor(c) {
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
       nq: cfg.nq, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
-      rounds: Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) })).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
+      rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
     role: roleFor(c)
   };
@@ -353,7 +360,7 @@ wss.on('connection', ws => {
         if (mine.length >= 6) return reply({ ok: false, msg: 'Doucement : 6 générations par 10 minutes maximum.' });
         if (genGlobal.length >= 40) return reply({ ok: false, msg: 'Trop de générations cette heure, réessaie plus tard.' });
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
-        if (ownerCount(c.pid) >= 150) return reply({ ok: false, msg: 'Limite atteinte (150 créations).' });
+        if (ownerCount(c.pid) >= ownMax(c)) return reply({ ok: false, msg: 'Limite atteinte (150 créations).' });
         if (!studioT.has(theme) && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
         c.genBusy = true; mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
         genQuestions(String(m.theme).trim().slice(0, 60), n, level).then(r => {
@@ -361,7 +368,7 @@ wss.on('connection', ws => {
           if (!r.ok) return reply({ ok: false, msg: r.msg });
           const have = new Set([...studioQ.values()].map(x => normT(x.q))); let added = 0;
           for (const it of r.items) {
-            if (ownerCount(c.pid) >= 150 || studioQ.size >= 400) break;
+            if (ownerCount(c.pid) >= ownMax(c) || studioQ.size >= 1500) break;
             const q = String(it && it.q || '').trim().slice(0, 160), good = String(it && it.good || '').trim().slice(0, 60), bad = (Array.isArray(it && it.bad) ? it.bad : []).map(x => String(x || '').trim().slice(0, 60)).filter(Boolean).slice(0, 3);
             const all = [good, ...bad]; if (!q || !good || bad.length !== 3 || new Set(all.map(normT)).size !== 4 || have.has(normT(q))) continue;
             const o = shuffle(all.map((t, k) => ({ t, ok: k === 0 }))), id = 'g' + Math.random().toString(36).slice(2, 10);
@@ -387,10 +394,10 @@ wss.on('connection', ws => {
           const props = (Array.isArray(it.props) ? it.props : []).slice(0, 10).map(x => ({ t: String((x && x.t) || '').trim().slice(0, 40), good: !!(x && x.good) })).filter(x => x.t);
           const g = props.filter(x => x.good).length, b = props.length - g;
           if (!q || props.length < 4 || g < 3 || b < 1 || new Set(props.map(x => x.t)).size !== props.length) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
-          if (!studioL.has(id) && studioL.size >= 200) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
+          if (!studioL.has(id) && studioL.size >= 600) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
           if (!studioT.has(theme)) { if (studioT.size >= 40) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' }); studioT.set(theme, { name: theme, emoji: '✨' }); }
           if (!canEdit(studioL.get(id), c)) return send(ws, { t: 'sack', ok: false, kind: 'l', id, msg: 'Cette création appartient à un autre joueur.' });
-          if (ownerCount(c.pid) >= 150 && !studioL.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'l', id, msg: 'Limite atteinte (150 créations).' });
+          if (ownerCount(c.pid) >= ownMax(c) && !studioL.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'l', id, msg: 'Limite atteinte (150 créations).' });
           studioL.set(id, { id, theme, q, props, owner: (studioL.get(id) || {}).owner || c.pid }); syncThemes(); saveStudio(); pushLobby(); send(ws, { t: 'sack', ok: true, kind: m.kind, id: String((m.item && m.item.id) || '') }); break;
         }
         const opts = Array.isArray(it.opts) ? it.opts.slice(0, 4).map(x => String(x || '').trim().slice(0, 60)) : [];
@@ -399,16 +406,16 @@ wss.on('connection', ws => {
         if (!studioT.has(theme)) { if (studioT.size >= 40) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' }); studioT.set(theme, { name: theme, emoji: '✨' }); }
         if (m.kind === 'q') {
           const q = String(it.q || '').trim().slice(0, 160);
-          if (!q || (!studioQ.has(id) && studioQ.size >= 400)) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
+          if (!q || (!studioQ.has(id) && studioQ.size >= 1500)) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
           if (!canEdit(studioQ.get(id), c)) return send(ws, { t: 'sack', ok: false, kind: 'q', id, msg: 'Cette création appartient à un autre joueur.' });
-          if (ownerCount(c.pid) >= 150 && !studioQ.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'q', id, msg: 'Limite atteinte (150 créations).' });
+          if (ownerCount(c.pid) >= ownMax(c) && !studioQ.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'q', id, msg: 'Limite atteinte (150 créations).' });
           studioQ.set(id, { id, theme, q, opts, ok, owner: (studioQ.get(id) || {}).owner || c.pid });
         } else if (m.kind === 'p') {
           const img = String(it.img || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(img) || img.length > 300000) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
-          if (!studioP.has(id) && studioP.size >= 200) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
+          if (!studioP.has(id) && studioP.size >= 300) return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
           if (![...studioP.values()].length) cfg.rounds.add('blur');
           if (!canEdit(studioP.get(id), c)) return send(ws, { t: 'sack', ok: false, kind: 'p', id, msg: 'Cette création appartient à un autre joueur.' });
-          if (ownerCount(c.pid) >= 150 && !studioP.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'p', id, msg: 'Limite atteinte (150 créations).' });
+          if (ownerCount(c.pid) >= ownMax(c) && !studioP.has(id)) return send(ws, { t: 'sack', ok: false, kind: 'p', id, msg: 'Limite atteinte (150 créations).' });
           studioP.set(id, { id, owner: (studioP.get(id) || {}).owner || c.pid, theme, label: String(it.label || '').trim().slice(0, 40), img, opts, ok, auto: !!it.auto, name: it.auto ? String(it.name || opts[ok]).trim().slice(0, 40) : '' });
         } else return send(ws, { t: 'sack', ok: false, kind: m.kind, id: String((m.item && m.item.id) || ''), msg: 'Le serveur a refusé (champ invalide ou limite atteinte).' });
         syncThemes(); saveStudio(); pushLobby(); send(ws, { t: 'sack', ok: true, kind: m.kind, id: String((m.item && m.item.id) || '') }); break;
@@ -422,6 +429,66 @@ wss.on('connection', ws => {
         [studioQ, studioP, studioL].forEach(mp => [...mp.values()].forEach(x => x.theme === n && canEdit(x, c) && mp.delete(x.id)));
         if (![studioQ, studioP, studioL].some(mp => [...mp.values()].some(x => x.theme === n))) studioT.delete(n);
         syncThemes(); saveStudio(); pushLobby(); break;
+      }
+      case 'gen2': { // génération IA dans un thème : kind q (4 réponses), l (12 coups), p (sujets de photos floues)
+        if (!c.pid) return;
+        const kind = ['q', 'l', 'p'].includes(m.kind) ? m.kind : 'q', reply = o => send(ws, Object.assign({ t: 'genres', kind }, o));
+        if (!GKEY) return reply({ ok: false, msg: 'Génération non activée : la clé GEMINI_API_KEY est absente sur Render.' });
+        const raw = String(m.theme || '').trim().slice(0, 60); if (!raw) return reply({ ok: false, msg: 'Thème inconnu.' });
+        const theme = normTheme(raw), level = Math.max(1, Math.min(3, m.level | 0 || 2));
+        let n = Math.max(5, Math.min(100, m.n | 0 || 10));
+        const per = GEN_PER[kind], calls = Math.ceil(n / per), now = Date.now(), mine = (genLog.get(c.pid) || []).filter(x => now - x < 600000); genGlobal = genGlobal.filter(x => now - x < 3600000);
+        if (mine.length + calls > 15) return reply({ ok: false, msg: 'Doucement : 15 appels IA par 10 minutes maximum.' });
+        if (genGlobal.length + calls > 80) return reply({ ok: false, msg: 'Trop de générations cette heure, réessaie plus tard.' });
+        if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
+        if (kind !== 'p') { const room = Math.min(ownMax(c) - ownerCount(c.pid), kind === 'q' ? 1500 - studioQ.size : 600 - studioL.size); if (room <= 0) return reply({ ok: false, msg: 'Limite de créations atteinte.' }); n = Math.min(n, room); }
+        if (!studioT.has(theme) && !BASE_BY_LABEL[theme] && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
+        c.genBusy = true; const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine);
+        (async () => {
+          const have = new Set(), items = [], avoid = [];
+          const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
+          old.forEach(x => have.add(normT(x))); avoid.push(...old.slice(-30));
+          let stop = '', tries = 0;
+          while (items.length < n && tries < nCalls + 2) {
+            tries++; send(ws, { t: 'genprog', done: items.length, total: n });
+            const k = Math.min(per, n - items.length), r = await genJson(genPrompt(kind, raw, k, level, avoid.slice(-40)));
+            if (!r.ok) { stop = r.msg; break; }
+            let add = 0;
+            for (const it of r.items) {
+              if (items.length >= n) break;
+              if (kind === 'q') {
+                const q = String(it && it.q || '').trim().slice(0, 160), good = String(it && it.good || '').trim().slice(0, 60), bad = (Array.isArray(it && it.bad) ? it.bad : []).map(x => String(x || '').trim().slice(0, 60)).filter(Boolean).slice(0, 3);
+                const all = [good, ...bad]; if (!q || !good || bad.length !== 3 || new Set(all.map(normT)).size !== 4 || have.has(normT(q))) continue;
+                have.add(normT(q)); avoid.push(q); items.push({ q, good, bad }); add++;
+              } else if (kind === 'l') {
+                const q = String(it && it.q || '').trim().slice(0, 160), good = [...new Set((Array.isArray(it && it.good) ? it.good : []).map(x => String(x || '').trim().slice(0, 40)).filter(Boolean))].slice(0, 9), bad = String(it && it.bad || '').trim().slice(0, 40);
+                if (!q || good.length < 5 || !bad || good.some(x => normT(x) === normT(bad)) || have.has(normT(q))) continue;
+                have.add(normT(q)); avoid.push(q); items.push({ q, good, bad }); add++;
+              } else {
+                const label = String(it && it.label || '').trim().slice(0, 40), wiki = String(it && it.wiki || label).trim().slice(0, 80);
+                if (!label || have.has(normT(label))) continue;
+                have.add(normT(label)); avoid.push(label); items.push({ label, wiki }); add++;
+              }
+            }
+            if (!add) { stop = stop || 'L’IA n’a rien renvoyé de valable.'; break; }
+          }
+          c.genBusy = false;
+          if (!items.length) return reply({ ok: false, msg: stop || 'Aucun élément valable reçu, réessaie.' });
+          if (kind === 'p') return reply({ ok: true, theme, subjects: items, msg: stop ? 'arrêté : ' + stop : '' });
+          for (const it of items) {
+            if (kind === 'q') {
+              const o = shuffle([it.good, ...it.bad].map((t, k) => ({ t, ok: k === 0 }))), id = 'g' + Math.random().toString(36).slice(2, 10);
+              studioQ.set(id, { id, theme, q: it.q, opts: o.map(x => x.t), ok: o.findIndex(x => x.ok), owner: c.pid });
+            } else {
+              const props = shuffle([...it.good.map(t => ({ t, good: true })), { t: it.bad, good: false }]), id = 'g' + Math.random().toString(36).slice(2, 10);
+              studioL.set(id, { id, theme, q: it.q, props, owner: c.pid });
+            }
+          }
+          if (!studioT.has(theme) && !BASE_BY_LABEL[theme]) studioT.set(theme, { name: theme, emoji: '✨', owner: c.pid });
+          syncThemes(); saveStudio(); pushLobby();
+          reply({ ok: true, n: items.length, theme, msg: stop ? 'arrêté : ' + stop : '' });
+        })().catch(() => { c.genBusy = false; reply({ ok: false, msg: 'Erreur pendant la génération.' }); });
+        break;
       }
       case 'sget': {
         if (!c.pid) return; const mine = x => c.admin || x.owner === c.pid;
@@ -439,7 +506,7 @@ wss.on('connection', ws => {
         } else if (m.round !== undefined) {
           const id = String(m.round);
           if (id === 'voice') cfg.voice = !cfg.voice;
-          else if (id in RDEF) { if (!cfg.rounds.has(id)) cfg.rounds.add(id); else if (cfg.rounds.size > 1) cfg.rounds.delete(id); }
+          else if (id in RDEF) { const av = roundAvail(), eff = r => cfg.rounds.has(r) && av[r]; if (!eff(id)) { if (av[id]) cfg.rounds.add(id); } else if (Object.keys(RDEF).filter(eff).length > 1) cfg.rounds.delete(id); }
         }
         pushLobby(); break;
       }
@@ -549,7 +616,19 @@ LANDM.push(...([["Game_Boy", "Game Boy", "r90"], ["Tamagotchi", "Tamagotchi", "r
 { const sn = new Set(); for (let i = LANDM.length - 1; i >= 0; i--) { if (sn.has(LANDM[i][0])) LANDM.splice(i, 1); else sn.add(LANDM[i][0]); } }
 POOL.forEach(x => LANDM.push(['pool:' + x[0], x[1], x[2]]));
 const IMGCAT = { gen: null, hist: ['mon'], sci: ['ani', 'ins', 'nat', 'fru'], art: ['mus', 'mon'], m70: ['r70'], m80: ['r80'], m90: ['r90'], cringe: ['r80', 'r90'], cine: ['cin'], food: ['pla', 'fru'], geo: ['mon', 'nat', 'dra'], sport: ['spo'], fete: ['fet'] };
-function imgCats() { const s = new Set(); let all = false; [...cfg.themes].forEach(t => { const id = String(t); if (!(id in IMGCAT) || IMGCAT[id] === null) { all = true; return; } IMGCAT[id].forEach(c => s.add(c)); }); return all || !s.size ? null : s; }
+function imgCats() { // catégories d'images selon les thèmes cochés : null = toutes ; ensemble vide = seulement les photos du Studio
+  const s = new Set(); let all = false;
+  [...cfg.themes].forEach(t => { const id = String(t); if (IMGCAT[id] === null) { all = true; return; } if (!(id in IMGCAT)) return; IMGCAT[id].forEach(c => s.add(c)); });
+  return all ? null : s;
+}
+const wikiUsable = () => !wikiBad() && (wikiOk > 0 || lmCache.size > 0 || !POOL.length);
+function roundAvail() { // quelles manches ont du contenu pour les thèmes cochés
+  const on = cfg.themes;
+  const hasQ = allQs().some(q => on.has(q[0])), hasL = LS.some(l => on.has(l.theme)) || [...studioL.values()].some(l => on.has(tk(l.theme)));
+  const hasP = [...studioP.values()].some(p => on.has(tk(p.theme))), cats = imgCats();
+  const hasI = hasP || LANDM.some(e => (!cats || cats.has(e[2])) && (e[0].startsWith('pool:') || lmCache.get(e[0]) || wikiUsable()));
+  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, reflex: true, intrus: true };
+}
 const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
 let wikiErr = '', wikiStreak = 0, wikiBadUntil = 0, wikiOk = 0; // diagnostic Wikipédia côté serveur
@@ -594,8 +673,9 @@ function clientWarm() { // prépare à l'avance des images depuis les navigateur
 }
 async function landmarkQs(k) {
   const cats = imgCats(), isPool = e => e[0].startsWith('pool:');
+  if (cats && !cats.size) return []; // thèmes perso seuls : uniquement leurs propres photos
   // Wikipédia n'est utilisé que s'il répond (ou si les navigateurs ont déjà fourni des adresses) ; la banque intégrée marche toujours
-  const wikiUse = !wikiBad() && (wikiOk > 0 || lmCache.size > 0 || !POOL.length);
+  const wikiUse = wikiUsable();
   const base0 = cats ? LANDM.filter(e => cats.has(e[2])) : LANDM;
   const base = base0.filter(e => isPool(e) || lmCache.get(e[0]) || wikiUse);
   let pool = base.filter(e => !usedImg.has(e[0])); if (pool.length < k + 4) { base.forEach(e => usedImg.delete(e[0])); pool = base.slice(); }
@@ -759,7 +839,7 @@ function gPost(model, body) {
       const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
         let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 400000) rq.destroy(); }); r.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { } res({ status: r.statusCode, j }); });
       });
-      rq.setTimeout(45000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
+      rq.setTimeout(90000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
     } catch (e) { res({ status: 0 }); }
   });
 }
@@ -779,6 +859,29 @@ async function genQuestions(theme, n, level) {
     if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
   }
   return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
+}
+async function genJson(prompt) {
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: .7, responseMimeType: 'application/json' } };
+  let last = { status: 0 };
+  for (const model of GMODELS) {
+    const r = await gPost(model, body); last = r;
+    if (r.status === 200) {
+      const t = r.j && r.j.candidates && r.j.candidates[0] && r.j.candidates[0].content && r.j.candidates[0].content.parts && r.j.candidates[0].content.parts.map(p => p.text || '').join('') || '';
+      try { const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) return { ok: true, items: a }; } catch (e) { }
+      return { ok: false, msg: 'Réponse illisible, réessaie.' };
+    }
+    if (r.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint, réessaie plus tard (remise à zéro vers 9 h du matin).' };
+    if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
+  }
+  return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
+}
+const GEN_PER = { q: 25, l: 8, p: 40 }; // éléments demandés par appel à l'IA
+function genPrompt(kind, theme, k, level, avoid) {
+  const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
+  const av = avoid.length ? ' Ne répète pas ce qui existe déjà : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '';
+  if (kind === 'l') return `Tu écris des questions « liste » en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${k} questions ${lv}, toutes différentes, du type « Quels sont les … ? » ou « Lesquels de ces … sont … ? ». Pour chaque question : exactement 9 bonnes propositions (vraies, exactes, vérifiables, différentes) et UNE seule fausse proposition plausible (le piège). Propositions courtes (moins de 40 caractères). N'invente rien.${av} Réponds uniquement avec un tableau JSON : [{"q":"question ?","good":["b1","b2","b3","b4","b5","b6","b7","b8","b9"],"bad":"le piège"}].`;
+  if (kind === 'p') return `Tu prépares un jeu d'images floues en français. Thème : « ${theme} ». Donne exactement ${k} sujets DIFFÉRENTS que l'on reconnaît sur une photo (lieux, monuments, animaux, objets, plats, personnes célèbres, véhicules… selon le thème), ${lv}. Pour chaque sujet : "label" = le nom court que les joueurs doivent trouver (moins de 40 caractères) et "wiki" = le titre EXACT de la page Wikipédia FRANÇAISE correspondante, qui a une photo principale. N'invente aucune page.${av} Réponds uniquement avec un tableau JSON : [{"label":"Tour Eiffel","wiki":"Tour Eiffel"}].`;
+  return `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${k} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question.${av} Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
 }
 const qLv = q => q[6] === 0 ? 0 : (q[6] || 2); // 0 = question du studio (tous niveaux)
 function byLevel(src, target) {
@@ -965,8 +1068,245 @@ async function roundReflex(n) {
   return rank[rank.length - 1];
 }
 
+
+/* ---------- ÉTAPE : QUI EST L'INTRUS ? ---------- */
+// [thème commun, thème de l'intrus, mots des joueurs, mots de l'intrus, indices vrais pour TOUS les mots, indices vrais pour les mots communs, indices vrais pour les mots de l'intrus]
+const INTRUS = [
+  ['Animaux de la ferme', 'Animaux de la forêt', ['Vache', 'Cochon', 'Mouton', 'Poule', 'Chèvre', 'Canard', 'Cheval', 'Âne'], ['Cerf', 'Sanglier', 'Renard'],
+    ['On le voit à la campagne', 'Il a des poils ou des plumes', 'Les enfants le connaissent bien', 'On le trouve dans les livres pour enfants', 'Il vit dehors', 'Il a des petits', 'Il mange de la nourriture végétale ou animale'],
+    ['On l’élève', 'Il vit près des humains', 'Il dort dans un abri', 'Il a un propriétaire'], ['Il vit en liberté', 'Il vit dans les bois', 'On le chasse parfois', 'Il se cache des humains']],
+  ['Fruits', 'Légumes', ['Pomme', 'Poire', 'Fraise', 'Banane', 'Cerise', 'Orange', 'Raisin', 'Kiwi'], ['Courgette', 'Poivron', 'Aubergine', 'Tomate'],
+    ['On peut le manger cru', 'Il pousse sur une plante', 'On le trouve au marché', 'Il est bon pour la santé', 'Il se vend au kilo', 'Il a une peau ou une écorce', 'Il y en a de plusieurs variétés'],
+    ['Il est sucré', 'On le mange en dessert', 'Les enfants en mangent au goûter', 'Il y en a dans une corbeille de fruits'], ['On le cuisine', 'On le mange avec du sel', 'On en met dans une ratatouille', 'On peut le cuire à la poêle']],
+  ['Sports collectifs', 'Sports individuels', ['Football', 'Basket', 'Rugby', 'Handball', 'Volley', 'Hockey', 'Water-polo', 'Baseball'], ['Tennis', 'Judo', 'Natation', 'Athlétisme'],
+    ['On le voit aux Jeux olympiques', 'Il demande de l’endurance', 'Il y a des règles précises', 'On peut le regarder à la télé', 'Il y a des compétitions', 'Il faut s’entraîner souvent', 'Il y a des champions célèbres'],
+    ['Il y a deux équipes', 'On joue avec des coéquipiers', 'Il faut marquer des points ou des buts', 'On y joue avec une balle ou un ballon'], ['On peut s’y entraîner seul', 'On y gagne seul', 'Il y a un classement individuel', 'Il n’y a pas de coéquipiers obligatoires']],
+  ['Instruments à cordes', 'Instruments à vent', ['Guitare', 'Violon', 'Harpe', 'Violoncelle', 'Contrebasse', 'Banjo', 'Ukulélé', 'Mandoline'], ['Flûte', 'Trompette', 'Saxophone', 'Clarinette'],
+    ['On en joue avec les mains', 'On le voit en concert', 'On peut l’apprendre à l’école de musique', 'On peut en jouer en groupe', 'Il se range dans un étui ou une housse', 'Il existe depuis très longtemps', 'Il fait de la musique'],
+    ['Il a des cordes', 'On pince ou on frotte', 'Il y a une caisse de résonance', 'On l’accorde en tournant des chevilles'], ['On souffle dedans', 'Il faut de l’air', 'Il y a des clés ou des pistons', 'Il faut bien respirer pour en jouer']],
+  ['Pays de l’Union européenne', 'Pays d’Afrique', ['France', 'Italie', 'Espagne', 'Allemagne', 'Portugal', 'Belgique', 'Grèce', 'Pays-Bas'], ['Maroc', 'Égypte', 'Tunisie', 'Algérie'],
+    ['On peut y aller en avion', 'Il y a des musées', 'Il y a des spécialités à manger', 'Il y a une capitale', 'Il a un drapeau', 'On y va en vacances', 'Il a une langue et une histoire'],
+    ['Il est dans l’Union européenne', 'On y paie en euros', 'Il est en Europe', 'Il a des voisins européens'], ['Il est en Afrique', 'Il y a du désert', 'Il est plus au sud', 'On y traverse la Méditerranée depuis l’Europe']],
+  ['Boissons chaudes', 'Boissons froides', ['Café', 'Thé', 'Chocolat chaud', 'Tisane', 'Lait chaud', 'Grog', 'Bouillon', 'Cappuccino'], ['Limonade', 'Jus d’orange', 'Cola', 'Sirop de menthe'],
+    ['On le boit', 'On le sert dans un verre ou une tasse', 'On en commande au café', 'Il existe plusieurs goûts', 'On en trouve au supermarché', 'On le boit à table ou au goûter', 'On peut en offrir à des invités'],
+    ['On souffle dessus avant de boire', 'Il est servi chaud', 'Il fait de la vapeur', 'On l’apprécie en hiver'], ['Il se boit frais', 'On y met des glaçons', 'Il est servi froid', 'On l’apprécie en été']],
+  ['Mammifères marins', 'Poissons', ['Dauphin', 'Baleine', 'Phoque', 'Orque', 'Otarie', 'Lamantin', 'Morse', 'Cachalot'], ['Requin', 'Thon', 'Saumon'],
+    ['Il vit dans l’eau', 'Il sait nager', 'On le voit à l’aquarium ou dans les documentaires', 'Il vit dans la mer', 'Il mange d’autres animaux marins', 'Il peut être très grand', 'Il se déplace en groupe ou seul dans l’océan'],
+    ['Il respire de l’air', 'Il allaite ses petits', 'Il remonte à la surface pour respirer', 'Il a du sang chaud'], ['Il a des branchies', 'Il respire sous l’eau', 'On peut le pêcher']],
+  ['Planètes', 'Astres qui brillent', ['Mars', 'Vénus', 'Jupiter', 'Saturne', 'Mercure', 'Neptune', 'Uranus'], ['Soleil', 'Lune', 'Sirius'],
+    ['On le voit dans le ciel', 'Il est dans l’espace', 'On l’étudie en astronomie', 'Il est rond', 'Il a un nom connu', 'Des films ou des livres en parlent', 'Il est très ancien'],
+    ['C’est une planète', 'Il tourne autour du Soleil'], ['Il brille dans le ciel', 'Il éclaire', 'On le voit depuis la Terre']],
+  ['Transports qui roulent', 'Transports qui volent', ['Voiture', 'Bus', 'Train', 'Tramway', 'Métro', 'Moto', 'Camion', 'Vélo'], ['Avion', 'Hélicoptère', 'Montgolfière', 'Planeur'],
+    ['Il transporte des personnes', 'Quelqu’un le dirige', 'On le voit sur des photos de vacances', 'Les enfants adorent le regarder', 'On en fait des maquettes', 'On peut le prendre pour voyager', 'Il se déplace'],
+    ['Il roule', 'Il reste au sol', 'Il a besoin d’une route ou de rails', 'Il a des roues'], ['Il vole', 'Il quitte le sol', 'Il évolue dans les airs', 'On le voit dans le ciel']],
+  ['Desserts et pâtisseries', 'Plats salés', ['Éclair', 'Tarte aux pommes', 'Macaron', 'Crêpe', 'Gaufre', 'Flan', 'Brioche', 'Mille-feuille'], ['Pizza', 'Quiche', 'Croque-monsieur', 'Tarte salée'],
+    ['On le partage en famille', 'On le trouve en boulangerie ou en restaurant', 'Il se cuisine', 'On le mange avec les doigts ou une fourchette', 'Il y a des recettes de grand-mère', 'Il se partage en parts', 'On le mange chaud ou froid'],
+    ['Il est sucré', 'On le mange en dessert', 'On le sert avec un café', 'Il y a du sucre'], ['Il est salé', 'On le mange en plat', 'Il y a du fromage', 'On le mange au déjeuner ou au dîner']],
+  ['Pièces de l’intérieur', 'Espaces extérieurs', ['Salon', 'Cuisine', 'Chambre', 'Salle de bain', 'Bureau', 'Entrée', 'Cave', 'Grenier'], ['Jardin', 'Terrasse', 'Balcon', 'Cour'],
+    ['On y passe du temps', 'Il y a des meubles ou des objets', 'Il y a de la lumière', 'On y reçoit des invités', 'On peut le nettoyer', 'Un chat ou un chien peut y aller', 'Il fait partie d’une maison'],
+    ['Il est à l’intérieur', 'Il a un toit au-dessus', 'Il a des murs et une porte', 'On y est à l’abri de la pluie'], ['Il est à l’extérieur', 'On y prend l’air', 'On y voit le ciel', 'On y profite du soleil']],
+  ['Animaux de compagnie', 'Animaux sauvages', ['Chien', 'Chat', 'Lapin', 'Hamster', 'Furet', 'Perroquet', 'Cochon d’Inde', 'Tortue'], ['Lion', 'Loup', 'Tigre', 'Ours'],
+    ['Les enfants le connaissent bien', 'On le voit en photo', 'On le dessine souvent', 'Il a des petits', 'Il se déplace', 'On le voit dans les films', 'Il mange tous les jours'],
+    ['On peut l’avoir à la maison', 'On lui achète de la nourriture', 'On le caresse', 'Il a un maître'], ['Il vit en liberté', 'Il vit dans la nature sauvage', 'Il chasse pour manger', 'Il peut être dangereux']],
+  ['Jeux de société', 'Jeux vidéo', ['Monopoly', 'Cluedo', 'Uno', 'Scrabble', 'Puissance 4', 'Dames', 'Échecs', 'Mikado'], ['Tetris', 'Mario Kart', 'Minecraft', 'FIFA'],
+    ['On y joue pour s’amuser', 'Il y a des règles', 'On peut y jouer à plusieurs', 'Il y a un gagnant', 'Les enfants y jouent', 'On peut y jouer en famille', 'On peut perdre'],
+    ['On y joue sur une table', 'On peut y jouer sans électricité', 'On le range dans une boîte', 'On y joue assis autour d’une table'], ['On y joue sur un écran', 'Il faut de l’électricité', 'Il y a une manette ou un clavier', 'On peut y jouer en ligne']],
+  ['Matières « de cahier »', 'Matières « de pratique »', ['Maths', 'Français', 'Histoire', 'Géographie', 'Physique', 'SVT', 'Anglais', 'Philosophie'], ['Sport', 'Musique', 'Dessin', 'Théâtre'],
+    ['On l’étudie à l’école', 'Il y a un professeur', 'Il y a des notes', 'Il faut du matériel', 'Il y a des exercices', 'Il est dans l’emploi du temps', 'On y fait des progrès'],
+    ['On écrit beaucoup', 'On travaille à son bureau', 'Il y a des leçons à apprendre', 'On prend des notes'], ['On bouge ou on pratique', 'On utilise un instrument ou un matériel spécial', 'On le fait avec ses mains ou son corps', 'On crée quelque chose']],
+  ['Oiseaux', 'Petites bêtes volantes', ['Moineau', 'Pigeon', 'Aigle', 'Hibou', 'Mouette', 'Corbeau', 'Perroquet', 'Cygne'], ['Chauve-souris', 'Papillon', 'Abeille', 'Libellule'],
+    ['Il vole', 'Il a des ailes', 'On le voit dans la nature', 'Il peut se poser sur une branche', 'Il se déplace dans les airs', 'On l’entend ou on le voit passer', 'Il existe de nombreuses espèces'],
+    ['Il a des plumes', 'Il pond des œufs', 'Il a un bec', 'Il fait un nid'], ['Il est petit', 'Il n’a pas de plumes', 'Il tient dans la main', 'On le voit surtout l’été']]
+];
+
+// ---- Banque élargie : des familles de mots vérifiées, appariées avec des familles voisines (chaque paire joue dans les deux sens) ----
+const ITAGS = {
+  animal: ['On en voit dans les documentaires', 'Les enfants le dessinent souvent', 'Il mange tous les jours', 'Il naît petit puis grandit', 'On le voit en photo', 'Il se déplace', 'On en parle dans les livres pour enfants'],
+  food: ['On le mange', 'On le trouve au supermarché', 'On peut le préparer ou le cuisiner', 'Il a un goût', 'On le partage à table', 'Il y a des recettes avec', 'On le range au frigo ou au placard'],
+  cook: ['On l’achète au supermarché ou au marché', 'Il a un goût ou une odeur', 'Il y a des recettes avec', 'On le range au placard ou au frigo', 'On le met dans les plats', 'On le trouve dans la cuisine'],
+  drink: ['On le boit', 'On le sert dans un verre ou une tasse', 'On en trouve au supermarché', 'Il existe plusieurs goûts', 'On peut en offrir à des invités', 'On le commande au café', 'On en parle à table'],
+  sport: ['On le voit à la télé', 'Il y a des compétitions', 'Il y a des règles précises', 'Il demande de l’entraînement', 'On peut le pratiquer avec des amis', 'Il y a des champions célèbres', 'On peut l’apprendre dans un club'],
+  music: ['On le voit en concert', 'On peut l’apprendre à l’école de musique', 'On peut en jouer en groupe', 'Il existe depuis très longtemps', 'Il fait de la musique', 'On peut en jouer à la maison'],
+  country: ['On peut y aller en avion', 'Il y a des musées', 'Il y a des spécialités à manger', 'Il y a une capitale', 'Il a un drapeau', 'On y va en vacances', 'Il a une langue et une histoire'],
+  city: ['On y trouve des monuments', 'Il y a un centre-ville', 'On y prend les transports', 'On peut s’y balader', 'Des touristes viennent y faire un tour', 'Il y a des restaurants', 'Il y a des musées ou des églises'],
+  geo: ['On le voit sur une carte', 'Il a un nom célèbre', 'On peut le visiter', 'On l’étudie en géographie', 'On le photographie', 'Il est dans la nature', 'On en parle en classe'],
+  home: ['On y passe du temps', 'Il fait partie d’une maison ou de son terrain', 'On peut le nettoyer', 'Un chat ou un chien peut y aller', 'Il a une surface', 'On peut le décorer'],
+  object: ['On en a chez soi', 'On l’utilise souvent', 'On l’achète en magasin', 'Il existe en plusieurs tailles', 'Il a un prix', 'On peut le déménager', 'Il y en a dans une maison'],
+  clothing: ['On l’achète dans un magasin', 'Il existe en plusieurs tailles', 'Il y a plusieurs couleurs', 'On le porte', 'On peut l’offrir', 'Il suit la mode', 'Il s’use avec le temps'],
+  tools: ['On s’en sert avec les mains', 'Il a une fonction précise', 'Il s’achète en magasin', 'On le range', 'Il peut être en métal', 'Il existe en plusieurs tailles'],
+  school: ['On l’étudie à l’école', 'Il y a un professeur', 'Il y a des notes', 'Il faut du matériel', 'Il y a des exercices', 'Il est dans l’emploi du temps', 'On y fait des progrès'],
+  stat: ['On l’utilise pour travailler', 'On le trouve dans un sac ou sur une table', 'Il se range', 'Il s’use avec le temps', 'On peut le perdre', 'Il a plusieurs usages'],
+  transport: ['Il transporte des personnes', 'Quelqu’un le dirige', 'On le voit sur des photos de vacances', 'Les enfants adorent le regarder', 'On en fait des maquettes', 'On peut le prendre pour voyager', 'Il se déplace'],
+  job: ['Il faut se former', 'On le croise dans la vie', 'Il a des collègues ou des clients', 'Il y a des qualifications', 'On le rencontre en ville', 'Il peut être passionnant'],
+  fun: ['On y joue pour s’amuser', 'Il y a des règles', 'On peut y jouer à plusieurs', 'Il y a un gagnant', 'Les enfants y jouent', 'On peut y jouer en famille', 'On peut perdre'],
+  story: ['On le raconte aux enfants', 'Il y a des personnages', 'Il y a un début et une fin', 'On le connaît par cœur', 'Il y a des méchants et des gentils', 'On en parle en famille', 'Il y a eu plusieurs versions'],
+  plants: ['Il pousse dans la nature', 'Il a des racines', 'On le voit dans un parc ou un jardin', 'Il a besoin d’eau et de lumière', 'Il change avec les saisons', 'On peut le planter', 'On le dessine souvent']
+};
+const IGROUPS = [
+  ['Animaux de la ferme', ['animal'], ['Vache', 'Cochon', 'Mouton', 'Poule', 'Chèvre', 'Canard', 'Cheval', 'Âne', 'Oie', 'Dinde'], ['On l’élève', 'Il vit près des humains', 'Il dort dans un abri', 'Il a un propriétaire']],
+  ['Animaux de la forêt', ['animal'], ['Cerf', 'Sanglier', 'Renard', 'Écureuil', 'Hérisson', 'Blaireau', 'Chevreuil', 'Lièvre'], ['Il vit en liberté', 'Il vit dans les bois', 'Il se cache des humains', 'Il n’a pas de propriétaire']],
+  ['Animaux de compagnie', ['animal'], ['Chien', 'Chat', 'Lapin', 'Hamster', 'Furet', 'Perroquet', 'Cochon d’Inde', 'Tortue', 'Poisson rouge', 'Canari'], ['On peut l’avoir à la maison', 'On lui achète de la nourriture', 'Il a un maître', 'On lui donne un nom']],
+  ['Animaux de la savane', ['animal'], ['Lion', 'Éléphant', 'Girafe', 'Zèbre', 'Hippopotame', 'Rhinocéros', 'Guépard', 'Gazelle'], ['Il vit en liberté', 'On le voit en safari', 'Il vit dans un pays chaud', 'On le voit dans les zoos']],
+  ['Mammifères marins', ['animal'], ['Dauphin', 'Baleine', 'Phoque', 'Orque', 'Otarie', 'Lamantin', 'Morse', 'Cachalot'], ['Il respire de l’air', 'Il allaite ses petits', 'Il remonte à la surface pour respirer', 'Il a du sang chaud']],
+  ['Poissons', ['animal'], ['Requin', 'Thon', 'Saumon', 'Sardine', 'Truite', 'Morue', 'Raie', 'Anguille'], ['Il a des branchies', 'Il respire sous l’eau', 'On peut le pêcher', 'Il a des nageoires']],
+  ['Oiseaux', ['animal'], ['Moineau', 'Pigeon', 'Aigle', 'Hibou', 'Mouette', 'Corbeau', 'Perroquet', 'Cygne', 'Pie', 'Hirondelle'], ['Il a des plumes', 'Il pond des œufs', 'Il a un bec', 'Il fait un nid']],
+  ['Insectes', ['animal'], ['Abeille', 'Papillon', 'Fourmi', 'Mouche', 'Moustique', 'Coccinelle', 'Libellule', 'Guêpe', 'Criquet', 'Scarabée'], ['Il a six pattes', 'Il est minuscule', 'Il n’a pas de squelette', 'Il a des antennes']],
+  ['Reptiles', ['animal'], ['Serpent', 'Crocodile', 'Lézard', 'Tortue', 'Caméléon', 'Iguane', 'Gecko', 'Varan', 'Alligator'], ['Il a des écailles ou une carapace', 'Il a le sang froid', 'Il aime le soleil', 'Il pond des œufs']],
+  ['Félins', ['animal'], ['Lion', 'Tigre', 'Léopard', 'Guépard', 'Panthère', 'Lynx', 'Puma', 'Chat'], ['Il a des griffes', 'Il a des moustaches', 'Il chasse', 'Il est agile']],
+  ['Canidés', ['animal'], ['Chien', 'Loup', 'Renard', 'Chacal', 'Coyote', 'Dingo', 'Husky', 'Fennec'], ['Il a un flair puissant', 'Il aboie ou hurle', 'Il a quatre pattes et une queue', 'Il a un museau pointu']],
+  ['Fruits', ['food'], ['Pomme', 'Poire', 'Fraise', 'Banane', 'Cerise', 'Orange', 'Raisin', 'Kiwi', 'Pêche', 'Ananas'], ['Il est sucré', 'On le mange en dessert', 'Les enfants en mangent au goûter', 'Il y en a dans une corbeille de fruits']],
+  ['Légumes', ['food', 'cook', 'plants'], ['Courgette', 'Poivron', 'Aubergine', 'Carotte', 'Poireau', 'Chou', 'Haricot vert', 'Brocoli', 'Navet', 'Radis'], ['On le cuisine', 'On le mange avec du sel', 'Il pousse dans un potager', 'On le mange en entrée ou en plat']],
+  ['Desserts', ['food'], ['Éclair', 'Tarte aux pommes', 'Macaron', 'Crêpe', 'Gaufre', 'Flan', 'Brioche', 'Mille-feuille', 'Tiramisu', 'Mousse au chocolat'], ['Il est sucré', 'On le mange en dessert', 'Il y a du sucre', 'On le sert pour fêter quelque chose']],
+  ['Plats salés', ['food'], ['Pizza', 'Quiche', 'Croque-monsieur', 'Lasagnes', 'Hamburger', 'Couscous', 'Raclette', 'Pot-au-feu', 'Gratin', 'Paella'], ['Il est salé', 'On le mange en plat', 'On le mange au déjeuner ou au dîner', 'Il est servi chaud']],
+  ['Fromages', ['food'], ['Camembert', 'Brie', 'Roquefort', 'Comté', 'Emmental', 'Mozzarella', 'Cantal', 'Reblochon', 'Gouda', 'Cheddar'], ['Il est fait avec du lait', 'Il se mange avec du pain', 'Il se garde au frais', 'Il se coupe en parts']],
+  ['Charcuteries', ['food'], ['Jambon', 'Saucisson', 'Pâté', 'Rillettes', 'Chorizo', 'Mortadelle', 'Boudin', 'Lard', 'Saucisse'], ['Il est fait avec de la viande de porc', 'On le tartine ou on le coupe en tranches', 'On le sert à l’apéritif ou au sandwich', 'Il se garde au frais']],
+  ['Épices', ['cook'], ['Poivre', 'Cannelle', 'Curry', 'Paprika', 'Safran', 'Muscade', 'Gingembre', 'Cumin', 'Piment'], ['Il se met en petite quantité', 'Il parfume les plats', 'Il vient souvent de loin', 'Il se range dans un pot']],
+  ['Herbes aromatiques', ['cook', 'plants'], ['Basilic', 'Persil', 'Thym', 'Romarin', 'Menthe', 'Ciboulette', 'Coriandre', 'Laurier', 'Origan', 'Estragon'], ['Il pousse sur un balcon ou dans un jardin', 'Il a des feuilles', 'Il est parfumé', 'On le coupe frais']],
+  ['Boissons chaudes', ['drink'], ['Café', 'Thé', 'Chocolat chaud', 'Tisane', 'Lait chaud', 'Grog', 'Bouillon', 'Cappuccino', 'Maté', 'Vin chaud'], ['On souffle dessus avant de boire', 'Il est servi chaud', 'Il fait de la vapeur', 'On l’apprécie en hiver']],
+  ['Boissons fraîches', ['drink'], ['Limonade', 'Jus d’orange', 'Cola', 'Sirop de menthe', 'Orangina', 'Eau gazeuse', 'Thé glacé', 'Diabolo menthe', 'Milkshake', 'Smoothie'], ['Il se boit frais', 'On y met des glaçons', 'Il est servi froid', 'On l’apprécie en été']],
+  ['Sports d’équipe', ['sport'], ['Football', 'Basket', 'Rugby', 'Handball', 'Volley', 'Water-polo', 'Baseball', 'Football américain'], ['Il y a deux équipes', 'On joue avec des coéquipiers', 'Il faut marquer des points ou des buts', 'On y joue avec une balle ou un ballon']],
+  ['Sports individuels', ['sport'], ['Tennis', 'Judo', 'Natation', 'Athlétisme', 'Gymnastique', 'Escrime', 'Ski', 'Boxe', 'Golf', 'Cyclisme'], ['On peut s’y entraîner seul', 'On y gagne seul', 'Il y a un classement individuel', 'Il n’y a pas de coéquipiers obligatoires']],
+  ['Sports d’hiver', ['sport'], ['Ski', 'Snowboard', 'Luge', 'Patinage', 'Curling', 'Biathlon', 'Hockey sur glace', 'Bobsleigh'], ['Il se pratique sur la glace ou la neige', 'On a froid', 'Il y a une saison', 'On s’habille chaudement']],
+  ['Sports nautiques', ['sport'], ['Natation', 'Surf', 'Plongée', 'Voile', 'Aviron', 'Kayak', 'Planche à voile', 'Ski nautique', 'Canoë'], ['Il se pratique sur l’eau ou dans l’eau', 'On est mouillé', 'Il se pratique surtout l’été', 'Il y a un plan d’eau']],
+  ['Instruments à cordes', ['music'], ['Guitare', 'Violon', 'Harpe', 'Violoncelle', 'Contrebasse', 'Banjo', 'Ukulélé', 'Mandoline', 'Alto'], ['Il a des cordes', 'On pince ou on frotte', 'Il y a une caisse de résonance', 'On l’accorde en tournant des chevilles']],
+  ['Instruments à vent', ['music'], ['Flûte', 'Trompette', 'Saxophone', 'Clarinette', 'Trombone', 'Hautbois', 'Cor', 'Tuba', 'Harmonica', 'Cornemuse'], ['On souffle dedans', 'Il faut de l’air', 'Il faut bien respirer pour en jouer', 'On le tient avec les mains et la bouche']],
+  ['Percussions', ['music'], ['Batterie', 'Tambour', 'Xylophone', 'Triangle', 'Maracas', 'Cymbales', 'Tambourin', 'Djembé', 'Timbales', 'Castagnettes'], ['On frappe ou on secoue', 'Il donne le rythme', 'Il se joue souvent en groupe']],
+  ['Pays de l’Union européenne', ['country'], ['France', 'Italie', 'Espagne', 'Allemagne', 'Portugal', 'Belgique', 'Grèce', 'Pays-Bas', 'Autriche', 'Irlande'], ['Il est dans l’Union européenne', 'On y paie en euros', 'Il est en Europe', 'Il a des voisins européens']],
+  ['Pays d’Afrique', ['country'], ['Maroc', 'Égypte', 'Tunisie', 'Algérie', 'Sénégal', 'Kenya', 'Nigeria', 'Ghana', 'Mali'], ['Il est en Afrique', 'Il est plus au sud que la France', 'On y voit de grands espaces']],
+  ['Pays d’Asie', ['country'], ['Japon', 'Chine', 'Inde', 'Thaïlande', 'Vietnam', 'Corée du Sud', 'Indonésie', 'Népal', 'Philippines', 'Mongolie'], ['Il est en Asie', 'Il est loin de la France', 'On y va en avion pour de longues heures']],
+  ['Pays d’Amérique', ['country'], ['États-Unis', 'Canada', 'Mexique', 'Brésil', 'Argentine', 'Pérou', 'Chili', 'Colombie', 'Cuba', 'Jamaïque'], ['Il est en Amérique', 'Il est de l’autre côté de l’Atlantique', 'On y va en avion pour de longues heures']],
+  ['Capitales européennes', ['city'], ['Paris', 'Rome', 'Madrid', 'Berlin', 'Lisbonne', 'Bruxelles', 'Athènes', 'Vienne', 'Londres', 'Dublin'], ['C’est en Europe', 'C’est la capitale d’un pays européen']],
+  ['Villes françaises', ['city'], ['Lyon', 'Marseille', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Strasbourg', 'Nice', 'Rennes', 'Montpellier'], ['C’est en France', 'On y parle français', 'Ce n’est pas la capitale']],
+  ['Fleuves', ['geo'], ['Seine', 'Loire', 'Rhône', 'Garonne', 'Rhin', 'Danube', 'Tamise', 'Nil', 'Amazone', 'Mississippi'], ['Il se jette dans la mer ou l’océan', 'Il a une source et une embouchure', 'On peut naviguer dessus', 'Il traverse des villes']],
+  ['Mers et océans', ['geo'], ['Méditerranée', 'Atlantique', 'Pacifique', 'Mer du Nord', 'Mer Rouge', 'Mer Noire', 'Baltique', 'Manche', 'Océan Indien', 'Mer des Caraïbes'], ['C’est de l’eau salée', 'Il y a des vagues', 'Il a des plages sur ses côtes', 'On peut y naviguer']],
+  ['Montagnes célèbres', ['geo'], ['Everest', 'Mont Blanc', 'Kilimandjaro', 'Mont Fuji', 'Cervin', 'Etna', 'Vésuve', 'Annapurna', 'Mont Ventoux'], ['Il est très haut', 'On peut y faire de la randonnée', 'Il a un sommet', 'Il est très ancien']],
+  ['Pièces de la maison', ['home'], ['Salon', 'Cuisine', 'Chambre', 'Salle de bain', 'Bureau', 'Entrée', 'Cave', 'Grenier', 'Couloir', 'Salle à manger'], ['Il est à l’intérieur', 'Il a un toit au-dessus', 'Il a des murs et une porte', 'On y est à l’abri de la pluie']],
+  ['Espaces extérieurs', ['home'], ['Jardin', 'Terrasse', 'Balcon', 'Cour', 'Patio', 'Pelouse', 'Allée', 'Perron', 'Potager', 'Cabane'], ['Il est à l’extérieur', 'On y prend l’air', 'On y voit le ciel', 'On y profite du soleil']],
+  ['Meubles', ['object'], ['Table', 'Chaise', 'Canapé', 'Lit', 'Armoire', 'Commode', 'Bureau', 'Étagère', 'Fauteuil', 'Buffet'], ['On peut le déplacer', 'Il se trouve dans une pièce', 'On le dépoussière', 'Il fait partie du décor']],
+  ['Électroménager', ['object'], ['Frigo', 'Four', 'Lave-linge', 'Micro-ondes', 'Aspirateur', 'Lave-vaisselle', 'Grille-pain', 'Bouilloire', 'Sèche-linge', 'Mixeur'], ['Il se branche', 'Il fait gagner du temps', 'Il consomme de l’électricité', 'Il a un bouton ou un écran']],
+  ['Vêtements', ['clothing'], ['Pull', 'Chemise', 'Pantalon', 'Robe', 'Jupe', 'Manteau', 'Short', 'Veste', 'T-shirt', 'Pyjama'], ['On le porte sur le corps', 'On l’essaie en cabine', 'Il se lave', 'Il se range dans l’armoire']],
+  ['Chaussures', ['clothing'], ['Basket', 'Botte', 'Sandale', 'Mocassin', 'Chausson', 'Escarpin', 'Tong', 'Claquette', 'Savate', 'Ballerine'], ['On le porte aux pieds', 'Il va par paire', 'Il y a une pointure', 'On l’enfile']],
+  ['Accessoires', ['clothing'], ['Chapeau', 'Écharpe', 'Gants', 'Ceinture', 'Lunettes', 'Bonnet', 'Cravate', 'Bracelet', 'Casquette', 'Foulard'], ['On l’ajoute à une tenue', 'Il se porte en plus', 'On l’enlève facilement']],
+  ['Outils de bricolage', ['tools'], ['Marteau', 'Tournevis', 'Scie', 'Pince', 'Perceuse', 'Clé à molette', 'Rabot', 'Niveau', 'Ponceuse', 'Équerre'], ['On le trouve dans l’atelier', 'On s’en sert pour bricoler', 'Il est solide', 'Il sert à construire ou réparer']],
+  ['Ustensiles de cuisine', ['tools'], ['Couteau', 'Fouet', 'Louche', 'Spatule', 'Casserole', 'Poêle', 'Passoire', 'Économe', 'Rouleau à pâtisserie', 'Râpe'], ['On le trouve dans la cuisine', 'On s’en sert pour cuisiner', 'Il se lave après usage', 'Il se range dans un tiroir ou un placard']],
+  ['Matières « de cahier »', ['school'], ['Maths', 'Français', 'Histoire', 'Géographie', 'Physique', 'SVT', 'Anglais', 'Philosophie', 'Latin', 'Espagnol'], ['On écrit beaucoup', 'On travaille à son bureau', 'Il y a des leçons à apprendre', 'On prend des notes']],
+  ['Matières « de pratique »', ['school'], ['Sport', 'Musique', 'Dessin', 'Théâtre', 'Technologie', 'Cuisine', 'Danse', 'Poterie', 'Couture', 'Photographie'], ['On bouge ou on pratique', 'On utilise un instrument ou un matériel spécial', 'On le fait avec ses mains ou son corps']],
+  ['Fournitures scolaires', ['stat'], ['Stylo', 'Crayon', 'Cahier', 'Gomme', 'Règle', 'Trousse', 'Cartable', 'Compas', 'Colle', 'Ciseaux'], ['Il se met dans le cartable', 'On l’utilise en classe', 'On l’achète à la rentrée', 'Il est petit']],
+  ['Matériel de bureau', ['stat'], ['Agrafeuse', 'Ordinateur', 'Classeur', 'Imprimante', 'Trombone', 'Clavier', 'Post-it', 'Calculatrice', 'Perforatrice', 'Scotch'], ['On le trouve au bureau', 'Il est utilisé par des adultes', 'On le range dans un tiroir ou sur un bureau', 'Il sert pour le travail']],
+  ['Transports qui roulent', ['transport'], ['Voiture', 'Bus', 'Train', 'Tramway', 'Métro', 'Moto', 'Camion', 'Vélo', 'Scooter', 'Trottinette'], ['Il roule', 'Il reste au sol', 'Il a besoin d’une route ou de rails', 'Il a des roues']],
+  ['Engins qui volent', ['transport'], ['Avion', 'Hélicoptère', 'Montgolfière', 'Planeur', 'Deltaplane', 'Ballon dirigeable', 'Fusée', 'Parapente'], ['Il vole', 'Il quitte le sol', 'Il évolue dans les airs', 'On le voit dans le ciel']],
+  ['Bateaux', ['transport'], ['Bateau', 'Voilier', 'Paquebot', 'Kayak', 'Pédalo', 'Ferry', 'Barque', 'Péniche', 'Canoë', 'Jet-ski'], ['Il flotte', 'Il va sur l’eau', 'On le voit dans un port ou sur un lac', 'Il y a de l’eau tout autour']],
+  ['Métiers de la santé', ['job'], ['Médecin', 'Infirmier', 'Dentiste', 'Pharmacien', 'Kiné', 'Pédiatre', 'Chirurgien', 'Sage-femme', 'Radiologue', 'Ophtalmologue'], ['Il soigne des humains', 'Il a fait des études de santé', 'Il travaille avec des malades', 'Il porte souvent une blouse']],
+  ['Métiers du bâtiment', ['job'], ['Maçon', 'Plombier', 'Électricien', 'Charpentier', 'Peintre en bâtiment', 'Menuisier', 'Carreleur', 'Couvreur', 'Plâtrier', 'Grutier'], ['Il travaille sur un chantier', 'Il travaille de ses mains', 'Il porte des vêtements de travail', 'Il utilise des outils']],
+  ['Métiers de la restauration', ['job'], ['Cuisinier', 'Serveur', 'Boulanger', 'Pâtissier', 'Boucher', 'Barman', 'Sommelier', 'Traiteur', 'Fromager', 'Poissonnier'], ['Il travaille avec la nourriture', 'Il travaille dans un commerce ou un restaurant', 'Il travaille debout']],
+  ['Métiers artistiques', ['job'], ['Peintre', 'Chanteur', 'Acteur', 'Danseur', 'Écrivain', 'Photographe', 'Sculpteur', 'Musicien', 'Réalisateur', 'Illustrateur'], ['Il crée des œuvres', 'Il est parfois sur scène ou exposé', 'Il exprime des émotions']],
+  ['Métiers scientifiques', ['job'], ['Chimiste', 'Biologiste', 'Astronome', 'Physicien', 'Mathématicien', 'Géologue', 'Ingénieur', 'Informaticien', 'Chercheur', 'Archéologue'], ['Il fait des recherches', 'Il a fait de longues études', 'Il cherche à comprendre le monde']],
+  ['Jeux de société', ['fun'], ['Monopoly', 'Cluedo', 'Uno', 'Scrabble', 'Puissance 4', 'Dames', 'Échecs', 'Mikado', 'Trivial Pursuit', 'Dobble'], ['On y joue sur une table', 'On peut y jouer sans électricité', 'On le range dans une boîte', 'On y joue assis autour d’une table']],
+  ['Jeux vidéo', ['fun'], ['Tetris', 'Mario Kart', 'Minecraft', 'FIFA', 'Pac-Man', 'Zelda', 'Fortnite', 'Pokémon', 'Just Dance', 'Animal Crossing'], ['On y joue sur un écran', 'Il faut de l’électricité', 'Il y a une manette ou un clavier']],
+  ['Contes de fées', ['story'], ['Cendrillon', 'Blanche-Neige', 'La Belle au bois dormant', 'Le Petit Chaperon rouge', 'Les Trois Petits Cochons', 'Hansel et Gretel', 'Le Petit Poucet', 'Pinocchio', 'Barbe bleue', 'Peau d’Âne'], ['Il y a une morale', 'On le lit aux enfants', 'Il commence souvent par « il était une fois »', 'Il est très ancien']],
+  ['Films d’animation', ['story'], ['Toy Story', 'Le Roi Lion', 'La Reine des neiges', 'Shrek', 'Némo', 'Cars', 'Ratatouille', 'Vice-versa', 'Coco', 'Encanto'], ['Il est dessiné ou animé', 'On le regarde sur un écran', 'Il a des personnages colorés', 'Il y a de la musique']],
+  ['Fleurs', ['plants'], ['Rose', 'Tulipe', 'Marguerite', 'Pâquerette', 'Tournesol', 'Lys', 'Violette', 'Coquelicot', 'Muguet', 'Lavande'], ['Il a des pétales', 'Il sent bon', 'On en fait un bouquet', 'Il pousse au printemps ou en été']],
+  ['Arbres', ['plants'], ['Chêne', 'Sapin', 'Pin', 'Bouleau', 'Hêtre', 'Olivier', 'Peuplier', 'Saule', 'Platane', 'Marronnier'], ['Il a un tronc', 'Il est très grand', 'Il peut vivre très longtemps', 'Il a des branches']]
+];
+const IPAIRS = [
+  ['Animaux de la ferme', 'Animaux de la forêt'], ['Animaux de la ferme', 'Animaux de compagnie'], ['Animaux de compagnie', 'Animaux de la savane'], ['Animaux de la forêt', 'Animaux de la savane'],
+  ['Mammifères marins', 'Poissons'], ['Oiseaux', 'Insectes'], ['Reptiles', 'Oiseaux'], ['Félins', 'Canidés'], ['Félins', 'Animaux de la savane'], ['Reptiles', 'Insectes'], ['Animaux de compagnie', 'Félins'], ['Animaux de la forêt', 'Canidés'],
+  ['Fruits', 'Légumes'], ['Desserts', 'Plats salés'], ['Fromages', 'Charcuteries'], ['Légumes', 'Plats salés'], ['Fruits', 'Desserts'], ['Épices', 'Herbes aromatiques'], ['Légumes', 'Herbes aromatiques'], ['Charcuteries', 'Plats salés'], ['Fromages', 'Plats salés'],
+  ['Boissons chaudes', 'Boissons fraîches'],
+  ['Sports d’équipe', 'Sports individuels'], ['Sports d’hiver', 'Sports nautiques'], ['Sports individuels', 'Sports d’hiver'], ['Sports nautiques', 'Sports d’équipe'],
+  ['Instruments à cordes', 'Instruments à vent'], ['Instruments à vent', 'Percussions'], ['Instruments à cordes', 'Percussions'],
+  ['Pays de l’Union européenne', 'Pays d’Afrique'], ['Pays de l’Union européenne', 'Pays d’Asie'], ['Pays d’Asie', 'Pays d’Amérique'], ['Pays d’Afrique', 'Pays d’Asie'], ['Pays de l’Union européenne', 'Pays d’Amérique'], ['Pays d’Afrique', 'Pays d’Amérique'],
+  ['Capitales européennes', 'Villes françaises'],
+  ['Fleuves', 'Mers et océans'], ['Fleuves', 'Montagnes célèbres'], ['Mers et océans', 'Montagnes célèbres'],
+  ['Pièces de la maison', 'Espaces extérieurs'], ['Meubles', 'Électroménager'],
+  ['Vêtements', 'Chaussures'], ['Vêtements', 'Accessoires'], ['Chaussures', 'Accessoires'],
+  ['Outils de bricolage', 'Ustensiles de cuisine'], ['Matières « de cahier »', 'Matières « de pratique »'], ['Fournitures scolaires', 'Matériel de bureau'],
+  ['Transports qui roulent', 'Engins qui volent'], ['Transports qui roulent', 'Bateaux'], ['Bateaux', 'Engins qui volent'],
+  ['Métiers de la santé', 'Métiers du bâtiment'], ['Métiers de la restauration', 'Métiers du bâtiment'], ['Métiers de la santé', 'Métiers de la restauration'], ['Métiers artistiques', 'Métiers scientifiques'], ['Métiers de la santé', 'Métiers scientifiques'], ['Métiers artistiques', 'Métiers de la restauration'],
+  ['Jeux de société', 'Jeux vidéo'], ['Contes de fées', 'Films d’animation'],
+  ['Fleurs', 'Arbres'], ['Fleurs', 'Légumes'], ['Arbres', 'Légumes'], ['Fleurs', 'Herbes aromatiques']
+];
+const INTRUS_ALL = (() => {
+  const out = INTRUS.slice(), G = new Map(IGROUPS.map(g => [g[0], g]));
+  for (const [a, b] of IPAIRS) for (const [x, y] of [[a, b], [b, a]]) {
+    const A = G.get(x), B = G.get(y); if (!A || !B) continue;
+    const sa = new Set(A[2]), sb = new Set(B[2]), wa = A[2].filter(w => !sb.has(w)), wb = B[2].filter(w => !sa.has(w));
+    const sh = [...new Set(A[1].filter(t => B[1].includes(t)).flatMap(t => ITAGS[t] || []))];
+    if (wa.length >= 7 && wb.length >= 3 && sh.length >= 5) out.push([x, y, wa, wb, sh, A[3], B[3]]);
+  }
+  return out;
+})();
+const usedIntrus = [];
+function pickIntrusSet() {
+  let idx = INTRUS_ALL.map((_, k) => k).filter(k => !usedIntrus.includes(k));
+  if (!idx.length) { usedIntrus.length = 0; idx = INTRUS_ALL.map((_, k) => k); }
+  const k = pick(idx); usedIntrus.push(k); return INTRUS_ALL[k];
+}
+function intrusOptions(set, isB, used, n = 6) { // propositions d'un joueur : surtout des indices vagues (vrais pour tous), quelques-uns propres à son camp
+  const [, , , , SH_, AO, BO] = set, ownAll = isB ? BO : AO;
+  const fresh = a => shuffle(a.filter(x => !used.has(x))).concat(shuffle(a.filter(x => used.has(x)))); // les indices déjà donnés ne reviennent qu'en dernier recours
+  const own = fresh(ownAll).slice(0, 2), sh = fresh(SH_).slice(0, n - own.length);
+  return shuffle(sh.concat(own));
+}
+async function roundIntrus(n) {
+  await announce(n, 'QUI EST L’INTRUS ?', 'Chacun reçoit un mot secret.\nTous ont un point commun… sauf un !\nChoisis un indice, puis désigne l’intrus.', '🕵️');
+  const al = shuffle(aliveIdx()), set = pickIntrusSet(), [catA, catB, WA, WB] = set;
+  const intr = pick(al), word = {}, wa = shuffle(WA);
+  let c = 0; al.forEach(i => { word[i] = i === intr ? pick(WB) : wa[c++ % wa.length]; });
+  const used = new Set(), given = []; // indices déjà donnés
+  const mine = i => `Ton mot : <b style="font-size:1.35em;color:#ffd400">${esc(word[i])}</b>`;
+  const tell = (i, extra, items, act) => setCtl(i, { mode: 'list', items: items || [], act: !!act, who: '', msg: mine(i) + (extra ? ' · ' + extra : '') });
+  const clueRows = () => given.length ? `<div class="list">${given.map(g => `<div class="row" style="--c:${colorOf(g.i)}"><img src="${portrait(g.i)}" alt=""><span class="n">${esc(players[g.i].name)}</span><span class="v" style="font-size:18px">${esc(g.t)}</span></div>`).join('')}</div>` : '';
+  players.forEach(p => { p.done = false; p.turn = false; });
+  al.forEach(i => { players[i].ls = ''; });
+  // 1. chacun découvre son mot en secret
+  setStage(`<div class="theme">🕵️ MOT SECRET</div><div class="qtxt">Regarde ton téléphone !<br>Tous ont le même thème… sauf un.</div>`, `ÉTAPE ${n} · L’INTRUS`);
+  al.forEach(i => tell(i, 'mémorise-le'));
+  pushLanes(); await sleep(6000);
+  // 2. indices : chacun son tour (2 tours si peu de joueurs)
+  const tours = al.length <= 4 ? 2 : 1;
+  for (let t = 0; t < tours; t++) {
+    for (const i of al) {
+      const opts = intrusOptions(set, i === intr, used);
+      players.forEach(p => { p.turn = false; p.done = false; }); players[i].turn = true; pushLanes();
+      setStage(`<div class="theme">🕵️ INDICES · TOUR ${t + 1}/${tours}</div><div class="turnb" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖 ' : ''}À TOI, ${esc(players[i].name)} !</span></div>${clueRows()}<div class="bar" data-dur="20000"><i></i></div>`, `ÉTAPE ${n} · INDICES`);
+      al.forEach(k => k === i ? tell(k, 'choisis un indice', opts.map(x => ({ t: x, s: '', by: -1 })), true) : tell(k, '⏳ ' + esc(players[i].name) + ' choisit'));
+      const ans = await collect({ who: [i], dur: 20000, max: opts.length - 1, valid: (_, b) => !!opts[b], botFn: () => ({ b: Math.floor(Math.random() * opts.length), t: rnd(1500, 5500) }) });
+      const b = ans[i] ? ans[i].b : Math.floor(Math.random() * opts.length);
+      used.add(opts[b]); given.push({ i, t: opts[b] }); bubble(i, '💬');
+      players[i].turn = false; pushLanes();
+      setStage(`<div class="theme">🕵️ INDICES · TOUR ${t + 1}/${tours}</div>${clueRows()}`, `ÉTAPE ${n} · INDICES`);
+      al.forEach(k => tell(k, '✔ indice donné'));
+      await sleep(1500);
+    }
+  }
+  // 3. vote
+  players.forEach(p => { p.turn = false; p.done = false; }); pushLanes();
+  const others = {}; al.forEach(i => { others[i] = al.filter(k => k !== i); });
+  setStage(`<div class="theme">🗳️ VOTE</div><div class="qtxt">Qui est l’intrus ?</div>${clueRows()}<div class="bar" data-dur="40000"><i></i></div>`, `ÉTAPE ${n} · VOTE`);
+  al.forEach(i => tell(i, 'qui est l’intrus ?', others[i].map(k => ({ t: players[k].name, s: '', by: k })), true));
+  const votes = await collect({
+    who: al, dur: 40000, max: al.length - 2, valid: (i, b) => !!others[i][b],
+    botFn: i => ({ b: Math.random() < (i === intr ? 0 : .4) ? others[i].indexOf(intr) : Math.floor(Math.random() * others[i].length), t: rnd(3000, 14000) })
+  });
+  const tally = {}; al.forEach(i => { tally[i] = 0; });
+  const vt = {}; al.forEach(i => { const b = votes[i] ? votes[i].b : Math.floor(Math.random() * others[i].length); vt[i] = others[i][b]; tally[vt[i]]++; });
+  const finders = al.filter(i => i !== intr && vt[i] === intr).length, need = Math.ceil((al.length - 1) / 2);
+  const found = finders >= need;
+  let loser;
+  if (found) loser = intr;
+  else { const inn = al.filter(i => i !== intr), mx = Math.max(...inn.map(i => tally[i])); loser = pick(inn.filter(i => tally[i] === mx)); }
+  // 4. révélation
+  const rows = al.map(i => `<div class="row" style="--c:${i === intr ? '#ff2b4a' : colorOf(i)}"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}${i === intr ? ' 🕵️' : ''}</span><span class="v" style="font-size:17px">${esc(word[i])} · ${tally[i]} vote${tally[i] > 1 ? 's' : ''}</span></div>`).join('');
+  al.forEach(i => { players[i].ls = tally[i] + ' 🗳️'; }); pushLanes();
+  setStage(`<div class="theme">🕵️ RÉSULTAT</div><div class="qtxt">${found ? 'L’intrus est démasqué !' : 'L’intrus a échappé à tout le monde…'}</div><div class="list">${rows}</div><div class="qtxt" style="font-size:22px">Les autres : ${esc(catA)} · L’intrus : ${esc(catB)}</div>`, `ÉTAPE ${n} · RÉSULTAT`);
+  al.forEach(i => setCtl(i, { mode: 'list', items: [], act: false, who: '', msg: found ? (i === intr ? '🕵️ Tu étais l’intrus : démasqué !' : (vt[i] === intr ? '✔ Tu as trouvé l’intrus !' : 'L’intrus est démasqué')) : (i === intr ? '🕵️ Tu étais l’intrus : tu t’en sors !' : '✗ Personne n’a trouvé l’intrus') }));
+  await sleep(8000); noCtl();
+  return loser;
+}
+
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, reflex: roundReflex };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, reflex: roundReflex, intrus: roundIntrus };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
@@ -975,10 +1315,11 @@ async function startGame() {
   if (!cfg.themes.size) allThemes().forEach(t => cfg.themes.add(t));
   const hasQ = allQs().some(q => cfg.themes.has(q[0])), hasL = LS.some(l => cfg.themes.has(l.theme)) || [...studioL.values()].some(l => cfg.themes.has(tk(l.theme)));
   const hasP = [...studioP.values()].some(p => cfg.themes.has(tk(p.theme)));
-  let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && (r !== 'quiz' || hasQ));
-  if (!enabled.length) enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r));
+  const av = roundAvail();
+  let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
+  if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
-  const nextRound = () => { if (!bag.length) { bag = shuffle(enabled); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
+  const nextRound = () => { const alN = aliveIdx().length, P0 = enabled.filter(r => r !== 'intrus' || alN >= 3), P = P0.length ? P0 : ['reflex']; bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
   explained = new Set(); phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {

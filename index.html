@@ -237,6 +237,9 @@ button{font-family:inherit;cursor:pointer}
 .cfgt{font:400 15px 'Bangers',sans-serif;letter-spacing:2px;color:var(--pink);margin:8px 0 4px}
 .cfgr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chip{font:700 14px 'Rajdhani',sans-serif;color:#9a86b8;background:#150a26;border:1.5px solid #3b2a5a;border-radius:99px;padding:5px 11px;opacity:.7}
+.chip.na{opacity:.28!important;filter:grayscale(1);text-decoration:line-through;cursor:not-allowed;box-shadow:none!important}
+.aigen{border:1.5px dashed var(--pink);border-radius:14px;padding:6px 12px 20px;margin:8px 0 14px;background:#1a0b2e}
+.aigen .btn{margin-top:10px}
 .chip.on{color:#fff;border-color:var(--cyan);background:#0b2a38;box-shadow:0 0 8px #00e5ff77;opacity:1}
 .chip:disabled{cursor:default}
 .chip.all{margin-top:8px;border-color:var(--yel);color:var(--yel);opacity:1}
@@ -491,8 +494,9 @@ function onMsg(m){
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
   case 'sfx':if(m.n==='found')splay('found',1);break;
-  case 'genres':if(m.ok){stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}else stMsg('⚠ '+m.msg);break;
-  case 'sack':stMsg(m.ok?'✔ Reçu et sauvegardé sur le serveur':'⚠ '+m.msg,m.ok);break;
+  case 'genprog':stMsg('✨ IA en cours… '+m.done+'/'+m.total,1);break;
+  case 'genres':stAiBusy=false;if(m.ok){if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
+  case 'sack':if(Date.now()<stQuiet)break;stMsg(m.ok?'✔ Reçu et sauvegardé sur le serveur':'⚠ '+m.msg,m.ok);break;
   case 'turn':turnBanner(m);break;
   case 'pre':preImgs(m.urls);break;
   case 'vol':setVol(m.m,m.v);break;
@@ -614,9 +618,9 @@ function updateLobby(){
  const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>send({t:b.dataset.r})})}}
  const go=$('#go');if(go){go.style.display=isMgr?'':'none';go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
-  const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}" data-k="${key}" data-id="${x.id}"${isMgr?'':' disabled'}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
+  const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${x.na?' title="Rien à jouer avec les thèmes cochés"':''}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
   const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
   volBind(cp);const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
   cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
  }
@@ -744,7 +748,8 @@ function stNorm(o){o=o||{};const qs=Array.isArray(o.qs)?o.qs:[],pics=Array.isArr
  [...qs,...pics,...ls].forEach(x=>{if(!th.some(t=>t.name===x.theme))th.push({name:x.theme,emoji:'✨'})});return{themes:th,qs,pics,ls}}
 function stLoad(){try{const r=localStorage.getItem(ST_KEY)||localStorage.getItem('fnb_studio_v1');if(r)studio=stNorm(JSON.parse(r))}catch(e){}}
 function stSave(){try{localStorage.setItem(ST_KEY,JSON.stringify(studio));return true}catch(e){stMsg('⚠ Mémoire du navigateur pleine : exporte tes créations (💾).');return false}}
-function stPushAll(){studio.themes.filter(t=>!t.base).forEach(t=>send({t:'sput',kind:'t',item:t}));studio.qs.forEach(q=>send({t:'sput',kind:'q',item:q}));studio.ls.forEach(l=>send({t:'sput',kind:'l',item:l}));studio.pics.forEach(p=>send({t:'sput',kind:'p',item:p}))}
+let stQuiet=0;
+function stPushAll(){stQuiet=Date.now()+5000;studio.themes.filter(t=>!t.base).forEach(t=>send({t:'sput',kind:'t',item:t}));studio.qs.forEach(q=>send({t:'sput',kind:'q',item:q}));studio.ls.forEach(l=>send({t:'sput',kind:'l',item:l}));studio.pics.forEach(p=>send({t:'sput',kind:'p',item:p}))}
 let stTt=0;function stMsg(t,ok){let m=$('#sttoast');if(!m){m=el('div');m.id='sttoast';document.body.append(m)}m.textContent=t;m.className='on'+(ok?' ok':'');clearTimeout(stTt);stTt=setTimeout(()=>m.className='',ok?2200:4200)}
 const stId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const stCount=n=>({q:studio.qs.filter(x=>x.theme===n).length,p:studio.pics.filter(x=>x.theme===n).length,l:studio.ls.filter(x=>x.theme===n).length});
@@ -818,10 +823,51 @@ function stRender0(){stBase();
     f=`<div class="sth">${stEdit?'✏️ MODIFIER LA PHOTO':'➕ NOUVELLE PHOTO FLOUE'}</div>${stThemeSel()}<label class="fbtn" style="position:relative;overflow:hidden">📷 ${stImg?'Changer la photo':'Choisir une photo'}<input type="file" id="pf" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><div class="prev">${stImg?`<img src="${stImg}" alt="">`:'<span>Aucune photo</span>'}</div><input id="plb" class="sin" maxlength="40" placeholder="Nom (pour toi, ex : Papi à la plage)" value="${esc(e.label)}"><div class="hint">Écris les 4 propositions et <b>coche la bonne</b> ✔</div>${[0,1,2,3].map(k=>opt(k,e.opts[k],e.ok)).join('')}`+bar('padd');
    }
   }
+  if(!stForm)f=stAiBlock()+f;
   body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}><button data-a="tab" data-t="q" class="${stTab==='q'?'on':''}">❓ 4 réponses</button><button data-a="tab" data-t="l" class="${stTab==='l'?'on':''}">🎯 12 coups</button><button data-a="tab" data-t="p" class="${stTab==='p'?'on':''}">🖼️ Image floue</button></div>`+f;
  }
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
  if(stView==='char')cPrev();
+ const ak=$('#aik');if(ak){const up=()=>{stAiN=+$('#ain').value;stAiLv=+$('#ailv').value;stAiInfo()};ak.onchange=()=>{stAiK=ak.value;stAiN=+$('#ain').value;stRender()};$('#ain').onchange=up;$('#ailv').onchange=up;stAiInfo()}
+}
+/* ---------- génération par IA dans un thème ---------- */
+let stAiK='',stAiN=10,stAiLv=2,stAiBusy=false;
+const AIN=[5,10,15,20,25,30,40,50,60,70,80,90,100],AIPER={q:25,l:8,p:40},nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function stAiBlock(){
+ const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':'questions';
+ return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue (photos)</option></select><div class="srow"><select id="ain" class="sin">${AIN.map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+}
+function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
+async function stWikiThumbs(subs){
+ const out=new Map(),api='https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=480&origin=*';
+ for(let i=0;i<subs.length;i+=20){
+  const part=subs.slice(i,i+20),titles=part.map(x=>String(x.wiki||x.label).replace(/_/g,' '));
+  try{const j=await (await fetch(api+'&redirects=1&titles='+encodeURIComponent(titles.join('|')))).json(),q=j.query||{},nm={},rd={},by={};
+   (q.normalized||[]).forEach(x=>{nm[x.from]=x.to});(q.redirects||[]).forEach(x=>{rd[x.from]=x.to});
+   Object.values(q.pages||{}).forEach(p=>{if(p&&p.thumbnail&&p.thumbnail.source)by[p.title]=p.thumbnail.source});
+   part.forEach((x,k)=>{let t=titles[k];t=nm[t]||t;t=rd[t]||t;if(by[t])out.set(i+k,by[t])})}catch(e){}
+ }
+ for(let k=0;k<subs.length;k++){ // recherche de secours si le titre exact n'existe pas
+  if(out.has(k))continue;
+  try{const j=await (await fetch(api+'&generator=search&gsrlimit=1&gsrsearch='+encodeURIComponent(subs[k].label))).json(),pg=j.query&&j.query.pages&&Object.values(j.query.pages)[0];
+   if(pg&&pg.thumbnail&&(nz(pg.title).includes(nz(subs[k].label))||nz(subs[k].label).includes(nz(pg.title))))out.set(k,pg.thumbnail.source)}catch(e){}
+ }
+ return out;
+}
+function stLoadThumb(url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const to=setTimeout(()=>res(null),15000);
+ im.onload=()=>{clearTimeout(to);try{const M=480,sc=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);let d=c.toDataURL('image/jpeg',.68);if(d.length>200000)d=c.toDataURL('image/jpeg',.5);res(d.length<=280000?d:null)}catch(e){res(null)}};
+ im.onerror=()=>{clearTimeout(to);res(null)};im.src=url})}
+async function stAiPics(theme,subs){
+ stMsg('🖼 Recherche des photos sur Wikipédia…',1);
+ const have=new Set(studio.pics.filter(x=>x.theme===theme).map(x=>nz(x.name||x.label)));
+ subs=subs.filter(x=>!have.has(nz(x.label)));
+ const urls=await stWikiThumbs(subs),queue=[...urls.keys()],items=[];let done=0;
+ const worker=async()=>{while(queue.length){const k=queue.shift(),img=await stLoadThumb(urls.get(k));done++;if(img)items.push({id:stId(),theme,label:subs[k].label,img,opts:[subs[k].label,'·1','·2','·3'],ok:0,auto:true,name:subs[k].label});stMsg('🖼 Photos '+done+'/'+urls.size+'…',1)}};
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ stQuiet=Date.now()+20000;let ok=0,full=false;
+ for(const it of items){studio.pics.push(it);if(!stSave()){studio.pics.pop();full=true;break}ok++;send({t:'sput',kind:'p',item:it})}
+ stTheme=theme;stTab='p';stView='theme';stForm=false;stRender();
+ stMsg(ok?'✔ '+ok+' photo(s) ajoutée(s) dans « '+theme+' »'+(subs.length-ok?' · '+(subs.length-ok)+' sans photo trouvée':'')+(full?' · mémoire du navigateur pleine, exporte puis supprime des photos':''):'⚠ Aucune photo trouvée : Wikipédia est-il accessible depuis ce navigateur ?',!!ok);
 }
 function stCsync(){const g=i=>$('#studio').querySelector(i);if(g('#cnm')){stC.nick=g('#cnm').value;stC.taunt=g('#ctn').value;stC.win=g('#cwn').value;stC.color=g('#ccu').value||stC.color}}
 const stThemeSel=()=>`<div class="hint">Thème :</div><select id="fth" class="sin">${studio.themes.map(t=>`<option value="${esc(t.name)}"${t.name===(stFth||stTheme)?' selected':''}>${esc(t.emoji)} ${esc(t.name)}</option>`).join('')}</select>`;
@@ -855,13 +901,14 @@ function stClick(e){
  if(a==='csv'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'});loadHist()}).catch(()=>stMsg('⚠ Erreur réseau'));return}
  if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'});loadHist()}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
+if(a==='gen2'){if(stAiBusy){stMsg('Une génération est déjà en cours.');return}const k=$('#aik').value,n=+$('#ain').value,lv=+$('#ailv').value;stAiK=k;stAiN=n;stAiLv=lv;stAiBusy=true;stMsg('Génération en cours… '+(n>=50?'(1 à 2 minutes)':'(10 à 40 secondes)'),1);send({t:'gen2',kind:k,theme:stTheme,n,level:lv});setTimeout(()=>{stAiBusy=false},180000);return}
  if(a==='gen'){const th=($('#gth').value||'').trim();if(!th){stMsg('Écris le titre du thème.');return}stMsg('Génération en cours… (10 à 30 secondes)',1);send({t:'gen',theme:th,n:+$('#gn').value,level:+$('#glv').value});return}
  if(a==='mkt'){const n=($('#tnm').value||'').trim().toUpperCase().slice(0,24);if(!n){stMsg('Écris le nom du thème.');return}
   if(studio.themes.some(t=>t.name===n)){stMsg('Ce thème existe déjà.');return}
   const t={name:n,emoji:stEmo};studio.themes.push(t);stSave();send({t:'sput',kind:'t',item:t});stTheme=n;stView='theme';stTab='q';stRender();return}
  if(a==='delt'){if(stArm!=='delt'){stArm='delt';stRender();setTimeout(()=>{if(stArm==='delt'){stArm='';stRender()}},3000);return}
   stArm='';studio.themes=studio.themes.filter(t=>t.name!==stTheme);studio.qs=studio.qs.filter(x=>x.theme!==stTheme);studio.pics=studio.pics.filter(x=>x.theme!==stTheme);studio.ls=studio.ls.filter(x=>x.theme!==stTheme);stSave();send({t:'sdelt',name:stTheme});stView='home';stRender();return}
- if(a==='tab'){stTab=b.dataset.t;stEdit=null;stImg='';stFth='';stForm=false;stRender();return}
+ if(a==='tab'){stTab=b.dataset.t;stAiK='';stEdit=null;stImg='';stFth='';stForm=false;stRender();return}
  if(a==='batch'){stBatch=[];stEdit=null;stImg='';stFth='';stForm=true;stRender();$('#studio').scrollTop=0;return}
  if(a==='bdel'){stBatch.splice(+id,1);stRender();return}
  if(a==='bsave'){const nm=[...$('#studio').querySelectorAll('.bn')].map(x=>x.value.trim());stBatch.forEach((x,k)=>x.name=nm[k]);if(stBatch.some(x=>!x.name)){stMsg('Écris le nom de chaque photo.');const i=nm.findIndex(x=>!x);stFlag('.bn',i);return}const th=thSel();const items=stBatch.map(x=>({id:stId(),theme:th,label:x.name,img:x.img,opts:[x.name,'·1','·2','·3'],ok:0,auto:true,name:x.name}));items.forEach(it=>studio.pics.push(it));if(!stSave()){items.forEach(()=>studio.pics.pop());return}items.forEach(it=>send({t:'sput',kind:'p',item:it}));stBatch=null;stForm=false;stRender();stMsg('✔ '+items.length+' photo(s) enregistrée(s)',1);return}
