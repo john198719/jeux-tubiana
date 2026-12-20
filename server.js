@@ -219,7 +219,7 @@ syncThemes();
 let players = [];
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
-const drawState = { active: false, drawer: -1, strokes: [], hint: '' }; let dgH = null;
+const drawState = { active: false, drawer: -1, strokes: [], hint: '' }; let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
 const conns = new Map(); // ws -> {pid,admin,last}
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
 const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
@@ -920,7 +920,13 @@ function genPrompt(kind, theme, k, level, avoid) {
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const av = avoid.length ? ' Ne répète pas ce qui existe déjà : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '';
   if (kind === 'l') return `Tu écris des questions « liste » en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${k} questions ${lv}, toutes différentes, du type « Quels sont les … ? » ou « Lesquels de ces … sont … ? ». Pour chaque question : exactement 9 bonnes propositions (vraies, exactes, vérifiables, différentes) et UNE seule fausse proposition plausible (le piège). Propositions courtes (moins de 40 caractères). N'invente rien.${av} Réponds uniquement avec un tableau JSON : [{"q":"question ?","good":["b1","b2","b3","b4","b5","b6","b7","b8","b9"],"bad":"le piège"}].`;
-  if (kind === 'p') return `Tu prépares un jeu d'images floues en français. Thème : « ${theme} ». Donne exactement ${k} sujets DIFFÉRENTS que l'on reconnaît sur une photo (lieux, monuments, animaux, objets, plats, personnes célèbres, véhicules… selon le thème), ${lv}. Pour chaque sujet : "label" = le nom court que les joueurs doivent trouver (moins de 40 caractères) et "wiki" = le titre EXACT de la page Wikipédia FRANÇAISE correspondante, qui a une photo principale. N'invente aucune page.${av} Réponds uniquement avec un tableau JSON : [{"label":"Tour Eiffel","wiki":"Tour Eiffel"}].`;
+  if (kind === 'p') return `Tu prépares un jeu d'images floues en français, pour un jeu télé en famille. Thème : « ${theme} ». Donne exactement ${k} sujets DIFFÉRENTS, très précis et typiques de ce thème : ce que les fans reconnaîtraient au premier coup d'œil sur une photo officielle, ${lv}.
+RÈGLES :
+1. INTERDIT : les sujets génériques ou les objets communs (par exemple « menottes », « voiture de police », « badge », « pistolet », « ballon », « guitare », « cuisinier »). Chaque sujet doit être une œuvre, un personnage, un acteur ou une personnalité, un lieu, un véhicule ou un objet CÉLÈBRE ET NOMMÉ qui appartient réellement au thème.
+2. Pour une série, un film, une marque, un artiste, un sport, une époque… mélange : les titres, les personnages, les acteurs ou personnalités les plus célèbres, et les éléments cultes. Exemples pour « série policière » : « Magnum », « K2000 », « KITT, la voiture de K2000 », « Columbo », « Starsky et Hutch », « Miami Vice », « Les Experts », « Derrick ». Exemples pour « Formule 1 » : « Ayrton Senna », « Ferrari F2004 », « Circuit de Monaco ». Pour un thème de nature ou de cuisine : des espèces ou des plats précis et connus.
+3. Chaque sujet doit avoir une page Wikipédia FRANÇAISE avec une photo principale : "wiki" = le titre EXACT de cette page (avec la précision entre parenthèses quand il en faut une, par exemple « K2000 (série télévisée) »). N'invente aucune page : si tu n'es pas certain qu'elle existe, choisis un autre sujet.
+4. "label" = le nom court que les joueurs doivent deviner (moins de 40 caractères), précis et sans parenthèses inutiles.${av}
+Réponds uniquement avec un tableau JSON : [{"label":"K2000","wiki":"K2000 (série télévisée)"}].`;
   return `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${k} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question.${av} Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
 }
 const qLv = q => q[6] === 0 ? 0 : (q[6] || 2); // 0 = question du studio (tous niveaux)
@@ -1378,12 +1384,12 @@ function dMatch(text, x) { // la proposition correspond-elle au mot (ou à un sy
 const dHint = (w, n) => { let k = 0; return w.split('').map(ch => /[\p{L}\p{N}]/u.test(ch) ? (k++ < n ? ch.toUpperCase() : '_') : (ch === ' ' ? '/' : ch)).join(' '); };
 async function roundDraw(n) {
   await announce(n, 'DESSINE-MOI', 'Un joueur dessine un mot en secret.\nLes autres le devinent en l’écrivant.\nPlus tu es rapide, plus tu gagnes de points !', '🎨');
-  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), DUR = 55000;
-  const drawers = shuffle(humans).slice(0, Math.min(humans.length, al.length <= 4 ? al.length : 3));
+  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), DUR = 20000;
+  const drawers = shuffle(humans).sort((a, b) => (drawCnt[players[a].pid] || 0) - (drawCnt[players[b].pid] || 0)).slice(0, Math.min(humans.length, 5)); // chacun son tour : ceux qui ont le moins dessiné passent d'abord
   const tot = {}; al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
   try {
     for (let ti = 0; ti < drawers.length; ti++) {
-      const d = drawers[ti], X = pickDrawWord(), found = {}, g0 = gameId, guessers = al.filter(i => i !== d), t0 = Date.now();
+      const d = drawers[ti]; drawCnt[players[d].pid] = (drawCnt[players[d].pid] || 0) + 1; const X = pickDrawWord(), found = {}, g0 = gameId, guessers = al.filter(i => i !== d), t0 = Date.now();
       drawState.active = true; drawState.drawer = d; drawState.strokes = []; drawState.hint = dHint(X.w, 0);
       players.forEach(p => { p.done = false; p.turn = false; }); players[d].turn = true; pushLanes();
       bc({ t: 'dsync', strokes: [] });
@@ -1437,7 +1443,7 @@ async function startGame() {
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
   const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
-  explained = new Set(); phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
+  explained = new Set(); drawCnt = {}; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
