@@ -376,6 +376,7 @@ textarea.sin{resize:none}
 .tomb{width:92px;height:92px;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:44px!important;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(circle at 35% 30%,#ff8a7a,#e11d2e 60%,#8a0a14)!important;box-shadow:0 0 22px #ff2b2bbb,0 6px 0 #5a0610!important;animation:tpulse 1.2s ease-in-out infinite}
 .tomb small{font:900 13px 'Rajdhani',sans-serif;letter-spacing:1px;color:#fff;margin-top:-2px}
 @keyframes tpulse{50%{transform:scale(1.07)}}
+.elim .tnt{font-size:clamp(16px,4.5vw,24px)!important;color:#ff9aa6!important;letter-spacing:1px!important;text-transform:none!important}
 </style>
 </head>
 <body>
@@ -414,14 +415,14 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.45;g.connect(AC.destination);AC._m=g}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.25;g.connect(AC.destination);AC._m=g}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','bed','found'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','bed','found','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8)};
 let bedS=null,bedG=null;
-function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.1,AC.currentTime+1.5)}catch(e){bedS=null}}
+function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.055,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
 let spOK=false;
 function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
@@ -484,6 +485,9 @@ function buildLobby(){
  const sh=el('div','share'),url=location.origin+location.pathname,txt='🎮 Viens jouer au Tubiana Battle avec nous ! '+url;
  const wa=el('button','btn wa','📲 INVITER SUR WHATSAPP');wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');sh.append(wa);
  const cp2=el('button','btn alt','🔗 COPIER LE LIEN');cp2.onclick=async()=>{try{await navigator.clipboard.writeText(url);cp2.textContent='✔ LIEN COPIÉ'}catch(e){window.prompt('Copie ce lien :',url)}setTimeout(()=>cp2.textContent='🔗 COPIER LE LIEN',2200)};sh.append(cp2);
+ const vt=el('button','btn alt','');vt.style.cssText='display:block;width:100%;margin-top:8px';
+ const LB={auto:'AUTO',natif:'VOIX DU TÉLÉPHONE',robot:'VOIX JEU'},lab=()=>{vt.textContent='🗣 VOIX : '+LB[(()=>{try{return localStorage.getItem('fnb_eng')||'auto'}catch(e){return'auto'}})()]+' · TOUCHE POUR TESTER/CHANGER'};lab();
+ vt.onclick=()=>{muted=false;$('#mute').textContent='🔊';unlockSpeech();let c='auto';try{c=localStorage.getItem('fnb_eng')||'auto'}catch(e){}const nx={auto:'natif',natif:'robot',robot:'auto'}[c];try{localStorage.setItem('fnb_eng',nx)}catch(e){}lab();say('Test de la voix. Tu m’entends ?',0,.75)};sh.append(vt);
  if(navigator.share){const ms=el('button','btn alt','↗ PARTAGER…');ms.onclick=()=>navigator.share({title:'Tubiana Battle',text:'🎮 Viens jouer au Tubiana Battle avec nous !',url}).catch(()=>{});sh.append(ms)}
  st.append(sh);
  const grid=el('div','cards');grid.id='cards';
@@ -668,7 +672,7 @@ function stRender(){stBase();
  if(stView==='home'){
   body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid"><button class="tcard" data-a="ntype" data-t="q"><span class="te">❓</span><b>4 RÉPONSES</b><small>question A B C D</small></button><button class="tcard" data-a="ntype" data-t="l"><span class="te">🎯</span><b>12 COUPS</b><small>1 question, 10 propositions</small></button><button class="tcard" data-a="ntype" data-t="p"><span class="te">🖼️</span><b>IMAGE FLOUE</b><small>photo + 4 réponses</small></button></div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''}</small></button>`}).join('')+
-   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">💾 SAUVEGARDE</div><div class="hint">Télécharge un fichier avec TOUT (questions, photos, personnages). Si le serveur redémarre, réimporte-le.</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
+   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div class="hint" id="cstat"></div><div class="sth">💾 FICHIER</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
  }else if(stView==='char'){
@@ -750,6 +754,7 @@ function stClick(e){
  if(a==='ntype'){if(!studio.themes.length){stView='new';stEmo='✨';stRender();stMsg('Crée d’abord un thème.');return}stTab=b.dataset.t;stTheme=stTheme&&studio.themes.some(x=>x.name===stTheme)?stTheme:studio.themes[0].name;stFth='';stEdit=null;stImg='';stForm=true;stView='theme';stRender();$('#studio').scrollTop=0;return}
  if(a==='newt'){stView='new';stEmo='✨';stRender();return}
  if(a==='emo'){stEmo=b.dataset.e;const n=$('#tnm').value;stRender();$('#tnm').value=n;return}
+ if(a==='csv'||a==='cld'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'})}).catch(()=>stMsg('⚠ Erreur réseau'));return}
  if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'})}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
  if(a==='mkt'){const n=($('#tnm').value||'').trim().toUpperCase().slice(0,24);if(!n){stMsg('Écris le nom du thème.');return}
@@ -803,12 +808,20 @@ function stChange(e){
 
 (()=>{let tm=0;const sg=$('#stopg');if(sg)sg.onclick=()=>{if(!sg.classList.contains('arm')){sg.classList.add('arm');sg.textContent='⏹ ARRÊTER ?';tm=setTimeout(()=>{sg.classList.remove('arm');sg.textContent='⏹'},3500);return}clearTimeout(tm);sg.classList.remove('arm');sg.textContent='⏹';send({t:'reset'})}})();
 let sq=[];
-let sqId=0;function sayQ(list,pt,rate){if(muted||!('speechSynthesis' in window))return;const my=++sqId;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=.9;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
+let robotP=null,robotSrc=null;
+function robotLoad(){if(window.ROBOT)return Promise.resolve();if(!robotP)robotP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='robot.js';s.onload=res;s.onerror=rej;document.head.append(s)});return robotP}
+function eng(){let e='auto';try{e=localStorage.getItem('fnb_eng')||'auto'}catch(x){}if(e==='auto')return(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&vStream)?'robot':'natif';return e}
+function robotSay(text,pt,rate,vol,done){
+ if(muted||!AC){done&&done();return}
+ try{if(AC.state==='suspended')AC.resume()}catch(e){}
+ robotLoad().then(()=>{const a=ROBOT.speak(String(text),{pitch:Math.max(10,Math.min(80,Math.round(pt*48))),speed:Math.round(150+rate*14),wordgap:1});if(!a){done&&done();return}
+  return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||2.4;s.buffer=buf;s.connect(g);g.connect(OUT());if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;s.onended=()=>{done&&done()};s.start()})}).catch(()=>{done&&done()})}
+let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=rate;u.volume=.7;u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
 function introShow(m){
  SFX.fan();
  const nm=(m.names||[]).map(x=>String(x).toLowerCase());
  const who=nm.length>1?nm.slice(0,-1).join(', ')+' et '+nm[nm.length-1]:nm[0]||'';
- sayQ(['Mesdames et messieurs ! Bienvenue au Tubiana Battle !','Dans l’arène ce soir : '+who+'.','Que le meilleur gagne !'],.5,.98);
+ sayQ(['Bienvenue au Tubiana Battle !','Ce soir : '+who+'.','Que le meilleur gagne !'],.5,1.12);
 }
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function stopRec(){if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}const b=$('#ctl .gb.voice');if(b){b.classList.remove('rec');b.textContent='🎙 PARLER'}}
@@ -838,7 +851,12 @@ function turnBanner(m){
 }
 let vcs=null;function pickV(){const a=(window.speechSynthesis&&speechSynthesis.getVoices())||[];vcs=a.find(x=>/^fr[-_]FR/i.test(x.lang))||a.find(x=>/^fr/i.test(x.lang))||null}
 if('speechSynthesis' in window){pickV();try{speechSynthesis.onvoiceschanged=pickV}catch(e){}}
-function say(t,d=0,pt=.75){if(muted||!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=.9;sqId++;S.cancel();S.resume();setTimeout(()=>{try{S.speak(u)}catch(e){}},60)}catch(e){}},d)}
+function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=>{sqId++;robotSay(t,pt,1.05,2.8)},d);return}if(!('speechSynthesis' in window))return;setTimeout(()=>{try{if(muted)return;const S=speechSynthesis;if(!vcs)pickV();sqId++;
+ const go=(n)=>{let st=false;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=pt;u.rate=1.05;u.volume=.7;u.onstart=()=>{st=true};
+  try{S.cancel();S.resume()}catch(e){}
+  setTimeout(()=>{try{S.speak(u)}catch(e){}},60);
+  if(n<2)setTimeout(()=>{if(!st&&!muted){try{S.cancel()}catch(e){}go(n+1)}},1400);else setTimeout(()=>{if(!st&&!muted&&fb)fb()},1500)};
+ go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
 let vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
@@ -929,17 +947,17 @@ function renderOv(ov){
  const ok=ov?JSON.stringify(ov):'';if(ok&&ok===ovKey&&$('#ov').classList.contains('show'))return;ovKey=ok;
  const o=$('#ov');o.onpointerdown=null;$('#app').classList.remove('gray');
  if(!ov){o.className='';o.innerHTML='';return}
- if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.08)}
+ if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();say(ov.say||pick(TAUNTS(ov.name||'')),4200);
+  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
   const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};
   setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom'))return;o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
-  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt"><img src="${src(ov.id)}" alt=""></div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div><div class="pod">${order}</div>`+(isAdmin?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
-  SFX.fan();if(ov.say)say(ov.say,4000);confetti(o.querySelector('canvas'));
+  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt"><img src="${src(ov.id)}" alt=""></div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isAdmin?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
+  SFX.fan();const wf=()=>splay(pick(['v_w1','v_w2','v_w3']),3);if(ov.say)say(ov.say,4000,.75,wf);else setTimeout(()=>splay(pick(['v_w1','v_w2','v_w3']),3),1800);confetti(o.querySelector('canvas'));
   const a=$('#again');if(a)a.onclick=()=>send({t:'reset'});
  }
 }
