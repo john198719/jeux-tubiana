@@ -452,16 +452,18 @@ LANDM.push(...([["Game_Boy", "Game Boy", "r90"], ["Tamagotchi", "Tamagotchi", "r
 const IMGCAT = { gen: null, hist: ['mon'], sci: ['ani', 'ins', 'nat', 'fru'], art: ['mus', 'mon'], m70: ['r70'], m80: ['r80'], m90: ['r90'], cringe: ['r80', 'r90'], cine: ['cin'], food: ['pla', 'fru'], geo: ['mon', 'nat', 'dra'], sport: ['spo'], fete: ['fet'] };
 function imgCats() { const s = new Set(); let all = false; [...cfg.themes].forEach(t => { const id = String(t); if (!(id in IMGCAT) || IMGCAT[id] === null) { all = true; return; } IMGCAT[id].forEach(c => s.add(c)); }); return all || !s.size ? null : s; }
 const usedImg = new Set();
-const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map();
-function getJson(u, ms = 4500) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (jeu familial prive; node) Mozilla/5.0', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); } catch (e) { res(null); } }); }
+const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
+async function getJson(u, ms = 6000) { let r = await getJson1(u, ms); if (!r) { await new Promise(x => setTimeout(x, 800)); r = await getJson1(u, ms + 3000); } return r; }
+function getJson1(u, ms) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (jeu familial prive; node) Mozilla/5.0', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); } catch (e) { res(null); } }); }
 async function landmarkImg(t) {
-  if (lmCache.has(t)) return lmCache.get(t);
+  if (lmCache.get(t)) return lmCache.get(t);
+  if (lmFail.has(t) && Date.now() - lmFail.get(t) < 120000) return '';
   const j = await getJson(WIKI + '/api/rest_v1/page/summary/' + encodeURIComponent(t));
   let u = j && j.thumbnail && j.thumbnail.source || '';
   if (!u) { const j2 = await getJson(WIKI + '/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=800&redirects=1&titles=' + encodeURIComponent(t)); const pg = j2 && j2.query && j2.query.pages; const f = pg && Object.values(pg)[0]; u = f && f.thumbnail && f.thumbnail.source || ''; }
   u = u.replace(/\/(\d+)px-/, '/800px-');
   if (!/^https:\/\/upload\.wikimedia\.org\/[\w%.\/()\-,'!~*]+$/.test(u)) u = '';
-  if (u || !lmCache.has(t)) lmCache.set(t, u);
+  if (u) lmCache.set(t, u); else lmFail.set(t, Date.now());
   return u;
 }
 async function landmarkQs(k) {
@@ -475,6 +477,9 @@ async function landmarkQs(k) {
     const o = shuffle([g.label, ...same.concat(other).slice(0, 3)]); return { img: g.img, txt: o, ci: o.indexOf(g.label) };
   });
 }
+
+// préchauffage : récupère des images en arrière-plan au démarrage
+setTimeout(async () => { const L = shuffle(LANDM.slice()).slice(0, 45); let i = 0; await Promise.all([0, 1, 2].map(async () => { while (i < L.length) { const e = L[i++]; await landmarkImg(e[0]); } })); console.log('Images Wikipédia préchargées :', [...lmCache.values()].filter(Boolean).length); }, 3000);
 
 /* ---------- IMAGE CACHÉE : 20 cases, on ouvre une case puis on propose une réponse ---------- */
 let guessH = null, judgeH = null;
