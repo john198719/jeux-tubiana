@@ -594,7 +594,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · packs Jonathan v15';
+const APP_VER='Version 21/12 · son micro v16';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -665,6 +665,20 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false,imDuckUntil=0,imPlaying=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
+/* Micro : contraintes en ideal (jamais exact : pas de refus pour un réglage non supporté).
+   Chat vocal : annulation d'écho + réduction de bruit. Imite/Studio : écho oui, réduction de
+   bruit non, pour garder cris, prouts et bruits de bouche que le score doit entendre. */
+const MIC_CONS={audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}}};
+const IM_CONS={audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:false},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}}};
+function micChain(c,stream){ /* passe-haut anti-manipulation + présence + compresseur doux */
+ const src=c.createMediaStreamSource(stream),hp=c.createBiquadFilter(),pr=c.createBiquadFilter(),cp=c.createDynamicsCompressor(),g=c.createGain();
+ hp.type='highpass';hp.frequency.value=85;hp.Q.value=.7;
+ pr.type='peaking';pr.frequency.value=3200;pr.Q.value=.8;pr.gain.value=2;
+ cp.threshold.value=-18;cp.knee.value=18;cp.ratio.value=4;cp.attack.value=.003;cp.release.value=.18;
+ g.gain.value=1.05;src.connect(hp);hp.connect(pr);pr.connect(cp);cp.connect(g);
+ return{src,out:g,nodes:[src,hp,pr,cp,g],stop(){this.nodes.forEach(n=>{try{n.disconnect()}catch(e){}})}}}
+function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~1 à pleine échelle */
+function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
@@ -729,7 +743,7 @@ function onMsg(m){
   case 'implay':imPlay(m);break;
   case 'imrp':imRecapPlay(m);break;
   case 'imrs':imRecapScore(m);break;
-  case 'imrec':imRec[m.i]={a:m.a||'',ar:m.ar||8000,ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};break;
+  case 'imrec':imRec[m.i]={a:m.a||'',ar:m.ar||8000,ae:m.ae||'',ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};break;
   case 'imscore':imScoreShow(m);break;
   case 'dhint':{const hh=$('#dh');if(hh)hh.textContent=m.h}break;
   case 'react':spawnReact(m.i,m.e);break;
@@ -837,7 +851,7 @@ function buildLobby(){
  const tstStopCam=()=>{clearTimeout(tstTm);tstTm=null;if(tstS){try{tstS.getTracks().forEach(t=>t.stop())}catch(e){}tstS=null}
   const p=tst.querySelector('#tstprev');if(p){p.innerHTML='';p.style.display='none'}tstStopBtn()};
  const tstStopMic=()=>{if(tstMicTm){clearInterval(tstMicTm);tstMicTm=null}
-  try{tstSrc&&tstSrc.disconnect()}catch(e){}tstSrc=null;tstAn=null;
+  try{tstSrc&&tstSrc.stop()}catch(e){}tstSrc=null;tstAn=null;
   if(tstMicOwn&&typeof imS!=='undefined'&&imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}imS=null;imOwn=false}
   tstMicOwn=false;const w=tst.querySelector('#tstbarw');if(w)w.style.display='none';tstStopBtn()};
  const tstStopAll=()=>{tstStopCam();tstStopMic()};
@@ -882,13 +896,15 @@ function buildLobby(){
   try{await imAC();
    const st=await micP;tstMicOwn=!before&&imOwn;
    const w=tst.querySelector('#tstbarw'),bar=tst.querySelector('#tstbar');w.style.display='block';
-   tstSrc=AC.createMediaStreamSource(st);tstAn=AC.createAnalyser();tstAn.fftSize=512;tstSrc.connect(tstAn);
+   tstSrc=micChain(AC,st);tstAn=AC.createAnalyser();tstAn.fftSize=512;tstSrc.out.connect(tstAn);
    const buf=new Uint8Array(tstAn.fftSize);tstSay('Micro ✔ · Parle !');tstStopBtn();
-   const t0=Date.now();
+   const t0=Date.now();let pk=0,mr=0;
    tstMicTm=setInterval(()=>{if(!tstAn)return;tstAn.getByteTimeDomainData(buf);let s=0;
-    for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;s+=d*d}
-    const rms=Math.sqrt(s/buf.length);if(bar)bar.style.width=Math.min(100,Math.round(rms*350))+'%';
-    if(Date.now()-t0>6000){tstStopMic();tstSay('Micro ✔ · test fini.')}},100);
+    for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;s+=d*d;const a=Math.abs(d);if(a>pk)pk=a}
+    const rms=Math.sqrt(s/buf.length);if(rms>mr)mr=rms;
+    if(bar){bar.style.width=Math.min(100,Math.round(rms*350))+'%';bar.style.background=pk>.95?'#ff3b5c':mr<.012?'#ffd400':'#2bff8a'}
+    if(Date.now()-t0>1200)tstSay('Micro ✔ · '+micLevelTxt(pk,mr)+'.');
+    if(Date.now()-t0>6000){const q=micLevelTxt(pk,mr);tstStopMic();tstSay('Micro ✔ · '+q+'.')}},100);
   }catch(e){tstSay(micErrMsg((e&&e.name)||imMicErr));tstStopMic()}};
  window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (onglet en arrière-plan). Retouche TEST MICRO.')};
  pm.append(tst);
@@ -1087,7 +1103,7 @@ function imMic(){if(imS&&imS.active)return Promise.resolve(imS);
  if(imMicP)return imMicP;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){imMicErr='InsecureContextError';return Promise.reject(new Error('micro indisponible'))}
  const gen=micGen;
- imMicP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})
+ imMicP=navigator.mediaDevices.getUserMedia(IM_CONS)
   .then(st=>{if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}const e=new Error('micro coupé');e.name='AbortError';throw e}imS=st;imOwn=true;imMicErr='';micGrantedOnce=true;micBgCut=false;return st})
   .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';throw e})
   .finally(()=>{imMicP=null});
@@ -1106,9 +1122,13 @@ function imitCtl(){
  }else if(ctl.ph==='rec')imRecord(ctl.s);
  else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENVOYÉ</div><div class="cmsg">Attends les autres…</div>';
 }
-function imSend(score,a,ar){send({t:'imr',score,a:a||'',ar:ar||8000})}
+function imSend(score,a,ar){send({t:'imr',score,a:a||'',ar:ar||16000,ae:'mu'})}
 function imPcm16(x,sr,to){const n=Math.floor(x.length*to/sr),o=new Uint8Array(n*2);let mx=0;for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}const g=mx>0?Math.min(8,.9/mx):1;
  for(let i=0;i<n;i++){const p=i*sr/to,a=Math.floor(p),f=p-a,v=((x[a]||0)*(1-f)+(x[a+1]||0)*f)*g,q=Math.max(-32768,Math.min(32767,Math.round(v*32767)));o[2*i]=q&255;o[2*i+1]=(q>>8)&255}return o}
+function imMu16(x,sr){ /* imitation envoyée en µ-law 16 kHz : bande 8 kHz au lieu de 4, même taille qu'avant en PCM 8 kHz */
+ const to=16000,n=Math.floor(x.length*to/sr),o=new Uint8Array(n);let mx=0;for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}
+ const g=mx>0?Math.min(6,.92/mx):1;
+ for(let i=0;i<n;i++){const p=i*sr/to,a=Math.floor(p),f=p-a;o[i]=mlE(softLimit(((x[a]||0)*(1-f)+(x[a+1]||0)*f)*g))}return o}
 function imB64(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
 function imPeaks(x,sr){const sl=Math.round(sr*.05),n=Math.floor(x.length/sl),p=[];let mx=0;for(let i=0;i<n;i++){let s=0;for(let j=i*sl;j<(i+1)*sl;j++)s+=x[j]*x[j];const v=Math.sqrt(s/sl);p.push(v);if(v>mx)mx=v}
  if(mx<.004)return[];const q=p.map(v=>v/mx);let a=q.findIndex(v=>v>.12),b=q.length-1;while(b>0&&q[b]<=.12)b--;if(a<0)return[];return q.slice(a,b+1).slice(0,80).map(v=>Math.round(Math.pow(v,.7)*100))}
@@ -1151,7 +1171,7 @@ async function imRecord(id){
  if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · PARLE</div><div class="imlive">🔴 PARLE ! <span id="imleft">4,0 s</span></div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
  const cv=$('#imv'),cx=cv.getContext('2d'),RT=4000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[],rpk=imPeaks(ref.buf.getChannelData(0),ref.buf.sampleRate);
- const src=AC.createMediaStreamSource(stream),pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
+ const chain=micChain(AC,stream),src=chain.out,pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
  let lastF=0,rms=0;
  pr.onaudioprocess=ev=>{const d=ev.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));
   const k=Math.max(1,Math.round(sr/11025)),need=IMF.FR*k;let buf=d;
@@ -1173,18 +1193,22 @@ async function imRecord(id){
   if(el<RT&&!run.stop&&cv.isConnected)requestAnimationFrame(draw)}
  run.recording=true;draw();
  await new Promise(r=>{run.finish=r;setTimeout(r,RT)});run.recording=false;run.finish=null;
- try{pr.disconnect();src.disconnect();mute.disconnect()}catch(e){}
+ try{pr.disconnect();chain.stop();mute.disconnect()}catch(e){}
  if(run.stop)return;
  let tot=0;chunks.forEach(a=>tot+=a.length);const pcm=new Float32Array(tot);let o=0;chunks.forEach(a=>{pcm.set(a,o);o+=a.length});
- const U=imFeat(pcm,sr),sc=imScore(U,ref.feat),a=imB64(imPcm16(pcm,sr,8000)),pk=imPeaks(pcm,sr);
+ const U=imFeat(pcm,sr),sc=imScore(U,ref.feat),a=imB64(imMu16(pcm,sr)),pk=imPeaks(pcm,sr);
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · '+(run.cut?'🎤 MICRO COUPÉ':U.mx<.006?'⚠ RIEN ENTENDU':'✔ ENREGISTRÉ')+'</div><div class="cmsg">'+(run.cut?'Onglet en arrière-plan : envoi de ce qui a été capté.':U.mx<.006?'Parle plus fort, près du micro.':'Attends les autres…')+'</div>';
  imKey='wait|'+id;c.dataset.gk='im';
- send({t:'imr',score:sc,a,ar:8000,pk});
+ send({t:'imr',score:sc,a,ar:16000,ae:'mu',pk});
 }
-function imB64Buf(a,ar){const bin=atob(a),n=bin.length>>1,b=AC.createBuffer(1,Math.max(1,n),ar||8000),d=b.getChannelData(0);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;d[i]=v/32768}return b}
+function imB64Buf(a,ar,ae){const bin=atob(a);
+ if(ae==='mu'){const b=AC.createBuffer(1,Math.max(1,bin.length),ar||16000),d=b.getChannelData(0);for(let i=0;i<bin.length;i++)d[i]=mlD(bin.charCodeAt(i));return b}
+ const n=bin.length>>1,b=AC.createBuffer(1,Math.max(1,n),ar||8000),d=b.getChannelData(0);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;d[i]=v/32768}return b}
 let imCurSrc=null,imQueue=Promise.resolve();
 function imMsg(t){const e=$('#immsg')||$('#imlis');if(e)e.textContent=t||''}
-function imWavBlob(a,ar){const bin=atob(a),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf),u=new Uint8Array(buf);
+function imWavBlob(a,ar,ae){let bin=atob(a);
+ if(ae==='mu'){let p='';for(let i=0;i<bin.length;i++){let q=Math.max(-32768,Math.min(32767,Math.round(mlD(bin.charCodeAt(i))*32767)));if(q<0)q+=65536;p+=String.fromCharCode(q&255,(q>>8)&255)}bin=p}
+ const n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf),u=new Uint8Array(buf);
  const ws=(o,t)=>{for(let k=0;k<t.length;k++)u[o+k]=t.charCodeAt(k)};
  ws(0,'RIFF');v.setUint32(4,36+n,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
  v.setUint32(24,ar||8000,true);v.setUint32(28,(ar||8000)*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n,true);
@@ -1200,13 +1224,13 @@ function imPlayRecNow(i,gesture){
   const speak=ms=>{imPlaying=true;imDuckUntil=Date.now()+ms+300;if(st){st.classList.add('speak');setTimeout(()=>st.classList.remove('speak'),ms)}};
   if(r.a){
    if(AC&&AC.state==='running'){
-    try{const b=imB64Buf(r.a,r.ar);
+    try{const b=imB64Buf(r.a,r.ar,r.ae);
      if(imCurSrc){try{imCurSrc.stop()}catch(e){}}
      const src=imPlayBuf(b,1,1.1);imCurSrc=src;speak(b.duration*1000);imMsg('🔊 Lecture…');
      return await new Promise(res=>{src.onended=()=>{imPlaying=false;if(imCurSrc===src)imCurSrc=null;res(true)};setTimeout(()=>{imPlaying=false;res(true)},b.duration*1000+1500)});
     }catch(e){}
    }
-   try{const url=URL.createObjectURL(imWavBlob(r.a,r.ar)),a=new Audio(url);a.volume=1;speak(4200);await a.play();imMsg('🔊 Lecture…');
+   try{const url=URL.createObjectURL(imWavBlob(r.a,r.ar,r.ae)),a=new Audio(url);a.volume=1;speak(4200);await a.play();imMsg('🔊 Lecture…');
     return await new Promise(res=>{a.onended=()=>{imPlaying=false;URL.revokeObjectURL(url);res(true)};setTimeout(()=>{imPlaying=false;URL.revokeObjectURL(url);res(true)},6500)});
    }catch(e){imPlaying=false;imMsg('⚠ Lecture bloquée. Touche ▶ Écouter, monte le volume.');return false}
   }
@@ -1214,12 +1238,12 @@ function imPlayRecNow(i,gesture){
   imMsg('⚠ Aucun enregistrement.');return false;
  })()}
 function imPlayRec(i,gesture){const p=imQueue.then(()=>imPlayRecNow(i,gesture)).catch(()=>false);imQueue=p;return p}
-function imPlay(m){imRec[m.i]={a:m.a||'',ar:m.ar||8000,ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};imShowWave(m.i);imPlayRec(m.i)}
+function imPlay(m){imRec[m.i]={a:m.a||'',ar:m.ar||8000,ae:m.ae||'',ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};imShowWave(m.i);imPlayRec(m.i)}
 async function imShowWave(i){const r=imRec[i];if(!r||!$('#imwv'))return;let rp=[];try{const f=await imLoadRef(r.ref);rp=imPeaks(f.buf.getChannelData(0),f.buf.sampleRate)}catch(e){}
  let pk=r.pk;if(!pk.length&&r.bot)pk=rp.map(v=>Math.max(5,Math.min(100,Math.round(v*(.6+Math.random()*.6)))));
  const t0=performance.now(),dur=(r.a?Math.max(1,pk.length*.05):2.4)*1000;(function f(){const p=Math.min(1,(performance.now()-t0)/dur);imWaveStage(rp,pk,Math.ceil(pk.length*p));if(p<1&&$('#imwv'))requestAnimationFrame(f);else imWaveStage(rp,pk,null)})()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-imp]');if(!b)return;e.preventDefault();imShowWave(+b.dataset.imp);b.classList.add('pl');setTimeout(()=>b.classList.remove('pl'),700);unlockSpeech();imPlayRec(+b.dataset.imp,true)});
-function imRecapPlay(m){if(m.a!==undefined||m.bot)imRec[m.i]={a:m.a||'',ar:m.ar||8000,ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};document.querySelectorAll('.row.cur').forEach(e=>e.classList.remove('cur'));const r=document.querySelector('.row[data-row="'+m.i+'"]');if(r){r.classList.add('cur');r.scrollIntoView&&r.scrollIntoView({block:'nearest'})}imShowWave(m.i);imPlayRec(m.i)}
+function imRecapPlay(m){if(m.a!==undefined||m.bot)imRec[m.i]={a:m.a||'',ar:m.ar||8000,ae:m.ae||'',ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};document.querySelectorAll('.row.cur').forEach(e=>e.classList.remove('cur'));const r=document.querySelector('.row[data-row="'+m.i+'"]');if(r){r.classList.add('cur');r.scrollIntoView&&r.scrollIntoView({block:'nearest'})}imShowWave(m.i);imPlayRec(m.i)}
 function imRecapScore(m){const r=document.querySelector('.row[data-row="'+m.i+'"]');if(!r)return;const v=r.querySelector('.v');v.textContent=(m.v|0)+'/100';v.classList.add('pop');r.classList.remove('cur');if((m.v|0)>=70)splay('found',1)}
 function imScoreShow(m){const l=$('#imlis');if(l)l.style.display='none';const e=$('#imsc');if(!e)return;const v=m.v|0;let n=0;const t0=performance.now();e.className='imsc show';
  (function f(){const p=Math.min(1,(performance.now()-t0)/900);n=Math.round(v*p);e.innerHTML=n+'<small>/100</small>';if(p<1&&e.isConnected)requestAnimationFrame(f);else{e.classList.add(v>=70?'hi':v>=40?'mid':'lo');if(v>=70)splay('found',1)}})()}
@@ -1596,7 +1620,7 @@ function stSndInfo(){const e=$('#snp');if(!e)return;e.innerHTML=stSnd?'✔ Son p
 async function stSndRecord(){
  if(stSndRec){try{stSndRec.stop()}catch(e){}return}
  if(!navigator.mediaDevices||!window.MediaRecorder){stMsg('Enregistrement impossible ici : choisis un fichier son.');return}
- const gen=micGen;let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
+ const gen=micGen;let st;try{st=await navigator.mediaDevices.getUserMedia(IM_CONS)}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
  if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
  const mr=new MediaRecorder(st),parts=[];stSndRec=mr;
  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
@@ -1915,13 +1939,15 @@ function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=
  go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
+let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
 const vNext={},vHeard={};
 const vOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
 function mlD(u){u=(~u)&255;const sg=u&128,e=(u>>4)&7;let v=((((u&15)<<3)+132)<<e)-132;return (sg?-v:v)/32768}
 function vCtx(){if(!AC)initAudio();if(AC&&AC.state==='suspended')try{AC.resume()}catch(e){}return AC}
-function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=1;vOutG.connect(c.destination)}return vOutG}
+function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=.95;
+ const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=12;cp.ratio.value=8;cp.attack.value=.002;cp.release.value=.16;
+ vOutG.connect(cp);cp.connect(c.destination)}return vOutG} /* limiteur de lecture : pas de saturation dans les oreilles */
 function vBar(){
  const e=$('#ptt');if(!e||!e.dataset.b)return;const mb=e.querySelector('.pt'),sb=e.querySelector('.pm');
  if(!vStream){mb.textContent='🎙 ACTIVER LE MICRO';mb.className='pt off'}
@@ -1933,25 +1959,26 @@ function vBar(){
 async function vOpen(){
  if(vStream||vProc)return;vTried=true;const gen=micGen;
  try{
-  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const st=await navigator.mediaDevices.getUserMedia(MIC_CONS);
   if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
   micGrantedOnce=true;micBgCut=false;
   const c=vCtx();if(!c){st.getTracks().forEach(t=>t.stop());return}
-  vStream=st;vErr='';vSrc=c.createMediaStreamSource(st);vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
+  vStream=st;vErr='';vChain=micChain(c,st);vSrc=vChain.out;vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
   vProc.onaudioprocess=ev=>{
    if(!vMic||!vStream||ctl.mode==='imit')return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/16000,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
-   if(Math.sqrt(sum/d.length)>.012)vHang=8;
-   const enc=[];for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];enc.push(mlE(a/Math.max(1,t-f)))}
-   if(vHang>0){if(!vBuf.length&&vPre.length)vBuf.push(...vPre);vHang--;vBuf.push(...enc);vPre=[]}else vPre=enc;
+   if(Math.sqrt(sum/d.length)>.007)vHang=8; /* seuil plus bas : voix faibles moins coupées */
+   const enc=[];for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];enc.push(mlE(softLimit(a/Math.max(1,t-f))))}
+   if(vHang>0){if(!vBuf.length&&vPre.length)vPre.forEach(f=>vBuf.push(...f));vHang--;vBuf.push(...enc);vPre=[]}
+   else{vPre.push(enc);if(vPre.length>2)vPre.shift()} /* ~85 ms de pré-buffer : début de phrase non mangé */
    const sp=vHang>0;if(sp!==vSpeaking){vSpeaking=sp;vBar()}
-   if(vBuf.length>=1600||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));send({t:'va',d:btoa(b)});vBuf=[]}
+   if(vBuf.length>=640||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));send({t:'va',d:btoa(b)});vBuf=[]} /* paquets 40 ms au lieu de 100 */
   };
   vSrc.connect(vProc);vProc.connect(vGain);vGain.connect(c.destination);vBar();
  }catch(e){vErr='Micro refusé : autorise-le puis touche le bouton';vBar()}
 }
 function vClose(){
- try{if(vProc){vProc.onaudioprocess=null;vProc.disconnect()}if(vSrc)vSrc.disconnect();if(vGain)vGain.disconnect()}catch(e){}
- if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vProc=null;vSrc=null;vGain=null;vBuf=[];vSpeaking=false;vHang=0;
+ try{if(vProc){vProc.onaudioprocess=null;vProc.disconnect()}if(vChain)vChain.stop();if(vGain)vGain.disconnect()}catch(e){}
+ if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vProc=null;vSrc=null;vChain=null;vGain=null;vBuf=[];vPre=[];vSpeaking=false;vHang=0;
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
@@ -1986,7 +2013,10 @@ window.addEventListener('pagehide',micCutBackground);
 function vPlay(id,b64){
  if(!vSpk)return;const c=vCtx();if(!c)return;
  try{const bin=atob(b64),n=bin.length,buf=c.createBuffer(1,n,16000),ch=buf.getChannelData(0);for(let k=0;k<n;k++)ch[k]=mlD(bin.charCodeAt(k));
-  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.2);if(t-now>.9)t=now+.2;if(!vNext[id]||vNext[id]<now){const fl=Math.min(n,Math.floor(.008*16000));for(let k=0;k<fl;k++)ch[k]*=k/fl}s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now()}catch(e){}
+  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.12);if(t-now>.65)t=now+.12;
+  const fl=Math.min(n,Math.floor(.005*16000));for(let k=0;k<fl;k++)ch[n-1-k]*=k/fl; /* fondu de sortie : moins de clics entre paquets */
+  if(!vNext[id]||vNext[id]<now)for(let k=0;k<fl;k++)ch[k]*=k/fl;
+  s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now()}catch(e){}
 }
 setInterval(()=>{if(phase!=='game')return;const now=performance.now();lanes.forEach((l,i)=>{const d=$('#lane'+i);if(!d)return;const me=l.i===you&&vSpeaking&&vMic;d.classList.toggle('talk',me||now-(vHeard[l.id]||0)<500)})},250);
 /* ---------- emojis, bulles ---------- */

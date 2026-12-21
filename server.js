@@ -1560,7 +1560,7 @@ async function roundImit(n) {
         const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0)));
         const a = typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 120000 ? m.a : '';
         const pk = Array.isArray(m.pk) ? m.pk.slice(0, 100).map(v => Math.max(0, Math.min(100, Math.round(+v || 0)))) : [];
-        res[i] = { sc, a, ar: Math.max(4000, Math.min(16000, Math.round(+m.ar || 8000))), pk, bot: false };
+        res[i] = { sc, a, ar: Math.max(4000, Math.min(16000, Math.round(+m.ar || 8000))), ae: m.ae === 'mu' ? 'mu' : '', pk, bot: false };
         players[i].done = true; setCtl(i, { mode: 'imit', ph: 'wait', s: X.id, l: X.l, e: X.e }); pushLanes();
         if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 900));
       };
@@ -1577,7 +1577,7 @@ async function roundImit(n) {
       setStage(`<div class="theme">🎤 ÉTAPE 3/3 · SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><canvas id="imwv" width="600" height="130"></canvas><div class="imlis" id="imlis">🔊 Écoute…</div><button class="imecoute" data-imp="${i}">▶ Écouter</button><div id="immsg"></div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
       await sleep(1700); // le personnage marche jusqu’au micro (une seule fois)
       const r = res[i], has = !!r.a;
-      bc({ t: 'implay', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
+      bc({ t: 'implay', i, a: r.a, ar: r.ar, ae: r.ae || '', pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
       await sleep(r.a ? 5000 : r.bot ? 3600 : 2000);
       bc({ t: 'imscore', v: r.sc, i }); players[i].ls = r.sc + '/100'; pushLanes();
       await sleep(3600);
@@ -1585,7 +1585,7 @@ async function roundImit(n) {
     players.forEach(p => { p.turn = false; });
     const ranked = al.slice().sort((a, b) => res[b].sc - res[a].sc), low = Math.min(...al.map(i => res[i].sc)), lows = al.filter(i => res[i].sc === low), loser = lows.length > 1 ? null : lows[0];
     const rowH = (i, k, v, last) => `<div class="row${last ? ' last' : ''}" data-row="${i}" style="--c:${colorOf(i)};animation-delay:${(k * .1).toFixed(2)}s"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}</span><span class="v">${v}</span><button class="imp" data-imp="${i}">▶ Écouter</button></div>`;
-    order.forEach(i => { const r = res[i]; bc({ t: 'imrec', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot }); });
+    order.forEach(i => { const r = res[i]; bc({ t: 'imrec', i, a: r.a, ar: r.ar, ae: r.ae || '', pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot }); });
     setStage(`<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${ranked.map((i, k) => rowH(i, k, res[i].sc + '/100', loser !== null && i === loser)).join('')}</div><div id="immsg"></div>`, 'CLASSEMENT');
     await sleep(9000);
     return loser;
