@@ -512,6 +512,16 @@ body.game #volf{left:4px;bottom:4px}body.game #volb{width:30px;height:30px;font-
 #lanes .lane.turn{transform:scale(1.28);transform-origin:50% 0;z-index:4}#lanes.on{padding-bottom:16px}
 .g10.one,.g4.one{grid-template-columns:1fr!important}
 .g10.one button{font-size:calc(clamp(15px,4.4vw,20px) + var(--gx,0px)*.1)}
+.grbig{width:min(44vh,78%,320px);margin:6px auto}.grbig svg{width:100%;height:auto;display:block;filter:drop-shadow(0 0 12px #ff2bd699)}.grbig.sm{width:64px;margin:0;flex:none}
+.grmini{display:flex;align-items:center;gap:12px;justify-content:center;margin:4px 0}.grml{font:700 15px Rajdhani,sans-serif;text-align:left;color:#dcd}.grml b{color:var(--yel);font-size:19px}
+.grgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;width:100%;max-width:920px;margin:8px auto}.grgrid.n2{max-width:520px}.grgrid.n3{max-width:700px}
+.grt{margin:0;background:#0007;border:3px solid var(--c,#0ff);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;animation:gop .4s both}.grt>img,.grno img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.grt figcaption{padding:4px 6px;text-align:center;font:700 clamp(14px,2.4vw,18px) Rajdhani,sans-serif;color:#fff}.grt.win{border-color:var(--yel);box-shadow:0 0 24px var(--yel)}.grv{display:block;color:var(--yel)}
+.grno{position:relative}.grno img{opacity:.45}.grno span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px}
+.grcam{position:relative;width:min(68vw,290px);aspect-ratio:1;margin:6px auto;border-radius:16px;overflow:hidden;border:3px solid var(--me,#0ff);background:#000}.grcam.sm{width:min(34vw,120px)}.grcam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.grcd.pop{animation:imp .9s ease-out}.grcd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:400 110px/1 Bangers,sans-serif;color:var(--yel);text-shadow:0 0 18px #000,0 0 6px #000}
+.grvote{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin-top:6px}.grvote button{padding:0;border:3px solid var(--c,#0ff);border-radius:12px;background:#0008;color:#fff;overflow:hidden;font:700 16px Rajdhani,sans-serif;min-height:44px}.grvote button img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.grvote button.on{outline:4px solid var(--yel)}.grvote button:disabled{opacity:.75}
+.grmine{width:96px;height:96px;object-fit:cover;border-radius:12px;border:2px solid var(--me,#0ff);display:block;margin:6px auto}
 .imstep{font:400 clamp(18px,5vw,24px)/1 'Bangers',sans-serif;letter-spacing:2px;color:#14041f;background:var(--yel);padding:5px 14px;border-radius:20px;display:inline-block;margin:0 auto 6px}
 #ctl .imstep{display:block;width:max-content;max-width:100%}
 .imlis{font:700 clamp(17px,5vw,22px) 'Rajdhani',sans-serif;color:#cfc;animation:pulse 1s infinite}
@@ -776,7 +786,7 @@ function setStage(html,title){
  const st=$('#stage');stopBlur();
  const mc=html.match(/class="cpic[^"]*"><img alt="" src="([^"]+)"/),same=!!(mc&&mc[1]===lastCp&&title===lastTtl);lastCp=mc?mc[1]:'';lastTtl=title||'';
  (html.match(/src="https?:[^"]+"/g)||[]).forEach(x=>preImgs([x.slice(5,-1)]));
- st.innerHTML=html;lobbyBuilt=false;rev=null;
+ st.innerHTML=html;grFill(st);lobbyBuilt=false;rev=null;
  optTxt=[...st.querySelectorAll('.opts .opt span')].map(x=>x.textContent);updRv();
  if(title)$('#ttl').textContent=title;
  if(!same){st.classList.remove('sin2');void st.offsetWidth;st.classList.add('sin2');if(phase==='game')SFX.whoosh()}
@@ -972,9 +982,89 @@ function imRecapScore(m){const r=document.querySelector('.row[data-row="'+m.i+'"
 function imScoreShow(m){const l=$('#imlis');if(l)l.style.display='none';const e=$('#imsc');if(!e)return;const v=m.v|0;let n=0;const t0=performance.now();e.className='imsc show';
  (function f(){const p=Math.min(1,(performance.now()-t0)/900);n=Math.round(v*p);e.innerHTML=n+'<small>/100</small>';if(p<1&&e.isConnected)requestAnimationFrame(f);else{e.classList.add(v>=70?'hi':v>=40?'mid':'lo');if(v>=70)splay('found',1)}})()}
 
+/* ---------- GRIMACES : visages dessinés, caméra, vote ---------- */
+function faceSvg(id){
+ const e=Math.floor(id/15),m=id%15,K='#1b1030',skins=['#f6c89a','#e9b88c','#f2c3a0','#e0a77a','#f8d3b0','#d9a07a'],sk=skins[(id*7)%6];
+ const L=(d,w,c)=>'<path d="'+d+'" fill="none" stroke="'+(c||K)+'" stroke-width="'+(w||3.5)+'" stroke-linecap="round" stroke-linejoin="round"/>';
+ const wh=(x,y,r,px,py,pr,st)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff"'+(st?' stroke="'+K+'" stroke-width="2"':'')+'/><circle cx="'+px+'" cy="'+py+'" r="'+pr+'" fill="'+K+'"/>';
+ let o='<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grimace">';
+ if(m===5)o+='<circle cx="50" cy="50" r="40" fill="'+sk+'"/><circle cx="23" cy="60" r="13" fill="#f0a98a"/><circle cx="77" cy="60" r="13" fill="#f0a98a"/>';
+ else o+='<circle cx="50" cy="50" r="40" fill="'+sk+'"/>';
+ if(m===4)o+='<ellipse cx="29" cy="62" rx="8" ry="12" fill="#d98f78"/><ellipse cx="71" cy="62" rx="8" ry="12" fill="#d98f78"/>';
+ let br;
+ switch(e){
+  case 8:br='M27 28 L45 36 M73 28 L55 36';break;case 9:br='M27 36 L45 30 M73 36 L55 30';break;case 4:br='M26 23 L45 26 M74 23 L55 26';break;case 5:br='M26 30 L44 33 M74 30 L56 33';break;
+  default:br=['M27 32 L45 33 M73 32 L55 33','M27 27 L45 29 M73 27 L55 29','M27 34 L45 30 M73 26 L55 32'][id%3]}
+ switch(e){
+  case 0:case 8:case 9:o+=wh(37,42,8,37,43,4)+wh(63,42,8,63,43,4);break;
+  case 1:o+=wh(37,42,9,42,44,4)+wh(63,42,9,58,44,4);break;
+  case 2:o+=L('M28 43 Q37 48 46 43')+L('M54 43 Q63 48 72 43');break;
+  case 3:o+=(id%2?wh(37,42,9,37,42,4)+L('M54 43 Q63 48 72 43'):L('M28 43 Q37 48 46 43')+wh(63,42,9,63,42,4));break;
+  case 4:o+=wh(37,42,12,37,42,3,1)+wh(63,42,12,63,42,3,1);break;
+  case 5:o+=L('M28 38 L44 43 M28 48 L44 43')+L('M72 38 L56 43 M72 48 L56 43');break;
+  case 6:o+=wh(37,42,9,38,37,4)+wh(63,42,9,62,37,4);break;
+  case 7:o+=wh(37,43,10,38,45,4)+wh(63,38,6,63,38,3);break}
+ if(e!==5||true)o+=L(br,3);
+ switch(m){
+  case 0:o+=L('M34 62 Q50 72 66 62')+'<path d="M44 66 L44 80 Q50 88 56 80 L56 66 Z" fill="#ff5f8f"/>';break;
+  case 1:o+=L('M32 62 Q50 66 68 58')+'<path d="M58 60 L66 76 Q72 80 76 72 L68 57 Z" fill="#ff5f8f"/>';break;
+  case 2:o+='<path d="M26 58 Q50 86 74 58 Z" fill="#fff" stroke="'+K+'" stroke-width="3.5" stroke-linejoin="round"/>'+L('M30 62 L70 62',2.5);break;
+  case 3:o+='<ellipse cx="50" cy="68" rx="15" ry="16" fill="#7a1840" stroke="'+K+'" stroke-width="3.5"/><ellipse cx="50" cy="77" rx="9" ry="6" fill="#ff5f8f"/>';break;
+  case 4:o+='<ellipse cx="50" cy="68" rx="9" ry="6" fill="#d9506f" stroke="'+K+'" stroke-width="3"/>';break;
+  case 5:o+='<ellipse cx="50" cy="67" rx="5" ry="4" fill="'+K+'"/>';break;
+  case 6:o+='<rect x="30" y="60" width="40" height="14" rx="5" fill="#fff" stroke="'+K+'" stroke-width="3.5"/>'+L('M40 60 V74 M50 60 V74 M60 60 V74',2);break;
+  case 7:o+=L('M36 73 Q50 62 64 73',4);break;
+  case 8:o+=L('M34 66 Q46 64 52 68 Q62 72 68 60');break;
+  case 9:o+=L('M32 69 Q50 60 68 69',4)+'<ellipse cx="50" cy="75" rx="12" ry="5" fill="#e8668a" stroke="'+K+'" stroke-width="2.5"/>';break;
+  case 10:o+='<ellipse cx="50" cy="56" rx="11" ry="8" fill="#f09a8a" stroke="'+K+'" stroke-width="3"/><circle cx="46" cy="56" r="2.4" fill="'+K+'"/><circle cx="54" cy="56" r="2.4" fill="'+K+'"/>'+L('M36 72 Q50 78 64 72');break;
+  case 11:o+=L('M32 64 Q50 72 70 58')+L('M72 55 L72 61',3);break;
+  case 12:o+='<ellipse cx="50" cy="68" rx="7" ry="9" fill="#7a1840" stroke="'+K+'" stroke-width="3.5"/>';break;
+  case 13:o+=L('M34 68 Q50 72 66 66')+'<path d="M50 67 L50 53 Q54 49 50 46" fill="none" stroke="#ff5f8f" stroke-width="7" stroke-linecap="round"/>';break;
+  case 14:o+=L('M38 68 L62 68',4.5)+L('M43 75 Q50 78 57 75',2.5)}
+ return o+'</svg>'}
+function grFill(root){(root||document).querySelectorAll('[data-g]').forEach(el=>{if(!el.firstChild)el.innerHTML=faceSvg(+el.dataset.g)})}
+let grS=null,grKey='',grImg='',grRun=null;
+function grStop(){grKey='';if(grRun){grRun.stop=true;grRun=null}if(grS){try{grS.getTracks().forEach(t=>t.stop())}catch(e){}grS=null}}
+async function grCam(){if(grS&&grS.active)return grS;grS=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:720}},audio:false});return grS}
+function grAttach(){const v=document.querySelector('#grv');if(v&&grS){v.srcObject=grS;v.muted=true;v.setAttribute('playsinline','');v.play&&v.play().catch(()=>{})}}
+function grShot(src,sw,sh,mirror){const S=320,cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d'),q=Math.min(sw,sh),sx=(sw-q)/2,sy=(sh-q)/2;if(mirror){cx.translate(S,0);cx.scale(-1,1)}cx.drawImage(src,sx,sy,q,q,0,0,S,S);return cv.toDataURL('image/jpeg',.62)}
+function grSend(img){grImg=img;send({t:'gr',img})}
+function grFile(f){if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const d=grShot(im,im.naturalWidth,im.naturalHeight,false);URL.revokeObjectURL(u);grSend(d);const c=$('#ctl');if(c)c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ PHOTO ENVOYÉE</div><div class="cmsg">Attends les autres…</div>'};im.onerror=()=>URL.revokeObjectURL(u);im.src=u}
+function grimCtl(){
+ const c=$('#ctl'),k=ctl.ph+'|'+ctl.g;if(grKey===k&&c.dataset.gk==='gr')return;grKey=k;c.dataset.gk='gr';
+ const mdl='<div class="grbig sm" data-g="'+(ctl.g|0)+'"></div>';
+ if(ctl.ph==='study'){
+  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · REGARDE</div><div class="grbig" data-g="'+(ctl.g|0)+'" style="width:min(46vw,190px)"></div><div class="cmsg">'+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Prépare ta tête : la photo part dans quelques secondes</span></div><div class="grcam sm"><video id="grv" autoplay playsinline muted></video></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd"></div>';
+  grFill(c);grCam().then(grAttach).catch(()=>{const n=$('#grnote');if(n)n.textContent='📷 Caméra refusée : tu pourras envoyer une photo depuis ton appareil.'});
+ }else if(ctl.ph==='shoot')grRecord();
+ else if(ctl.ph==='vote'){
+  c.innerHTML='<div class="imstep">ÉTAPE 3/3 · VOTE</div><div class="cmsg">Quelle photo ressemble le plus à<br><b style="color:#ffe600">'+esc(ctl.l||'')+'</b> ?</div><div class="grvote">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'"><img alt="" src="'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?x.img:'')+'"><span>'+esc(x.name||'')+'</span></button>').join('')+'</div>';
+ }else if(ctl.ph==='voted')c.innerHTML='<div class="imstep">ÉTAPE 3/3 · ✔ VOTE ENVOYÉ</div><div class="cmsg">Résultat sur l’écran…</div>';
+ else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ PHOTO ENVOYÉE</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Les photos restent secrètes jusqu’au dévoilement</span></div>'+(grImg?'<img class="grmine" alt="" src="'+grImg+'">':'');
+}
+async function grRecord(){
+ const c=$('#ctl'),run={stop:false};grRun=run;
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · PHOTO</div><div class="grcam"><video id="grv" autoplay playsinline muted></video><div class="grcd" id="grcd"></div></div><div class="cmsg" id="grm">'+esc(ctl.l||'')+'</div><label class="gb" id="grfl" style="display:none;text-align:center;line-height:48px">📷 PRENDRE LA PHOTO<input type="file" accept="image/*" capture="user" id="grfi" style="display:none"></label>';
+ let ok=true;try{await grCam()}catch(e){ok=false}
+ if(run.stop)return;
+ if(!ok){$('#grm').innerHTML='📷 Caméra indisponible. Prends ta grimace avec l’appareil photo :';$('#grfl').style.display='block';$('#grfi').onchange=ev=>grFile(ev.target.files[0]);return}
+ grAttach();const v=$('#grv');
+ for(let t=0;t<30&&v&&!(v.videoWidth>0);t++)await new Promise(r=>setTimeout(r,100));
+ let e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='clamp(26px,8vw,38px)';e.textContent='TU ES PRÊT ?';say&&say('Tu es prêt ?',0,1.05);await new Promise(r=>setTimeout(r,1500));
+ for(let n=3;n>=1;n--){e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='';e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
+ e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='clamp(40px,12vw,64px)';e.textContent='📸';SFX.go&&SFX.go();
+ const w=v&&v.videoWidth||0,h=v&&v.videoHeight||0;
+ if(!w){$('#grm').innerHTML='📷 Pas d’image : envoie une photo depuis ton appareil :';$('#grfl').style.display='block';$('#grfi').onchange=ev=>grFile(ev.target.files[0]);return}
+ const img=grShot(v,w,h,true);await new Promise(r=>setTimeout(r,250));if(run.stop)return;
+ try{grS&&grS.getTracks().forEach(t=>t.stop())}catch(_){}grS=null;
+ grKey='wait|'+ctl.g;c.dataset.gk='gr';grSend(img);
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ PHOTO ENVOYÉE</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Les photos restent secrètes jusqu’au dévoilement</span></div><img class="grmine" alt="" src="'+img+'">';
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-grv]');if(!b)return;e.preventDefault();document.querySelectorAll('[data-grv]').forEach(x=>x.disabled=true);b.classList.add('on');send({t:'gv',v:+b.dataset.grv})});
+
 /* ---------- boutons du joueur ---------- */
 function renderCtl(){
- pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();
+ pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim')grStop();
  const c=$('#ctl');if(phase==='lobby'||you<0){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
  const me=lanes[you];
@@ -1015,6 +1105,7 @@ function renderCtl(){
  }else if(ctl.mode==='draw'){drawCtl();
  }else if(ctl.mode==='dguess'){guessCtl();
  }else if(ctl.mode==='imit'){imitCtl();
+ }else if(ctl.mode==='grim'){grimCtl();
  }else c.innerHTML='<div class="cmsg" style="color:#cfc">👀 Regarde l’écran…</div>';
  buildEmo();setTimeout(fitStage,0);
 }

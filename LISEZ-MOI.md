@@ -175,3 +175,12 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 - **Grisage** : dans le salon, un thème est grisé quand aucune manche cochée ne peut l’utiliser (ex. aucune photo pour l’image floue), et une manche est grisée quand aucun thème coché ne lui convient. Dans le Studio, quand on crée un contenu, les thèmes qui n’ont pas encore de contenu pour ce jeu sont grisés (on peut quand même y créer).
 - **Studio** : on peut créer tous les jeux : 4 réponses, 12 coups, image floue, image cachée, l’intrus (formulaire complet ou IA), dessine-moi, et **imite le son** (enregistre ta voix ou choisis un fichier, 5 s maximum).
 - **Ajouter un futur jeu** : une ligne dans `RDEF`/`RFN` et `RSUP` (serveur, `server.js`) et une entrée dans `GAMES` (Studio, `index.html`). Les cartes, onglets, grisages et thèmes suivent automatiquement.
+
+## Manche GRIMACES 🤪
+
+- À cocher dans le salon (« 🤪 GRIMACES (caméra) »). Il faut au moins 1 joueur humain et 2 joueurs vivants.
+- Une grimace s'affiche (150 combinaisons dessinées : yeux × bouche, tirées sans répétition tant qu'elles ne sont pas toutes passées, même d'une partie à l'autre tant que le serveur ne redémarre pas).
+- Chacun, sur son téléphone : « Tu es prêt ? 3, 2, 1 » puis photo automatique (caméra avant). Si la caméra est refusée, un bouton propose de prendre la photo avec l'appareil.
+- Les photos s'affichent côte à côte, puis chacun vote (pas pour soi) pour la plus ressemblante. Le moins voté est éliminé ; égalité = tirage au sort ; sans photo = dernier.
+- Les photos ne sont gardées qu'en mémoire pendant la manche (jamais enregistrées ni sauvegardées).
+- Pour ajouter une grimace : `GR_EYES` / `GR_MOUTH` dans server.js et `faceSvg()` dans index.html.

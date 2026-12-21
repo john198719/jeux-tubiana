@@ -217,7 +217,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 10, vv: 150 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -611,6 +611,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
+      case 'gr': case 'gv': { if (!grH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; grH(i, m); break; }
       case 'imr': { if (!imH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; imH(i, m); break; }
       case 'dg': { if (!dgH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; dgH(i, String(m.text || '').slice(0, 40)); break; }
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
@@ -1576,8 +1577,63 @@ async function roundImit(n) {
   } finally { imH = null; }
 }
 
+/* ---------- GRIMACES (photo + vote) ---------- */
+const GR_EYES = ['', 'yeux qui louchent', 'yeux fermés', 'clin d’œil', 'yeux écarquillés', 'yeux crispés', 'regard vers le haut', 'yeux de travers', 'sourcils froncés', 'yeux tristes'];
+const GR_MOUTH = ['Langue tirée', 'Langue de côté', 'Grand sourire', 'Bouche grande ouverte', 'Bouche de poisson', 'Joues gonflées', 'Dents serrées', 'Moue', 'Bouche de travers', 'Lèvre avancée', 'Nez de cochon', 'Sourire tordu', 'Bouche en O', 'Langue vers le nez', 'Lèvres rentrées']; // id = œil × 15 + bouche (150 grimaces, dessinées côté joueur)
+let grH = null, usedGrim = [];
+function pickGrim() { let c = []; for (let k = 0; k < GR_EYES.length * GR_MOUTH.length; k++) if (!usedGrim.includes(k)) c.push(k); if (!c.length) { usedGrim = []; for (let k = 0; k < GR_EYES.length * GR_MOUTH.length; k++) c.push(k); } const id = pick(c); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : '') }; }
+const grImgOk = s => typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s);
+async function roundGrim(n) {
+  await announce(n, 'GRIMACES', '1) Une grimace s’affiche.\n2) Chacun, de son côté : 3, 2, 1… photo !\n3) Les photos s’affichent côte à côte : vote pour celle qui ressemble le plus au modèle.', '🤪');
+  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
+  players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
+  const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div><div class="grbig" data-g="${X.id}"></div><div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
+  const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
+    let fin = false; const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+    grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 700)); };
+    tm.push(setTimeout(end, ms)); if (doneFn()) tm.push(setTimeout(end, 300));
+  });
+  try {
+    // 1) la grimace à imiter + préparation de la caméra
+    stg('LA GRIMACE', '🤪 ÉTAPE 1/3 · REGARDE', '📸 Prépare ta tête : la photo part dans quelques secondes !');
+    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l }));
+    await sleep(7500);
+    // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
+    stg('PHOTO !', '🤪 ÉTAPE 2/3 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
+    humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l }));
+    await wait(17000, () => humans.every(h => ph[h]), (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    noCtl();
+    // 3) les photos côte à côte
+    const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
+    const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}" style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
+    const model = `<div class="grmini"><div class="grbig sm" data-g="${X.id}"></div><div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
+    setStage(`<div class="theme">🤪 ÉTAPE 3/3 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
+    await sleep(4500);
+    // 4) vote : on ne peut pas voter pour soi
+    const bots = al.filter(i => players[i].bot);
+    if (cands.length >= 2) {
+      const voted = new Set();
+      const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
+      humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) }));
+      setStage(`<div class="theme">🗳️ VOTE</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
+      await wait(15000, () => humans.every(h => voted.has(h)), (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
+      bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
+    }
+    noCtl();
+    const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
+    const sc = i => (ph[i] ? tally[i] : -1); // sans photo = dernier
+    const ranked = al.slice().sort((a, b) => sc(b) - sc(a) || Math.random() - .5);
+    const low = Math.min(...al.map(sc)), lows = al.filter(i => sc(i) === low), loser = pick(lows), top = Math.max(...al.map(sc)), tops = al.filter(i => sc(i) === top);
+    const note = cands.length < 2 ? 'Pas assez de photos : tirage au sort.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : '';
+    ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
+    setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) + ' : la grimace la plus ressemblante !' : '')}</div>`, 'CLASSEMENT');
+    await sleep(9000);
+    return loser;
+  } finally { grH = null; }
+}
+
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
@@ -1590,8 +1646,8 @@ async function startGame() {
   let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
-  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1)), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
-  explained = new Set(); drawCnt = {}; usedImit = []; imH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
+  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
+  explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
@@ -1613,7 +1669,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error(e); }
 }
 function backToLobby() {
-  gameId++; laneH = null; dgH = null; imH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
+  gameId++; laneH = null; dgH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }
