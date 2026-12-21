@@ -169,3 +169,9 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 - Bruitages du jeu : packs CC0 de Kenney (Interface, Impact, Digital, Sci‑fi, Music Jingles), GUI Sound Effects de Lokif et Rubberduck (OpenGameArt, CC0).
 
 - Sons d’interface (changement de joueur, « à toi », VS, bulle) : SFX Kit by Wyzowl (CC0, github.com/wyzowl/sfx-kit). Huée de l’élimination (`v_boo.mp3`) : synthétisée pour ce projet. Pour la remplacer par une vraie foule, garde le nom `v_boo.mp3`.
+
+## 🔊 Volumes par défaut, grisage et création de tous les jeux
+- **Volumes** : au démarrage, musique **10 %** et voix **150 %** (toujours modifiables dans le salon ou avec le bouton 🔊 en jeu). 10 % est le niveau de référence : les effets et la musique de fond y sont à un niveau discret.
+- **Grisage** : dans le salon, un thème est grisé quand aucune manche cochée ne peut l’utiliser (ex. aucune photo pour l’image floue), et une manche est grisée quand aucun thème coché ne lui convient. Dans le Studio, quand on crée un contenu, les thèmes qui n’ont pas encore de contenu pour ce jeu sont grisés (on peut quand même y créer).
+- **Studio** : on peut créer tous les jeux : 4 réponses, 12 coups, image floue, image cachée, l’intrus (formulaire complet ou IA), dessine-moi, et **imite le son** (enregistre ta voix ou choisis un fichier, 5 s maximum).
+- **Ajouter un futur jeu** : une ligne dans `RDEF`/`RFN` et `RSUP` (serveur, `server.js`) et une entrée dans `GAMES` (Studio, `index.html`). Les cartes, onglets, grisages et thèmes suivent automatiquement.

@@ -267,6 +267,7 @@ button{font-family:inherit;cursor:pointer}
 .cfgt{font:400 15px 'Bangers',sans-serif;letter-spacing:2px;color:var(--pink);margin:8px 0 4px}
 .cfgr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chip{font:700 14px 'Rajdhani',sans-serif;color:#9a86b8;background:#150a26;border:1.5px solid #3b2a5a;border-radius:99px;padding:5px 11px;opacity:.7}
+.chip.gr{opacity:.45;filter:grayscale(1)} .chip.gr.on{opacity:.85} .thc{margin:4px 0 8px}
 .chip.na{opacity:.28!important;filter:grayscale(1);text-decoration:line-through;cursor:not-allowed;box-shadow:none!important}
 .aigen{border:1.5px dashed var(--pink);border-radius:14px;padding:6px 12px 20px;margin:8px 0 14px;background:#1a0b2e}
 .aigen .btn{margin-top:10px}
@@ -547,8 +548,9 @@ const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=nu
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
 
+function mv(){return Math.pow(Math.max(0,VM)/10,.6)} /* échelle musique : 10 % = niveau de référence */
 function setVol(m,v){VM=Math.max(0,Math.min(100,+m));VV=Math.max(0,Math.min(200,+v));
- try{if(AC&&AC._m)AC._m.gain.setTargetAtTime(.1*(VM/50),AC.currentTime,.05)}catch(e){}
+ try{if(AC&&AC._m)AC._m.gain.setTargetAtTime(.1*mv(),AC.currentTime,.05)}catch(e){}
  document.querySelectorAll('.vlm').forEach(x=>{if(document.activeElement!==x)x.value=VM});document.querySelectorAll('.vlv').forEach(x=>{if(document.activeElement!==x)x.value=VV});
  document.querySelectorAll('.vlmt').forEach(x=>x.textContent=VM+'%');document.querySelectorAll('.vlvt').forEach(x=>x.textContent=VV+'%')}
 let volTm=0;function volSend(){clearTimeout(volTm);volTm=setTimeout(()=>send({t:'vol',m:VM,v:VV}),150)}
@@ -574,11 +576,12 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*(VM/50);g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.02*(VM/50):.1*(VM/50),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
-function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?v*1.6*(VV/100):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
+function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
+function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',1.6),boo:()=>splay('v_boo',1)};
 let bedS=null,bedG=null;
 function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.9,AC.currentTime+1.5)}catch(e){bedS=null}}
@@ -589,7 +592,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSpeech,{passive:true}));
 
 /* ---------- état ---------- */
-let lastSay=0,VM=50,VV=100,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
+let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
 let stageT0=0,goSeen=false,blurRAF=0,tapQueue=0,lobbyBuilt=false;
 const myColor=()=>mk>=0?CH[mk].color:'#ffffff';
 const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
@@ -610,13 +613,14 @@ function onMsg(m){
   case 'intro':introShow(m);break;
   case 'sfx':if(m.n==='found')splay('found',1);break;
   case 'genprog':stMsg('✨ IA en cours… '+m.done+'/'+m.total,1);break;
-  case 'genres':stAiBusy=false;if(m.ok){if(m.kind==='i'||m.kind==='d'){stMsg('✔ '+m.n+(m.kind==='i'?' jeu(x) de l’intrus':' mot(s) à dessiner')+' ajouté(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme';stTheme=m.theme;if(m.manual){const w=$('#gwd');if(w)w.value=''}}else if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
+  case 'genres':stAiBusy=false;if(m.ok){if(m.kind==='i'||m.kind==='d'){stMsg('✔ '+m.n+(m.kind==='i'?' jeu(x) de l’intrus':' mot(s) à dessiner')+' ajouté(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme';stTheme=m.theme;if(m.manual){const w=$('#gwd');if(w)w.value='';stForm=false;stFth=''}}else if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
   case 'sack':if(Date.now()<stQuiet)break;stMsg(m.ok?'✔ Reçu et sauvegardé sur le serveur':'⚠ '+m.msg,m.ok);break;
   case 'turn':turnBanner(m);break;
   case 'pre':preImgs(m.urls);break;
   case 'vol':setVol(m.m,m.v);break;
   case 'vs':vsShow(m.vs,m.ms);{const nn=(m.vs||[]).map(x=>String(x.n).toLowerCase());if(nn.length>1)sayQ([nn.length<=4?nn.join(' contre '):nn.join(', ')],1,1.08)}break;
-  case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
+  case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];stS=Array.isArray(m.ss)?m.ss:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
+  case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
   case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
@@ -742,9 +746,11 @@ function updateLobby(){
  const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>send({t:b.dataset.r})})}}
  const go=$('#go');if(go){go.style.display=isMgr?'':'none';go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ COMMENCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
-  const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>`<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${x.na?' title="Rien à jouer avec les thèmes cochés"':''}>${x.e?x.e+' ':''}${x.l}</button>`).join('')+'</div>';
+  const rl=id=>{const r=lobby.cfg.rounds.find(y=>y.id===id);return r?r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,''):id};
+   const ttl=(x,key)=>key==='theme'?(x.na?'Pas adapté aux manches cochées : rien à y jouer'+((x.sup||[]).length?' (utile pour : '+x.sup.map(rl).join(', ')+')':''):((x.sup||[]).length?'Contenu pour : '+x.sup.map(rl).join(', '):'')):(x.na?'Rien à jouer avec les thèmes cochés':'');
+   const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>{const tt=ttl(x,key);return `<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${tt?' title="'+esc(tt)+'"':''}>${x.e?x.e+' ':''}${x.l}</button>`}).join('')+'</div>';
   const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  cp.innerHTML=mk('MANCHES',lobby.cfg.rounds,'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+(lobby.cfg.themes.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Thème grisé : aucune des manches cochées ne peut l’utiliser (ex. pas de photo pour l’image floue). Passe la souris dessus pour voir où il sert.</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
   volBind(cp);const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
   cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
  }
@@ -1034,7 +1040,7 @@ function cDraw(cv,w,hh){const g=cv.getContext('2d');g.fillStyle='#12051f';g.fill
 let stCimOld=null;
 function cPrev(){const cv=$('#cpv');if(cv)cDraw(cv,240,300)}
 function stCloadOld(u,cb){const im=new Image();im.onload=()=>{stCimOld=im;cb&&cb()};im.src=u}
-let stG=[],studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
+let stG=[],stS=[],stSnd=null,stSndRec=null,studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
 function stNorm(o){o=o||{};const qs=Array.isArray(o.qs)?o.qs:[],pics=Array.isArray(o.pics)?o.pics:[],ls=Array.isArray(o.ls)?o.ls:[],th=Array.isArray(o.themes)?o.themes.filter(t=>t&&t.name):[];
  pics.forEach(p=>{if(!p.theme)p.theme='MES PHOTOS'});qs.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});ls.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});
  [...qs,...pics,...ls].forEach(x=>{if(!th.some(t=>t.name===x.theme))th.push({name:x.theme,emoji:'✨'})});return{themes:th,qs,pics,ls}}
@@ -1044,7 +1050,44 @@ let stQuiet=0;
 function stPushAll(){stQuiet=Date.now()+5000;studio.themes.filter(t=>!t.base).forEach(t=>send({t:'sput',kind:'t',item:t}));studio.qs.forEach(q=>send({t:'sput',kind:'q',item:q}));studio.ls.forEach(l=>send({t:'sput',kind:'l',item:l}));studio.pics.forEach(p=>send({t:'sput',kind:'p',item:p}))}
 let stTt=0;function stMsg(t,ok){let m=$('#sttoast');if(!m){m=el('div');m.id='sttoast';document.body.append(m)}m.textContent=t;m.className='on'+(ok?' ok':'');clearTimeout(stTt);stTt=setTimeout(()=>m.className='',ok?2200:4200)}
 const stId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const stCount=n=>({q:studio.qs.filter(x=>x.theme===n).length,p:studio.pics.filter(x=>x.theme===n).length,l:studio.ls.filter(x=>x.theme===n).length});
+const stCount=n=>({q:studio.qs.filter(x=>x.theme===n).length,p:studio.pics.filter(x=>x.theme===n).length,l:studio.ls.filter(x=>x.theme===n).length,i:stG.filter(x=>x.kind==='i'&&x.theme===n).length,d:stG.filter(x=>x.kind==='d'&&x.theme===n).length});
+/* ===== REGISTRE DES JEUX CRÉABLES DANS LE STUDIO =====
+   POUR AJOUTER UN JEU : ajouter une entrée ici (tab = onglet, rounds = ids des manches du serveur, themed = lié aux thèmes, cards = cartes de l'accueil),
+   puis son affichage dans stGView / stRender0 et son enregistrement côté serveur. Les cartes, les onglets et le grisage des thèmes se mettent à jour tout seuls. */
+const GAMES=[
+ {tab:'q',tl:'❓ 4 réponses',themed:true,rounds:['quiz'],cards:[['❓','4 RÉPONSES','question A B C D']]},
+ {tab:'l',tl:'🎯 12 coups',themed:true,rounds:['liste'],cards:[['🎯','12 COUPS','1 question, 10 propositions']]},
+ {tab:'p',tl:'🖼️ Photos',themed:true,rounds:['blur','cases'],cards:[['🖼️','IMAGE FLOUE','photo + 4 réponses'],['🙈','IMAGE CACHÉE','mêmes photos, 4 réponses']]},
+ {tab:'i',tl:'🕵️ Intrus',themed:true,rounds:['intrus'],cards:[['🕵️','L’INTRUS','2 familles de mots']]},
+ {tab:'d',tl:'🎨 Dessin',themed:true,rounds:['draw'],cards:[['🎨','DESSINE-MOI','mots à dessiner']]},
+ {tab:'s',tl:'🎤 Sons',themed:false,rounds:['imit'],cards:[['🎤','IMITE LE SON','ton propre son']]}
+];
+function stSup(tab,name){ // ce thème a-t-il déjà du contenu pour ce jeu ? (sinon il est grisé dans le Studio)
+ const g=GAMES.find(x=>x.tab===tab);if(!g||!g.themed)return true;
+ const lt=((lobby&&lobby.cfg&&lobby.cfg.themes)||[]).find(x=>x.l===name);
+ if(lt&&g.rounds.some(r=>(lt.sup||[]).includes(r)))return true;
+ const c=stCount(name);return tab==='q'?c.q>0:tab==='l'?c.l>0:tab==='p'?c.p>0:c[tab]>0}
+function wavB64(f,sr,to){ // son mono -> WAV 16 bits mono à `to` Hz, en base64
+ const pcm=imPcm16(f,sr,to),h=new Uint8Array(44),dv=new DataView(h.buffer),w=(o,t)=>{for(let k=0;k<4;k++)h[o+k]=t.charCodeAt(k)};
+ w(0,'RIFF');dv.setUint32(4,36+pcm.length,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,to,true);dv.setUint32(28,to*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length,true);
+ const all=new Uint8Array(44+pcm.length);all.set(h);all.set(pcm,44);return imB64(all)}
+async function stSndFrom(ab){ // enregistrement ou fichier -> 5 s maximum, mono, 16 kHz
+ initAudio();const buf=await new Promise((res,rej)=>AC.decodeAudioData(ab,res,rej)),sr=buf.sampleRate,ch=buf.numberOfChannels,N=Math.min(buf.length,Math.floor(sr*12)),m=new Float32Array(N);
+ for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let k=0;k<N;k++)m[k]+=d[k]/ch}
+ let a=0;while(a<N&&Math.abs(m[a])<.02)a++;a=Math.max(0,a-Math.floor(sr*.1));
+ const x=m.subarray(a,Math.min(N,a+Math.floor(sr*5)));if(x.length<sr*.4)throw new Error('court');
+ return{b64:wavB64(x,sr,16000),sec:x.length/sr}}
+function stSndInfo(){const e=$('#snp');if(!e)return;e.innerHTML=stSnd?'✔ Son prêt ('+stSnd.sec.toFixed(1)+' s) <button class="tx" data-a="sndprev" style="margin-left:6px">▶ Écouter</button>':'Aucun son pour l’instant : enregistre ta voix ou choisis un fichier.'}
+async function stSndRecord(){
+ if(stSndRec){try{stSndRec.stop()}catch(e){}return}
+ if(!navigator.mediaDevices||!window.MediaRecorder){stMsg('Enregistrement impossible ici : choisis un fichier son.');return}
+ let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
+ const mr=new MediaRecorder(st),parts=[];stSndRec=mr;
+ mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+ mr.onstop=async()=>{try{st.getTracks().forEach(t=>t.stop())}catch(e){}stSndRec=null;const bt=$('#sndrecb');if(bt)bt.textContent='🎙 ENREGISTRER (5 s max)';try{stSnd=await stSndFrom(await new Blob(parts,{type:mr.mimeType||'audio/webm'}).arrayBuffer())}catch(e){stSnd=null;stMsg('Enregistrement trop court ou illisible : réessaie.')}stSndInfo()};
+ mr.start();const bt=$('#sndrecb');if(bt)bt.textContent='⏹ ARRÊTER';let left=5;
+ const tick=()=>{if(stSndRec!==mr)return;const e=$('#snp');if(e)e.textContent='🔴 Enregistrement… '+left+' s';if(left--<=0){try{mr.stop()}catch(x){}return}setTimeout(tick,1000)};tick()}
+
 function readImg(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const M=640,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 function openStudio(){
  stLoad();let o=$('#studio');if(!o){o=el('div');o.id='studio';document.body.append(o);o.addEventListener('click',stClick);o.addEventListener('change',stChange);o.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('crop')){stC.z=+$('#cz').value;stC.x=+$('#cx').value;stC.y=+$('#cy').value;cPrev()}})}
@@ -1060,8 +1103,8 @@ function stRender0(){stBase();
  const opt=(k,v,chk)=>`<label class="ar"><input type="radio" name="ok" value="${k}"${chk===k?' checked':''}><b>${SH[k]}</b><input class="an" maxlength="60" placeholder="Réponse ${SH[k]}" value="${esc(v||'')}"></label>`;
  const top=(back)=>`<div class="sttabs">${back?'<button data-a="home">‹ Thèmes</button>':'<button class="on" data-a="home">🎨 Mes thèmes</button>'}${back?'':'<button data-a="save">💾</button>'}<button data-a="close" class="cl">✕</button></div><div id="stmsg"></div>`;
  if(stView==='home'){
-  body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid"><button class="tcard" data-a="ntype" data-t="q"><span class="te">❓</span><b>4 RÉPONSES</b><small>question A B C D</small></button><button class="tcard" data-a="ntype" data-t="l"><span class="te">🎯</span><b>12 COUPS</b><small>1 question, 10 propositions</small></button><button class="tcard" data-a="ntype" data-t="p"><span class="te">🖼️</span><b>IMAGE FLOUE</b><small>photo + 4 réponses</small></button></div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
-   studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''}</small></button>`}).join('')+
+  body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid">${GAMES.flatMap(g=>g.cards.map(c=>`<button class="tcard" data-a="ntype" data-t="${g.tab}"><span class="te">${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></button>`)).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
+   studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''} · ${c.i} intrus · ${c.d} mot${c.d>1?'s':''}</small></button>`}).join('')+
    `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
@@ -1080,6 +1123,10 @@ function stRender0(){stBase();
  }else if(stView==='new'){
   const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);
   body=top(true)+`<div class="sth">✨ GÉNÉRER DES QUESTIONS AUTOMATIQUEMENT</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<input id="gth" class="sin" maxlength="40" placeholder="Titre du thème (ex : Formule 1, Nana Mouskouri…)"><div class="srow"><select id="gn" class="sin">${[5,10,15,20].map(v=>`<option value="${v}"${v===10?' selected':''}>${v} questions</option>`).join('')}</select><select id="glv" class="sin"><option value="1">🟢 Facile</option><option value="2" selected>🟠 Moyen</option><option value="3">🔴 Difficile</option></select></div><div class="srow"><button class="btn" data-a="gen">✨ GÉNÉRER</button></div><div class="hint">Les questions sont écrites par une IA : relis-les et supprime celles qui sont fausses.</div><div class="sth">➕ NOUVEAU THÈME</div><input id="tnm" class="sin" maxlength="24" placeholder="Nom (ex : FAMILLE, VACANCES…)"><div class="hint">Choisis une icône :</div><div class="emos">${EMOS.map(e=>`<button data-a="emo" data-e="${e}" class="${e===stEmo?'on':''}">${e}</button>`).join('')}</div><div class="srow"><button class="btn" data-a="mkt">✔ CRÉER LE THÈME</button></div>`;
+ }else if(stView==='snd'){
+  body=top(true)+`<div class="sth">🎤 SONS DE « IMITE LE SON » (${stS.length})</div><div class="hint">Ajoute un son que les joueurs devront imiter avec leur voix (un cri, un bruit, une voix…). Il est tiré au hasard avec les sons d’origine.</div>`+
+   (stS.length?stS.map(x=>`<div class="sit"><div class="st"><b>${esc(x.emoji)} ${esc(x.label)}</b></div><div class="rb"><button class="tx" data-a="sndplay" data-id="${esc(x.id)}">▶ Écouter</button>${x.mine?`<button class="tx dl" data-a="sndel" data-id="${esc(x.id)}">${stArm==='n'+x.id?'SÛR ?':'🗑'}</button>`:''}</div></div>`).join(''):'<div class="hint">Aucun son à toi pour l’instant.</div>')+
+   `<div class="sth">➕ NOUVEAU SON</div><input id="snl" class="sin" maxlength="30" placeholder="Nom (ex : Le dragon)"><input id="sne" class="sin" maxlength="4" placeholder="Emoji" value="🔊"><button class="btn" id="sndrecb" data-a="sndrec" style="width:100%;margin:6px 0">🎙 ENREGISTRER (5 s max)</button><label class="fbtn" style="position:relative;overflow:hidden">📁 Ou choisir un fichier son<input type="file" id="snf" accept="audio/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><div class="hint" id="snp"></div><div class="stbar"><button class="btn" data-a="sndsave">✔ ENREGISTRER LE SON</button><button class="btn alt" data-a="home">ANNULER</button></div>`;
  }else if(stView==='save'){
   body=top(true)+`<div class="sth">💾 SAUVEGARDE</div><div class="hint">Tes créations sont gardées dans <b>ce navigateur</b> et sur le serveur. Exporte-les pour les garder en sécurité ou les mettre sur un autre appareil.</div><div class="srow"><button class="btn" data-a="exp">⬇ EXPORTER</button><label class="btn alt fbtn2">⬆ IMPORTER<input type="file" id="imf" accept="application/json,.json" hidden></label></div>`;
  }else{
@@ -1109,25 +1156,35 @@ function stRender0(){stBase();
     f=`<div class="sth">🖼️ AJOUTER PLUSIEURS PHOTOS</div>${stThemeSel()}<label class="fbtn" style="position:relative;overflow:hidden">📷 Choisir des photos (plusieurs possibles)<input type="file" id="pm" accept="image/*" multiple style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><div class="hint">Écris juste le <b>nom exact</b> de chaque photo. Les 3 fausses propositions sont <b>générées automatiquement</b> à chaque partie.</div>`+
      stBatch.map((x,k)=>`<div class="sit"><img class="th" src="${x.img}" alt=""><input class="sin bn" data-k="${k}" maxlength="40" placeholder="Nom (ex : Tour Eiffel)" value="${esc(x.name)}" style="flex:1;margin:0"><button class="tx dl" data-a="bdel" data-id="${k}" style="flex:0 0 44px;height:44px">✕</button></div>`).join('')+(stBatch.length?bar('bsave').replace('ENREGISTRER','ENREGISTRER TOUT ('+stBatch.length+')'):`<div class="stbar"><button class="btn alt" data-a="cancel">ANNULER</button></div>`);
    }else if(!stForm){
-    f=addBtn('NOUVELLE PHOTO FLOUE')+`<button class="btn alt" data-a="batch" style="width:100%;margin:0 0 8px">📷 AJOUTER PLUSIEURS PHOTOS (juste les noms)</button>`+`<div class="sth">MES PHOTOS (${c.p})</div>`+(c.p?studio.pics.filter(x=>x.theme===t.name).map(x=>`<div class="sit"><img class="th" src="${x.img}" alt=""><div class="st"><b>${esc(x.label||'Photo')}</b><small>✔ ${esc(x.opts[x.ok])}</small></div><div class="rb">${rowBtns(x.id)}</div></div>`).join(''):'<div class="hint">Aucune photo pour l’instant. Appuie sur « Nouvelle photo floue ».</div>')+'<div class="hint">Avec ce thème coché dans le salon, la manche <b>IMAGE FLOUE</b> utilise tes photos (5 maximum par manche).</div>';
+    f=addBtn('NOUVELLE PHOTO FLOUE')+`<button class="btn alt" data-a="batch" style="width:100%;margin:0 0 8px">📷 AJOUTER PLUSIEURS PHOTOS (juste les noms)</button>`+`<div class="sth">MES PHOTOS (${c.p})</div>`+(c.p?studio.pics.filter(x=>x.theme===t.name).map(x=>`<div class="sit"><img class="th" src="${x.img}" alt=""><div class="st"><b>${esc(x.label||'Photo')}</b><small>✔ ${esc(x.opts[x.ok])}</small></div><div class="rb">${rowBtns(x.id)}</div></div>`).join(''):'<div class="hint">Aucune photo pour l’instant. Appuie sur « Nouvelle photo floue ».</div>')+'<div class="hint">Avec ce thème coché dans le salon, les manches <b>IMAGE FLOUE</b> et <b>IMAGE CACHÉE</b> utilisent tes photos (5 maximum par manche).</div>';
    }else{
     const e=studio.pics.find(x=>x.id===stEdit)||{label:'',opts:['','','',''],ok:-1,img:''};if(stEdit&&!stImg)stImg=e.img;
     f=`<div class="sth">${stEdit?'✏️ MODIFIER LA PHOTO':'➕ NOUVELLE PHOTO FLOUE'}</div>${stThemeSel()}<label class="fbtn" style="position:relative;overflow:hidden">📷 ${stImg?'Changer la photo':'Choisir une photo'}<input type="file" id="pf" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><div class="prev">${stImg?`<img src="${stImg}" alt="">`:'<span>Aucune photo</span>'}</div><input id="plb" class="sin" maxlength="40" placeholder="Nom (pour toi, ex : Papi à la plage)" value="${esc(e.label)}"><div class="hint">Écris les 4 propositions et <b>coche la bonne</b> ✔</div>${[0,1,2,3].map(k=>opt(k,e.opts[k],e.ok)).join('')}`+bar('padd');
    }
   }
   if(!stForm)f=stAiBlock()+f;
-  body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}><button data-a="tab" data-t="q" class="${stTab==='q'?'on':''}">❓ 4 réponses</button><button data-a="tab" data-t="l" class="${stTab==='l'?'on':''}">🎯 12 coups</button><button data-a="tab" data-t="p" class="${stTab==='p'?'on':''}">🖼️ Image floue</button><button data-a="tab" data-t="i" class="${stTab==='i'?'on':''}">🕵️ Intrus</button><button data-a="tab" data-t="d" class="${stTab==='d'?'on':''}">🎨 Dessin</button></div>`+f;
+  body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}>${GAMES.filter(g=>g.themed).map(g=>`<button data-a="tab" data-t="${g.tab}" class="${stTab===g.tab?'on':''}">${g.tl}</button>`).join('')}</div>`+f;
  }
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
  if(stView==='char')cPrev();
+ if(stView==='snd')stSndInfo();
  const ak=$('#aik');if(ak){const up=()=>{stAiN=+$('#ain').value;stAiLv=+$('#ailv').value;stAiInfo()};ak.onchange=()=>{stAiK=ak.value;stAiN=+$('#ain').value;stRender()};$('#ain').onchange=up;$('#ailv').onchange=up;stAiInfo()}
 }
 /* ---------- génération par IA dans un thème ---------- */
 let stAiK='',stAiN=10,stAiLv=2,stAiBusy=false;
 const AIN=[5,10,15,20,25,30,40,50,60,70,80,90,100],AIPER={q:25,l:8,p:40,i:5,d:50},nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function stIntrusForm(){
+ const ta=(id,ph,r,h)=>`<div class="hint">${h}</div><textarea id="${id}" class="sin" rows="${r||2}" maxlength="500" placeholder="${ph}"></textarea>`;
+ return `<div class="sth">➕ NOUVEAU JEU DE L’INTRUS</div>${stThemeSel()}<div class="hint">Chacun reçoit un mot de la <b>famille A</b>, sauf l’intrus qui reçoit un mot de la <b>famille B</b>. Exemple : A = Fruits, B = Légumes.</div><input id="ia" class="sin" maxlength="50" placeholder="Famille A (ex : Fruits)"><input id="ib" class="sin" maxlength="50" placeholder="Famille de l’intrus B (ex : Légumes)">`+
+  ta('iwa','Pomme, Poire, Banane, Fraise, Cerise, Orange, Kiwi',2,'Mots de la famille A : <b>au moins 7</b>, séparés par des virgules')+
+  ta('iwb','Carotte, Poireau, Courgette',2,'Mots de l’intrus (famille B) : <b>au moins 3</b>')+
+  ta('ish','On peut le manger\nOn le trouve au marché\nIl pousse dans un jardin\nIl y en a de plusieurs couleurs\nOn peut le cuisiner',5,'Indices vrais pour A <b>et</b> pour B : <b>au moins 5</b>, un par ligne (sans « elle / elles »)')+
+  ta('iao','Il est souvent sucré\nOn en fait des tartes',3,'Indices propres à A : <b>au moins 2</b>, un par ligne')+
+  ta('ibo','Il est souvent salé\nOn en fait de la soupe',3,'Indices propres à B : <b>au moins 2</b>, un par ligne')+
+  `<div class="stbar"><button class="btn" data-a="iadd">✔ ENREGISTRER</button><button class="btn alt" data-a="cancel">ANNULER</button></div>`}
 function stGView(t){
  const L=stG.filter(x=>x.kind===stTab&&x.theme===t.name);
- if(stTab==='i')return `<div class="sth">MES JEUX DE L’INTRUS (${L.length})</div>`+(L.length?L.map(x=>`<div class="sit"><div class="st"><b>${esc(x.a)} ⟷ ${esc(x.b)}</b><small>${esc((x.wa||[]).slice(0,5).join(', '))}… · intrus : ${esc((x.wb||[]).join(', '))}</small></div><div class="rb"><button class="tx dl" data-a="gdel" data-id="${x.id}">${stArm==='d'+x.id?'SÛR ?':'🗑 Supprimer'}</button></div></div>`).join(''):'<div class="hint">Aucun jeu pour l’instant : utilise « Générer par IA » ci-dessus.</div>');
+ if(stTab==='i'){if(stForm)return stIntrusForm();return `<button class="btn" data-a="inew" style="width:100%;margin:8px 0">＋ NOUVEAU JEU DE L’INTRUS</button><div class="sth">MES JEUX DE L’INTRUS (${L.length})</div>`+(L.length?L.map(x=>`<div class="sit"><div class="st"><b>${esc(x.a)} ⟷ ${esc(x.b)}</b><small>${esc((x.wa||[]).slice(0,5).join(', '))}… · intrus : ${esc((x.wb||[]).join(', '))}</small></div><div class="rb"><button class="tx dl" data-a="gdel" data-id="${x.id}">${stArm==='d'+x.id?'SÛR ?':'🗑 Supprimer'}</button></div></div>`).join(''):'<div class="hint">Aucun jeu pour l’instant : crée-en un avec le bouton ci-dessus, ou utilise « Générer par IA ».</div>')}
  return `<div class="sth">➕ AJOUTER DES MOTS À DESSINER</div><textarea id="gwd" class="sin" rows="3" maxlength="600" placeholder="Un ou plusieurs mots séparés par des virgules (ex : guitare, volcan, bonhomme de neige)"></textarea><button class="btn" data-a="gadd" style="width:100%;margin:6px 0">＋ AJOUTER</button><div class="sth">MES MOTS À DESSINER (${L.length})</div>`+(L.length?'<div class="gch">'+L.map(x=>`<span class="gc">${esc(x.w)}<button class="tx dl" data-a="gdel" data-id="${x.id}">${stArm==='d'+x.id?'SÛR ?':'✕'}</button></span>`).join('')+'</div>':'<div class="hint">Aucun mot pour l’instant.</div>');
 }
 function stAiBlock(){
@@ -1167,7 +1224,7 @@ async function stAiPics(theme,subs){
  stMsg(ok?'✔ '+ok+' photo(s) ajoutée(s) dans « '+theme+' »'+(subs.length-ok?' · '+(subs.length-ok)+' sans photo trouvée':'')+(full?' · mémoire du navigateur pleine, exporte puis supprime des photos':''):'⚠ Aucune photo trouvée : Wikipédia est-il accessible depuis ce navigateur ?',!!ok);
 }
 function stCsync(){const g=i=>$('#studio').querySelector(i);if(g('#cnm')){stC.nick=g('#cnm').value;stC.taunt=g('#ctn').value;stC.win=g('#cwn').value;stC.color=g('#ccu').value||stC.color}}
-const stThemeSel=()=>`<div class="hint">Thème :</div><select id="fth" class="sin">${studio.themes.map(t=>`<option value="${esc(t.name)}"${t.name===(stFth||stTheme)?' selected':''}>${esc(t.emoji)} ${esc(t.name)}</option>`).join('')}</select>`;
+const stThemeSel=()=>{const cur=stFth||stTheme,gr=studio.themes.filter(t=>!stSup(stTab,t.name)).length;return `<div class="hint">Thème :</div><div class="cfgr thc">${studio.themes.map(t=>{const ok=stSup(stTab,t.name);return `<button class="chip${t.name===cur?' on':''}${ok?'':' gr'}" data-a="fthc" data-n="${esc(t.name)}"${ok?'':' title="Pas encore de contenu pour ce jeu dans ce thème"'}>${esc(t.emoji)} ${esc(t.name)}</button>`}).join('')}</div><input type="hidden" id="fth" value="${esc(cur)}">${gr?'<div class="hint">⚪ Thème grisé : pas encore de contenu pour ce jeu (tu peux quand même en créer ici).</div>':''}`};
 const thSel=()=>(($('#fth')||{}).value)||stTheme;
 function stRead(){return{opts:[...$('#studio').querySelectorAll('.an')].map(x=>x.value.trim()),ok:+(($('#studio').querySelector('input[name=ok]:checked')||{}).value??-1)}}
 function stFlag(sel,i){const e=$('#studio').querySelectorAll(sel)[i||0];if(e){e.classList.add('miss');e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>e.classList.remove('miss'),900)}}
@@ -1177,6 +1234,14 @@ function stClick(e){
  if(a==='close'){$('#studio').className='';stEdit=null;stImg='';return}
  if(a==='home'){stView='home';stEdit=null;stImg='';stForm=false;stRender();return}
  if(a==='save'){stView='save';stRender();return}
+ if(a==='fthc'){stFth=b.dataset.n;const h=$('#fth');if(h)h.value=stFth;$('#studio').querySelectorAll('.thc .chip').forEach(x=>x.classList.toggle('on',x===b));return}
+ if(a==='inew'){stForm=true;stFth='';stRender();$('#studio').scrollTop=0;return}
+ if(a==='iadd'){const g=k=>($('#'+k)||{value:''}).value,w=v=>v.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean),ln=v=>v.split('\n').map(x=>x.trim()).filter(Boolean);send({t:'iadd',theme:thSel(),a:g('ia'),b:g('ib'),wa:w(g('iwa')),wb:w(g('iwb')),sh:ln(g('ish')),ao:ln(g('iao')),bo:ln(g('ibo'))});stMsg('Envoi…',1);return}
+ if(a==='sndrec'){stSndRecord();return}
+ if(a==='sndprev'){if(stSnd)try{new Audio('data:audio/wav;base64,'+stSnd.b64).play()}catch(e){}return}
+ if(a==='sndplay'){try{new Audio('imit/'+id+'.mp3').play()}catch(e){}return}
+ if(a==='sndsave'){const l=(($('#snl')||{}).value||'').trim(),em=(($('#sne')||{}).value||'🔊').trim()||'🔊';if(l.length<2){stMsg('Donne un nom au son.');stFlag('#snl');return}if(!stSnd){stMsg('Enregistre ou choisis d’abord un son.');return}send({t:'saddsnd',label:l,emoji:em,a:stSnd.b64});stMsg('Envoi…',1);return}
+ if(a==='sndel'){if(stArm!=='n'+id){stArm='n'+id;stRender();setTimeout(()=>{if(stArm==='n'+id){stArm='';stRender()}},3000);return}stArm='';send({t:'sdelsnd',id});return}
  if(a==='chars'){stView='chars';stArm='';stRender();return}
  if(a==='cnew'){stC={id:null,nick:'',color:'#00e5ff',taunt:'',win:'',u:'',z:1,x:0,y:0};stCim=null;stCimOld=null;stView='char';stRender();cPrev();return}
  if(a==='ced'){const c=CH.find(x=>x.id===id);if(!c)return;stC={id:c.id,nick:c.nick,color:c.color,taunt:c.taunt||'',win:c.win||'',u:c.u,z:1,x:0,y:0};stCim=null;stCimOld=null;stView='char';stRender();stCloadOld(c.u,cPrev);return}
@@ -1188,8 +1253,7 @@ function stClick(e){
   const it={id:stC.id||'',nick:stC.nick,color:stC.color,taunt:stC.taunt,win:stC.win};
   if(stCim){const cv=document.createElement('canvas');cv.width=480;cv.height=600;cDraw(cv,480,600);it.img=cv.toDataURL('image/jpeg',.8)}
   send({t:'cput',char:it});stView='chars';stRender();return}
- if(a==='ntype'){if(!studio.themes.length){stView='new';stEmo='✨';stRender();stMsg('Crée d’abord un thème.');return}stTab=b.dataset.t;stTheme=stTheme&&studio.themes.some(x=>x.name===stTheme)?stTheme:studio.themes[0].name;stFth='';stEdit=null;stImg='';stForm=true;stView='theme';stRender();$('#studio').scrollTop=0;return}
- if(a==='newt'){stView='new';stEmo='✨';stRender();return}
+ if(a==='ntype'){const tt=b.dataset.t;if(tt==='s'){stView='snd';stSnd=null;stArm='';stRender();$('#studio').scrollTop=0;return}if(!studio.themes.length){stView='new';stEmo='✨';stRender();stMsg('Crée d’abord un thème.');return}stTab=tt;stTheme=stTheme&&studio.themes.some(x=>x.name===stTheme)?stTheme:studio.themes[0].name;stFth='';stEdit=null;stImg='';stForm=tt!=='d';stView='theme';stRender();$('#studio').scrollTop=0;return}  if(a==='newt'){stView='new';stEmo='✨';stRender();return}
  if(a==='emo'){stEmo=b.dataset.e;const n=$('#tnm').value;stRender();$('#tnm').value=n;return}
  if(a==='cld'){const s=$('#cstat');if(s)s.textContent='… recherche des sauvegardes';fetch('/cloudlist?code='+encodeURIComponent(ADMIN_CODE)).then(r=>r.json()).then(j=>{const c=$('#clist');if(s)s.textContent='';if(!j.ok){if(s)s.textContent='⚠ '+j.msg;return}
    if(!j.list.length){if(s)s.textContent='⚠ Aucune sauvegarde datée trouvée. Appuie d’abord sur SAUVEGARDER.';return}
@@ -1238,6 +1302,7 @@ if(a==='gen2'){if(stAiBusy){stMsg('Une génération est déjà en cours.');retur
 function stChange(e){
  const t=e.target;
  if(t.id==='fth'){stFth=t.value;return}
+ if(t.id==='snf'&&t.files[0]){const f=t.files[0];f.arrayBuffer().then(ab=>stSndFrom(ab)).then(r=>{stSnd=r;stSndInfo()}).catch(()=>{stSnd=null;stSndInfo();stMsg('Fichier son illisible ou trop court.')});t.value='';return}
  if(t.id==='pm'&&t.files.length){stMsg('Chargement…',1);Promise.all([...t.files].map(f=>readImg(f).then(img=>({img,name:f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/\s*\(?\d+\)?$/,'').trim().slice(0,40)})).catch(()=>null))).then(r=>{const nm=[...$('#studio').querySelectorAll('.bn')].map(x=>x.value);stBatch.forEach((x,k)=>x.name=nm[k]||x.name);r.filter(Boolean).forEach(x=>stBatch.push(x));stRender();stMsg('✔ '+r.filter(Boolean).length+' photo(s) prête(s) : vérifie les noms',1)});t.value='';return}
  if(t.id==='cf'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{stCim=im;stC.z=1;stC.x=0;stC.y=0;stCsync();stRender();cPrev()};im.onerror=()=>stMsg('Impossible de lire cette photo.');im.src=fr.result};fr.readAsDataURL(t.files[0]);return}
  if(t.id==='ccu'){stCsync();stC.color=t.value;stRender();cPrev();return}
@@ -1261,7 +1326,7 @@ function robotSay(text,pt,rate,vol,done){
  if(muted||!AC){done&&done();return}
  try{if(AC.state==='suspended')AC.resume()}catch(e){}
  robotLoad().then(()=>{const a=ROBOT.speak(String(text),{pitch:Math.max(10,Math.min(80,Math.round(pt*48))),speed:Math.round(150+rate*14),wordgap:1});if(!a){done&&done();return}
-  return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=(vol||1.3)*(VV/100);s.buffer=buf;s.connect(g);g.connect(AC.destination);if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;robotOn=true;s.onended=()=>{robotOn=false;done&&done()};s.start()})}).catch(()=>{done&&done()})}
+  return AC.decodeAudioData(a.slice(0)).then(buf=>{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=Math.min((vol||1.3)*(VV/100),1/pkOf(buf));s.buffer=buf;s.connect(g);g.connect(AC.destination);if(robotSrc){try{robotSrc.stop()}catch(e){}}robotSrc=s;robotOn=true;s.onended=()=>{robotOn=false;done&&done()};s.start()})}).catch(()=>{done&&done()})}
 let sqId=0;function sayQ(list,pt,rate){if(muted)return;const my=++sqId;if(eng()==='robot'){sq=list.slice();const rn=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;robotSay(t,pt,rate,2.4,()=>setTimeout(rn,150))};setTimeout(rn,400);return}if(!('speechSynthesis' in window))return;if(!vcs)pickV();sq=list.slice();const nx=()=>{if(my!==sqId)return;const t=sq.shift();if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=Math.max(.9,Math.min(1.1,pt));u.rate=rate;u.volume=Math.min(1,VV/100);u.onend=()=>setTimeout(nx,200);u.onerror=()=>setTimeout(nx,250);try{speechSynthesis.speak(u)}catch(e){}};let w=0;const go=()=>{if(my!==sqId)return;let sp=false;try{sp=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}if(sp&&w++<75){setTimeout(go,200);return}nx()};setTimeout(go,500)}
 
 let vsT=0;

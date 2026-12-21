@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     if (u === '/backup') {
-      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
+      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
       d.hs = hist;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
@@ -84,6 +84,8 @@ const server = http.createServer((req, res) => {
     return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Qui est l’intrus ? : ' + INTRUS_ALL.length + ' jeux de mots</h3>' + cells);
   }
   if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
+  const ms = /^\/imit\/(s[a-z0-9]{4,20})\.mp3$/.exec(u);
+  if (ms) { const sn = studioS.get(ms[1]); if (!sn) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
@@ -118,13 +120,14 @@ function rebuildChars() {
 const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v : 'chars/' + c.id + '.jpg';
 const charPub = c => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
+const studioS = new Map(); // sons « Imite le son » créés dans le Studio : {id,label,emoji,wav (WAV 16 bits mono en base64),owner}
 const studioQ = new Map(), studioP = new Map(), studioT = new Map(), studioL = new Map(), studioG = new Map(); // studioG : jeux de l'intrus (kind i) et mots à dessiner (kind d) // créations de l'admin
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DATA_FILE = path.join(DATA_DIR, 'studio.json');
 let saveTm = null;
 function saveStudio() {
   clearTimeout(saveTm);
   saveTm = setTimeout(() => {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
     catch (e) { /* hébergeur sans disque : les créations restent dans le navigateur de l'admin */ }
     scheduleCloud();
   }, 400);
@@ -151,6 +154,7 @@ function applyData(d) {
   (d.t || []).forEach(t => studioT.set(t.name, t)); (d.q || []).forEach(q => { studioQ.set(q.id, q); if (!studioT.has(q.theme)) studioT.set(q.theme, { name: q.theme, emoji: '✨' }); });
   (d.l || []).forEach(l => { studioL.set(l.id, l); if (!studioT.has(l.theme)) studioT.set(l.theme, { name: l.theme, emoji: '✨' }); });
   (d.g || []).forEach(g => { if (g && g.id && (g.kind === 'i' || g.kind === 'd')) { studioG.set(g.id, g); if (!studioT.has(g.theme)) studioT.set(g.theme, { name: g.theme, emoji: '✨' }); } });
+  (d.s || []).forEach(x => { if (x && x.id && typeof x.wav === 'string' && wavOk(x.wav)) studioS.set(x.id, { id: String(x.id), label: String(x.label || 'Son').slice(0, 30), emoji: String(x.emoji || '🔊').slice(0, 8), wav: x.wav, owner: x.owner }); });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
   (d.cc || []).forEach(c => chCustom.set(c.id, c)); Object.assign(chOv, d.co || {}); (d.ch || []).forEach(x => chHidden.add(x)); rebuildChars();
 }
@@ -174,7 +178,7 @@ function ghReq(method, p, body, raw) {
 }
 const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt jeux-tubiana.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
 const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
-const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
+const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
 async function cloudSave(mode) {
   if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
   const R = '/repos/' + GH_REPO, txt = JSON.stringify(backupData());
@@ -214,7 +218,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 50, vv: 100 };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 10, vv: 150 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
@@ -232,6 +236,16 @@ function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: i
 function pushRole() { for (const [ws, c] of conns) send(ws, { t: 'role', role: roleFor(c) }); }
 
 const ownMax = c => c.admin ? 1000 : 150;
+function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko maximum
+  try {
+    if (!/^[A-Za-z0-9+\/=]+$/.test(b64) || b64.length > 280000) return false;
+    const b = Buffer.from(b64, 'base64'); if (b.length < 1000 || b.length > 210000) return false;
+    if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WAVE' || b.toString('latin1', 12, 16) !== 'fmt ') return false;
+    const fmt = b.readUInt16LE(20), ch = b.readUInt16LE(22), sr = b.readUInt32LE(24), bits = b.readUInt16LE(34);
+    if (fmt !== 1 || ch !== 1 || bits !== 16 || sr < 8000 || sr > 24000) return false;
+    return (b.length - 44) / 2 / sr <= 6.2;
+  } catch (e) { return false; }
+}
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL, studioG].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -245,7 +259,7 @@ function lobbyFor(c) {
   return {
     t: 'lobby', chars: CH.map(charPub),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
-    cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id) })),
+    cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id), na: themeNa(id), sup: themeSupport(id) })),
       nq: cfg.nq, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
       rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
@@ -509,7 +523,7 @@ wss.on('connection', ws => {
       }
       case 'sget': {
         if (!c.pid) return; const mine = x => c.admin || x.owner === c.pid;
-        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine) }); break;
+        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine), ss: [...studioS.values()].map(x => ({ id: x.id, label: x.label, emoji: x.emoji, mine: mine(x) })) }); break;
       }
       case 'cfg': {
         if (phase !== 'lobby' || !isMgr(c)) return;
@@ -552,6 +566,38 @@ wss.on('connection', ws => {
         let k = 0; for (const w of words) { if (k >= room || have.has(normT(w))) continue; have.add(normT(w)); const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'd', theme, w, alt: [], owner: c.pid }); k++; }
         if (!studioT.has(theme) && !BASE_BY_LABEL[theme]) studioT.set(theme, { name: theme, emoji: '✨', owner: c.pid });
         syncThemes(); saveStudio(); pushLobby(); send(ws, { t: 'genres', kind: 'd', ok: true, n: k, theme, manual: true }); break;
+      }
+      case 'iadd': { // jeu de l'intrus créé à la main (mêmes règles que ceux générés par l'IA)
+        if (!c.pid) return; const reply = o => send(ws, Object.assign({ t: 'genres', kind: 'i', manual: true }, o));
+        const theme = normTheme(String(m.theme || '').slice(0, 60));
+        const cl = (v, k, L) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, L)).filter(Boolean))].slice(0, k);
+        const a = String(m.a || '').replace(/[<>&"`]/g, '').trim().slice(0, 50), b = String(m.b || '').replace(/[<>&"`]/g, '').trim().slice(0, 50), wb = cl(m.wb, 5, 30), nb = new Set(wb.map(normT));
+        const wa = cl(m.wa, 12, 30).filter(x => !nb.has(normT(x))), sh = cl(m.sh, 9, 70), ao = cl(m.ao, 6, 70), bo = cl(m.bo, 6, 70);
+        if (!a || !b || normT(a) === normT(b)) return reply({ ok: false, msg: 'Donne deux familles différentes.' });
+        if (wa.length < 7) return reply({ ok: false, msg: 'Il faut au moins 7 mots pour la famille « ' + a + ' » (sans doublon avec l’intrus).' });
+        if (wb.length < 3) return reply({ ok: false, msg: 'Il faut au moins 3 mots pour la famille de l’intrus.' });
+        if (sh.length < 5) return reply({ ok: false, msg: 'Il faut au moins 5 indices communs aux deux familles.' });
+        if (ao.length < 2 || bo.length < 2) return reply({ ok: false, msg: 'Il faut au moins 2 indices propres à chaque famille.' });
+        if (/\b(elle|elles)\b/i.test(sh.join(' '))) return reply({ ok: false, msg: 'Écris les indices sans « elle » / « elles » (le mot peut être masculin).' });
+        if ([...studioG.values()].some(x => x.kind === 'i' && normT(x.a + ' ' + x.b) === normT(a + ' ' + b))) return reply({ ok: false, msg: 'Ce jeu existe déjà.' });
+        if (ownMax(c) - ownerCount(c.pid) <= 0 || studioG.size >= 1500) return reply({ ok: false, msg: 'Limite de créations atteinte.' });
+        const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'i', theme, a, b, wa, wb, sh, ao, bo, owner: c.pid });
+        if (!studioT.has(theme) && !BASE_BY_LABEL[theme]) studioT.set(theme, { name: theme, emoji: '✨', owner: c.pid });
+        syncThemes(); saveStudio(); pushLobby(); reply({ ok: true, n: 1, theme }); break;
+      }
+      case 'saddsnd': { // nouveau son pour « Imite le son »
+        if (!c.pid) return; const reply = o => send(ws, Object.assign({ t: 'sndres' }, o));
+        const label = String(m.label || '').replace(/[<>&"`]/g, '').trim().slice(0, 30), emoji = String(m.emoji || '🔊').replace(/[<>&"`\s]/g, '').slice(0, 8) || '🔊', wav = String(m.a || '');
+        if (label.length < 2) return reply({ ok: false, msg: 'Donne un nom au son (ex : Le dragon).' });
+        if (!wavOk(wav)) return reply({ ok: false, msg: 'Son non valide : 5 secondes maximum, réessaie.' });
+        if (studioS.size >= 40 || ownMax(c) - [...studioS.values()].filter(x => x.owner === c.pid).length <= 0) return reply({ ok: false, msg: 'Limite de sons atteinte (40).' });
+        if ([...studioS.values()].some(x => normT(x.label) === normT(label))) return reply({ ok: false, msg: 'Un son porte déjà ce nom.' });
+        const id = 's' + Math.random().toString(36).slice(2, 10); studioS.set(id, { id, label, emoji, wav, owner: c.pid });
+        saveStudio(); reply({ ok: true, id, label }); break;
+      }
+      case 'sdelsnd': {
+        if (!c.pid) return; const x = studioS.get(String(m.id || '')); if (!x || !canEdit(x, c)) return;
+        studioS.delete(x.id); saveStudio(); send(ws, { t: 'sndres', ok: true, del: true }); break;
       }
       case 'dr': { // trait du dessinateur : relayé à tous les autres
         if (!drawState.active) return;
@@ -662,12 +708,44 @@ function imgCats() { // catégories d'images selon les thèmes cochés : null = 
   return all ? null : s;
 }
 const wikiUsable = () => !wikiBad() && (wikiOk > 0 || lmCache.size > 0 || !POOL.length);
+/* ---------- Compatibilité manche × thème (sert au grisage dans le salon et dans le Studio) ----------
+   POUR AJOUTER UN JEU : l'ajouter dans RDEF et RFN, puis ici avec  sup: () => Set des ids de thèmes qui ont du contenu pour ce jeu.
+     - jeu lié aux thèmes (hard) : jouable seulement si un thème coché a du contenu (sinon la manche est grisée)
+     - soft : jouable avec le contenu de base même sans contenu de thème (les thèmes ne servent qu'à ajouter du contenu)
+     - pas d'entrée : le jeu ne dépend pas des thèmes (jamais grisé à cause d'un thème)
+   Les nouveaux thèmes sont pris en compte automatiquement (allThemes). */
+function imgThemeSet() {
+  const out = new Set(), usable = e => e[0].startsWith('pool:') || lmCache.get(e[0]) || wikiUsable();
+  [...studioP.values()].forEach(p => out.add(tk(p.theme)));
+  for (const id of Object.keys(IMGCAT)) { const cats = IMGCAT[id]; if (LANDM.some(e => (cats === null || cats.includes(e[2])) && usable(e))) out.add(id); }
+  return out;
+}
+const RSUP = {
+  quiz: { sup: () => new Set(allQs().map(q => q[0])) },
+  liste: { sup: () => new Set(LS.map(l => l.theme).concat([...studioL.values()].map(l => tk(l.theme)))) },
+  blur: { sup: imgThemeSet },
+  cases: { sup: imgThemeSet },
+  intrus: { soft: true, sup: () => new Set([...studioG.values()].filter(g => g.kind === 'i').map(g => tk(g.theme))) },
+  draw: { soft: true, sup: () => new Set([...studioG.values()].filter(g => g.kind === 'd').map(g => tk(g.theme))) }
+  // imit : pas d'entrée (le son ne dépend pas d'un thème)
+};
+let supMemo = null, supMemoAt = 0;
+function supSets() { // un calcul par vague d'envois (pushLobby) : même résultat pour tous les clients
+  const now = Date.now(); if (supMemo && now - supMemoAt < 80) return supMemo;
+  const o = {}; for (const id of Object.keys(RDEF)) if (RSUP[id]) { try { o[id] = RSUP[id].sup(); } catch (e) { o[id] = new Set(); } }
+  supMemo = o; supMemoAt = now; return o;
+}
 function roundAvail() { // quelles manches ont du contenu pour les thèmes cochés
-  const on = cfg.themes;
-  const hasQ = allQs().some(q => on.has(q[0])), hasL = LS.some(l => on.has(l.theme)) || [...studioL.values()].some(l => on.has(tk(l.theme)));
-  const hasP = [...studioP.values()].some(p => on.has(tk(p.theme))), cats = imgCats();
-  const hasI = hasP || LANDM.some(e => (!cats || cats.has(e[2])) && (e[0].startsWith('pool:') || lmCache.get(e[0]) || wikiUsable()));
-  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, intrus: true, draw: true, imit: true };
+  const S = supSets(), r = {};
+  for (const id of Object.keys(RDEF)) r[id] = !RSUP[id] || RSUP[id].soft ? true : [...cfg.themes].some(t => S[id].has(t));
+  return r;
+}
+function themeSupport(id) { // manches pour lesquelles ce thème a du contenu
+  const S = supSets(); return Object.keys(S).filter(r => S[r].has(id));
+}
+function themeNa(id) { // grisé : des manches liées aux thèmes sont cochées et aucune ne peut utiliser ce thème
+  const S = supSets(), on = Object.keys(S).filter(r => cfg.rounds.has(r)); // manches cochées qui dépendent des thèmes
+  return on.some(r => !RSUP[r].soft) && on.every(r => !S[r].has(id)); // grisé seulement si aucune manche cochée (même « soft ») n'a de contenu pour ce thème
 }
 const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
@@ -1434,7 +1512,8 @@ async function roundDraw(n) {
 /* ---------- IMITE LE SON ---------- */
 const IMIT = [['lion', 'Le lion', '🦁'], ['elephant', 'L’éléphant', '🐘'], ['monkey', 'Le singe', '🐒'], ['owl', 'La chouette', '🦉'], ['bear', 'L’ours', '🐻'], ['horse', 'Le cheval', '🐴'], ['duck', 'Le canard', '🦆'], ['chick', 'Le poussin', '🐥'], ['cow', 'La vache', '🐮'], ['pig', 'Le cochon', '🐷'], ['dog', 'Le chien', '🐶'], ['cat', 'Le chat', '🐱'], ['rooster', 'Le coq', '🐓'], ['sheep', 'Le mouton', '🐑'], ['frog', 'La grenouille', '🐸'], ['hen', 'La poule', '🐔'], ['crow', 'Le corbeau', '🐦‍⬛'], ['laugh', 'Un rire', '😂'], ['baby', 'Un bébé qui pleure', '👶'], ['siren', 'La sirène', '🚨'], ['horn', 'Le klaxon', '🚗'], ['alarm', 'Le réveil', '⏰'], ['snore', 'Un ronflement', '😴'], ['sneeze', 'Un éternuement', '🤧'], ['cough', 'Une toux', '😷'], ['clap', 'Des applaudissements', '👏'], ['steps', 'Des pas', '👣'], ['knock', 'On frappe à la porte', '🚪'], ['click', 'Un clic de souris', '🖱️'], ['keyboard', 'Un clavier d’ordinateur', '⌨️'], ['washer', 'La machine à laver', '🧺'], ['vacuum', 'L’aspirateur', '🧹'], ['clock', 'La pendule', '🕰️'], ['glass', 'Du verre qui casse', '🥂'], ['heli', 'L’hélicoptère', '🚁'], ['chainsaw', 'La tronçonneuse', '🪚'], ['saw', 'La scie', '🪚'], ['plane', 'L’avion', '✈️'], ['train', 'Le train', '🚂'], ['bells', 'Les cloches', '🔔'], ['engine', 'Le moteur', '🏎️'], ['thunder', 'L’orage', '⛈️'], ['fireworks', 'Un feu d’artifice', '🎆'], ['fire', 'Le feu de bois', '🔥'], ['crickets', 'Les grillons', '🦗'], ['birds', 'Les oiseaux', '🐦'], ['drops', 'Les gouttes d’eau', '💧'], ['fly', 'La mouche', '🪰'], ['pour', 'L’eau qui coule', '🚰'], ['flush', 'La chasse d’eau', '🚽'], ['teeth', 'Se brosser les dents', '🪥'], ['breath', 'Une respiration', '😮‍💨'], ['creak', 'Une porte qui grince', '🚪'], ['wolf', 'Le loup', '🐺'], ['burp', 'Un rot', '🤢'], ['scream', 'Un cri', '😱'], ['monster', 'Le monstre', '👹']];
 let imH = null, usedImit = [];
-function pickImit() { let c = IMIT.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = IMIT; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
+const imitAll = () => IMIT.concat([...studioS.values()].map(x => [x.id, x.label, x.emoji])); // sons d'origine + sons du Studio
+function pickImit() { const ALL = imitAll(); let c = ALL.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = ALL; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
 async function roundImit(n) {
   await announce(n, 'IMITE LE SON', '1) Écoute le vrai son.\n2) « Tu es prêt ? 3, 2, 1… » : imite-le avec ta voix, personne n’entend les autres.\n3) Chacun passe sur scène : tout le monde écoute, compare les courbes et voit le score /100.', '🎤');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickImit(), res = {}, g0 = gameId;
