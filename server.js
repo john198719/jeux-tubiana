@@ -7,7 +7,18 @@ const { CH: CH0, SC, QS, THEMES, LS } = require(DATAJS);
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
-const ADMIN = String(process.env.ADMIN_CODE || 'jonathan');
+const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || 'jonathan');
+const FAMILY_CODE = String(process.env.FAMILY_CODE || '');
+const FAMTOK = require('crypto').randomBytes(18).toString('hex'); // jeton éphémère : photos/sons Studio servis seulement aux clients famille connectés
+const adminFails = new Map(); // ip -> {n, until}
+const ipOf = req => String((req && req.headers && req.headers['x-forwarded-for']) || (req && req.socket && req.socket.remoteAddress) || '?').split(',')[0].trim();
+function adminOk(code, ip) {
+  const f = adminFails.get(ip), now = Date.now();
+  if (f && f.until > now) return false;
+  if (String(code || '') === ADMIN) { adminFails.delete(ip); return true; }
+  if (code) { const n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1, wait = n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0; adminFails.set(ip, { n, at: now, until: now + wait }); }
+  return false;
+}
 const TS = +process.env.SPEED || 1; // >1 uniquement pour les tests
 const SH = ['A', 'B', 'C', 'D'];
 
@@ -35,12 +46,12 @@ const server = http.createServer((req, res) => {
   if (u === '/version') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
   if (u === '/history') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
+    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ cloud: ghOn(), h: hist.slice(-60).reverse() }));
   }
   if (u === '/cloudsave' || u === '/cloudload' || u === '/cloudstatus' || u === '/cloudlist') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
+    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
     const send = o => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
     if (u === '/cloudstatus') return send({ on: ghOn(), last: cloudInfo.last, err: cloudInfo.err });
     if (u === '/cloudlist') return listSnaps().then(send);
@@ -48,7 +59,7 @@ const server = http.createServer((req, res) => {
   }
   if (u === '/backup' || u === '/restore') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
+    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
     if (u === '/backup') {
       const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
@@ -85,9 +96,9 @@ const server = http.createServer((req, res) => {
   }
   if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const ms = /^\/imit\/(s[a-z0-9]{4,20})\.mp3$/.exec(u);
-  if (ms) { const sn = studioS.get(ms[1]); if (!sn) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' }); return res.end(Buffer.from(sn.wav, 'base64')); }
+  if (ms) { const sn = studioS.get(ms[1]); if (!sn || new URLSearchParams((req.url.split('?')[1]) || '').get('ft') !== FAMTOK) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
-  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
+  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || new URLSearchParams((req.url.split('?')[1]) || '').get('ft') !== FAMTOK) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
   let f = path.join(PUB, path.normalize(u));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -124,7 +135,8 @@ function rebuildChars() {
   const nc = CH.map(c => { const f = old.find(x => x[0] === c.id); return f ? f[1] : null; });
   claims.length = 0; nc.forEach(x => claims.push(x));
 }
-const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v : 'chars/' + c.id + '.jpg';
+const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=' + FAMTOK : 'chars/' + c.id + '.jpg';
+const pubChars = () => CH0.map(c => ({ id: c.id, nick: c.nick, color: c.color, u: 'chars/' + c.id + '.jpg', taunt: '', win: '', b: true }));
 const charPub = c => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
 function grImgOk(s) { return typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s); }
@@ -236,14 +248,15 @@ let players = [];
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
 const drawState = { active: false, drawer: -1, strokes: [], hint: '' }; let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
-const conns = new Map(); // ws -> {pid,admin,last}
+const conns = new Map(); // ws -> {pid,admin,last,space,roomId,profile,pubMic,ip}
+const pubRooms = new Map(); const pubReports = [];
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
 const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
 const isMgr = c => !!c && (!!c.admin || (!!c.pid && c.pid === hostPid)); // droits de gestion (hors personnages)
 function hostLive() { return !!hostPid && onlinePids().has(hostPid); }
 function hostName() { if (!hostPid) return ''; const x = claims.find(x => x && x.pid === hostPid) || players.find(p => p.pid === hostPid); return x ? x.name : 'UN JOUEUR'; }
 function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: isMgr(c), host: live ? hostName() : '', hostMe: !c.admin && !!c.pid && c.pid === hostPid, hold: adminHold && adminOnline() }; }
-function pushRole() { for (const [ws, c] of conns) send(ws, { t: 'role', role: roleFor(c) }); }
+function pushRole() { for (const [ws, c] of conns) if (c.space === 'family') send(ws, { t: 'role', role: roleFor(c) }); }
 
 const ownMax = c => c.admin ? 1000 : 150;
 function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko maximum
@@ -259,9 +272,9 @@ function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko 
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL, studioG].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const bc = m => { const s = JSON.stringify(m); for (const ws of conns.keys()) if (ws.readyState === 1) ws.send(s); };
-const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid) send(ws, m); };
-const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid) s.add(c.pid); return s; };
+const bc = m => { const s = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family') ws.send(s); }; // famille seulement, jamais public
+const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family') send(ws, m); };
+const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family') s.add(c.pid); return s; };
 const cleanName = (s, k) => (String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12).toUpperCase()) || CH[k].nick;
 
 function lobbyFor(c) {
@@ -276,14 +289,16 @@ function lobbyFor(c) {
     role: roleFor(c)
   };
 }
-function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) send(ws, lobbyFor(c)); }
+function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family') send(ws, lobbyFor(c)); }
 function youIndex(pid) {
   return phase === 'lobby' ? claims.findIndex(x => x && x.pid === pid) : players.findIndex(p => p.pid === pid);
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
+  if (c.space === 'home') { send(ws, { t: 'home', familyCode: !!FAMILY_CODE, chars: pubChars() }); return; }
+  if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: true, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', voice: cfg.voice, chars: CH.map(charPub), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', space: 'family', ft: FAMTOK, voice: cfg.voice, chars: CH.map(charPub), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
     send(ws, { t: 'stage', html: V.stage, title: V.title });
@@ -293,10 +308,10 @@ function syncTo(ws) {
     if (you >= 0) send(ws, Object.assign({ t: 'ctl' }, players[you].ctl));
   }
 }
-function syncAll() { for (const ws of conns.keys()) syncTo(ws); }
+function syncAll() { for (const [ws, c] of conns) if (c.space === 'family') syncTo(ws); }
 
 /* ---------- messages des clients ---------- */
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
@@ -307,10 +322,27 @@ wss.on('connection', ws => {
     if (m.t === 'hello') {
       const pid = String(m.pid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       if (!pid) return;
-      conns.set(ws, { pid, admin: !!ADMIN && String(m.admin || '') === ADMIN, last: 0 });
-      syncTo(ws); pushLobby(); pushRole(); clientWarm(); return;
+      const ip = ipOf(req), adm = !!m.admin && adminOk(m.admin, ip);
+      let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'family';
+      if (space === 'family' && FAMILY_CODE && !adm && String(m.familyCode || '') !== FAMILY_CODE) space = 'home';
+      conns.set(ws, { pid, admin: adm, last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [] });
+      if (m.admin && !adm) send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' });
+      syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
     }
     if (!c) return;
+    if (!['va', 'dr', 'gr', 'imr'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
+    if (m.t === 'choose') {
+      const sp = String(m.space || '');
+      if (sp === 'public') { pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); }
+      else if (sp === 'family') {
+        if (FAMILY_CODE && !c.admin && String(m.code || '') !== FAMILY_CODE) { send(ws, { t: 'home', familyCode: true, famErr: 'Code famille incorrect.', chars: pubChars() }); return; }
+        pubLeave(ws, false); c.space = 'family'; syncTo(ws); pushLobby(); pushRole();
+      } else { pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
+      return;
+    }
+    if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
+    if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset'].includes(m.t)) { pubHandle(ws, c, m); return; }
+    if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
     switch (m.t) {
       case 'pick': {
         if (phase !== 'lobby') return;
@@ -350,7 +382,7 @@ wss.on('connection', ws => {
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
         const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[players[me].k].id : 'x' + String(c.pid).slice(0, 6), d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
         break;
       }
       case 'cput': {
@@ -631,7 +663,7 @@ wss.on('connection', ws => {
         if (!pts.length) return;
         const ch = { t: 'dr', n: !!m.n, c: /^#[0-9a-fA-F]{6}$/.test(String(m.c)) ? String(m.c) : '#000000', w: Math.max(2, Math.min(60, (m.w | 0) || 6)), p: pts };
         if (drawState.strokes.length < 4000) drawState.strokes.push(ch);
-        for (const [w] of conns) if (w !== ws && w.readyState === 1) send(w, ch);
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family') send(w, ch);
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
@@ -653,7 +685,7 @@ wss.on('connection', ws => {
       }
     }
   });
-  ws.on('close', () => { conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); });
+  ws.on('close', () => { const c = conns.get(ws); if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); } });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
 
@@ -1672,6 +1704,304 @@ async function roundGrim(n) {
   } finally { grH = null; }
 }
 
+
+/* ---------- MODE PUBLIC (salons séparés de la famille) ----------
+   Aucun custom Studio famille ici : questions QS de base, photos GR_PHOTOS,
+   sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
+   connexions public/home (voir le garde dans le handler WebSocket). */
+const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
+const PUB_MODES = { mix: 'Mix', quiz: 'Questions', grim: 'Grimaces', imit: 'Imite la voix' };
+const pubBad = s => {
+  const n = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return /(https?|www|discord|instagram|snapchat|whatsapp|telegram|\.com|\.fr|06\d|07\d|pute|merde|connard|encule|salop|batard|negre|pd|fdp|ntm)/.test(n);
+};
+function pubCleanName(s) {
+  const n = String(s || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+  return n.length >= 2 && !pubBad(n) ? n : '';
+}
+function pubProfile(m) {
+  const name = pubCleanName(m && m.name); if (!name) return null;
+  const avatar = PUB_AVATARS.includes(m.avatar) ? m.avatar : '🦊';
+  const photo = typeof m.photo === 'string' && m.photo.length <= 70000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.photo) ? m.photo : '';
+  return { name, avatar, photo };
+}
+const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: PUB_MODES[r.mode], phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '' });
+const pubListMsg = () => ({ t: 'pubList', rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) });
+function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
+function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
+function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid) ws.send(s); }
+function pubLanes(r) {
+  return r.players.map((p, i) => ({ i, id: CH0[p.k % CH0.length].id, color: CH0[p.k % CH0.length].color, name: p.name, alive: p.alive && !p.kicked, ls: p.ls || '', turn: !!p.turn, done: !!p.done, bot: !!p.bot, off: !p.bot && ![...conns.values()].some(c => c.pid === p.pid && c.roomId === r.id), photo: p.photo || '', avatar: p.avatar || '' }));
+}
+function pubSync(ws) {
+  const c = conns.get(ws); if (!c || c.space !== 'public') return;
+  const r = pubRoomOf(c);
+  if (!r) { send(ws, pubListMsg()); return; }
+  const you = r.players.findIndex(p => p.pid === c.pid);
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, youPid: c.pid, hostMe: c.pid === r.hostPid, mic: !!c.pubMic,
+    players: r.players.filter(p => !p.kicked).map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, photo: p.photo || '', bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) });
+  if (r.phase === 'playing') {
+    send(ws, { t: 'pubSync', you, phase: 'game' });
+    send(ws, { t: 'stage', html: r.stage || '', title: r.title || 'PARTIE PUBLIQUE' });
+    send(ws, { t: 'lanes', lanes: pubLanes(r) });
+    send(ws, { t: 'ov', ov: r.ov || null });
+    const me = r.players[you]; if (me && !me.bot) send(ws, Object.assign({ t: 'ctl' }, me.ctl || { mode: 'none' }));
+  }
+}
+function pubSyncRoom(r) { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id) pubSync(ws); pubPushList(); }
+function pubStage(r, html, title) { r.stage = html; if (title) r.title = title; pubSendRoom(r, { t: 'stage', html, title: r.title }); }
+function pubOv(r, ov) { r.ov = ov; pubSendRoom(r, { t: 'ov', ov }); }
+function pubPushLanes(r) { pubSendRoom(r, { t: 'lanes', lanes: pubLanes(r) }); }
+function pubCtl(r, i, ctl) { const p = r.players[i]; if (!p) return; p.ctl = ctl; if (!p.bot) for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === p.pid) send(ws, Object.assign({ t: 'ctl' }, ctl)); }
+function pubNoCtl(r) { r.players.forEach((p, i) => { p.done = false; pubCtl(r, i, { mode: 'none' }); }); }
+const pubSleep = (r, ms) => { const g = r.gid; return new Promise(res => setTimeout(res, ms / TS)).then(() => { if (g !== r.gid || !pubRooms.has(r.id)) throw new Abort(); }); };
+function pubLeave(ws, disconnected) {
+  const c = conns.get(ws); if (!c || !c.roomId) return;
+  const r = pubRooms.get(c.roomId); c.roomId = ''; c.pubMic = false;
+  if (!r) return;
+  const p = r.players.find(x => x.pid === c.pid);
+  if (r.phase === 'lobby') r.players = r.players.filter(x => x.pid !== c.pid);
+  else if (p && disconnected) p.off = true;
+  if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
+  if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
+  else pubSyncRoom(r);
+  pubPushList();
+}
+function pubKick(r, target, why) {
+  const p = r.players.find(x => x.pid === target && !x.bot); if (!p) return false;
+  p.kicked = true; p.alive = false; p.ls = 'EXCLU';
+  for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === target) { send(ws, { t: 'pubKicked', msg: 'Tu as été exclu du salon.' }); c.roomId = ''; c.pubMic = false; send(ws, pubListMsg()); }
+  if (r.hostPid === target) { const h = pubHumans(r)[0]; r.hostPid = h ? h.pid : ''; }
+  logH('exclusion-public', true, r.name + ' · ' + p.name + ' · ' + why);
+  if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); } else { pubSyncRoom(r); pubPushLanes(r); }
+  pubPushList(); return true;
+}
+function pubJoin(ws, c, r) {
+  if (!r || r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
+  if (pubHumans(r).length >= 8 && !r.players.some(p => p.pid === c.pid)) { send(ws, { t: 'pubErr', msg: 'Salon plein (8 joueurs).' }); return false; }
+  pubLeave(ws, false);
+  if (!r.players.some(p => p.pid === c.pid)) r.players.push({ pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
+  c.roomId = r.id; c.pubMic = false;
+  pubSyncRoom(r); return true;
+}
+function pubCreate(ws, c, m) {
+  const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
+  const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, kickVotes: {}, used: [] };
+  pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
+}
+function pubHandle(ws, c, m) {
+  const r = pubRoomOf(c);
+  switch (m.t) {
+    case 'pubProfile': {
+      const pr = pubProfile(m.profile || m);
+      if (!pr) { send(ws, { t: 'pubErr', msg: 'Pseudo refusé : 2 lettres minimum, sans lien ni insulte.' }); return; }
+      c.profile = pr; send(ws, { t: 'pubProfileOk', profile: pr }); if (r) { const p = r.players.find(x => x.pid === c.pid); if (p) Object.assign(p, pr); pubSyncRoom(r); } else send(ws, pubListMsg());
+      break;
+    }
+    case 'pubList': send(ws, pubListMsg()); break;
+    case 'pubCreate': if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' }); pubCreate(ws, c, m); break;
+    case 'pubJoin': if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' }); pubJoin(ws, c, pubRooms.get(String(m.id || ''))); break;
+    case 'pubQuick': {
+      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
+      if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });
+      break;
+    }
+    case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
+    case 'pubMic': c.pubMic = !!m.on; send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
+    case 'reset': if (r && c.pid === r.hostPid) pubStop(r); break;
+    case 'pubReport': {
+      if (!r) return; const target = String(m.pid || ''), p = r.players.find(x => x.pid === target);
+      if (!p || target === c.pid) return;
+      const now = Date.now(); if (now - (c.lastReport || 0) < 10000) return; c.lastReport = now;
+      const rec = { t: new Date().toISOString(), room: r.id, roomName: r.name, from: c.profile ? c.profile.name : c.pid, target: p.name, targetPid: target };
+      pubReports.push(rec); if (pubReports.length > 200) pubReports.shift();
+      logH('signalement-public', true, rec.roomName + ' · ' + rec.from + ' → ' + rec.target);
+      send(ws, { t: 'pubErr', msg: '✔ Signalement envoyé.' });
+      break;
+    }
+    case 'pubKick': if (r && c.pid === r.hostPid) pubKick(r, String(m.pid || ''), 'hôte'); break;
+    case 'pubKickVote': {
+      if (!r) return; const target = String(m.pid || ''), p = r.players.find(x => x.pid === target && !x.bot);
+      if (!p || target === c.pid) return;
+      r.kickVotes[target] = r.kickVotes[target] || new Set(); r.kickVotes[target].add(c.pid);
+      const others = pubHumans(r).filter(x => x.pid !== target).length, need = Math.floor(others / 2) + 1;
+      pubSendRoom(r, { t: 'pubErr', msg: '🗳️ Exclusion de ' + p.name + ' : ' + r.kickVotes[target].size + '/' + need });
+      if (r.kickVotes[target].size >= need) pubKick(r, target, 'vote');
+      break;
+    }
+    case 'va': {
+      if (!r || !c.pubMic) return;
+      const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
+      const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
+      const me = r.players.findIndex(p => p.pid === c.pid);
+      const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH0[r.players[me].k % CH0.length].id : 'x', d });
+      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pubMic) w.send(out);
+      break;
+    }
+    case 'react': {
+      if (!r) return; const now = Date.now(); if (now - c.last < 250) return; c.last = now;
+      const e = String(m.e || '').slice(0, 8); if (!['🔥', '😂', '😱', '👏', '💪', '🤯', '👻', '💀', '😈', '🎉'].includes(e)) return;
+      pubSendRoom(r, { t: 'react', i: r.players.findIndex(p => p.pid === c.pid), e }); break;
+    }
+    case 'tomato': if (r) pubSendRoom(r, { t: 'tomato', i: r.players.findIndex(p => p.pid === c.pid) }); break;
+    case 'press': case 'gr': case 'gv': case 'imr': {
+      if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
+      const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || !r.players[i].alive || r.players[i].kicked) return;
+      r.handler(i, m); break;
+    }
+  }
+}
+function pubStop(r) {
+  r.gid++; r.phase = 'lobby'; r.handler = null; r.ov = null;
+  r.players = r.players.filter(p => !p.bot && !p.kicked);
+  r.players.forEach(p => { p.alive = true; p.ls = ''; p.done = false; p.ctl = { mode: 'none' }; });
+  pubOv(r, null); pubSyncRoom(r);
+}
+function pubStart(r) {
+  r.players = r.players.filter(p => !p.kicked);
+  let bn = 1;
+  while (r.players.length < 4) r.players.push({ pid: 'pubbot' + r.id + bn, name: 'Robot ' + bn, avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } }), bn++;
+  r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
+  r.phase = 'playing'; r.gid++;
+  pubSyncRoom(r);
+  pubGame(r).catch(e => { if (!(e instanceof Abort)) console.error(e); });
+}
+const pubAlive = r => r.players.map((p, i) => i).filter(i => r.players[i].alive && !r.players[i].kicked);
+async function pubCollect(r, dur, handler, doneFn) {
+  const g = r.gid;
+  await new Promise((resolve, reject) => {
+    let fin = false; const tm = [], iv = setInterval(() => { if (g !== r.gid) { clearInterval(iv); reject(new Abort()); } else if (doneFn()) end(); }, 400);
+    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); clearInterval(iv); r.handler = null; g !== r.gid ? reject(new Abort()) : resolve(); };
+    r.handler = (i, m) => { handler(i, m); if (doneFn()) setTimeout(end, 250 / TS); };
+    tm.push(setTimeout(end, dur / TS));
+  });
+}
+async function pubRoundQuiz(r, n) {
+  const al = pubAlive(r), tot = {}; al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
+  pubOv(r, { k: 'ann', n, title: 'QUESTIONS ÉCLAIR', rule: 'Réponds juste et vite.', ic: '⚡', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
+  for (let q = 0; q < 3; q++) {
+    const raw = pick(QS), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
+    pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/3');
+    al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
+    al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .7 ? ci : pick([0, 1, 2, 3]), ms: rnd(1500, 8000) }); }, rnd(800, 5000) / TS));
+    await pubCollect(r, 12900, (i, m) => {
+      if (m.t !== 'press' || ans[i] || !al.includes(i)) return;
+      const b = m.b | 0; if (b < 0 || b > 3) return;
+      const ms = Math.max(0, Math.min(+m.ms || (Date.now() - t0), 12000)), pts = b === ci ? Math.round(100 + 900 * (1 - ms / 12000)) : 0;
+      ans[i] = { b, pts }; tot[i] += pts; r.players[i].done = true; r.players[i].ls = tot[i] + ' pts';
+      pubCtl(r, i, { mode: 'opts', locked: b, fb: { good: b === ci, pts } }); pubPushLanes(r);
+    }, () => al.every(i => ans[i] || (!r.players[i].bot && ![...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id))));
+    const picks = { 0: [], 1: [], 2: [], 3: [] }, none = [];
+    al.forEach(i => ans[i] ? picks[ans[i].b].push(i) : none.push(i));
+    pubSendRoom(r, { t: 'reveal', ok: ci, picks, none, res: {} });
+    await pubSleep(r, 3200);
+  }
+  pubNoCtl(r);
+  const rank = al.slice().sort((a, b) => tot[b] - tot[a]);
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="list">${rank.map(i => `<div class="row" style="--c:${CH0[r.players[i].k % CH0.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${tot[i]} pts</span></div>`).join('')}</div>`, 'CLASSEMENT');
+  await pubSleep(r, 4500);
+  return tieLoser(al, i => tot[i]);
+}
+async function pubRoundGrim(r, n) {
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), X = pick(GR_PHOTOS), ph = {}, votes = {};
+  pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: 'Regarde. Photo au 3, 2, 1. Vote.', ic: '🤪', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
+  const model = `<div class="grbig"><img class="grph" src="${X[0]}.jpg" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise.</div>`, 'LA GRIMACE');
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: X[0] + '.jpg' }));
+  await pubSleep(r, 4000);
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 2/4 · PHOTO</div>${model}<div class="imsub">📸 3, 2, 1 !</div>`, 'PHOTO !');
+  humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: X[0] + '.jpg' }));
+  await pubCollect(r, 25000, (i, m) => {
+    if (m.t !== 'gr') return;
+    const ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'grack' }, o)); };
+    if (ph[i]) return ack({ ok: true, dup: true });
+    if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée' });
+    ph[i] = m.img; r.players[i].done = true; ack({ ok: true }); pubCtl(r, i, { mode: 'grim', ph: 'wait', g: X[0], l: X[1] }); pubPushLanes(r);
+  }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => ph[i]));
+  pubNoCtl(r);
+  const cands = al.filter(i => ph[i]);
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${CH0[r.players[i].k % CH0.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
+  await pubSleep(r, 3000);
+  const voters = humans.filter(i => cands.some(x => x !== i)), voted = new Set();
+  if (cands.length) {
+    const cdata = cands.map(i => ({ i, name: r.players[i].name, color: CH0[r.players[i].k % CH0.length].color, img: ph[i] }));
+    humans.forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: 30000, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: 30000, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
+    pubStage(r, `<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div><div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
+    if (voters.length) await pubCollect(r, 30000, (i, m) => {
+      if (m.t !== 'gv' || voted.has(i)) return;
+      const v = m.v | 0, ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'gvack' }, o)); };
+      if (v === i || !cands.includes(v)) return ack({ ok: false, why: 'vote refusé' });
+      voted.add(i); votes[i] = v; r.players[i].done = true; ack({ ok: true });
+      const left = voters.filter(h => !voted.has(h)).length;
+      pubCtl(r, i, { mode: 'grim', ph: 'voted', g: X[0], l: X[1], vn: r.players[v].name, left });
+      pubSendRoom(r, { t: 'grleft', left }); pubPushLanes(r);
+    }, () => voters.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => voted.has(i)));
+    al.filter(i => r.players[i].bot).forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
+  }
+  const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
+  const sc = i => ph[i] ? tally[i] : -1, rank = al.slice().sort((a, b) => sc(b) - sc(a));
+  rank.forEach(i => { r.players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pubPushLanes(r);
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="grgrid n${rank.length}">${rank.map(i => `<figure class="grt" style="--c:${CH0[r.players[i].k % CH0.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>📵</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b><span class="grv">${ph[i] ? tally[i] : 0} vote${tally[i] > 1 ? 's' : ''}</span></figcaption></figure>`).join('')}</div>`, 'CLASSEMENT');
+  await pubSleep(r, 6000);
+  return tieLoser(al, sc);
+}
+async function pubRoundImit(r, n) {
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), X0 = pick(IMIT), X = { id: X0[0], l: X0[1], e: X0[2] }, res = {};
+  pubOv(r, { k: 'ann', n, title: 'IMITE LE SON', rule: 'Écoute. Imite. Score /100.', ic: '🎤', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
+  pubStage(r, `<div class="theme">🎤 ÉTAPE 1/3 · ÉCOUTE</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">👂 Écoute bien.</div>`, 'ÉCOUTE !');
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e }));
+  await pubSleep(r, 9500);
+  pubStage(r, `<div class="theme">🎤 ÉTAPE 2/3 · IMITE</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">🤫 À toi, en secret.</div>`, 'À TOI !');
+  const got = new Set();
+  al.forEach(i => { if (r.players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', bot: true }; else pubCtl(r, i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
+  await pubCollect(r, 25000, (i, m) => {
+    if (m.t !== 'imr' || got.has(i) || r.players[i].bot) return; got.add(i);
+    res[i] = { sc: Math.max(0, Math.min(100, Math.round(+m.score || 0))), a: typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 120000 ? m.a : '', ar: Math.max(4000, Math.min(16000, Math.round(+m.ar || 8000))), ae: m.ae === 'mu' ? 'mu' : '', pk: Array.isArray(m.pk) ? m.pk.slice(0, 100) : [], bot: false };
+    r.players[i].done = true; pubCtl(r, i, { mode: 'imit', ph: 'wait', s: X.id, l: X.l, e: X.e }); pubPushLanes(r);
+  }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => got.has(i)));
+  humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', bot: false }; });
+  pubNoCtl(r);
+  const rank = al.slice().sort((a, b) => res[b].sc - res[a].sc);
+  rank.forEach(i => { r.players[i].ls = res[i].sc + '/100'; }); pubPushLanes(r);
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><div class="list">${rank.map(i => `<div class="row" style="--c:${CH0[r.players[i].k % CH0.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${res[i].sc}/100</span></div>`).join('')}</div>`, 'CLASSEMENT');
+  await pubSleep(r, 6000);
+  return tieLoser(al, i => res[i].sc);
+}
+async function pubGame(r) {
+  const order = r.mode === 'mix' ? ['quiz', 'grim', 'imit'] : [r.mode];
+  let n = 0; const elim = [];
+  try {
+    pubOv(r, { k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Partie publique. Que le meilleur gagne !', ic: '🌍', dur: 3000 });
+    await pubSleep(r, 3000); pubOv(r, null);
+    while (pubAlive(r).length > 1) {
+      n++;
+      r.players.forEach(p => { p.done = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
+      const kind = order[(n - 1) % order.length];
+      const loser = kind === 'grim' ? await pubRoundGrim(r, n) : kind === 'imit' ? await pubRoundImit(r, n) : await pubRoundQuiz(r, n);
+      if (loser === null) {
+        pubStage(r, '<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ');
+        await pubSleep(r, 3200);
+      } else {
+        const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
+        pubOv(r, { k: 'elim', id: CH0[p.k % CH0.length].id, name: p.name, n, say: '' });
+        await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500);
+      }
+      if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
+    }
+    const w = pubAlive(r)[0];
+    if (w != null) {
+      pubOv(r, { k: 'win', id: CH0[r.players[w].k % CH0.length].id, name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '' });
+      await pubSleep(r, 9000);
+    }
+  } finally {
+    if (pubRooms.has(r.id)) pubStop(r);
+  }
+}
+
 /* ---------- boucle de partie ---------- */
 const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim };
 async function startGame() {
@@ -1716,4 +2046,4 @@ function backToLobby() {
   syncAll();
 }
 
-server.listen(PORT, () => console.log('Tubiana Battle sur le port ' + PORT + (process.env.ADMIN_CODE ? '' : ' (code admin par défaut : jonathan)')));
+server.listen(PORT, () => console.log('Tubiana Battle sur le port ' + PORT + ((process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE) ? '' : ' (code admin par défaut : jonathan)')));
