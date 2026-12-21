@@ -275,7 +275,7 @@ wss.on('connection', ws => {
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 70000 && raw.slice(0, 9).toString() === '{"t":"imr"')) return;
+    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"')) return;
     if (!m || typeof m !== 'object') return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
@@ -1430,45 +1430,68 @@ async function roundDraw(n) {
 }
 
 /* ---------- IMITE LE SON ---------- */
-const IMIT = [['lion', 'Le lion', '🦁'], ['elephant', 'L’éléphant', '🐘'], ['monkey', 'Le singe', '🐒'], ['owl', 'La chouette', '🦉'], ['bear', 'L’ours', '🐻'], ['horse', 'Le cheval', '🐴'], ['duck', 'Le canard', '🦆'], ['chick', 'Le poussin', '🐥'], ['cow', 'La vache', '🐮'], ['pig', 'Le cochon', '🐷'], ['dog', 'Le chien', '🐶'], ['cat', 'Le chat', '🐱'], ['rooster', 'Le coq', '🐓'], ['sheep', 'Le mouton', '🐑'], ['frog', 'La grenouille', '🐸'], ['hen', 'La poule', '🐔'], ['crow', 'Le corbeau', '🐦‍⬛'], ['laugh', 'Un rire', '😂'], ['baby', 'Un bébé qui pleure', '👶'], ['siren', 'La sirène', '🚨'], ['horn', 'Le klaxon', '🚗'], ['alarm', 'Le réveil', '⏰'], ['snore', 'Un ronflement', '😴']];
+const IMIT = [['lion', 'Le lion', '🦁'], ['elephant', 'L’éléphant', '🐘'], ['monkey', 'Le singe', '🐒'], ['owl', 'La chouette', '🦉'], ['bear', 'L’ours', '🐻'], ['horse', 'Le cheval', '🐴'], ['duck', 'Le canard', '🦆'], ['chick', 'Le poussin', '🐥'], ['cow', 'La vache', '🐮'], ['pig', 'Le cochon', '🐷'], ['dog', 'Le chien', '🐶'], ['cat', 'Le chat', '🐱'], ['rooster', 'Le coq', '🐓'], ['sheep', 'Le mouton', '🐑'], ['frog', 'La grenouille', '🐸'], ['hen', 'La poule', '🐔'], ['crow', 'Le corbeau', '🐦‍⬛'], ['laugh', 'Un rire', '😂'], ['baby', 'Un bébé qui pleure', '👶'], ['siren', 'La sirène', '🚨'], ['horn', 'Le klaxon', '🚗'], ['alarm', 'Le réveil', '⏰'], ['snore', 'Un ronflement', '😴'], ['sneeze', 'Un éternuement', '🤧'], ['cough', 'Une toux', '😷'], ['clap', 'Des applaudissements', '👏'], ['steps', 'Des pas', '👣'], ['knock', 'On frappe à la porte', '🚪'], ['click', 'Un clic de souris', '🖱️'], ['keyboard', 'Un clavier d’ordinateur', '⌨️'], ['washer', 'La machine à laver', '🧺'], ['vacuum', 'L’aspirateur', '🧹'], ['clock', 'La pendule', '🕰️'], ['glass', 'Du verre qui casse', '🥂'], ['heli', 'L’hélicoptère', '🚁'], ['chainsaw', 'La tronçonneuse', '🪚'], ['saw', 'La scie', '🪚'], ['plane', 'L’avion', '✈️'], ['train', 'Le train', '🚂'], ['bells', 'Les cloches', '🔔'], ['engine', 'Le moteur', '🏎️'], ['thunder', 'L’orage', '⛈️'], ['fireworks', 'Un feu d’artifice', '🎆'], ['fire', 'Le feu de bois', '🔥'], ['crickets', 'Les grillons', '🦗'], ['birds', 'Les oiseaux', '🐦'], ['drops', 'Les gouttes d’eau', '💧'], ['fly', 'La mouche', '🪰'], ['pour', 'L’eau qui coule', '🚰'], ['flush', 'La chasse d’eau', '🚽'], ['teeth', 'Se brosser les dents', '🪥'], ['breath', 'Une respiration', '😮‍💨'], ['creak', 'Une porte qui grince', '🚪'], ['wolf', 'Le loup', '🐺'], ['burp', 'Un rot', '🤢'], ['scream', 'Un cri', '😱'], ['monster', 'Le monstre', '👹']];
 let imH = null, usedImit = [];
 function pickImit() { let c = IMIT.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = IMIT; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
 async function roundImit(n) {
-  await announce(n, 'IMITE LE SON', 'Écoute le son, puis reproduis-le avec ta voix !\nPersonne n’entend les autres pendant ce temps.\nEnsuite chacun passe sur scène : plus ta voix est proche, plus tu gagnes de points /100.', '🎤');
+  await announce(n, 'IMITE LE SON', '1) Écoute le vrai son.\n2) « Tu es prêt ? 3, 2, 1… » : imite-le avec ta voix, personne n’entend les autres.\n3) Chacun passe sur scène : tout le monde écoute, compare les courbes et voit le score /100.', '🎤');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickImit(), res = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
-  const stg = (t, sub) => setStage(`<div class="theme">🎤 IMITE LE SON</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
+  const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
   try {
-    // 1) écoute
-    stg('ÉCOUTE !', '👂 Écoute bien…');
+    // 1) écoute (le son est joué 2 fois, on peut le réécouter)
+    stg('ÉCOUTE !', '🎤 ÉTAPE 1/3 · ÉCOUTE', '👂 Écoute bien : tu vas devoir l’imiter avec ta voix !');
     al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e }));
-    await sleep(4200);
-    // 2) enregistrement : chacun de son côté (3-2-1 puis 3 s), rien ne s’entend
-    stg('À TOI !', '🤫 Chacun reproduit le son de son côté…');
+    await sleep(9500);
+    // 2) chacun imite de son côté : « tu es prêt ? 3, 2, 1, c’est à toi ! » puis 4 s d’enregistrement
+    stg('À TOI !', '🎤 ÉTAPE 2/3 · IMITE', '🤫 Chacun imite dans son coin… personne n’entend les autres');
     const got = new Set(); let fin = false;
     await new Promise((resolve, reject) => {
       const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
-      imH = (i, m) => { if (got.has(i) || players[i].bot) return; got.add(i); const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0))); const a = typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 60000 ? m.a : ''; res[i] = { sc, a, mime: /^audio\/[a-z0-9;=+. -]{2,40}$/i.test(String(m.mime || '')) ? String(m.mime) : 'audio/webm' }; players[i].done = true; setCtl(i, { mode: 'imit', ph: 'wait', s: X.id, l: X.l, e: X.e }); pushLanes(); if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 500)); };
-      al.forEach(i => { if (players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', mime: '' }; else setCtl(i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
-      tm.push(setTimeout(end, 12500)); // décompte 3 s + 3 s d’enregistrement + marge (temps réel)
+      imH = (i, m) => {
+        if (got.has(i) || players[i].bot) return; got.add(i);
+        const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0)));
+        const a = typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 120000 ? m.a : '';
+        const pk = Array.isArray(m.pk) ? m.pk.slice(0, 100).map(v => Math.max(0, Math.min(100, Math.round(+v || 0)))) : [];
+        res[i] = { sc, a, ar: Math.max(4000, Math.min(16000, Math.round(+m.ar || 8000))), pk, bot: false };
+        players[i].done = true; setCtl(i, { mode: 'imit', ph: 'wait', s: X.id, l: X.l, e: X.e }); pushLanes();
+        if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 900));
+      };
+      al.forEach(i => { if (players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', ar: 8000, pk: [], bot: true }; else setCtl(i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
+      tm.push(setTimeout(end, 18000)); // prêt 2 s + 3-2-1 + « à toi » + 4 s d’enregistrement + marge (temps réel)
     });
-    humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', mime: '' }; });
+    humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', ar: 8000, pk: [], bot: false }; });
     noCtl();
-    // 3) sur scène, chacun son tour
-    const order = shuffle(al.slice()), last = {};
+    // 3) sur scène, chacun son tour : annonce, l’avatar avance, tout le monde écoute et compare
+    const order = shuffle(al.slice());
     for (const i of order) {
       players.forEach(p => { p.turn = false; }); players[i].turn = true; pushLanes();
-      setStage(`<div class="theme">🎤 SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
-      await sleep(1500);
-      const r = res[i]; bc({ t: 'implay', i, a: r.a, mime: r.mime, ref: X.id, rate: r.a ? 1 : +rnd(.8, 1.25).toFixed(2) });
-      await sleep(r.a ? 3300 : 2600);
+      bc({ t: 'turn', i, name: players[i].name });
+      await sleep(1700);
+      setStage(`<div class="theme">🎤 ÉTAPE 3/3 · SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><canvas id="imwv" width="600" height="130"></canvas><div class="imlis" id="imlis">🔊 Tout le monde écoute…</div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
+      await sleep(2600);
+      const r = res[i], has = !!r.a;
+      bc({ t: 'implay', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
+      await sleep(r.a ? 5000 : r.bot ? 3600 : 2000);
       bc({ t: 'imscore', v: r.sc, i }); players[i].ls = r.sc + '/100'; pushLanes();
-      await sleep(2400);
+      await sleep(5200);
     }
     players.forEach(p => { p.turn = false; });
-    await recap(al.slice().sort((a, b) => res[b].sc - res[a].sc).map(i => [i, res[i].sc + '/100']), 'CLASSEMENT');
-    const low = Math.min(...al.map(i => res[i].sc));
-    return pick(al.filter(i => res[i].sc === low));
+    // récap automatique : chaque voix est rejouée à son tour, puis son score est dévoilé
+    const ranked = al.slice().sort((a, b) => res[b].sc - res[a].sc), low = Math.min(...al.map(i => res[i].sc)), loser = pick(al.filter(i => res[i].sc === low));
+    const rowH = (i, k, v, last) => `<div class="row${last ? ' last' : ''}" data-row="${i}" style="--c:${colorOf(i)};animation-delay:${(k * .1).toFixed(2)}s"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}</span><span class="v">${v}</span><button class="imp" data-imp="${i}">▶</button></div>`;
+    setStage(`<div class="theme">🎧 ON RÉÉCOUTE TOUT LE MONDE</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${order.map((i, k) => rowH(i, k, '?', false)).join('')}</div>`, 'RÉCAP');
+    await sleep(2500);
+    for (const i of order) {
+      const r = res[i];
+      bc({ t: 'imrp', i });
+      await sleep(r.a ? 5200 : r.bot ? 3600 : 1800);
+      bc({ t: 'imrs', i, v: r.sc });
+      await sleep(2600);
+    }
+    setStage(`<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${ranked.map((i, k) => rowH(i, k, res[i].sc + '/100', i === loser)).join('')}</div><div class="imsub">Touche ▶ pour réécouter</div>`, 'CLASSEMENT');
+    await sleep(9000);
+    return loser;
   } finally { imH = null; }
 }
 

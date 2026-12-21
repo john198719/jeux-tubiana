@@ -511,6 +511,17 @@ body.game #volf{left:4px;bottom:4px}body.game #volb{width:30px;height:30px;font-
 #lanes .lane.turn{transform:scale(1.28);transform-origin:50% 0;z-index:4}#lanes.on{padding-bottom:16px}
 .g10.one,.g4.one{grid-template-columns:1fr!important}
 .g10.one button{font-size:calc(clamp(15px,4.4vw,20px) + var(--gx,0px)*.1)}
+.imstep{font:400 clamp(18px,5vw,24px)/1 'Bangers',sans-serif;letter-spacing:2px;color:#14041f;background:var(--yel);padding:5px 14px;border-radius:20px;display:inline-block;margin:0 auto 6px}
+#ctl .imstep{display:block;width:max-content;max-width:100%}
+.imlis{font:700 clamp(17px,5vw,22px) 'Rajdhani',sans-serif;color:#cfc;animation:pulse 1s infinite}
+.imstage.speak .imav{animation:none;box-shadow:0 0 0 4px #fff,0 0 30px var(--c),0 0 60px var(--c)}
+.imstage.speak .immic{animation:pulse .35s infinite}
+.row .imp{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:2px solid #2bff8a;background:#0a2a1a;color:#fff;font-size:18px}
+.row .imp.pl,.row .imp:active{background:#2bff8a;color:#000}
+#imwv{width:100%;max-width:560px;height:auto;border-radius:10px;display:block;margin:2px auto}
+.row.cur{background:#ffffff18!important;box-shadow:0 0 18px var(--c)!important;border-radius:12px;transform:scale(1.03)}
+.row .v.pop{animation:imp .6s ease-out}
+.row .v{min-width:64px;text-align:right}
 </style>
 </head>
 <body>
@@ -619,6 +630,9 @@ function onMsg(m){
   case 'drc':dstrokes=[];dRedraw();break;
   case 'dsync':dstrokes=m.strokes||[];dRedraw();break;
   case 'implay':imPlay(m);break;
+  case 'imrp':imRecapPlay(m);break;
+  case 'imrs':imRecapScore(m);break;
+  case 'imrec':imRec[m.i]={a:m.a||'',ar:m.ar||8000,ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};break;
   case 'imscore':imScoreShow(m);break;
   case 'dhint':{const hh=$('#dh');if(hh)hh.textContent=m.h}break;
   case 'react':spawnReact(m.i,m.e);break;
@@ -866,75 +880,90 @@ function imScore(U,R){ // U = joueur, R = référence -> 0..100
  const d=D[n-1][m-1]/(n+m),len=Math.min(n,m)/Math.max(n,m);
  let sc=Math.max(0,1-d/.58);sc=Math.pow(sc,1.0)*(.5+.5*len);return Math.max(0,Math.min(100,Math.round(sc*100)))}
 
-let imKey='',imRefC={},imS=null,imRunning=null;
-function imLoadRef(id){if(imRefC[id])return imRefC[id];initAudio();return imRefC[id]=fetch('imit/'+id+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>({buf,feat:imFeat(buf.getChannelData(0),buf.sampleRate)})).catch(e=>{delete imRefC[id];throw e})}
-async function imPlayRef(id,rate,vol){try{const r=await imLoadRef(id);if(muted||!AC)return;if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||1;s.buffer=r.buf;s.playbackRate.value=rate||1;s.connect(g);g.connect(AC.destination);s.start();return s}catch(e){}}
+let imKey='',imRefC={},imS=null,imRunning=null,imRec={},imTm=[];
+function imNote(t){const e=$('#imnote');if(e)e.textContent=t||''}
+function imLoadRef(id){if(imRefC[id])return imRefC[id];initAudio();return imRefC[id]=fetch('imit/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>({buf,feat:imFeat(buf.getChannelData(0),buf.sampleRate)})).catch(e=>{delete imRefC[id];throw e})}
+async function imAC(){initAudio();try{if(AC&&AC.state!=='running')await AC.resume()}catch(e){}return AC}
+function imPlayBuf(buf,rate,vol){const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||1;s.buffer=buf;s.playbackRate.value=rate||1;s.connect(g);g.connect(AC.destination);s.start();return s}
+async function imPlayRef(id,rate,vol){if(muted)return false;await imAC();
+ try{const r=await imLoadRef(id);imPlayBuf(r.buf,rate,vol||1);imNote('');return true}
+ catch(e){try{const a=new Audio('imit/'+id+'.mp3');a.volume=Math.min(1,vol||1);if(rate)a.playbackRate=rate;await a.play();imNote('');return true}catch(e2){imNote('⚠ Pas de son : touche « Réécouter ». Si rien ne sort, le dossier imit manque sur GitHub.');return false}}}
 async function imMic(){if(imS&&imS.active)return imS;imS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});return imS}
-function imStop(){imKey='';if(imRunning){imRunning.stop=true;imRunning=null}if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}imS=null}}
+function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null}if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}imS=null}}
 function imitCtl(){
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.s;if(imKey===k&&c.dataset.gk==='im')return;imKey=k;c.dataset.gk='im';
  if(ctl.ph==='listen'){
-  c.innerHTML='<div class="cmsg">👂 ÉCOUTE : '+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">🔁 RÉÉCOUTER</button><div class="cmsg" style="font-size:14px;color:#bbb">Autorise le micro si on te le demande 🎤</div>';
-  imPlayRef(ctl.s);imMic().catch(()=>{});imLoadRef(ctl.s).catch(()=>{});
+  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · ÉCOUTE</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">🔁 RÉÉCOUTER LE SON</button><div class="cmsg" id="imnote" style="font-size:14px;color:#ffd"></div><div class="cmsg" style="font-size:14px;color:#bbb">Tu devras l’imiter avec ta voix 🎤 (autorise le micro)</div>';
+  imPlayRef(ctl.s);imTm.push(setTimeout(()=>{if(imKey===k)imPlayRef(ctl.s)},4800));imMic().catch(()=>{});imLoadRef(ctl.s).catch(()=>{});
  }else if(ctl.ph==='rec')imRecord(ctl.s);
- else c.innerHTML='<div class="cmsg">✔ C’est envoyé !<br><span style="font-size:16px;color:#fff">Ton score est secret jusqu’à ton passage sur scène…</span></div>';
+ else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENVOYÉ</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Ton score reste secret jusqu’à ton passage sur scène</span></div>';
 }
-function imSend(score,a,mime){send({t:'imr',score,a:a||'',mime:mime||''})}
+function imSend(score,a,ar){send({t:'imr',score,a:a||'',ar:ar||8000})}
+function imPcm16(x,sr,to){const n=Math.floor(x.length*to/sr),o=new Uint8Array(n*2);let mx=0;for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}const g=mx>0?Math.min(8,.9/mx):1;
+ for(let i=0;i<n;i++){const p=i*sr/to,a=Math.floor(p),f=p-a,v=((x[a]||0)*(1-f)+(x[a+1]||0)*f)*g,q=Math.max(-32768,Math.min(32767,Math.round(v*32767)));o[2*i]=q&255;o[2*i+1]=(q>>8)&255}return o}
+function imB64(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function imPeaks(x,sr){const sl=Math.round(sr*.05),n=Math.floor(x.length/sl),p=[];let mx=0;for(let i=0;i<n;i++){let s=0;for(let j=i*sl;j<(i+1)*sl;j++)s+=x[j]*x[j];const v=Math.sqrt(s/sl);p.push(v);if(v>mx)mx=v}
+ if(mx<.004)return[];const q=p.map(v=>v/mx);let a=q.findIndex(v=>v>.12),b=q.length-1;while(b>0&&q[b]<=.12)b--;if(a<0)return[];return q.slice(a,b+1).slice(0,80).map(v=>Math.round(Math.pow(v,.7)*100))}
+function imBars(cx,pk,x0,W,mid,hh,col,n,N){cx.fillStyle=col;const bw=W/N;for(let i=0;i<Math.min(pk.length,n==null?1e9:n);i++){const h=Math.max(2,pk[i]/100*hh);cx.fillRect(x0+i*bw+1,mid-h,Math.max(2,bw-2),h*2)}}
+function imWaveStage(ref,usr,until){const cv=$('#imwv');if(!cv)return;const cx=cv.getContext('2d'),W=cv.width,H=cv.height;cx.clearRect(0,0,W,H);cx.fillStyle='#ffffff10';cx.fillRect(0,0,W,H);
+ cx.font='700 15px Rajdhani,sans-serif';cx.textBaseline='top';cx.fillStyle='#00e5ff';cx.fillText('ORIGINAL',6,4);cx.fillStyle='#ff2bd6';cx.fillText('TOI',6,H/2+4);
+ cx.strokeStyle='#ffffff22';cx.beginPath();cx.moveTo(0,H/2);cx.lineTo(W,H/2);cx.stroke();
+ const N=Math.max(30,(ref||[]).length,(usr||[]).length);imBars(cx,ref||[],0,W,H*.27,H*.2,'#00e5ff',null,N);imBars(cx,usr||[],0,W,H*.77,H*.2,'#ff2bd6',until,N)}
 async function imRecord(id){
  const c=$('#ctl'),run={stop:false};imRunning=run;
- c.innerHTML='<div class="imcd" id="imcd">3</div><div class="cmsg" id="imm">Prépare-toi à imiter !</div>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI D’IMITER !</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg" id="imm">Prépare ta voix : tu vas faire '+esc(ctl.e||'')+' '+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Personne n’entend les autres pendant ce temps</span></div>';
  let stream,ref;
- try{[stream,ref]=await Promise.all([imMic(),imLoadRef(id)])}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro indisponible : score 0</div>';imSend(0);return}
+ try{[stream,ref]=await Promise.all([imMic(),imLoadRef(id)])}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro indisponible : score 0<br><span style="font-size:14px;color:#fff">Autorise le micro dans le navigateur</span></div>';imSend(0);return}
  if(run.stop)return;
- for(let n=3;n>=1;n--){const e=$('#imcd');if(!e||run.stop)return;e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
+ let e=$('#imcd');if(!e)return;e.textContent='TU ES PRÊT ?';say('Tu es prêt ?',0,1.05);await new Promise(r=>setTimeout(r,2000));
+ e.style.fontSize='';for(let n=3;n>=1;n--){e=$('#imcd');if(!e||run.stop)return;e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
+ e=$('#imcd');if(!e||run.stop)return;e.style.fontSize='clamp(34px,10vw,52px)';e.textContent='C’EST À TOI !';e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.go&&SFX.go();await new Promise(r=>setTimeout(r,700));
  if(run.stop)return;
- c.innerHTML='<div class="imcd go">🎤 VAS-Y !</div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
- const cv=$('#imv'),cx=cv.getContext('2d'),RT=3000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[];
- let mr=null,mchunks=[],mime='';
- try{const ty=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));mr=new MediaRecorder(stream,ty?{mimeType:ty,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000});mime=mr.mimeType||ty||'audio/webm';mr.ondataavailable=e=>{if(e.data&&e.data.size)mchunks.push(e.data)};mr.start()}catch(e){mr=null}
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 VAS-Y, IMITE !</div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
+ const cv=$('#imv'),cx=cv.getContext('2d'),RT=4000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[],rpk=imPeaks(ref.buf.getChannelData(0),ref.buf.sampleRate);
  const src=AC.createMediaStreamSource(stream),pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
- let lastF=0,rms=0,med=[];
- pr.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));
+ let lastF=0,rms=0;
+ pr.onaudioprocess=ev=>{const d=ev.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));
   const k=Math.max(1,Math.round(sr/11025)),need=IMF.FR*k;let buf=d;
   if(d.length<need){if(chunks.length<2)return;const a=chunks[chunks.length-2],z=new Float32Array(a.length+d.length);z.set(a);z.set(d,a.length);buf=z.subarray(z.length-need)}else buf=d.subarray(d.length-need);
   const q=imDown(buf,sr),f=imFrame(q.d,0,q.sr);rms=Math.min(1,f.rms*6);lastF=f.f;live.push({t:performance.now()-t0,f:f.f,r:f.rms})};
  src.connect(pr);pr.connect(mute);mute.connect(AC.destination);
- // courbe de référence (forme du son à reproduire)
- const rf=ref.feat,RP=rf.p,RE=rf.env;
- const Y=s=>100-Math.max(-14,Math.min(14,s))*5.2; // demi-tons relatifs -> y
+ const Y=s=>Math.max(-14,Math.min(14,s))*-3+100;
  function draw(){
-  const el=performance.now()-t0,W=cv.width,H=cv.height;cx.clearRect(0,0,W,H);
-  cx.fillStyle='#ffffff14';cx.fillRect(0,0,W,H);
-  cx.strokeStyle='#ffffff22';cx.beginPath();cx.moveTo(0,H/2);cx.lineTo(W,H/2);cx.stroke();
-  // référence : enveloppe + hauteur
-  cx.fillStyle='#00e5ff30';for(let i=0;i<RE.length;i++){const x=i/RE.length*W,h=RE[i]*H*.8;cx.fillRect(x,H-h,Math.max(2,W/RE.length),h)}
-  cx.fillStyle='#00e5ffcc';for(let i=0;i<RP.length;i++){if(isNaN(RP[i]))continue;cx.beginPath();cx.arc(i/RP.length*W,Y(RP[i])*H/200,4,0,7);cx.fill()}
-  // toi, en direct
+  const el=performance.now()-t0,W=cv.width,H=cv.height,N=80;cx.clearRect(0,0,W,H);
+  cx.fillStyle='#ffffff14';cx.fillRect(0,0,W,H);cx.strokeStyle='#ffffff22';cx.beginPath();cx.moveTo(0,H/2);cx.lineTo(W,H/2);cx.stroke();
+  // timeline du son original (fantôme) puis ta voix en direct, façon mémo vocal
+  imBars(cx,rpk,0,W,H/2,H*.42,'#00e5ff44',null,N);
+  const slots=[];live.forEach(p=>{const i=Math.min(N-1,Math.floor(p.t/(RT/N)));slots[i]=Math.max(slots[i]||0,p.r)});
+  cx.fillStyle='#ff2bd6';const bw=W/N;for(let i=0;i<N;i++){if(slots[i]==null)continue;const h=Math.max(2,Math.min(1,slots[i]*9)*H*.42);cx.fillRect(i*bw+1,H/2-h,Math.max(2,bw-2),h*2)}
   const vs=live.filter(p=>p.f>0&&p.r>.003).map(p=>12*Math.log2(p.f/110)).sort((a,b)=>a-b),m=vs.length?vs[vs.length>>1]:0;
-  cx.fillStyle='#ff2bd6';live.forEach(p=>{if(p.f>0&&p.r>.003){cx.beginPath();cx.arc(p.t/RT*W,Y(12*Math.log2(p.f/110)-m)*H/200,5,0,7);cx.fill()}});
-  const bb=$('#imb');if(bb)bb.style.width=Math.min(100,rms*100)+'%';const hz=$('#imhz');if(hz)hz.textContent=lastF>0?'🎵 '+Math.round(lastF)+' Hz':'…';
-  cx.fillStyle='#ffe600';cx.fillRect(Math.min(W-2,el/RT*W),0,2,H);
+  cx.fillStyle='#ffe600';live.forEach(p=>{if(p.f>0&&p.r>.003){cx.beginPath();cx.arc(p.t/RT*W,Y(12*Math.log2(p.f/110)-m),3,0,7);cx.fill()}});
+  const bb=$('#imb');if(bb)bb.style.width=Math.min(100,rms*100)+'%';const hz=$('#imhz');if(hz)hz.textContent=lastF>0?'🎵 '+Math.round(lastF)+' Hz':'… parle !';
+  cx.fillStyle='#fff';cx.fillRect(Math.min(W-2,el/RT*W),0,2,H);
   if(el<RT&&!run.stop&&cv.isConnected)requestAnimationFrame(draw)}
  draw();
  await new Promise(r=>setTimeout(r,RT));
  try{pr.disconnect();src.disconnect();mute.disconnect()}catch(e){}
  if(run.stop)return;
- let audio='',mm=mime;
- if(mr){audio=await new Promise(res=>{mr.onstop=async()=>{try{const bl=new Blob(mchunks,{type:mime}),b=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]||'');f.readAsDataURL(bl)});res(b)}catch(e){res('')}};try{mr.stop()}catch(e){res('')}})}
- if(audio.length>55000)audio='';
  let tot=0;chunks.forEach(a=>tot+=a.length);const pcm=new Float32Array(tot);let o=0;chunks.forEach(a=>{pcm.set(a,o);o+=a.length});
- const U=imFeat(pcm,sr),sc=imScore(U,rf);
- c.innerHTML='<div class="cmsg">✔ Enregistré !<br><span style="font-size:16px;color:#fff">Ton score est secret jusqu’à ton passage sur scène…</span></div>';
+ const U=imFeat(pcm,sr),sc=imScore(U,ref.feat),a=imB64(imPcm16(pcm,sr,8000)),pk=imPeaks(pcm,sr);
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENREGISTRÉ</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Ton score reste secret jusqu’à ton passage sur scène</span></div>';
  imKey='wait|'+id;c.dataset.gk='im';
- imSend(sc,audio,mm);
+ send({t:'imr',score:sc,a,ar:8000,pk});
 }
-let imPlaying=null;
-async function imPlay(m){
- if(imPlaying){try{imPlaying.pause()}catch(e){}imPlaying=null}
- if(m.a){try{const bin=atob(m.a),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const au=new Audio(URL.createObjectURL(new Blob([u],{type:m.mime||'audio/webm'})));au.volume=muted?0:1;imPlaying=au;await au.play();return}catch(e){}}
- imPlayRef(m.ref,m.rate||1,.9);
-}
-function imScoreShow(m){const e=$('#imsc');if(!e)return;const v=m.v|0;let n=0;const t0=performance.now();e.className='imsc show';
+function imB64Buf(a,ar){const bin=atob(a),n=bin.length>>1,b=AC.createBuffer(1,Math.max(1,n),ar||8000),d=b.getChannelData(0);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;d[i]=v/32768}return b}
+async function imPlayRec(i){const r=imRec[i];if(!r||muted)return;await imAC();
+ const st=document.querySelector('.imstage');
+ if(r.a){try{const b=imB64Buf(r.a,r.ar);imPlayBuf(b,1,1);if(st){st.classList.add('speak');setTimeout(()=>st.classList.remove('speak'),b.duration*1000)}return}catch(e){}}
+ if(r.ref&&r.bot){imPlayRef(r.ref,r.rate||1,.9);if(st){st.classList.add('speak');setTimeout(()=>st.classList.remove('speak'),2600)}}}
+function imPlay(m){imRec[m.i]={a:m.a||'',ar:m.ar||8000,ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};imShowWave(m.i);imPlayRec(m.i)}
+async function imShowWave(i){const r=imRec[i];if(!r||!$('#imwv'))return;let rp=[];try{const f=await imLoadRef(r.ref);rp=imPeaks(f.buf.getChannelData(0),f.buf.sampleRate)}catch(e){}
+ let pk=r.pk;if(!pk.length&&r.bot)pk=rp.map(v=>Math.max(5,Math.min(100,Math.round(v*(.6+Math.random()*.6)))));
+ const t0=performance.now(),dur=(r.a?Math.max(1,pk.length*.05):2.4)*1000;(function f(){const p=Math.min(1,(performance.now()-t0)/dur);imWaveStage(rp,pk,Math.ceil(pk.length*p));if(p<1&&$('#imwv'))requestAnimationFrame(f);else imWaveStage(rp,pk,null)})()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-imp]');if(!b)return;e.preventDefault();imShowWave(+b.dataset.imp);b.classList.add('pl');setTimeout(()=>b.classList.remove('pl'),700);imPlayRec(+b.dataset.imp)});
+function imRecapPlay(m){document.querySelectorAll('.row.cur').forEach(e=>e.classList.remove('cur'));const r=document.querySelector('.row[data-row="'+m.i+'"]');if(r){r.classList.add('cur');r.scrollIntoView&&r.scrollIntoView({block:'nearest'})}imShowWave(m.i);imPlayRec(m.i)}
+function imRecapScore(m){const r=document.querySelector('.row[data-row="'+m.i+'"]');if(!r)return;const v=r.querySelector('.v');v.textContent=(m.v|0)+'/100';v.classList.add('pop');r.classList.remove('cur');if((m.v|0)>=70)splay('found',1)}
+function imScoreShow(m){const l=$('#imlis');if(l)l.style.display='none';const e=$('#imsc');if(!e)return;const v=m.v|0;let n=0;const t0=performance.now();e.className='imsc show';
  (function f(){const p=Math.min(1,(performance.now()-t0)/900);n=Math.round(v*p);e.innerHTML=n+'<small>/100</small>';if(p<1&&e.isConnected)requestAnimationFrame(f);else{e.classList.add(v>=70?'hi':v>=40?'mid':'lo');if(v>=70)splay('found',1)}})()}
 
 /* ---------- boutons du joueur ---------- */

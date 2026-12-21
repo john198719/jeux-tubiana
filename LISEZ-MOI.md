@@ -165,4 +165,5 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 ## 🎤 Manche « Imite le son » et crédits sonores
 - Chacun entend un vrai son (lion, vache, coq, rire de bébé…), puis a un décompte 3‑2‑1 pour le reproduire avec sa voix (3 s). Pendant ce temps personne n'entend les autres. Ensuite chaque joueur « marche » jusqu'au micro et sa voix est rejouée à tous, avec un score /100 (hauteur de la voix + rythme + forme du son). Les enregistrements ne sont pas gardés. Il faut autoriser le micro.
 - Sons d'animaux et de la vie : ESC‑50 (Karol Piczak, Freesound, CC BY‑NC 3.0, usage privé) ; lion, éléphant, singe, ours, cheval, canard, chouette, poussin : Wikimedia Commons / SoundBible / freesoundslibrary (CC BY, domaine public).
+- Cris de créatures (loup, cri, monstre, rot) : « 80 CC0 Creature SFX » de Rubberduck (OpenGameArt, CC0).
 - Bruitages du jeu : packs CC0 de Kenney (Interface, Impact, Digital, Sci‑fi, Music Jingles), GUI Sound Effects de Lokif et Rubberduck (OpenGameArt, CC0).
