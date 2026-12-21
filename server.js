@@ -97,7 +97,10 @@ const server = http.createServer((req, res) => {
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...(path.extname(f) === '.html' ? { 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}) });
+    const isHtml = path.extname(f) === '.html';
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
+      'Cache-Control': isHtml ? 'no-store, no-cache, must-revalidate, max-age=0' : 'no-cache',
+      ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}) });
     res.end(d);
   });
 });
