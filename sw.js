@@ -1,0 +1,53 @@
+'use strict';
+/* Tubiana Battle — service worker PWA prudent.
+   Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
+   Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
+   (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
+const CACHE = 'tubiana-pwa-v24';
+const ASSETS = ['/manifest.webmanifest?v=24', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // polices externes : réseau direct
+
+  // Page du jeu : réseau d'abord, copie de secours seulement si hors-ligne.
+  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    e.respondWith(
+      fetch(req).then(r => {
+        if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put('/index.html', cp)); }
+        return r;
+      }).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Icônes et manifest : cache d'abord, rafraîchi en arrière-plan.
+  if (ASSETS.some(a => a.split('?')[0] === url.pathname)) {
+    e.respondWith(
+      caches.match(url.pathname).then(hit => {
+        const net = fetch(req).then(r => {
+          if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(url.pathname, cp)); }
+          return r;
+        }).catch(() => hit);
+        return hit || net;
+      })
+    );
+    return;
+  }
+  // Tout le reste (sons, photos, scripts du jeu) : réseau direct, aucun cache,
+  // pour ne jamais servir une ancienne version.
+});

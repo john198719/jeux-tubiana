@@ -18,7 +18,7 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 
 /* ---------- HTTP (fichiers statiques) ---------- */
 const PUB = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 // Banque de photos intégrée (public/pool.bin + public/pool.json) : aucune connexion internet nécessaire
 let POOL = [], POOLBIN = null, POOLERR = '';
 for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche la banque dans public/ puis à la racine
@@ -92,15 +92,19 @@ const server = http.createServer((req, res) => {
   let f = path.join(PUB, path.normalize(u));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
-  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || /\.(html|jpg|png|mp3)$/i.test(bn)) f = path.join(__dirname, bn); }
+  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
     const isHtml = path.extname(f) === '.html';
+    const bn2 = path.basename(f), isSw = bn2 === 'sw.js', isIcon = /^(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(bn2);
+    // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées),
+    // manifest revalidé, icônes cachées un jour.
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
-      'Cache-Control': isHtml ? 'no-store, no-cache, must-revalidate, max-age=0' : 'no-cache',
-      ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}) });
+      'Cache-Control': (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
+      ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}),
+      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) });
     res.end(d);
   });
 });

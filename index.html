@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tubiana Battle</title>
+<link rel="manifest" href="/manifest.webmanifest?v=24">
+<meta name="theme-color" content="#07020f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tubiana">
+<link rel="apple-touch-icon" href="/apple-touch-game.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-game-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Bungee&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -573,6 +581,15 @@ body.grvote #stage{flex:0 1 auto}
 .imecoute{min-height:50px;border-radius:25px;border:2px solid #2bff8a;background:#0a2a1a;color:#fff;font:900 18px 'Rajdhani',sans-serif;padding:0 22px;margin-top:4px}
 .imecoute:active,.imecoute.pl{background:#2bff8a;color:#000}
 #immsg{min-height:22px;text-align:center;font:700 16px 'Rajdhani',sans-serif;color:#ffd400;margin-top:4px}
+/* PWA : bandeau d'installation, salon uniquement */
+#pwab{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:55;display:none;align-items:center;gap:10px;max-width:560px;margin:0 auto;padding:10px 12px;border-radius:16px;border:2px solid var(--cyan);background:#150a26f5;box-shadow:0 0 18px #00e5ff66,0 10px 30px #000b}
+#pwab.on{display:flex}
+#pwab img{width:44px;height:44px;border-radius:10px;flex:0 0 44px}
+#pwab .pt{flex:1;min-width:0;text-align:left}
+#pwab .pt b{display:block;font:400 18px/1.1 'Bangers',sans-serif;letter-spacing:1px;color:#fff}
+#pwab .pt span{display:block;font:700 14px/1.25 'Rajdhani',sans-serif;color:#cfc4ee}
+#pwago{flex:0 0 auto;border:0;border-radius:12px;padding:12px 16px;font:400 17px/1 'Bangers',sans-serif;letter-spacing:1px;color:#14041f;background:linear-gradient(180deg,#fff27a,#ffb300);box-shadow:0 0 14px #ffe60088}
+#pwax{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff55;background:#0006;color:#fff;font-size:15px}
 </style>
 </head>
 <body>
@@ -594,7 +611,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · game over fix v19';
+const APP_VER='Version 21/12 · icône jeu v24';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -614,6 +631,52 @@ function navDetect(ua,plat,touch){ua=String(ua||'');
  if(/Safari/.test(ua))return{id:'safari',label:'Safari'};
  return{id:'inconnu',label:'Navigateur inconnu'}}
 const NAV=navDetect(navigator.userAgent,navigator.platform,navigator.maxTouchPoints);
+/* ---------- PWA : installer l'app sur le téléphone ----------
+   Bandeau dans le salon uniquement, reproposé à chaque visite tant que l'app
+   n'est pas installée. Fermeture = silence pour la session seulement.
+   Android/Chrome : vraie popup du navigateur via beforeinstallprompt.
+   iPhone : aucune popup possible, étapes Partager › Écran d'accueil. */
+const PWA_IOS=/ios$/.test(NAV.id),PWA_AND=/android$/.test(NAV.id);
+let pwaPrompt=null,pwaInstalled=false,pwaForce=false;
+let pwaOff=false;try{pwaOff=sessionStorage.getItem('fnb_pwa_off')==='1'}catch(e){}
+function pwaStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
+/*PWA-TEST-START*/
+function pwaMode(o){if(o.standalone)return'none';if(o.off)return'none';if(o.phase!=='lobby')return'none';
+ if(o.prompt)return'android';if(o.ios)return'ios';if(o.force)return'help';return'none'}
+/*PWA-TEST-END*/
+function pwaPhase(){try{return phase}catch(e){return'lobby'}}
+function pwaEl(){let b=$('#pwab');if(b)return b;
+ b=el('div');b.id='pwab';
+ b.innerHTML='<img src="/icon-game-192.png" alt=""><div class="pt"><b>📲 Installer l’app</b><span id="pwasub"></span></div>'
+  +'<button id="pwago">INSTALLER</button><button id="pwax" aria-label="Plus tard">✕</button>';
+ document.body.append(b);
+ b.querySelector('#pwax').onclick=()=>pwaClose();
+ b.querySelector('#pwago').onclick=()=>{const m=b.dataset.m;if(m==='android')pwaInstall(false);else pwaClose()};
+ return b}
+function pwaSync(){const b=pwaEl();
+ const m=pwaMode({standalone:pwaStandalone()||pwaInstalled,off:pwaOff&&!pwaForce,phase:pwaPhase(),ios:PWA_IOS,prompt:!!pwaPrompt,force:pwaForce});
+ b.dataset.m=m;
+ if(m==='none'){b.classList.remove('on');return}
+ const sub=b.querySelector('#pwasub'),go=b.querySelector('#pwago');
+ if(m==='android'){sub.textContent='Tubiana Battle sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
+ else if(m==='ios'){sub.textContent='Touche Partager ⬆, puis « Sur l’écran d’accueil ».';go.textContent='J’AI COMPRIS'}
+ else{sub.textContent=PWA_AND?'Menu ⋮ du navigateur, puis « Installer l’application ».':'Menu du navigateur, puis « Installer l’application ».';go.textContent='J’AI COMPRIS'}
+ b.classList.add('on')}
+function pwaClose(){pwaForce=false;pwaOff=true;try{sessionStorage.setItem('fnb_pwa_off','1')}catch(e){}pwaSync()}
+async function pwaInstall(manual){
+ if(pwaStandalone()||pwaInstalled){const b=pwaEl();b.dataset.m='done';const sub=b.querySelector('#pwasub');if(sub)sub.textContent='✔ App déjà installée.';const go=b.querySelector('#pwago');if(go)go.textContent='OK';b.classList.add('on');return}
+ if(pwaPrompt){const p=pwaPrompt;pwaPrompt=null;
+  try{p.prompt();const c=await p.userChoice;if(c&&c.outcome==='accepted'){pwaInstalled=true}else{pwaOff=true;try{sessionStorage.setItem('fnb_pwa_off','1')}catch(e){}}}catch(e){}
+  pwaForce=false;pwaSync();return}
+ if(manual){pwaForce=true;pwaSync()}}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e;pwaSync()});
+window.addEventListener('appinstalled',()=>{pwaInstalled=true;pwaPrompt=null;pwaForce=false;pwaSync()});
+try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
+if('serviceWorker' in navigator&&window.isSecureContext){
+ window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{})});
+}
+setTimeout(pwaSync,900);
+
 function permHelp(kind){ /* kind : 'Caméra' ou 'Micro' */
  switch(NAV.id){
   case 'chrome-ios':return 'Réglages iPhone › Chrome › '+kind+' : activer, puis RÉESSAYER.';
@@ -807,7 +870,7 @@ function setPhase(p){
  if(p==='lobby'){lobbyBuilt=false;lanes=[];ctl={mode:'none'};stopBlur();vsHide();{const tb=$('#tbn');if(tb)tb.className='';const jd=$('#judge');if(jd)jd.className=''}renderOv(null);$('#ttl').textContent='SALON';if(lobby){buildLobby();updateLobby()}}
  if(g&&p==='game')bedOn();else bedOff();
  const sg=$('#stopg');if(sg){sg.style.display=isMgr?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}roleUi();
- buildEmo();renderCtl();pttUpdate();
+ buildEmo();renderCtl();pttUpdate();try{pwaSync()}catch(e){}
 }
 
 /* ---------- salon ---------- */
@@ -852,6 +915,7 @@ function buildLobby(){
  const vt=el('button','btn alt','');vt.style.cssText='display:block;width:100%;margin-top:8px';
  const LB={auto:'AUTO',natif:'VOIX DU TÉLÉPHONE',robot:'VOIX JEU'},lab=()=>{vt.textContent='🗣 VOIX : '+LB[(()=>{try{return localStorage.getItem('fnb_eng')||'auto'}catch(e){return'auto'}})()]+' · TOUCHE POUR TESTER/CHANGER'};lab();
  vt.onclick=()=>{muted=false;$('#mute').textContent='🔊';unlockSpeech();let c='auto';try{c=localStorage.getItem('fnb_eng')||'auto'}catch(e){}const nx={auto:'natif',natif:'robot',robot:'auto'}[c];try{localStorage.setItem('fnb_eng',nx)}catch(e){}lab();say('Test de la voix. Tu m’entends ?',0,.75)};sh.append(vt);
+ const pi=el('button','btn alt','📲 INSTALLER L’APP');pi.id='pwainstall';pi.style.cssText='display:block;width:100%;margin-top:8px';pi.onclick=()=>pwaInstall(true);sh.append(pi);
  if(navigator.share){const ms=el('button','btn alt','↗ PARTAGER…');ms.onclick=()=>navigator.share({title:'Tubiana Battle',text:'🎮 Viens jouer au Tubiana Battle avec nous !',url}).catch(()=>{});sh.append(ms)}
  const tst=el('div','share');
  tst.innerHTML='<div class="cfgt">TESTS</div>'
