@@ -334,7 +334,9 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"') && !(raw.length < 100000 && raw.slice(0, 9).toString() === '{"t":"gr"') && !(raw.length < 100000 && raw.slice(0, 14).toString() === '{"t":"saddgrm"') && !(raw.length < 100000 && raw.slice(0, 16).toString() === '{"t":"pubCustom"')) return; // photos Grimace (10-70 Ko) : sans cette exception, seuls les admins passaient, les autres étaient jetés en silence
+    const cc = conns.get(ws);
+    const bigPhotoOk = raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubCustom"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => raw.slice(0, p.length).toString() === p);
+    if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"') && !bigPhotoOk) return; // photos Grimace/profil public (10-70 Ko) : sans exception, le profil était jeté en silence puis JOUER arrivait sans profil
     if (!m || typeof m !== 'object') return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
@@ -1855,19 +1857,34 @@ function pubCustomAdd(r, c, m) {
   if (!it || pubBad(JSON.stringify(it).replace(/data:image[^"]+/g, ''))) return 'Création refusée : pas de lien ni d’insulte.';
   arr.push(it); return '';
 }
+function pubSetProfile(ws, c, rawProfile) {
+  const pr = pubProfile(rawProfile || {});
+  if (!pr) { send(ws, { t: 'pubErr', msg: 'Pseudo refusé : 2 lettres minimum, sans lien ni insulte.' }); return false; }
+  c.profile = pr;
+  send(ws, { t: 'pubProfileOk', profile: pr });
+  const r = pubRoomOf(c);
+  if (r) { const p = r.players.find(x => x.pid === c.pid); if (p) Object.assign(p, pr); }
+  return true;
+}
 function pubHandle(ws, c, m) {
   const r = pubRoomOf(c);
   switch (m.t) {
     case 'pubProfile': {
-      const pr = pubProfile(m.profile || m);
-      if (!pr) { send(ws, { t: 'pubErr', msg: 'Pseudo refusé : 2 lettres minimum, sans lien ni insulte.' }); return; }
-      c.profile = pr; send(ws, { t: 'pubProfileOk', profile: pr }); if (r) { const p = r.players.find(x => x.pid === c.pid); if (p) Object.assign(p, pr); pubSyncRoom(r); } else send(ws, pubListMsg());
+      if (!pubSetProfile(ws, c, m.profile || m)) return;
+      if (r) pubSyncRoom(r); else send(ws, pubListMsg());
       break;
     }
     case 'pubList': send(ws, pubListMsg()); break;
-    case 'pubCreate': if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' }); pubCreate(ws, c, m); break;
-    case 'pubJoin': if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' }); pubJoin(ws, c, pubRooms.get(String(m.id || ''))); break;
+    case 'pubCreate':
+      if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
+      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      pubCreate(ws, c, m); break;
+    case 'pubJoin':
+      if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
+      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      pubJoin(ws, c, pubRooms.get(String(m.id || ''))); break;
     case 'pubQuick': {
+      if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
       if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });

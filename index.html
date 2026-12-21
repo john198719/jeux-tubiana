@@ -623,9 +623,9 @@ body.grvote #stage{flex:0 1 auto}
 "use strict";
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
-let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubSelAvatar='🦊',pubSelPhoto='';try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');localStorage.removeItem('fnb_family_code')}catch(e){}
+let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};localStorage.removeItem('fnb_family_code')}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · public tous jeux v32';
+const APP_VER='Version 22/12 · profil public fix v33';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -974,34 +974,79 @@ function buildHome(){
  menuSync();pttUpdate();
 }
 function pubProfileHtml(){
- const pr=pubProfile||{name:'',avatar:'🦊',photo:''};
- if(pubProfile&&pubProfile.name&&!pubEdit)return `<div class="pubcard">${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<div style="font-size:52px">${pubEsc(pr.avatar||'🦊')}</div>`}<b>${pubEsc(pr.name)}</b><button class="publink" id="pubEditBtn">Modifier mon profil</button></div>`;
+ if(pubProfile&&pubProfile.name&&!pubEdit){const pr=pubProfile;return `<div class="pubcard">${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<div style="font-size:52px">${pubEsc(pr.avatar||'🦊')}</div>`}<b>${pubEsc(pr.name)}</b><button class="publink" id="pubEditBtn">Modifier mon profil</button></div>`}
+ const pr=pubDraft;
  return `<div class="pubcard"><h2>👋 Ton pseudo</h2>
  <div class="pubavatars">${['🦊','🐼','🤖','🦁','🐸','🦄','🐙','🦉'].map(a=>`<button class="pubav${pr.avatar===a?' on':''}" data-av="${a}">${a}</button>`).join('')}</div>
  <input class="nin2" id="pubName" maxlength="18" placeholder="Ton pseudo" value="${pubEsc(pr.name)}" style="display:block">
  ${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:''}
  <label class="btn alt pubfile">📷 Ajouter ma photo<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
- <div class="help">Photo facultative. Micro coupé par défaut.</div></div>`;
+ <div class="help">${pubPhotoPending?'Photo en cours…':pubPhotoErr?pubEsc(pubPhotoErr):'Photo facultative. Micro coupé par défaut.'}</div></div>`;
+}
+function pubReadPhoto(file){
+ return new Promise((resolve,reject)=>{
+  if(!file||!/^image\//.test(file.type||''))return reject(new Error('Photo illisible : entrée sans photo.'));
+  if(file.size>15*1024*1024)return reject(new Error('Photo trop grosse : entrée sans photo.'));
+  const im=new Image(),u=URL.createObjectURL(file);
+  im.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Photo illisible : entrée sans photo.'))};
+  im.onload=()=>{
+   try{
+    if(!im.naturalWidth||!im.naturalHeight)throw new Error('dimensions');
+    for(const [size,q] of [[240,.72],[200,.62],[160,.52],[128,.45]]){
+     const cv=document.createElement('canvas');cv.width=cv.height=size;
+     const ctx=cv.getContext('2d');if(!ctx)throw new Error('canvas');
+     const side=Math.min(im.naturalWidth,im.naturalHeight);
+     ctx.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)/2,side,side,0,0,size,size);
+     const out=cv.toDataURL('image/jpeg',q);
+     if(out.length<=65000){URL.revokeObjectURL(u);return resolve(out)}
+    }
+    URL.revokeObjectURL(u);reject(new Error('Photo trop grosse : entrée sans photo.'));
+   }catch(e){URL.revokeObjectURL(u);reject(new Error('Photo illisible : entrée sans photo.'))}
+  };
+  im.src=u;
+ });
 }
 function pubBindProfile(){
- pubSelAvatar=(pubProfile&&pubProfile.avatar)||'🦊';pubSelPhoto=(pubProfile&&pubProfile.photo)||'';
- document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{pubSelAvatar=b.dataset.av;document.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x===b))});
- const f=$('#pubPhoto');
- if(f)f.onchange=()=>{const file=f.files[0];if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
-  im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=240;const ctx=cv.getContext('2d'),side=Math.min(im.naturalWidth,im.naturalHeight);
-   ctx.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)/2,side,side,0,0,240,240);URL.revokeObjectURL(u);
-   pubSelPhoto=cv.toDataURL('image/jpeg',.72);pubProfile={name:$('#pubName').value.trim(),avatar:pubSelAvatar,photo:pubSelPhoto};pubEdit=true;buildPublic()};
-  im.src=u};
- const eb=$('#pubEditBtn');if(eb)eb.onclick=()=>{pubEdit=true;buildPublic()};
-}
-/* Un seul tap : le profil affiché est enregistré puis l'action part. */
-function pubEnsureProfile(){
  const nameEl=$('#pubName');
- if(nameEl){const name=nameEl.value.trim();if(name.length<2){pubErr='Choisis un pseudo, puis touche JOUER.';buildPublic();const n=$('#pubName');if(n)n.focus();return false}
-  pubProfile={name,avatar:pubSelAvatar,photo:pubSelPhoto};pubEdit=false;
-  try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}
- if(!pubProfile||!pubProfile.name){pubErr='Choisis un pseudo, puis touche JOUER.';pubEdit=true;buildPublic();return false}
- pubErr='';send({t:'pubProfile',profile:pubProfile});return true;
+ if(nameEl)nameEl.oninput=()=>{pubDraft.name=nameEl.value};
+ document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{if(nameEl)pubDraft.name=nameEl.value;pubDraft.avatar=b.dataset.av;document.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x===b))});
+ const f=$('#pubPhoto');
+ if(f)f.onchange=()=>{
+  const file=f.files&&f.files[0];if(!file)return;
+  if(nameEl)pubDraft.name=nameEl.value;
+  pubPhotoErr='';
+  pubPhotoPending=pubReadPhoto(file)
+   .then(photo=>{pubDraft.photo=photo})
+   .catch(e=>{pubDraft.photo='';pubPhotoErr=(e&&e.message)||'Photo illisible : entrée sans photo.'})
+   .finally(()=>{pubPhotoPending=null;if(space==='public'&&!pubRoom&&(pubEdit||!pubProfile))buildPublic()});
+  buildPublic();
+ };
+ const eb=$('#pubEditBtn');if(eb)eb.onclick=()=>{pubDraft={name:(pubProfile&&pubProfile.name)||'',avatar:(pubProfile&&pubProfile.avatar)||'🦊',photo:(pubProfile&&pubProfile.photo)||''};pubPhotoErr='';pubEdit=true;buildPublic()};
+}
+/* Un seul tap : profil affiché + action partent dans le même message. */
+async function pubEnsureProfile(){
+ if(pubEnsurePending)return pubEnsurePending;
+ pubEnsurePending=pubEnsureProfileInner();
+ try{return await pubEnsurePending}finally{pubEnsurePending=null}
+}
+async function pubEnsureProfileInner(){
+ const nameEl=$('#pubName');
+ if(nameEl)pubDraft.name=nameEl.value;
+ if(pubPhotoPending)await pubPhotoPending;
+ const cur=$('#pubName');
+ if(cur)pubDraft.name=cur.value;
+ const src=(pubProfile&&pubProfile.name&&!pubEdit)?pubProfile:pubDraft;
+ const name=String(src.name||'').trim();
+ if(name.length<2){
+  pubErr='Choisis un pseudo, puis touche JOUER.';pubEdit=true;buildPublic();
+  const n=$('#pubName');if(n)n.focus();
+  return null;
+ }
+ const profile={name,avatar:src.avatar||'🦊',photo:src.photo||''};
+ pubProfile=profile;pubDraft={...profile};pubEdit=false;
+ try{localStorage.setItem('fnb_pub_profile',JSON.stringify(profile))}catch(e){}
+ pubErr=pubPhotoErr||'';pubPhotoErr='';
+ return profile;
 }
 function buildPublic(){
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='PARTIES PUBLIQUES';
@@ -1018,10 +1063,10 @@ function buildPublic(){
  <button class="btn alt" id="pubBack">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  pubBindProfile();
- $('#pubPlay').onclick=()=>{if(pubEnsureProfile())send({t:'pubQuick'})};
- const cl=$('#pubCreateLink');if(cl)cl.onclick=()=>{pubCreateOpen=true;buildPublic()};
- const cg=$('#pubCreateGo');if(cg)cg.onclick=()=>{if(pubEnsureProfile()){pubCreateOpen=false;send({t:'pubCreate',name:$('#pubRoomName').value,mode:$('#pubMode').value})}};
- document.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{if(pubEnsureProfile())send({t:'pubJoin',id:b.dataset.join})});
+ $('#pubPlay').onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubQuick',profile})};
+ const cl=$('#pubCreateLink');if(cl)cl.onclick=()=>{const n=$('#pubName');if(n)pubDraft.name=n.value;pubCreateOpen=true;buildPublic()};
+ const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const roomName=$('#pubRoomName').value,mode=$('#pubMode').value;const profile=await pubEnsureProfile();if(profile){pubCreateOpen=false;send({t:'pubCreate',name:roomName,mode,profile})}};
+ document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(profile)send({t:'pubJoin',id,profile})});
  $('#pubBack').onclick=goMenu;
  menuSync();pttUpdate();
 }
