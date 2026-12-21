@@ -1612,9 +1612,11 @@ async function roundGrim(n) {
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div>${big(false)}<div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
   const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
-    let fin = false; const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+    let fin = false; const tm = []; let iv = null;
+    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
     grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 400)); };
     tm.push(setTimeout(end, ms)); if (doneFn()) tm.push(setTimeout(end, 300));
+    iv = setInterval(() => { if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
   });
   try {
     // 1) la grimace à imiter + préparation de la caméra
@@ -1624,7 +1626,7 @@ async function roundGrim(n) {
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
     stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(15000, () => humans.every(h => ph[h]), (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    await wait(15000, () => { const on = onlinePids(); return humans.filter(h => on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
@@ -1634,20 +1636,29 @@ async function roundGrim(n) {
     await sleep(3000);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
-    if (cands.length >= 2) {
+    // vote dès qu'il y a au moins une photo et quelqu'un pour voter dessus (une seule photo suffit :
+    // avant, cands<2 sautait le vote en silence, donc impossible de voter à 2 si une photo manquait)
+    const voters = humans.filter(i => cands.some(x => x !== i));
+    if (cands.length >= 1) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
-      humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) }));
+      humans.forEach(i => voters.includes(i)
+        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) })
+        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
-      await wait(12000, () => humans.every(h => voted.has(h)), (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
+      if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
+      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
+    } else {
+      humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo reçue : pas de vote cette fois.' }));
+      await sleep(2000);
     }
     noCtl();
     const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
     const sc = i => (ph[i] ? tally[i] : -1); // sans photo = dernier
     const ranked = al.slice().sort((a, b) => sc(b) - sc(a) || Math.random() - .5);
     const low = Math.min(...al.map(sc)), lows = al.filter(i => sc(i) === low), loser = pick(lows), top = Math.max(...al.map(sc)), tops = al.filter(i => sc(i) === top);
-    const note = cands.length < 2 ? 'Pas assez de photos : tirage au sort.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : '';
+    const note = cands.length === 0 ? 'Aucune photo : tirage au sort.' : cands.length === 1 ? 'Une seule photo : les autres ont voté pour elle.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : '';
     ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
     setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) + ' : la grimace la plus ressemblante !' : '')}</div>`, 'CLASSEMENT');
     await sleep(7000);
