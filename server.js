@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...(path.extname(f) === '.html' ? { 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}) });
     res.end(d);
   });
 });
@@ -1567,7 +1567,7 @@ async function roundImit(n) {
       players.forEach(p => { p.turn = false; }); players[i].turn = true; pushLanes();
       bc({ t: 'turn', i, name: players[i].name });
       await sleep(1700);
-      setStage(`<div class="theme">🎤 ÉTAPE 3/3 · SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><canvas id="imwv" width="600" height="130"></canvas><div class="imlis" id="imlis">🔊 Tout le monde écoute…</div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
+      setStage(`<div class="theme">🎤 ÉTAPE 3/3 · SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><canvas id="imwv" width="600" height="130"></canvas><div class="imlis" id="imlis">🔊 Tout le monde écoute…</div><button class="imecoute" data-imp="${i}">▶ Écouter</button><div id="immsg"></div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
       await sleep(2600);
       const r = res[i], has = !!r.a;
       bc({ t: 'implay', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
@@ -1578,17 +1578,18 @@ async function roundImit(n) {
     players.forEach(p => { p.turn = false; });
     // récap automatique : chaque voix est rejouée à son tour, puis son score est dévoilé
     const ranked = al.slice().sort((a, b) => res[b].sc - res[a].sc), low = Math.min(...al.map(i => res[i].sc)), loser = pick(al.filter(i => res[i].sc === low));
-    const rowH = (i, k, v, last) => `<div class="row${last ? ' last' : ''}" data-row="${i}" style="--c:${colorOf(i)};animation-delay:${(k * .1).toFixed(2)}s"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}</span><span class="v">${v}</span><button class="imp" data-imp="${i}">▶</button></div>`;
-    setStage(`<div class="theme">🎧 ON RÉÉCOUTE TOUT LE MONDE</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${order.map((i, k) => rowH(i, k, '?', false)).join('')}</div>`, 'RÉCAP');
+    const rowH = (i, k, v, last) => `<div class="row${last ? ' last' : ''}" data-row="${i}" style="--c:${colorOf(i)};animation-delay:${(k * .1).toFixed(2)}s"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}</span><span class="v">${v}</span><button class="imp" data-imp="${i}">▶ Écouter</button></div>`;
+    order.forEach(i => { const r = res[i]; bc({ t: 'imrec', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot }); });
+    setStage(`<div class="theme">🎧 ON RÉÉCOUTE TOUT LE MONDE</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div id="immsg"></div><div class="list">${order.map((i, k) => rowH(i, k, '?', false)).join('')}</div>`, 'RÉCAP');
     await sleep(2500);
     for (const i of order) {
       const r = res[i];
-      bc({ t: 'imrp', i });
+      bc({ t: 'imrp', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
       await sleep(r.a ? 5200 : r.bot ? 3600 : 1800);
       bc({ t: 'imrs', i, v: r.sc });
       await sleep(2600);
     }
-    setStage(`<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${ranked.map((i, k) => rowH(i, k, res[i].sc + '/100', i === loser)).join('')}</div><div class="imsub">Touche ▶ pour réécouter</div>`, 'CLASSEMENT');
+    setStage(`<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${ranked.map((i, k) => rowH(i, k, res[i].sc + '/100', i === loser)).join('')}</div><div id="immsg"></div><div class="imsub">Touche « ▶ Écouter » pour réécouter chaque imitation</div>`, 'CLASSEMENT');
     await sleep(9000);
     return loser;
   } finally { imH = null; }
@@ -1605,40 +1606,40 @@ function pickGrim() {
   const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' };
 }
 async function roundGrim(n) {
-  await announce(n, 'GRIMACES', '1) Une grimace s’affiche.\n2) Chacun, de son côté : 3, 2, 1… photo !\n3) Les photos s’affichent côte à côte : vote pour celle qui ressemble le plus au modèle.', '🤪');
+  await announce(n, 'GRIMACES', '1) Regarde la grimace.\n2) 3, 2, 1… photo !\n3) Vote pour la plus ressemblante.', '🤪');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div>${big(false)}<div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
   const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
     let fin = false; const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
-    grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 700)); };
+    grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 400)); };
     tm.push(setTimeout(end, ms)); if (doneFn()) tm.push(setTimeout(end, 300));
   });
   try {
     // 1) la grimace à imiter + préparation de la caméra
-    stg('LA GRIMACE', '🤪 ÉTAPE 1/3 · REGARDE', '📸 Prépare ta tête : la photo part dans quelques secondes !');
+    stg('LA GRIMACE', '🤪 ÉTAPE 1/4 · REGARDE (4 s)', '👀 Mémorise la grimace : la photo part juste après !');
     al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img }));
-    await sleep(7500);
+    await sleep(4000);
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
-    stg('PHOTO !', '🤪 ÉTAPE 2/3 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
+    stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(17000, () => humans.every(h => ph[h]), (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    await wait(15000, () => humans.every(h => ph[h]), (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}" style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
-    setStage(`<div class="theme">🤪 ÉTAPE 3/3 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
-    await sleep(4500);
+    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS (3 s)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
+    await sleep(3000);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
     if (cands.length >= 2) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) }));
-      setStage(`<div class="theme">🗳️ VOTE</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
-      await wait(15000, () => humans.every(h => voted.has(h)), (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
+      setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
+      await wait(12000, () => humans.every(h => voted.has(h)), (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     }
     noCtl();
@@ -1649,7 +1650,7 @@ async function roundGrim(n) {
     const note = cands.length < 2 ? 'Pas assez de photos : tirage au sort.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : '';
     ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
     setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) + ' : la grimace la plus ressemblante !' : '')}</div>`, 'CLASSEMENT');
-    await sleep(9000);
+    await sleep(7000);
     return loser;
   } finally { grH = null; }
 }
