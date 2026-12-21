@@ -608,7 +608,7 @@ body.grvote #stage{flex:0 1 auto}
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
-  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
+  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
   <main id="stage"></main>
   <footer id="lanes"></footer>
   <div id="emo"></div>
@@ -621,11 +621,13 @@ body.grvote #stage{flex:0 1 auto}
 <script src="data.js"></script>
 <script>
 "use strict";
-const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
-const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
-let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};localStorage.removeItem('fnb_family_code')}catch(e){}
+const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'',taunt:'',win:'',b:true})),charsSig='';
+const Q=new URLSearchParams(location.search);
+if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){} /* ?admin= retiré : ignoré, jamais utilisé ni mémorisé */
+let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
+let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};localStorage.removeItem('fnb_family_code')}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · profil public fix v33';
+const APP_VER='Version 22/12 · bouton admin v37';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -765,7 +767,7 @@ function micErrMsg(name){const n=name||'Erreur';
  return '🎤 Micro indisponible ('+n+').'}
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
-const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
+const src=id=>{if(space!=='family')return '';const c=CH.find(x=>x.id===id);return c?c.u:''};
 
 function mv(){return Math.pow(Math.max(0,VM)/10,.6)} /* échelle musique : 10 % = niveau de référence */
 function setVol(m,v){VM=Math.max(0,Math.min(100,+m));VV=Math.max(0,Math.min(200,+v));
@@ -811,7 +813,7 @@ function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~
 function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo'].forEach(n=>{fetch('snd/'+n+'.mp3'+(famTok?'?ft='+encodeURIComponent(famTok):'')).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
@@ -850,23 +852,27 @@ const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
 function connect(){
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
  ws=new WebSocket(url);
- ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,admin:ADMIN_CODE,space:'home'})};
+ ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,at:ADMIN_TOK,space:'home'})};
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}onMsg(m)};
  ws.onclose=()=>{$('#conn').classList.add('on');setTimeout(connect,1200)};
  ws.onerror=()=>{try{ws.close()}catch(e){}};
 }
 function onMsg(m){
  switch(m.t){
-  case 'home':space='home';famNeed=true;famLocked=!!m.familyLocked;famTok='';pubErr=m.famErr||'';setChars(m.chars);phase='lobby';you=-1;mk=-1;pubRoom=null;buildHome();break;
-  case 'adminerr':pubErr=m.msg;if(space==='home')buildHome();break;
-  case 'pubList':space='public';pubRooms=m.rooms||[];pubRoom=null;phase='lobby';you=-1;buildPublic();break;
-  case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;if(m.room.phase!=='playing'){phase='lobby';buildPublicRoom()}else pttUpdate();break;
+  case 'home':space='home';famNeed=true;famLocked=!!m.familyLocked;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);phase='lobby';you=-1;mk=-1;pubRoom=null;try{mediaCutAll()}catch(e){}buildHome();break;
+  case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';if(space==='home')buildHome();roleUi();break;
+  case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;if(space==='home')buildHome();roleUi();break;
+  case 'adminerr':ADMIN_TOK='';isAdmin=false;pubErr=m.msg;if(space==='home')buildHome();break;
+  case 'pubList':space='public';pubRooms=m.rooms||[];pubRoom=null;voiceOn=false;phase='lobby';you=-1;try{mediaCutAll()}catch(e){}buildPublic();break;
+  case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){}if(m.room.phase!=='playing'){phase='lobby';buildPublicRoom()}else pttUpdate();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'pubErr':pubErr=m.msg;if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}else if(m.msg)alert(m.msg);break;
-  case 'pubKicked':pubRoom=null;pubErr=m.msg;phase='lobby';buildPublic();break;
-  case 'pubMic':break;
-  case 'hi':space=m.space||'family';famTok=m.ft||'';famCodePending='';setChars(m.chars);voiceOn=m.voice!==false;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'pubKicked':pubRoom=null;pubRoomEdit=false;voiceOn=false;pubErr=m.msg;phase='lobby';try{mediaCutAll()}catch(e){}buildPublic();break;
+  case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';phase='lobby';isMgr=false;try{mediaCutAll()}catch(e){}buildPublic();break;
+  case 'pubMic':if(!m.on)try{micManualCut()}catch(e){}break;
+  case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();break;
+  case 'hi':space=m.space||'family';famTok=m.ft||'';famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'va':if(ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break;
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
@@ -883,7 +889,7 @@ function onMsg(m){
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
-  case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv)voiceOn=vv.on}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
+  case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'grack':grAck(m);break;
@@ -950,7 +956,7 @@ function setPhase(p){
 }
 
 /* ---------- accueil + mode public ---------- */
-function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':''}
+function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none'}
 function goMenu(){if(phase==='game'&&!confirm('Quitter la partie et revenir au menu ?'))return;
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;famTok='';famCodePending='';
  try{micManualCut()}catch(e){micManualOff=true;vMic=false}
@@ -967,8 +973,14 @@ function buildHome(){
  <input class="nin2" id="famCode" type="password" placeholder="🔐 Mot de passe famille" autocomplete="off" autocapitalize="off" autocorrect="off" style="display:block">
  <div class="help">${famLocked?'🔒 Partie famille verrouillée sur le serveur.':'Salon privé · code obligatoire · photos famille privées'}</div>
  <div class="pubok">🔒 En public, les photos et sons de ta famille sont invisibles.</div>
+ ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`
+  :adminOpen?`<input class="nin2" id="admCode" type="password" placeholder="Mot de passe admin" autocomplete="off" autocapitalize="off" autocorrect="off" style="display:block"><button class="publink" id="admGo">Valider</button>`
+  :`<button class="publink" id="admOpen" style="font-size:14px;opacity:.65">🔐 Admin</button>`}
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
- $('#goPublic').onclick=()=>{pubErr='';micManualOff=true;vMic=false;send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
+ $('#goPublic').onclick=()=>{pubErr='';ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
+ const ao=$('#admOpen');if(ao)ao.onclick=()=>{adminOpen=true;buildHome();const i=$('#admCode');if(i)i.focus()};
+ const ag=$('#admGo');if(ag){const go=()=>{const i=$('#admCode'),v=i?i.value:'';if(i)i.value='';send({t:'adminLogin',code:v})};ag.onclick=go;const i=$('#admCode');if(i)i.onkeydown=e=>{if(e.key==='Enter')go()}}
+ const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;send({t:'adminLogout'});buildHome()};
  const fc=$('#famCode');if(fc){fc.value='';fc.onkeydown=e=>{if(e.key==='Enter')$('#goFamily').click()}}
  $('#goFamily').onclick=()=>{pubErr='';famCodePending=(($('#famCode')||{}).value||'').trim();send({t:'choose',space:'family',code:famCodePending})};
  menuSync();pttUpdate();
@@ -1086,33 +1098,38 @@ function pubCustomHtml(){
 }
 function buildPublicRoom(){
  if(!pubRoom)return buildPublic();
- const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:true},games=pubRoom.games||{};
+ const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:false},games=pubRoom.games||{};
  lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
- const made=(pubRoom.custom||[]).length?`<div class="pubcard pubmade"><h3>🎲 Créations du salon</h3>${pubRoom.custom.map(x=>`<div><span>${pubEsc(x.label)}</span><small>par ${pubEsc(x.by||'')}</small>${(x.owner===pubRoom.youPid||pubRoom.hostMe)?`<button data-pcdel="${x.kind}|${x.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
- const hostCfg=pubRoom.hostMe?`<div class="pubcard pubcfg"><h3>👑 Tu es l’hôte</h3><div class="help">Choisis les jeux. Personnages non modifiables en public.</div>
+ const made=(pubRoom.custom||[]).length?`<div class="pubcard pubmade"><h3>🎲 Créations du salon</h3>${pubRoom.custom.map(x=>`<div><span>${pubEsc(x.label)}</span><small>par ${pubEsc(x.by||'')}</small>${(x.mine||pubRoom.hostMe)?`<button data-pcdel="${x.kind}|${x.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
+ const hostCfg=pubRoom.hostMe?`<div class="pubcard pubcfg"><h3>👑 Tu es l’hôte modérateur</h3><div class="help">Toi seul peux exclure, modifier ou supprimer ce salon.</div>
+ <div class="pubrow"><button class="pubchip" id="pubRoomEditBtn">✏️ Modifier le salon</button><button class="pubchip" id="pubRoomDelete">🗑️ Supprimer le salon</button><button class="pubchip${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'✔':'✕'} Chat vocal (hôte)</button></div>
+ ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block">
  <div class="pubchips">${Object.entries(games).map(([id,l])=>`<button class="pubchip${cfg.games.includes(id)?' on':''}" data-pgame="${id}">${cfg.games.includes(id)?'✔ ':''}${pubEsc(l)}</button>`).join('')}</div>
  <div class="pubrow"><label>Parties <select class="sin" id="pubParties">${[1,2,3,4,5].map(n=>`<option value="${n}"${cfg.parties===n?' selected':''}>${n}</option>`).join('')}</select></label>
  <label>Questions <select class="sin" id="pubNq">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}"${cfg.nq===n?' selected':''}>${n}</option>`).join('')}</select></label>
- <button class="pubchip${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'✔':'✕'} Chat vocal</button></div>
- <div class="pubrow"><button class="pubchip" id="pubBotAdd">🤖 + Robot</button><button class="pubchip" id="pubBotDel">🤖 − Robot</button></div></div>`
+ </div>
+ <div class="pubrow"><button class="pubchip" id="pubBotAdd">🤖 + Robot</button><button class="pubchip" id="pubBotDel">🤖 − Robot</button></div>
+ <button class="btn pubbig" id="pubRoomSave">✔ ENREGISTRER</button>`:''}</div>`
  :`<div class="pubcard"><b>Jeux :</b> ${cfg.games.map(g=>pubEsc(games[g]||g)).join(' · ')}<br><span>${cfg.parties} partie${cfg.parties>1?'s':''} · ${cfg.nq} questions</span></div>`;
  st.innerHTML=`<div class="hero"><div class="logo">🌍 ${pubEsc(r.name)}</div><div class="tag">PARTIE PUBLIQUE</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <div class="pubplayers">${pubRoom.players.map(p=>`<div class="pubplayer">${p.photo?`<img src="${p.photo}" alt="">`:`<span class="pubface">${pubEsc(p.avatar||'🦊')}</span>`}<b>${pubEsc(p.name)}</b>${p.host?'<span class="pubtag">hôte</span>':''}${p.bot?'<span class="pubtag">robot</span>':''}
- ${!p.bot&&p.pid!==pubRoom.youPid?`<span class="pubacts"><button data-report="${p.pid}">🚨 Signaler</button><button data-kickvote="${p.pid}">🗳️ Exclure</button>${pubRoom.hostMe?`<button data-kick="${p.pid}">✕</button><button data-host="${p.pid}">👑 Main</button>`:''}</span>`:''}</div>`).join('')}</div>
+ ${!p.bot&&!p.me?`<span class="pubacts"><button data-report="${p.rid}">🚨 Signaler</button>${pubRoom.hostMe?`<button data-kick="${p.rid}">✕ Exclure</button><button data-host="${p.rid}">👑 Main</button>`:''}</span>`:''}</div>`).join('')}</div>
  ${hostCfg}
  ${made}
  ${pubCustomOpen?pubCustomHtml():'<button class="publink" id="pcOpen">➕ Créer un jeu pour ce salon</button>'}
- <div class="pubwarn">🎤 Micro coupé avec les inconnus.<br>Active-le seulement si tu veux, avec le bouton micro.</div>
+ <div class="pubwarn">${cfg.voice?'🎤 Chat vocal activé par l’hôte. Ton micro reste coupé tant que tu ne touches pas le bouton micro.':'🔇 Chat vocal coupé. Seul l’hôte peut l’activer.'}</div>
  ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER</button>':'<div class="wait">⏳ Attends l’hôte…</div>'}
  <button class="btn alt" id="pubLeave">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  const go=$('#pubStart');if(go)go.onclick=()=>send({t:'pubStart'});
  $('#pubLeave').onclick=goMenu;
- document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',pid:b.dataset.report}));
- document.querySelectorAll('[data-kickvote]').forEach(b=>b.onclick=()=>send({t:'pubKickVote',pid:b.dataset.kickvote}));
- document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>send({t:'pubKick',pid:b.dataset.kick}));
- document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',pid:b.dataset.host}));
+ document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',rid:b.dataset.report}));
+ document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(confirm('Exclure ce joueur du salon ?'))send({t:'pubKick',rid:b.dataset.kick})});
+ const reb=$('#pubRoomEditBtn');if(reb)reb.onclick=()=>{pubRoomEdit=!pubRoomEdit;buildPublicRoom()};
+ const rsv=$('#pubRoomSave');if(rsv)rsv.onclick=()=>{const n=(($('#pubEditName')||{}).value||'').trim();if(n.length<2){pubErr='Nom du salon : 2 lettres minimum.';buildPublicRoom();return}send({t:'pubCfg',name:n});pubRoomEdit=false};
+ const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
+ document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
  document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>send({t:'pubCfg',game:b.dataset.pgame}));
  document.querySelectorAll('[data-pcdel]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.pcdel.split('|');send({t:'pubCustomDel',kind,id})});
  const pp=$('#pubParties');if(pp)pp.onchange=()=>send({t:'pubCfg',parties:+pp.value});
@@ -1191,19 +1208,19 @@ function buildLobby(){
   +'<div id="tstbarw" style="display:none;height:14px;border-radius:8px;background:#222;margin:8px 0;overflow:hidden"><div id="tstbar" style="height:100%;width:0;background:#2bff8a"></div></div>'
   +'<button class="btn alt" id="tststop" style="display:none;width:100%;margin-top:8px">⏹ ARRÊTER</button>'
   +'<div class="hint" id="tstst" style="min-height:20px"></div>';
- let tstS=null,tstTm=null,tstMicTm=null,tstAn=null,tstSrc=null,tstMicOwn=false;
+ let tstS=null,tstTm=null,tstMicTm=null,tstAn=null,tstSrc=null,tstMicOwn=false;window.__tstCamOn=false;window.__tstMicOn=false;
  const tstSay=t=>{const e=tst.querySelector('#tstst');if(e)e.textContent=t};
  const tstStopBtn=()=>{const b=tst.querySelector('#tststop');if(b)b.style.display=(tstS||tstMicTm)?'block':'none'};
- const tstStopCam=()=>{clearTimeout(tstTm);tstTm=null;if(tstS){try{tstS.getTracks().forEach(t=>t.stop())}catch(e){}tstS=null}
+ const tstStopCam=()=>{window.__tstCamOn=false;clearTimeout(tstTm);tstTm=null;if(tstS){try{tstS.getTracks().forEach(t=>t.stop())}catch(e){}tstS=null}
   const p=tst.querySelector('#tstprev');if(p){p.innerHTML='';p.style.display='none'}tstStopBtn()};
- const tstStopMic=()=>{if(tstMicTm){clearInterval(tstMicTm);tstMicTm=null}
+ const tstStopMic=()=>{window.__tstMicOn=false;if(tstMicTm){clearInterval(tstMicTm);tstMicTm=null}
   try{tstSrc&&tstSrc.stop()}catch(e){}tstSrc=null;tstAn=null;
   /* Flux micro partagé : la fin du test ne coupe pas le micro du jeu. */
   tstMicOwn=false;const w=tst.querySelector('#tstbarw');if(w)w.style.display='none';tstStopBtn()};
- const tstStopAll=()=>{tstStopCam();tstStopMic()};
+ const tstStopAll=()=>{tstStopCam();tstStopMic()};window.__tstStopAll=tstStopAll;
  tst.querySelector('#tststop').onclick=()=>{const wasMic=!!tstMicTm;tstStopAll();if(wasMic&&typeof micManualCut==='function')micManualCut();tstSay(wasMic?'Micro coupé.':'Test arrêté.')};
  pm.addEventListener('toggle',()=>{if(!pm.open)tstStopAll()});
- tst.querySelector('#tstcam').onclick=async()=>{tstStopCam();tstSay('Caméra…');
+ tst.querySelector('#tstcam').onclick=async()=>{tstStopCam();window.__tstCamOn=true;tstSay('Caméra…');
   /* Popup : getUserMedia appelé tout de suite dans le tap, avant tout await.
      permissions.query avant l'appel peut faire perdre l'activation utilisateur (Chrome iPhone). */
   const camP=grCamTry();
@@ -1236,7 +1253,7 @@ function buildLobby(){
    g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.45);o.connect(g);g.connect(AC.destination);
    o.start();o.stop(AC.currentTime+.5);tstSay('Son ✔ · Rien entendu ? Volume / silencieux.');
   }catch(e){tstSay('⚠ Son bloqué. Retouche TEST SON.')}};
- tst.querySelector('#tstmic').onclick=async()=>{tstStopMic();tstSay('Micro…');
+ tst.querySelector('#tstmic').onclick=async()=>{tstStopMic();window.__tstMicOn=true;tstSay('Micro…');
   const before=(typeof vStream!=='undefined'&&vStream&&vStream.active);
   const micP=imMic(true); /* synchrone dans le tap, avant tout await : popup micro */
   try{await imAC();
@@ -1250,7 +1267,7 @@ function buildLobby(){
     const rms=Math.sqrt(s/buf.length);if(rms>mr)mr=rms;
     if(bar){bar.style.width=Math.min(100,Math.round(rms*350))+'%';bar.style.background=pk>.95?'#ff3b5c':mr<.012?'#ffd400':'#2bff8a'}
     if(Date.now()-t0>1200)tstSay('Micro ✔ · '+micLevelTxt(pk,mr)+'.');
-    if(Date.now()-t0>6000){const q=micLevelTxt(pk,mr);tstStopMic();tstSay('Micro ✔ · '+q+'.')}},100);
+    if(Date.now()-t0>6000){const q=micLevelTxt(pk,mr);tstStopMic();if(!mediaMicAllowed())micManualCut();tstSay('Micro ✔ · '+q+'.')}},100);
   }catch(e){tstSay(micErrMsg((e&&e.name)||imMicErr));tstStopMic()}};
  window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (arrière-plan). Réactivation au retour.')};
  window.__tstMicBack=()=>{if(!tstMicTm)tstSay('🎤 Micro prêt ✔')};
@@ -1343,7 +1360,7 @@ function setStage(html,title){
 function avatar(i,act){
  const l=lanes[i];if(!l)return el('span');
  const a=el('div','av'+(act?' act':''));a.style.setProperty('--c',l.color);
- const im=el('img');im.src=src(l.id);im.alt='';const sm=el('small');sm.textContent=l.name;a.append(im,sm);return a;
+ if(space!=='family'&&!l.photo){const sp=el('span');sp.textContent=l.avatar||'🦊';sp.style.fontSize='30px';const sm=el('small');sm.textContent=l.name;a.append(sp,sm);return a} const im=el('img');im.src=l.photo||src(l.id);im.alt='';const sm=el('small');sm.textContent=l.name;a.append(im,sm);return a;
 }
 function doReveal(m){
  stopBlur();const pic=$('.pic');if(pic)pic.style.filter='none';
@@ -1364,7 +1381,7 @@ function renderLanes(){
  lanes.forEach((l,k)=>{
   const d=L.children[k];d.style.setProperty('--c',l.color);
   d.className='lane'+(l.alive?'':' dead')+(l.turn?' turn':'')+(l.done&&l.alive?' done':'')+(l.off?' off':'')+(l.i===you?' me':'');
-  const im=d.querySelector('img'),key=l.photo?'photo'+l.i:l.id;if(im.dataset.id!==key){im.src=l.photo||src(l.id);im.dataset.id=key}
+  const im=d.querySelector('img'),key=l.photo?'photo'+l.i:(space==='family'?l.id:'emo'+(l.avatar||'🦊'));if(im.dataset.id!==key){if(space!=='family'&&!l.photo){im.removeAttribute('src');im.alt=l.avatar||'🦊';im.style.fontSize='34px'}else{im.src=l.photo||src(l.id);im.alt=''}im.dataset.id=key}
   d.querySelector('.ln').textContent=l.name+(l.bot?' 🤖':'');
   d.querySelector('.ls').textContent=l.ls||'\u00a0';
  });
@@ -1455,7 +1472,7 @@ async function imPlayRef(id,rate,vol,gesture){
  catch(e2){imNote('⚠ Son bloqué. Touche ▶ ÉCOUTER.');return false}}
 function micStreamOn(){return !!((imS&&imS.active)||(typeof vStream!=='undefined'&&vStream&&vStream.active))}
 function micRemember(){micWant=true;micManualOff=false;micAutoFailed=false;micGrantedOnce=true;micBgCut=false;imMicErr=''}
-function imMic(explicit){if(explicit){micManualOff=false;micAutoFailed=false}
+function imMic(explicit){if(!explicit&&!mediaMicAllowed()){const e=new Error('micro hors salon/jeu');e.name='NotAllowedError';return Promise.reject(e)}if(explicit){micManualOff=false;micAutoFailed=false}
  if(imS&&imS.active){micRemember();return Promise.resolve(imS)}
  if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;micRemember();return Promise.resolve(imS)}
  if(imMicP)return imMicP;
@@ -1473,6 +1490,36 @@ function micManualCut(){ /* coupure par l'utilisateur : respectée, pas de réac
  imS=null;imOwn=false;imMicP=null;
  if(typeof vMic!=='undefined')vMic=false;
  try{vBar()}catch(e){}imMicStatus()}
+/* Cadre micro/webcam v36 : actifs seulement salon d'accueil (fonction activée
+   par hôte/admin) et pendant le jeu, plus tests/Studio/Grimace explicites.
+   Partout ailleurs : pistes coupées, indicateur visible, bouton couper. */
+function mediaMicAllowed(){try{
+ if(window.__tstMicOn)return true;
+ if(typeof stSndRec!=='undefined'&&stSndRec)return true;
+ if(ctl&&ctl.mode==='imit')return true;
+ if(space==='family')return !!voiceOn;
+ if(space==='public')return !!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice);
+ return false}catch(e){return false}}
+function mediaCamAllowed(){try{return !!window.__tstCamOn||!!(ctl&&ctl.mode==='grim'&&(ctl.ph==='study'||ctl.ph==='shoot'))}catch(e){return false}}
+function mediaCutAll(){try{micManualCut()}catch(e){}
+ try{if(typeof grStop==='function')grStop()}catch(e){}
+ try{if(window.__tstStopAll)window.__tstStopAll()}catch(e){}
+ try{stopRec()}catch(e){}}
+setInterval(()=>{try{
+ const micOn=micStreamOn(),camOn=typeof grLive==='function'&&grLive();
+ if(micOn&&!mediaMicAllowed()){if(space==='public')send({t:'pubMic',on:false});micManualCut()}
+ if(camOn&&!mediaCamAllowed())grStop();
+ let b=document.querySelector('#mediabadge');
+ const show=(micStreamOn()||(typeof grLive==='function'&&grLive()));
+ if(!show){if(b)b.style.display='none';return}
+ if(!b){b=document.createElement('div');b.id='mediabadge';
+  b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#b00020;color:#fff;font-weight:800;padding:7px 12px;border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px #0009';
+  b.innerHTML='<span id="mediabadge-t"></span><button id="mediabadge-b" style="font-weight:800;border:0;border-radius:999px;padding:4px 10px">COUPER</button>';
+  document.body.append(b);
+  b.querySelector('#mediabadge-b').onclick=()=>mediaCutAll()}
+ b.style.display='flex';
+ b.querySelector('#mediabadge-t').textContent=[micStreamOn()?'🎤 MICRO ACTIF':'',typeof grLive==='function'&&grLive()?'📷 CAMÉRA ACTIVE':''].filter(Boolean).join(' · ');
+}catch(e){}},500);
 function imMicStatus(){const e=$('#imst'),box=$('#immicbox');
  const on=micStreamOn();
  if(box)box.innerHTML=(!on&&(micManualOff||micAutoFailed||(!micWant&&!micGrantedOnce)))?'<button class="gb" data-d="immic">🎤 ACTIVER LE MICRO</button>':'';
@@ -1683,7 +1730,7 @@ function grWatch(s){const t=s.getVideoTracks&&s.getVideoTracks()[0];if(!t)return
  t.onended=()=>{if(grS===s){grS=null;grTap(true)}};
  t.onmute=()=>{if(grS===s&&grVid&&!grVid.paused)grAttach()};
  t.onunmute=()=>{if(grS===s)grAttach()}}
-function grCam(only){const t=grS&&grS.getVideoTracks&&grS.getVideoTracks()[0];
+function grCam(only){if(!mediaCamAllowed()){const e=new Error('caméra hors Grimace');e.name='NotAllowedError';return Promise.reject(e)}const t=grS&&grS.getVideoTracks&&grS.getVideoTracks()[0];
  if(grS&&grS.active&&t&&t.readyState==='live')return Promise.resolve(grS);
  if(grS&&(!t||t.readyState!=='live'))grS=null;
  if(grP)return grP;
@@ -2007,7 +2054,7 @@ function openStudio(){
 }
 function stBase(){try{((lobby&&lobby.cfg&&lobby.cfg.themes)||[]).forEach(t=>{if(String(t.id).startsWith('u:'))return;if(!studio.themes.some(x=>x.name===t.l))studio.themes.push({name:t.l,emoji:t.e,base:1})})}catch(e){}}
 const HL={'export-cloud':'☁ Sauvegarde (bouton)','export-cloud-auto':'☁ Sauvegarde automatique','import-cloud':'☁ Restauration (bouton)','import-cloud-auto':'☁ Restauration automatique au démarrage','export-fichier':'💾 Export fichier','import-fichier':'📂 Import fichier'};
-function loadHist(){fetch('/history?code='+encodeURIComponent(ADMIN_CODE)).then(r=>r.json()).then(j=>{const e=$('#hist');if(!e)return;e.innerHTML=j.h.length?j.h.map(x=>{const d=new Date(x.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<div style="padding:3px 0;border-bottom:1px solid #ffffff22;text-align:left">${x.ok?'✔':'⚠'} <b>${esc(d)}</b> · ${esc(HL[x.k]||x.k)}<br><small>${esc(x.d)}</small></div>`}).join(''):'Aucun export ou import pour le moment.'}).catch(()=>{const e=$('#hist');if(e)e.textContent='Historique indisponible.'})}
+function loadHist(){fetch('/history',{headers:{'X-Admin-Token':ADMIN_TOK}}).then(r=>r.json()).then(j=>{const e=$('#hist');if(!e)return;e.innerHTML=j.h.length?j.h.map(x=>{const d=new Date(x.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<div style="padding:3px 0;border-bottom:1px solid #ffffff22;text-align:left">${x.ok?'✔':'⚠'} <b>${esc(d)}</b> · ${esc(HL[x.k]||x.k)}<br><small>${esc(x.d)}</small></div>`}).join(''):'Aucun export ou import pour le moment.'}).catch(()=>{const e=$('#hist');if(e)e.textContent='Historique indisponible.'})}
 function stRender(){stRender0();if(document.querySelector('#hist'))loadHist()}
 function stRender0(){stBase();
  const o=$('#studio');if(!o)return;let body='';
@@ -2016,7 +2063,7 @@ function stRender0(){stBase();
  if(stView==='home'){
   body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid">${GAMES.flatMap(g=>g.cards.map(c=>`<button class="tcard" data-a="ntype" data-t="${g.tab}"><span class="te">${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></button>`)).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''} · ${c.i} intrus · ${c.d} mot${c.d>1?'s':''}</small></button>`}).join('')+
-   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><a class="btn" href="/backup?code=${encodeURIComponent(ADMIN_CODE)}" style="display:block;text-align:center;text-decoration:none;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</a><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
+   `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><button class="btn" data-a="backup" style="width:100%;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</button><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
  }else if(stView==='char'){
@@ -2172,12 +2219,13 @@ function stClick(e){
   send({t:'cput',char:it});stView='chars';stRender();return}
  if(a==='ntype'){const tt=b.dataset.t;if(tt==='s'){stView='snd';stSnd=null;stArm='';stRender();$('#studio').scrollTop=0;return}if(tt==='m'){stView='grm';stGrm=null;stArm='';stRender();$('#studio').scrollTop=0;return}if(!studio.themes.length){stView='new';stEmo='✨';stRender();stMsg('Crée d’abord un thème.');return}stTab=tt;stTheme=stTheme&&studio.themes.some(x=>x.name===stTheme)?stTheme:studio.themes[0].name;stFth='';stEdit=null;stImg='';stForm=tt!=='d';stView='theme';stRender();$('#studio').scrollTop=0;return}  if(a==='newt'){stView='new';stEmo='✨';stRender();return}
  if(a==='emo'){stEmo=b.dataset.e;const n=$('#tnm').value;stRender();$('#tnm').value=n;return}
- if(a==='cld'){const s=$('#cstat');if(s)s.textContent='… recherche des sauvegardes';fetch('/cloudlist?code='+encodeURIComponent(ADMIN_CODE)).then(r=>r.json()).then(j=>{const c=$('#clist');if(s)s.textContent='';if(!j.ok){if(s)s.textContent='⚠ '+j.msg;return}
+ if(a==='backup'){fetch('/backup',{headers:{'X-Admin-Token':ADMIN_TOK}}).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='tubiana-battle-sauvegarde.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),4000);loadHist()}).catch(()=>stMsg('⚠ Sauvegarde refusée'));return}
+ if(a==='cld'){const s=$('#cstat');if(s)s.textContent='… recherche des sauvegardes';fetch('/cloudlist',{headers:{'X-Admin-Token':ADMIN_TOK}}).then(r=>r.json()).then(j=>{const c=$('#clist');if(s)s.textContent='';if(!j.ok){if(s)s.textContent='⚠ '+j.msg;return}
    if(!j.list.length){if(s)s.textContent='⚠ Aucune sauvegarde datée trouvée. Appuie d’abord sur SAUVEGARDER.';return}
    c.innerHTML='<div class="hint">Choisis la sauvegarde à restaurer :</div><select id="csel" class="sin" style="width:100%">'+j.list.map(x=>`<option value="${esc(x.name)}">${esc(x.label)}</option>`).join('')+'</select><button class="btn" data-a="cld2" style="width:100%;margin:6px 0">✔ RESTAURER CELLE-CI</button>'}).catch(()=>{if(s)s.textContent='⚠ Liste indisponible'});return}
- if(a==='cld2'){const nm=($('#csel')||{}).value;if(!nm)return;const s=$('#cstat');if(s)s.textContent='… restauration';fetch('/cloudload?code='+encodeURIComponent(ADMIN_CODE)+'&name='+encodeURIComponent(nm),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok)send({t:'sget'});loadHist()});return}
- if(a==='csv'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load')+'?code='+encodeURIComponent(ADMIN_CODE),{method:'POST'}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'});loadHist()}).catch(()=>stMsg('⚠ Erreur réseau'));return}
- if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore?code='+encodeURIComponent(ADMIN_CODE),{method:'POST',body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'});loadHist()}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
+ if(a==='cld2'){const nm=($('#csel')||{}).value;if(!nm)return;const s=$('#cstat');if(s)s.textContent='… restauration';fetch('/cloudload?name='+encodeURIComponent(nm),{method:'POST',headers:{'X-Admin-Token':ADMIN_TOK}}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok)send({t:'sget'});loadHist()});return}
+ if(a==='csv'){const s=$('#cstat');if(s)s.textContent='… en cours';fetch('/cloud'+(a==='csv'?'save':'load'),{method:'POST',headers:{'X-Admin-Token':ADMIN_TOK}}).then(r=>r.json()).then(j=>{const m=j.ok?'✔ '+(a==='csv'?'Sauvegardé':'Restauré')+' : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages':'⚠ '+j.msg;stMsg(m);const s2=$('#cstat');if(s2)s2.textContent=m;if(j.ok&&a==='cld')send({t:'sget'});loadHist()}).catch(()=>stMsg('⚠ Erreur réseau'));return}
+ if(a==='restore'){const f=$('#rsf');f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const t=await fl.text();const r=await fetch('/restore',{method:'POST',headers:{'X-Admin-Token':ADMIN_TOK},body:t});if(!r.ok)throw 0;const j=await r.json();stMsg('✔ Restauré : '+j.q+' questions, '+j.l+' listes, '+j.p+' photos, '+j.c+' personnages');send({t:'sget'});loadHist()}catch(e){stMsg('⚠ Fichier refusé')}f.value=''};f.click();return}
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
 if(a==='gdel'){const gid=b.dataset.id;if(stArm!=='d'+gid){stArm='d'+gid;stRender();setTimeout(()=>{if(stArm==='d'+gid){stArm='';if(stView==='theme')stRender()}},3000);return}stArm='';stG=stG.filter(x=>x.id!==gid);send({t:'sdel',id:gid});stRender();return}
  if(a==='gadd'){const w=($('#gwd')||{}).value||'';if(!w.trim()){stMsg('Écris au moins un mot.');return}send({t:'gadd',theme:stTheme,words:w});return}
@@ -2236,6 +2284,7 @@ function stChange(e){
 
 (()=>{const tb=$('#takeb');if(tb)tb.onclick=()=>send({t:'take'})})();
 (()=>{let tm=0;const sg=$('#stopg');if(sg)sg.onclick=()=>{if(!sg.classList.contains('arm')){sg.classList.add('arm');sg.textContent='⏹ ARRÊTER ?';tm=setTimeout(()=>{sg.classList.remove('arm');sg.textContent='⏹'},3500);return}clearTimeout(tm);sg.classList.remove('arm');sg.textContent='⏹';send({t:'reset'})}})();
+(()=>{const d=$('#pubdelb');if(d)d.onclick=()=>{if(space!=='public'||!pubRoom||!pubRoom.hostMe)return;if(!confirm('Supprimer ce salon pendant la partie ?'))return;if(!confirm('Confirmer : tous les joueurs seront renvoyés au menu public.'))return;send({t:'pubDelete'})}})();
 let sq=[];
 let robotP=null,robotSrc=null;
 function robotLoad(){if(window.ROBOT)return Promise.resolve();if(!robotP)robotP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='robot.js';s.onload=res;s.onerror=rej;document.head.append(s)});return robotP}
@@ -2310,7 +2359,7 @@ function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=
  go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
+let vLastHeard=-1e9,vPre=[],voiceOn=false,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
 const vNext={},vHeard={};
 const vOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
@@ -2329,6 +2378,7 @@ function vBar(){
  const s=e.querySelector('.ps');if(s)s.textContent=(!vStream&&!micManualOff&&vErr)?vErr:'';
 }
 async function vOpen(){
+ if(!mediaMicAllowed())return;
  if(vProc||vOpening)return;vOpening=true;vTried=true;const gen=micGen;vBar();
  try{
   /* Flux partagé : si Imite/Studio/TEST a déjà ouvert le micro, on le réutilise. */
@@ -2359,7 +2409,7 @@ function vClose(stopTracks){ /* stopTracks seulement arrière-plan / coupure man
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
- const e=$('#ptt');if(!e)return;const show=voiceOn&&vOk()&&(phase!=='game'||you>=0);
+ const e=$('#ptt');if(!e)return;const show=voiceOn&&vOk()&&mediaMicAllowed()&&(phase!=='game'||you>=0);
  e.classList.toggle('on',show);
  if(!show){if(vStream||vProc)vClose(phase==='game'&&you<0); /* spectateur : pistes coupées, envie mémorisée */
   if(phase==='game'&&you<0){imS=null;imOwn=false}return}
@@ -2393,7 +2443,7 @@ function micCutBackground(){
  vBar();imMicStatus();
 }
 function micAutoRestore(){
- if(document.hidden||!micWant||micManualOff||micAutoFailed)return;
+ if(document.hidden||!micWant||micManualOff||micAutoFailed||!mediaMicAllowed())return;
  if(space==='public'&&micManualOff)return;
  try{if(AC&&AC.state==='suspended'&&!muted)AC.resume()}catch(e){}
  const e=$('#ptt');
@@ -2453,13 +2503,13 @@ function renderOv(ov){
  if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button><button id="gobtn" class="btn">🔊 GAME OVER</button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
+  o.innerHTML=`<div class="band"><div class="ghost">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:90px">${esc(ov.avatar||'🦊')}</span>`)}<i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button><button id="gobtn" class="btn">🔊 GAME OVER</button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
   const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};const gb=$('#gobtn');if(gb){if(goErr)gb.textContent='⚠ Son game over introuvable';gb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();goStop();goPlay()}};
   setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom')||e.target.closest('#gobtn'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
-  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt"><img src="${src(ov.id)}" alt=""></div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
+  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:110px">${esc(ov.avatar||'🏆')}</span>`)}</div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
   SFX.fan();const wf=()=>splay(pick(['v_w1','v_w2','v_w3']),3);if(ov.say)say(ov.say,4000,.75,wf);else setTimeout(()=>splay(pick(['v_w1','v_w2','v_w3']),3),1800);confetti(o.querySelector('canvas'));
   const a=$('#again');if(a)a.onclick=()=>send({t:'reset'});
  }

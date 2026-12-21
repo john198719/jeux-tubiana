@@ -3,7 +3,11 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 let DATAJS = './public/data.js'; try { require.resolve(DATAJS); } catch (e) { DATAJS = './data.js'; }
-const { CH: CH0, SC, QS, THEMES, LS } = require(DATAJS);
+const { SC, QS, THEMES, LS } = require(DATAJS);
+/* Personnages famille : définis côté serveur seulement, jamais envoyés en public/home. */
+const CH0 = [{id:'mamie',nick:'MAMIE',color:'#ffd400'},{id:'mini',nick:'MINI',color:'#7cff00'},{id:'lunettes',nick:'LUNETTES',color:'#ff2bd6'},{id:'barbe',nick:'LE BARBU',color:'#00e5ff'},{id:'chapeau',nick:'CHAPEAU',color:'#ff7a1a'},{id:'sourire',nick:'SOURIRE',color:'#b46bff'}];
+const PUB_CHARS = [{id:'pubfox',nick:'Renard',color:'#ffd400',avatar:'🦊'},{id:'pubpanda',nick:'Panda',color:'#7cff00',avatar:'🐼'},{id:'pubbot',nick:'Robot',color:'#00e5ff',avatar:'🤖'},{id:'publion',nick:'Lion',color:'#ff7a1a',avatar:'🦁'},{id:'pubfrog',nick:'Grenouille',color:'#22c55e',avatar:'🐸'},{id:'pubuni',nick:'Licorne',color:'#ff2bd6',avatar:'🦄'},{id:'pubocto',nick:'Poulpe',color:'#b46bff',avatar:'🐙'},{id:'pubowl',nick:'Hibou',color:'#38bdf8',avatar:'🦉'}];
+const FAM_FILES = new Set(CH0.map(c=>c.id+'.jpg'));
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
@@ -11,7 +15,8 @@ const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || '')
 const FAMILY_CODE = String(process.env.FAMILY_CODE || ''); // fail-closed : sans FAMILY_CODE, famille refusée à tout le monde
 const adminFails = new Map(), famFails = new Map(); // ip -> {n, until, at}
 const famTokens = new Map(); // jeton éphémère par connexion famille authentifiée -> {pid, exp}
-const ipOf = req => String((req && req.headers && req.headers['x-forwarded-for']) || (req && req.socket && req.socket.remoteAddress) || '?').split(',')[0].trim();
+const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
+const ipOf = req => { const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
 const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
 function codeOk(code, secret, fails, ip) {
   if (!secret) return false; // fail-closed
@@ -22,11 +27,16 @@ function codeOk(code, secret, fails, ip) {
   return false;
 }
 const adminOk = (code, ip) => codeOk(code, ADMIN, adminFails, ip);
+function issueAdminToken(c) { revokeAdminToken(c); c.admTok = crypto.randomBytes(24).toString('hex'); adminTokens.set(c.admTok, { pid: c.pid, exp: Date.now() + 4 * 3600000 }); return c.admTok; }
+function revokeAdminToken(c) { if (c && c.admTok) { adminTokens.delete(c.admTok); c.admTok = ''; } if (c) c.admin = false; } // ne pas appeler après c.admin=true : issueAdminToken révoque l'ancien jeton d'abord
+function adminTokenOk(tok, pid) { const e = adminTokens.get(String(tok || '')); if (!e) return false; if (e.exp <= Date.now()) { adminTokens.delete(String(tok)); return false; } return !pid || e.pid === pid; }
+// HTTP admin : jeton en en-tête (Studio) ; ?code= gardé uniquement pour les pages de contrôle ouvertes à la main
+const adminHttpOk = req => adminTokenOk(req.headers['x-admin-token']) || adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req));
 const familyOk = (code, ip) => codeOk(code, FAMILY_CODE, famFails, ip);
 function issueFamToken(c) {
   if (c.famTok) famTokens.delete(c.famTok);
   c.famTok = crypto.randomBytes(24).toString('hex');
-  famTokens.set(c.famTok, { pid: c.pid, exp: Date.now() + 12 * 3600000 });
+  famTokens.set(c.famTok, { pid: c.pid, exp: Date.now() + 4 * 3600000 });
   return c.famTok;
 }
 function revokeFamToken(c) { if (c && c.famTok) { famTokens.delete(c.famTok); c.famTok = ''; } }
@@ -55,33 +65,37 @@ for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche
 }
 console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
+const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'X-Robots-Tag': 'noindex' };
 const server = http.createServer((req, res) => {
-  let u = decodeURIComponent((req.url || '/').split('?')[0]);
+  for (const [k, v] of Object.entries(SEC_H)) res.setHeader(k, v);
+  if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
+  let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
+  const writeActions = ['/restore', '/cloudsave', '/cloudload'];
+  if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
   if (u === '/healthz') { res.writeHead(200); return res.end('ok'); }
-  if (u === '/version') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
+  if (u === '/version') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
   if (u === '/history') {
-    const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ cloud: ghOn(), h: hist.slice(-60).reverse() }));
+    if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' }); return res.end(JSON.stringify({ cloud: ghOn(), h: hist.slice(-60).reverse() }));
   }
   if (u === '/cloudsave' || u === '/cloudload' || u === '/cloudstatus' || u === '/cloudlist') {
-    const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
-    const send = o => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
+    if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
+    const send = o => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' }); res.end(JSON.stringify(o)); };
     if (u === '/cloudstatus') return send({ on: ghOn(), last: cloudInfo.last, err: cloudInfo.err });
     if (u === '/cloudlist') return listSnaps().then(send);
     return (u === '/cloudsave' ? cloudSave() : cloudLoad('btn', new URLSearchParams((req.url.split('?')[1]) || '').get('name'))).then(send);
   }
   if (u === '/backup' || u === '/restore') {
-    const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
-    if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
+    if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
     if (u === '/backup') {
       const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
       d.hs = hist;
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
       return res.end(JSON.stringify(d));
     }
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
@@ -97,7 +111,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u === '/images-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : 12 images tirées comme dans le jeu, avec la bonne réponse
+  if (u === '/images-test') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : 12 images tirées comme dans le jeu, avec la bonne réponse
     return landmarkQs(12).then(qs => {
       const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const cells = qs.map(q => '<div style="display:inline-block;width:230px;margin:6px;vertical-align:top;font:14px sans-serif"><img src="/' + e(q.img) + '" style="width:230px;height:160px;object-fit:cover;border-radius:8px"><br><b>' + e(q.txt[q.ci]) + '</b><br><small>' + q.txt.filter((_, i) => i !== q.ci).map(e).join(' · ') + '</small></div>').join('');
@@ -105,21 +119,23 @@ const server = http.createServer((req, res) => {
       res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + e(POOLERR) + ')') + ' · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
     });
   }
-  if (u === '/intrus-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
+  if (u === '/intrus-test') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
     const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const cells = INTRUS_ALL.concat([...studioG.values()].filter(g => g.kind === 'i').map(g => [g.a + ' (Studio)', g.b, g.wa, g.wb, g.sh, g.ao, g.bo])).map(x => '<div style="margin:8px 0;padding:8px;border:1px solid #555;border-radius:8px;font:14px sans-serif"><b>' + e(x[0]) + '</b> (intrus : <b>' + e(x[1]) + '</b>)<br>Mots : ' + x[2].map(e).join(', ') + '<br>Mots de l’intrus : ' + x[3].map(e).join(', ') + '<br><small>Indices pour tous : ' + x[4].map(e).join(' · ') + '<br>Indices du camp commun : ' + x[5].map(e).join(' · ') + '<br>Indices de l’intrus : ' + x[6].map(e).join(' · ') + '</small></div>').join('');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Qui est l’intrus ? : ' + INTRUS_ALL.length + ' jeux de mots</h3>' + cells);
   }
-  if (u === '/photos-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
+  if (u === '/photos-test') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const ms = /^\/imit\/(s[a-z0-9]{4,20})\.mp3$/.exec(u);
   if (ms) { const sn = studioS.get(ms[1]); if (!sn || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
+  { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
   { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
+  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
   let f = path.join(PUB, path.normalize(u));
-  if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
   if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
@@ -131,12 +147,13 @@ const server = http.createServer((req, res) => {
     // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées),
     // manifest revalidé, icônes cachées un jour.
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
-      'Cache-Control': (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
-      ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self)' } : {}),
+      'Cache-Control': (FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2)) ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
+      ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' } : {}),
       ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) });
     res.end(d);
   });
 });
+server.headersTimeout = 10000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000;
 const wss = new WebSocketServer({ server, maxPayload: 450000 });
 
 /* ---------- état ---------- */
@@ -153,8 +170,8 @@ function rebuildChars() {
   const nc = CH.map(c => { const f = old.find(x => x[0] === c.id); return f ? f[1] : null; });
   claims.length = 0; nc.forEach(x => claims.push(x));
 }
-const charUrl = (c, tok) => c.img && tok ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=' + tok : 'chars/' + c.id + '.jpg';
-const pubChars = () => CH0.map(c => ({ id: c.id, nick: c.nick, color: c.color, u: 'chars/' + c.id + '.jpg', taunt: '', win: '', b: true }));
+const charUrl = (c, tok) => !tok ? '' : c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=' + tok : 'chars/' + c.id + '.jpg?ft=' + tok;
+const pubChars = () => PUB_CHARS.map(c => ({ id: c.id, nick: c.nick, color: c.color, u: '', avatar: c.avatar, taunt: '', win: '', b: true }));
 const charPub = (c, tok) => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c, tok), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
 function grImgOk(s) { return typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s); }
@@ -196,7 +213,10 @@ function applyData(d) {
   (d.m || []).forEach(x => { if (x && x.id && typeof x.img === 'string' && grImgOk(x.img)) studioM.set(String(x.id), { id: String(x.id), label: String(x.label || 'Grimace').slice(0, 30), img: x.img, owner: x.owner }); });
   (d.s || []).forEach(x => { if (x && x.id && typeof x.wav === 'string' && wavOk(x.wav)) studioS.set(x.id, { id: String(x.id), label: String(x.label || 'Son').slice(0, 30), emoji: String(x.emoji || '🔊').slice(0, 8), wav: x.wav, owner: x.owner }); });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
-  (d.cc || []).forEach(c => chCustom.set(c.id, c)); Object.assign(chOv, d.co || {}); (d.ch || []).forEach(x => chHidden.add(x)); rebuildChars();
+  const clS = (x, n) => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, n), clC = x => /^#[0-9a-fA-F]{6}$/.test(x || '') ? String(x).toLowerCase() : '#ffffff', clI = x => typeof x === 'string' && x.length <= 160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x) ? x : '';
+  (d.cc || []).forEach(c => { const id = String((c && c.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40); if (id && clS(c.nick, 12)) chCustom.set(id, { id, nick: clS(c.nick, 12).toUpperCase(), color: clC(c.color), builtin: false, img: clI(c.img), taunt: clS(c.taunt, 60), win: clS(c.win, 60), v: Math.max(0, Math.min(9999, c.v | 0)) }); });
+  for (const [id, o] of Object.entries(d.co || {})) if (CH0.some(x => x.id === id) && o && typeof o === 'object') chOv[id] = { nick: clS(o.nick, 12).toUpperCase() || undefined, color: clC(o.color), img: clI(o.img), taunt: clS(o.taunt, 60), win: clS(o.win, 60), v: Math.max(0, Math.min(9999, o.v | 0)) };
+  (d.ch || []).forEach(x => { if (CH0.some(c => c.id === x)) chHidden.add(x); }); rebuildChars();
 }
 try { applyData(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch (e) { }
 
@@ -258,7 +278,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 10, vv: 150 };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: false, nq: 5, level: 0, vm: 10, vv: 150 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
@@ -289,7 +309,37 @@ function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko 
 }
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL, studioG].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
-const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+/* Défense en profondeur : aucun champ famille ne sort vers public/home. */
+function scrubPub(m) {
+  const famIds = new Set([...CH0.map(c => c.id), ...chCustom.keys()]);
+  const famNames = new Set([...CH0.map(c => c.nick), ...[...chCustom.values()].map(c => c.nick), ...Object.values(chOv).map(o => o && o.nick).filter(Boolean)]);
+  const studioIds = new Set([...studioM.keys(), ...studioS.keys(), ...studioQ.keys(), ...studioP.keys(), ...studioL.keys(), ...studioG.keys()]);
+  const badStr = v => typeof v === 'string' && ([...famIds].some(id => v.includes('chars/' + id) || v.includes('c/' + id + '.jpg') || v === id + '.jpg' || v.endsWith('/' + id + '.jpg')) || v.includes('__FAMTOK__') || /[?&]ft=/.test(v));
+  const walk = (v, key) => {
+    if (Array.isArray(v)) return v.map(x => walk(x, key));
+    if (v && typeof v === 'object') {
+      const o = {};
+      for (const [k, x] of Object.entries(v)) {
+        if (['ft', 'famTok', 'admTok', 'at', 'taunt', 'win', 'pid', 'owner', 'youPid'].includes(k)) continue; // jamais d'identifiant de connexion en public
+        if (k === 'chars') { o[k] = pubChars(); continue; }
+        if (k === 'id' && typeof x === 'string' && (famIds.has(x) || studioIds.has(x))) { o[k] = 'pubbot'; continue; }
+        if (['name', 'nick', 'host', 'by', 'owner'].includes(k) && typeof x === 'string' && famNames.has(x)) { o[k] = 'Joueur'; continue; }
+        o[k] = walk(x, k);
+      }
+      if (o.bot) { o.photo = ''; o.avatar = '🤖'; if (!/^Robot/.test(String(o.name || ''))) o.name = 'Robot'; }
+      return o;
+    }
+    if (typeof v === 'string') {
+      if (badStr(v)) return '';
+      let out = v;
+      for (const id of famIds) out = out.split('chars/' + id + '.jpg').join('').split(id + '.jpg').join('');
+      return out;
+    }
+    return v;
+  };
+  return walk(m, '');
+}
+const send = (ws, m) => { if (ws.readyState !== 1) return; const c = conns.get(ws); ws.send(JSON.stringify(c && c.space === 'family' && famTokenOk(c.famTok) ? m : scrubPub(m))); };
 const bc = m => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok)) ws.send(s0.split('__FAMTOK__').join(c.famTok)); }; // famille authentifiée seulement, jeton propre à chaque connexion
 const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok)) send(ws, m); };
 const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family' && famTokenOk(c.famTok)) s.add(c.pid); return s; };
@@ -313,8 +363,8 @@ function youIndex(pid) {
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
-  if (c.space === 'home') { send(ws, { t: 'home', familyCode: true, familyLocked: !FAMILY_CODE, chars: pubChars() }); return; }
-  if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: true, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
+  if (c.space === 'home') { send(ws, { t: 'home', familyCode: true, familyLocked: !FAMILY_CODE, admin: !!c.admin, chars: pubChars() }); return; }
+  if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: false, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
   send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
@@ -329,33 +379,56 @@ function syncTo(ws) {
 function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) syncTo(ws); }
 
 /* ---------- messages des clients ---------- */
+const helloLog = new Map(); // ip -> [timestamps] anti-spam connexions/codes
 wss.on('connection', (ws, req) => {
+  const ip0 = ipOf(req), org = String(req.headers.origin || '');
+  if (org) { let okOrg = false; try { okOrg = new URL(org).host === String(req.headers.host || ''); } catch (e) { } if (!okOrg) { try { ws.close(1008); } catch (e) { } return; } } // anti cross-site WebSocket
+  const now0 = Date.now(), hl = (helloLog.get(ip0) || []).filter(x => now0 - x < 60000); hl.push(now0); helloLog.set(ip0, hl);
+  let sameIp = 0; for (const c of conns.values()) if (c.ip === ip0) sameIp++;
+  if (hl.length > 40 || sameIp >= 20 || conns.size >= 300) { try { ws.close(1013); } catch (e) { } return; }
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
+    if (!Buffer.isBuffer(raw)) raw = Buffer.from(String(raw));
+    const head = raw.slice(0, 24).toString();
+    const bigOk = (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubCustom"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => head.startsWith(p)))
+      || (raw.length < 450000 && head.startsWith('{"t":"sput"')) || (raw.length < 320000 && head.startsWith('{"t":"saddsnd"'))
+      || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
+    if (raw.length > 8192 && !bigOk) return; // aucune exception admin : taille bornée par type de message
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    const cc = conns.get(ws);
-    const bigPhotoOk = raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubCustom"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => raw.slice(0, p.length).toString() === p);
-    if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"') && !bigPhotoOk) return; // photos Grimace/profil public (10-70 Ko) : sans exception, le profil était jeté en silence puis JOUER arrivait sans profil
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !/^[a-zA-Z]{2,24}$/.test(m.t)) return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
       const pid = String(m.pid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       if (!pid) return;
-      const ip = ipOf(req), adm = !!m.admin && adminOk(m.admin, ip);
+      const ip = ipOf(req), adm = !!m.at && adminTokenOk(m.at, pid); // ?admin= retiré : plus aucun mot de passe accepté en hello/URL
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       const famAuth = space === 'family' && familyOk(m.familyCode, ip);
       if (space === 'family' && !famAuth) space = 'home';
-      conns.set(ws, { pid, admin: adm, last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
+      conns.set(ws, { pid, admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
       if (famAuth) issueFamToken(conns.get(ws));
-      if (m.admin && !adm) send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' });
+      if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
       syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
     }
     if (!c) return;
+    { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } // plafond global, média compris
     if (!['va', 'dr', 'gr', 'imr'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
+    if (m.t === 'adminLogin') {
+      if (c.space !== 'home') { send(ws, { t: 'adminerr', msg: 'Admin : depuis l’accueil seulement.' }); return; }
+      if (!adminOk(typeof m.code === 'string' ? m.code.slice(0, 200) : '', c.ip)) { send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' }); return; }
+      const at = issueAdminToken(c); c.admin = true;
+      if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'adminok', at })); // envoi direct : le jeton ne passe pas le filtre public, destinataire unique
+      return;
+    }
+    if (m.t === 'adminLogout') {
+      revokeAdminToken(c); if (adminHold && !adminOnline()) adminHold = false;
+      send(ws, { t: 'adminout' });
+      if (c.space === 'family' && famTokenOk(c.famTok)) { pushLobby(); pushRole(); }
+      return;
+    }
     if (m.t === 'choose') {
       const sp = String(m.space || '');
-      if (sp === 'public') { revokeFamToken(c); pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); }
+      if (sp === 'public') { revokeFamToken(c); revokeAdminToken(c); pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); } // hôte public : aucun droit admin
       else if (sp === 'family') {
         if (!FAMILY_CODE) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, familyLocked: true, famErr: 'Partie famille verrouillée.', chars: pubChars() }); return; }
         if (!familyOk(m.code, c.ip)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, famErr: 'Code famille incorrect.', chars: pubChars() }); return; }
@@ -405,7 +478,8 @@ wss.on('connection', (ws, req) => {
         const me = players.findIndex(p => p.pid === c.pid); if (phase === 'game' && me < 0) return;
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
-        const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[players[me].k].id : 'x' + String(c.pid).slice(0, 6), d });
+        const ci = claims.findIndex(x => x && x.pid === c.pid);
+        const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[players[me].k].id : ci >= 0 ? CH[ci].id : 'salon', d });
         for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
         break;
       }
@@ -592,7 +666,9 @@ wss.on('connection', (ws, req) => {
         send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine), ms: [...studioM.values()].map(x => ({ id: x.id, label: x.label, img: x.img, mine: mine(x) })), ss: [...studioS.values()].map(x => ({ id: x.id, label: x.label, emoji: x.emoji, mine: mine(x) })) }); break;
       }
       case 'cfg': {
-        if (phase !== 'lobby' || !isMgr(c)) return;
+        if (!isMgr(c)) return;
+        if (m.round === 'voice') { cfg.voice = !cfg.voice; bc({ t: 'voice', on: cfg.voice }); pushLobby(); break; } // admin/chef seulement, coupable même en partie
+        if (phase !== 'lobby') return;
         if (m.nq !== undefined) { cfg.nq = Math.max(1, Math.min(15, m.nq | 0 || 5)); }
         else if (m.level !== undefined) { cfg.level = Math.max(0, Math.min(4, m.level | 0)); pushLobby(); }
         else if (m.theme !== undefined) {
@@ -602,8 +678,7 @@ wss.on('connection', (ws, req) => {
           else if (allThemes().includes(id)) { if (!cfg.themes.has(id)) cfg.themes.add(id); else if (cfg.themes.size > 1) cfg.themes.delete(id); }
         } else if (m.round !== undefined) {
           const id = String(m.round);
-          if (id === 'voice') cfg.voice = !cfg.voice;
-          else if (id in RDEF) { const av = roundAvail(), eff = r => cfg.rounds.has(r) && av[r]; if (!eff(id)) { if (av[id]) cfg.rounds.add(id); } else if (Object.keys(RDEF).filter(eff).length > 1) cfg.rounds.delete(id); }
+          if (id in RDEF) { const av = roundAvail(), eff = r => cfg.rounds.has(r) && av[r]; if (!eff(id)) { if (av[id]) cfg.rounds.add(id); } else if (Object.keys(RDEF).filter(eff).length > 1) cfg.rounds.delete(id); }
         }
         pushLobby(); break;
       }
@@ -717,7 +792,7 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.termin
 class Abort extends Error { }
 const sleep = ms => { const g = gameId; return new Promise(r => setTimeout(r, ms / TS)).then(() => { if (g !== gameId) throw new Abort(); }); };
 const aliveIdx = () => players.map((p, i) => i).filter(i => players[i].alive);
-const portrait = i => { const c = CH[players[i].k]; return c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=__FAMTOK__' : 'chars/' + c.id + '.jpg'; };
+const portrait = i => { const c = CH[players[i].k]; return c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=__FAMTOK__' : 'chars/' + c.id + '.jpg?ft=__FAMTOK__'; };
 const colorOf = i => CH[players[i].k].color;
 
 function setStage(html, title) { V.stage = html; if (title) V.title = title; bc({ t: 'stage', html, title: V.title }); }
@@ -1736,9 +1811,9 @@ async function roundGrim(n) {
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
 const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
-const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: true });
+const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: false }); // hôte seulement
 const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, voice: !!r.cfg.voice });
-const pubCustomPub = r => Object.entries(r.custom).flatMap(([kind, arr]) => arr.map(x => ({ id: x.id, kind, label: x.label || x.q || x.w || x.a || 'Création', owner: x.owner, by: x.by })));
+const pubCustomPub = (r, pid) => Object.entries(r.custom).flatMap(([kind, arr]) => arr.map(x => ({ id: x.id, kind, label: x.label || x.q || x.w || x.a || 'Création', mine: x.owner === pid, by: x.by })));
 const pubBad = s => {
   const n = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   return /(https?|www|discord|instagram|snapchat|whatsapp|telegram|\.com|\.fr|06\d|07\d|pute|merde|connard|encule|salop|batard|negre|pd|fdp|ntm)/.test(n);
@@ -1758,17 +1833,17 @@ const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cf
 const pubListMsg = () => ({ t: 'pubList', rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) });
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
-function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid) ws.send(s); }
+function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(scrubPub(m)); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid) ws.send(s); }
 function pubLanes(r) {
-  return r.players.map((p, i) => ({ i, id: CH0[p.k % CH0.length].id, color: CH0[p.k % CH0.length].color, name: p.name, alive: p.alive && !p.kicked, ls: p.ls || '', turn: !!p.turn, done: !!p.done, bot: !!p.bot, off: !p.bot && ![...conns.values()].some(c => c.pid === p.pid && c.roomId === r.id), photo: p.photo || '', avatar: p.avatar || '' }));
+  return r.players.map((p, i) => ({ i, id: PUB_CHARS[p.k % PUB_CHARS.length].id, color: PUB_CHARS[p.k % PUB_CHARS.length].color, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, alive: p.alive && !p.kicked, ls: p.ls || '', turn: !!p.turn, done: !!p.done, bot: !!p.bot, off: !p.bot && ![...conns.values()].some(c => c.pid === p.pid && c.roomId === r.id), photo: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊') }));
 }
 function pubSync(ws) {
   const c = conns.get(ws); if (!c || c.space !== 'public') return;
   const r = pubRoomOf(c);
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, youPid: c.pid, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r),
-    players: r.players.filter(p => !p.kicked).map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, photo: p.photo || '', bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) });
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
+    players: r.players.filter(p => !p.kicked).map(p => ({ rid: p.rid, me: p.pid === c.pid, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, avatar: p.bot ? '🤖' : p.avatar, photo: p.bot ? '' : (p.photo || ''), bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) }); // rid = étiquette de salon, pas un identifiant de connexion
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
     send(ws, { t: 'stage', html: r.stage || '', title: r.title || 'PARTIE PUBLIQUE' });
@@ -1797,12 +1872,29 @@ function pubLeave(ws, disconnected) {
   else pubSyncRoom(r);
   pubPushList();
 }
+function pubDeleteRoom(r, why) {
+  if (!r || !pubRooms.has(r.id)) return false;
+  const name = r.name;
+  r.gid++; r.phase = 'deleted'; r.handler = null; r.ov = null;
+  r.draw = { active: false, drawer: -1, strokes: [], hint: '' };
+  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [] };
+  r.players = [];
+  for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id) {
+    c.roomId = ''; c.pubMic = false;
+    send(ws, { t: 'pubDeleted', msg: 'Salon supprimé par l’hôte.' });
+  }
+  pubRooms.delete(r.id);
+  logH('suppression-salon-public', true, why);
+  pubPushList();
+  for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg());
+  return true;
+}
 function pubKick(r, target, why) {
-  const p = r.players.find(x => x.pid === target && !x.bot); if (!p) return false;
+  const p = r.players.find(x => x.pid === target && !x.bot); if (!p || target === r.hostPid) return false;
   p.kicked = true; p.alive = false; p.ls = 'EXCLU';
   for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === target) { send(ws, { t: 'pubKicked', msg: 'Tu as été exclu du salon.' }); c.roomId = ''; c.pubMic = false; send(ws, pubListMsg()); }
   if (r.hostPid === target) { const h = pubHumans(r)[0]; r.hostPid = h ? h.pid : ''; }
-  logH('exclusion-public', true, r.name + ' · ' + p.name + ' · ' + why);
+  logH('exclusion-public', true, why);
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); } else { pubSyncRoom(r); pubPushLanes(r); }
   pubPushList(); return true;
 }
@@ -1810,14 +1902,14 @@ function pubJoin(ws, c, r) {
   if (!r || r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
   if (pubHumans(r).length >= 8 && !r.players.some(p => p.pid === c.pid)) { send(ws, { t: 'pubErr', msg: 'Salon plein (8 joueurs).' }); return false; }
   pubLeave(ws, false);
-  if (!r.players.some(p => p.pid === c.pid)) r.players.push({ pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
+  if (!r.players.some(p => p.pid === c.pid)) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
   c.roomId = r.id; c.pubMic = false;
   pubSyncRoom(r); return true;
 }
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, kickVotes: {}, used: [] };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [] };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -1875,10 +1967,13 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'pubList': send(ws, pubListMsg()); break;
-    case 'pubCreate':
+    case 'pubCreate': {
+      const nowC = Date.now(); c.createLog = (c.createLog || []).filter(x => nowC - x < 60000);
+      if (pubRooms.size >= 100 || c.createLog.length >= 3) return send(ws, { t: 'pubErr', msg: 'Trop de salons créés, attends une minute.' });
+      c.createLog.push(nowC);
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
-      pubCreate(ws, c, m); break;
+      pubCreate(ws, c, m); break; }
     case 'pubJoin':
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
@@ -1891,19 +1986,26 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
-    case 'pubMic': c.pubMic = !!m.on && (!r || r.cfg.voice); send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubMic': c.pubMic = !!m.on && !!r && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
     case 'pubCfg': {
-      if (!r || c.pid !== r.hostPid || r.phase !== 'lobby') return;
+      if (!r) return;
+      if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut modifier le salon.' }); return; }
+      if (m.name !== undefined) {
+        const name = pubCleanName(m.name);
+        if (!name) { send(ws, { t: 'pubErr', msg: 'Nom refusé : 2 lettres minimum, sans lien ni insulte.' }); return; }
+        r.name = name;
+      }
+      if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
+      if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
       if (m.game && PUB_GAMES[m.game]) { const g = r.cfg.games; if (g.includes(m.game)) { if (g.length > 1) r.cfg.games = g.filter(x => x !== m.game); } else g.push(m.game); }
       if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES);
       if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
       if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
-      if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
-      if (m.bot === 'add' && r.players.length < 8) r.players.push({ pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
+      if (m.bot === 'add' && r.players.length < 8) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
       if (m.bot === 'del') { const bi = r.players.map((p, i) => i).reverse().find(i => r.players[i].bot); if (bi >= 0) r.players.splice(bi, 1); }
       pubSyncRoom(r); break;
     }
-    case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.pid === String(m.pid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
+    case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
     case 'pubCustom': {
       if (!r) return;
       const err = pubCustomAdd(r, c, m);
@@ -1921,31 +2023,34 @@ function pubHandle(ws, c, m) {
     case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
     case 'reset': if (r && c.pid === r.hostPid) pubStop(r); break;
     case 'pubReport': {
-      if (!r) return; const target = String(m.pid || ''), p = r.players.find(x => x.pid === target);
-      if (!p || target === c.pid) return;
+      if (!r) return; const p = r.players.find(x => x.rid === String(m.rid || ''));
+      if (!p || p.pid === c.pid) return; const target = p.pid;
       const now = Date.now(); if (now - (c.lastReport || 0) < 10000) return; c.lastReport = now;
-      const rec = { t: new Date().toISOString(), room: r.id, roomName: r.name, from: c.profile ? c.profile.name : c.pid, target: p.name, targetPid: target };
+      const rec = { t: new Date().toISOString(), room: r.id };
       pubReports.push(rec); if (pubReports.length > 200) pubReports.shift();
-      logH('signalement-public', true, rec.roomName + ' · ' + rec.from + ' → ' + rec.target);
+      logH('signalement-public', true, 'salon public'); // aucun nom ni identifiant dans les logs
       send(ws, { t: 'pubErr', msg: '✔ Signalement envoyé.' });
       break;
     }
-    case 'pubKick': if (r && c.pid === r.hostPid) pubKick(r, String(m.pid || ''), 'hôte'); break;
-    case 'pubKickVote': {
-      if (!r) return; const target = String(m.pid || ''), p = r.players.find(x => x.pid === target && !x.bot);
-      if (!p || target === c.pid) return;
-      r.kickVotes[target] = r.kickVotes[target] || new Set(); r.kickVotes[target].add(c.pid);
-      const others = pubHumans(r).filter(x => x.pid !== target).length, need = Math.floor(others / 2) + 1;
-      pubSendRoom(r, { t: 'pubErr', msg: '🗳️ Exclusion de ' + p.name + ' : ' + r.kickVotes[target].size + '/' + need });
-      if (r.kickVotes[target].size >= need) pubKick(r, target, 'vote');
+    case 'pubKick':
+      if (!r) return;
+      if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut exclure.' }); return; }
+      { const tp = r.players.find(x => x.rid === String(m.rid || '')); if (!tp || !pubKick(r, tp.pid, 'hôte')) send(ws, { t: 'pubErr', msg: 'Joueur introuvable.' }); }
       break;
-    }
+    case 'pubKickVote':
+      send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut exclure.' });
+      break;
+    case 'pubDelete':
+      if (!r) return;
+      if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut supprimer le salon.' }); return; }
+      pubDeleteRoom(r, r.phase === 'playing' ? 'hôte pendant partie' : 'hôte');
+      break;
     case 'va': {
       if (!r || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
       const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
       const me = r.players.findIndex(p => p.pid === c.pid);
-      const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH0[r.players[me].k % CH0.length].id : 'x', d });
+      const out = JSON.stringify({ t: 'va', i: me >= 0 ? PUB_CHARS[r.players[me].k % PUB_CHARS.length].id : 'x', d });
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pubMic) w.send(out);
       break;
     }
@@ -1954,7 +2059,7 @@ function pubHandle(ws, c, m) {
       const e = String(m.e || '').slice(0, 8); if (!['🔥', '😂', '😱', '👏', '💪', '🤯', '👻', '💀', '😈', '🎉'].includes(e)) return;
       pubSendRoom(r, { t: 'react', i: r.players.findIndex(p => p.pid === c.pid), e }); break;
     }
-    case 'tomato': if (r) pubSendRoom(r, { t: 'tomato', i: r.players.findIndex(p => p.pid === c.pid) }); break;
+    case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; pubSendRoom(r, { t: 'tomato', i: r.players.findIndex(p => p.pid === c.pid) }); break; }
     case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
       const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || !r.players[i].alive || r.players[i].kicked) return;
@@ -1981,11 +2086,11 @@ function pubStop(r) {
 function pubStart(r) {
   r.players = r.players.filter(p => !p.kicked);
   let bn = 1;
-  while (r.players.length < 4) r.players.push({ pid: 'pubbot' + r.id + bn, name: 'Robot ' + bn, avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } }), bn++;
+  while (r.players.length < 4) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + bn, name: 'Robot ' + bn, avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } }), bn++;
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
   r.phase = 'playing'; r.gid++;
   pubSyncRoom(r);
-  pubGame(r).catch(e => { if (!(e instanceof Abort)) console.error(e); });
+  pubGame(r).catch(e => { if (!(e instanceof Abort)) console.error('erreur partie publique'); });
 }
 const pubAlive = r => r.players.map((p, i) => i).filter(i => r.players[i].alive && !r.players[i].kicked);
 async function pubCollect(r, dur, handler, doneFn) {
@@ -2021,7 +2126,7 @@ async function pubRoundQuiz(r, n) {
   }
   pubNoCtl(r);
   const rank = al.slice().sort((a, b) => tot[b] - tot[a]);
-  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="list">${rank.map(i => `<div class="row" style="--c:${CH0[r.players[i].k % CH0.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${tot[i]} pts</span></div>`).join('')}</div>`, 'CLASSEMENT');
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="list">${rank.map(i => `<div class="row" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${tot[i]} pts</span></div>`).join('')}</div>`, 'CLASSEMENT');
   await pubSleep(r, 4500);
   return tieLoser(al, i => tot[i]);
 }
@@ -2045,11 +2150,11 @@ async function pubRoundGrim(r, n) {
   }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => ph[i]));
   pubNoCtl(r);
   const cands = al.filter(i => ph[i]);
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${CH0[r.players[i].k % CH0.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
   await pubSleep(r, 3000);
   const voters = humans.filter(i => cands.some(x => x !== i)), voted = new Set();
   if (cands.length) {
-    const cdata = cands.map(i => ({ i, name: r.players[i].name, color: CH0[r.players[i].k % CH0.length].color, img: ph[i] }));
+    const cdata = cands.map(i => ({ i, name: r.players[i].name, color: PUB_CHARS[r.players[i].k % PUB_CHARS.length].color, img: ph[i] }));
     humans.forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: 30000, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: 30000, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
     pubStage(r, `<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div><div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
     if (voters.length) await pubCollect(r, 30000, (i, m) => {
@@ -2066,7 +2171,7 @@ async function pubRoundGrim(r, n) {
   const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
   const sc = i => ph[i] ? tally[i] : -1, rank = al.slice().sort((a, b) => sc(b) - sc(a));
   rank.forEach(i => { r.players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pubPushLanes(r);
-  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="grgrid n${rank.length}">${rank.map(i => `<figure class="grt" style="--c:${CH0[r.players[i].k % CH0.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>📵</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b><span class="grv">${ph[i] ? tally[i] : 0} vote${tally[i] > 1 ? 's' : ''}</span></figcaption></figure>`).join('')}</div>`, 'CLASSEMENT');
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="grgrid n${rank.length}">${rank.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>📵</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b><span class="grv">${ph[i] ? tally[i] : 0} vote${tally[i] > 1 ? 's' : ''}</span></figcaption></figure>`).join('')}</div>`, 'CLASSEMENT');
   await pubSleep(r, 6000);
   return tieLoser(al, sc);
 }
@@ -2088,11 +2193,11 @@ async function pubRoundImit(r, n) {
   pubNoCtl(r);
   const rank = al.slice().sort((a, b) => res[b].sc - res[a].sc);
   rank.forEach(i => { r.players[i].ls = res[i].sc + '/100'; }); pubPushLanes(r);
-  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><div class="list">${rank.map(i => `<div class="row" style="--c:${CH0[r.players[i].k % CH0.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${res[i].sc}/100</span></div>`).join('')}</div>`, 'CLASSEMENT');
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><div class="list">${rank.map(i => `<div class="row" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${res[i].sc}/100</span></div>`).join('')}</div>`, 'CLASSEMENT');
   await pubSleep(r, 6000);
   return tieLoser(al, i => res[i].sc);
 }
-const pubColor = (r, i) => CH0[r.players[i].k % CH0.length].color;
+const pubColor = (r, i) => PUB_CHARS[r.players[i].k % PUB_CHARS.length].color;
 function pubRank(r, al, score, fmt) {
   const rank = al.slice().sort((a, b) => score(b) - score(a));
   rank.forEach(i => { r.players[i].ls = fmt(i); }); pubPushLanes(r);
@@ -2318,14 +2423,14 @@ async function pubGame(r) {
           await pubSleep(r, 3200);
         } else {
           const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
-          pubOv(r, { k: 'elim', id: CH0[p.k % CH0.length].id, name: p.name, n, say: '' });
+          pubOv(r, { k: 'elim', id: PUB_CHARS[p.k % PUB_CHARS.length].id, avatar: p.bot ? '🤖' : (p.avatar || '🦊'), photo: p.bot ? '' : (p.photo || ''), name: p.name, n, say: '' });
           await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500);
         }
         if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
       }
       const w = pubAlive(r)[0];
       if (w != null) {
-        pubOv(r, { k: 'win', id: CH0[r.players[w].k % CH0.length].id, name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '' });
+        pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '' });
         await pubSleep(r, 9000); pubOv(r, null);
       }
       if (!pubHumans(r).length) break;
@@ -2371,7 +2476,7 @@ async function startGame() {
     noCtl(); players[w].ls = '👑'; pushLanes();
     const order = [w, ...elimOrder.slice().reverse()].map(i => players[i].name);
     setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win });
-  } catch (e) { if (!(e instanceof Abort)) console.error(e); }
+  } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
 function backToLobby() {
   gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';

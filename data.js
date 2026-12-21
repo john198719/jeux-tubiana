@@ -1,11 +1,11 @@
 (function(root,f){if(typeof module==='object'&&module.exports)module.exports=f();else root.DATA=f()})(this,function(){
 const CH=[
- {id:'mamie',nick:'MAMIE',color:'#ffd400'},
- {id:'mini',nick:'MINI',color:'#7cff00'},
- {id:'lunettes',nick:'LUNETTES',color:'#ff2bd6'},
- {id:'barbe',nick:'LE BARBU',color:'#00e5ff'},
- {id:'chapeau',nick:'CHAPEAU',color:'#ff7a1a'},
- {id:'sourire',nick:'SOURIRE',color:'#b46bff'}];
+ {id:'pubfox',nick:'Renard',color:'#ffd400'},
+ {id:'pubpanda',nick:'Panda',color:'#7cff00'},
+ {id:'pubbot',nick:'Robot',color:'#00e5ff'},
+ {id:'publion',nick:'Lion',color:'#ff7a1a'},
+ {id:'pubfrog',nick:'Grenouille',color:'#22c55e'},
+ {id:'pubuni',nick:'Licorne',color:'#ff2bd6'}];
 
 const OL='stroke="#1b0a33" stroke-width="3" stroke-linejoin="round"';
 const SC=[
