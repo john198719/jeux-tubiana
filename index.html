@@ -594,7 +594,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · vote clair v6';
+const APP_VER='Version 21/12 · vote clair v7';
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
@@ -680,6 +680,7 @@ function onMsg(m){
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'grack':grAck(m);break;
   case 'gvack':grVoteAck(m);break;
+  case 'grleft':{const e=$('#grleft');if(e)e.textContent=grLeftTxt(m.left|0);break}
   case 'ctl':ctl=m;renderCtl();if(m.fb&&m.fb.good!==undefined)(m.fb.good?SFX.ok:SFX.ko)();break;
   case 'reveal':doReveal(m);break;
   case 'ov':renderOv(m.ov);break;
@@ -1263,20 +1264,19 @@ async function grAck(m){if(!grPend)return;
 function grPrep(f){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const d=grShot(im,im.naturalWidth,im.naturalHeight,false);URL.revokeObjectURL(u);ok(d)};im.onerror=()=>{URL.revokeObjectURL(u);ko()};im.src=u})}
 function grFile(f){if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{if(ctl.mode==='grim'&&(ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote')){URL.revokeObjectURL(u);return}const d=grShot(im,im.naturalWidth,im.naturalHeight,false);URL.revokeObjectURL(u);grKey='wait|'+ctl.g;grSend(d)};im.onerror=()=>URL.revokeObjectURL(u);im.src=u}
 function grFallback(msg){grBlkStop();if(ctl.mode==='grim'&&(ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote'))return;const m=$('#grm');if(m)m.innerHTML=msg;const fl=$('#grfl'),fi=$('#grfi'),b=$('#grtap');if(b)b.style.display='none';if(fl)fl.style.display='block';if(fi)fi.onchange=ev=>grFile(ev.target.files[0]);grStop(true)}
-function grModel(){return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(ctl.im||'')?'<div class="grbig" style="width:min(46vw,190px)"><img class="grph" alt="" src="'+ctl.im+'"></div>':'<div class="grbig" data-g="'+(+ctl.g||0)+'" style="width:min(46vw,190px)"></div>'}
 function grimCtl(){
  document.body.classList.toggle('grvote',ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote');
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.g;if(grKey===k&&c.dataset.gk==='gr')return;grKey=k;c.dataset.gk='gr';
   if(ctl.ph==='study'){
-  c.innerHTML='<div class="imstep">ÉTAPE 1/4 · REGARDE (4 s)</div>'+grModel()+'<div class="cmsg">'+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Mémorise la grimace : photo juste après, la caméra s’ouvre</span></div><div class="grcam sm"><div id="grslot" style="width:100%;height:100%"></div></div><button class="gb" id="grtap" style="display:none;width:100%;margin:6px 0">📷 Toucher pour activer la caméra</button><div class="grbar"><i></i></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd"></div><div class="grdiag" id="grdiag"></div>';
-  grFill(c);grCam().then(()=>grAttach()).catch(e=>{const n=$('#grnote');if(n)n.textContent=grErrMsg(e);grTap(true)});
+  c.innerHTML='<div class="imstep">ÉTAPE 1/4 · REGARDE (4 s)</div><div class="cmsg">👀 Regarde le modèle ci-dessus : <b style="color:#ffe600">'+esc(ctl.l||'')+'</b><br><span style="font-size:15px;color:#cfc">Mémorise la grimace : photo juste après, la caméra s’ouvre</span></div><div class="grcam sm"><div id="grslot" style="width:100%;height:100%"></div></div><button class="gb" id="grtap" style="display:none;width:100%;margin:6px 0">📷 Toucher pour activer la caméra</button><div class="grbar"><i></i></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd"></div><div class="grdiag" id="grdiag"></div>';
+  grCam().then(()=>grAttach()).catch(e=>{const n=$('#grnote');if(n)n.textContent=grErrMsg(e);grTap(true)});
  }else if(ctl.ph==='shoot')grRecord();
  else if(ctl.ph==='vote'){if(grRun)grRun.stop=true;grStop(true);grVoteAt=Date.now();grSel=null;grVoteSent=false;clearTimeout(grVoteTm);
   const nc=(ctl.c||[]).length;
-  c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div id="grtimer">⏳ 30 s pour voter</div><div id="grstep">1. Touche la photo de ton choix</div><div class="cmsg">Quelle photo ressemble le plus à <b style="color:#ffe600">'+esc(ctl.l||'')+'</b> ?</div><div class="grvote n'+nc+'">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>photo illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span class="grbadge">✔ SÉLECTIONNÉE</span><span class="grname">'+esc(x.name||'')+'</span></button>').join('')+'</div><button id="grconfirm" disabled onclick="grVoteConfirm()">Choisis d’abord une photo</button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div></div>';
+  c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div id="grtimer">⏳ 30 s pour voter</div><div id="grstep">1. Touche la photo de ton choix</div><div class="cmsg">Quelle photo ressemble le plus à <b style="color:#ffe600">'+esc(ctl.l||'')+'</b> ?</div>'+(nc===1?'<div class="cmsg" style="font-size:16px;color:#cfc">Une seule photo à choisir : celle de <b>'+esc((ctl.c[0]||{}).name||'')+'</b>. Ta photo n’est pas dans le choix'+((ctl.nb|0)>0?', et les robots n’ont pas de photo':'')+'.</div>':'')+'<div class="grvote n'+nc+'">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>photo illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span class="grbadge">✔ SÉLECTIONNÉE</span><span class="grname">'+esc(x.name||'')+'</span></button>').join('')+'</div><button id="grconfirm" disabled onclick="grVoteConfirm()">Choisis d’abord une photo</button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div></div>';
   grVoteClock(ctl.dur||30000);
- }else if(ctl.ph==='novote'){if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div class="cmsg">'+esc(ctl.msg||'Les autres votent…')+'</div></div>'}
- else if(ctl.ph==='voted'){clearTimeout(grVoteTm);if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · ✔ TU AS VOTÉ'+(ctl.vn?' POUR '+esc(String(ctl.vn).toUpperCase()):'')+'</div><div class="cmsg">En attente des autres joueurs…</div><div id="grtimer"></div></div>';grVoteClock(0)}
+ }else if(ctl.ph==='novote'){if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div class="cmsg">'+esc(ctl.msg||'Les autres votent…')+'</div>'+(ctl.left!=null?'<div class="cmsg" id="grleft" style="font-size:16px;color:#cfc">'+esc(grLeftTxt(ctl.left|0))+'</div><div id="grtimer"></div>':'')+'</div>';grVoteClock(ctl.dur||0)}
+ else if(ctl.ph==='voted'){clearTimeout(grVoteTm);if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · ✔ TU AS VOTÉ'+(ctl.vn?' POUR '+esc(String(ctl.vn).toUpperCase()):'')+'</div><div class="cmsg" id="grleft">'+esc(grLeftTxt(ctl.left|0))+'</div><div id="grtimer"></div></div>';grVoteClock(0)}
  else{grStop(true);c.innerHTML='<div class="imstep">ÉTAPE 2/4 · ✔ PHOTO REÇUE PAR LE SERVEUR</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Les photos restent secrètes jusqu’au dévoilement</span></div>'+(grImg?'<img class="grmine" alt="" src="'+grImg+'">':'')}
 }
 async function grRecord(){
@@ -1309,6 +1309,7 @@ async function grRecord(){
  if(ctl.mode==='grim'&&(ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote'))return;
  grKey='wait|'+ctl.g;c.dataset.gk='gr';grSend(img);
 }
+function grLeftTxt(n){return n>0?'En attente des autres joueurs… plus que '+n+' joueur'+(n>1?'s':'')+' à voter.':'Tous les votes sont là : résultat tout de suite !'}
 function grVoteClock(dur){if(dur)grVoteEnd=Date.now()+dur;clearInterval(grVoteInt);const upd=()=>{const t=$('#grtimer');if(!t){clearInterval(grVoteInt);grVoteInt=null;return}const r=Math.max(0,Math.ceil((grVoteEnd-Date.now())/1000));t.textContent='⏳ '+r+' s pour voter';if(r<=0){clearInterval(grVoteInt);grVoteInt=null}};upd();grVoteInt=setInterval(upd,250)}
 function grVoteAck(m){const msg=$('#grvmsg');if(m.ok){clearTimeout(grVoteTm);if(msg&&grSel)msg.textContent='✔ TU AS VOTÉ POUR '+String(grSel.name).toUpperCase();return}grVoteSent=false;clearTimeout(grVoteTm);document.querySelectorAll('[data-grv]').forEach(x=>{x.disabled=false;x.style.pointerEvents=''});const cf=$('#grconfirm');if(cf&&grSel){cf.disabled=false;cf.textContent='✔ VOTER POUR '+String(grSel.name).toUpperCase()}if(msg)msg.textContent='⚠ Vote refusé : '+(m.why||'raison inconnue')+' — sélectionne une photo et confirme à nouveau.'}
 function grVote(b){ /* étape 1 : sélection seulement, aucun vote envoyé */

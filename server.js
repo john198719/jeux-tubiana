@@ -1606,7 +1606,7 @@ async function roundGrim(n) {
   const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
     let fin = false; const tm = []; let iv = null;
     const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
-    grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 400 / TS)); };
+    grH = (i, m) => { handler(i, m); if (doneFn()) end(); }; // fin immédiate dès que tout le monde a fini, jamais d'attente du timer
     tm.push(setTimeout(end, ms / TS)); if (doneFn()) tm.push(setTimeout(end, 300 / TS));
     iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
   });
@@ -1634,12 +1634,13 @@ async function roundGrim(n) {
     if (cands.length >= 1) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
+      const leftVotes = () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid) && !voted.has(h)).length; };
       humans.forEach(i => voters.includes(i)
-        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: 30000, c: cdata.filter(x => x.i !== i) })
-        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
+        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: 30000, nb: bots.length, c: cdata.filter(x => x.i !== i) })
+        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: 30000, left: voters.length, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (30 s max)</div>${model}<div class="imsub">📱 Vote sur ton écran, juste en dessous : touche une photo, puis confirme.</div>`, 'VOTE');
       if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
-      else await wait(30000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'tu ne peux pas voter pour ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'cette photo n’est pas candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name }); pushLanes(); });
+      else await wait(30000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'tu ne peux pas voter pour ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'cette photo n’est pas candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); const left = leftVotes(); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name, left }); humans.forEach(h => { if (h !== i && !players[h].bot) sendPid(players[h].pid, { t: 'grleft', left }); }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo reçue : pas de vote cette fois.' }));
