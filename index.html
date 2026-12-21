@@ -594,7 +594,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · game over v18';
+const APP_VER='Version 21/12 · game over fix v19';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -664,7 +664,7 @@ const PID=getPid();
 
 /* ---------- sons ---------- */
 let AC=null,muted=false,imDuckUntil=0,imPlaying=false;
-function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
+function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad();if(typeof goLoad==='function')goLoad()}catch(e){}}
 /* Micro : contraintes en ideal (jamais exact : pas de refus pour un réglage non supporté).
    Chat vocal : annulation d'écho + réduction de bruit. Imite/Studio : écho oui, réduction de
    bruit non, pour garder cris, prouts et bruits de bouche que le score doit entendre. */
@@ -681,20 +681,28 @@ function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~
 function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3','gameover1','gameover2'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',1.6),boo:()=>splay('v_boo',1)};
-/* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination */
-let goTok=0,goSrc=null,goPend=false;
+/* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination.
+   Fichiers à la racine du dépôt : /gameover1.mp3 et /gameover2.mp3 (pas dans snd/). */
+let goTok=0,goSrc=null,goPend=false,goLoadP=null,goErr=false;
+function goLoad(){if(SB.gameover1&&SB.gameover2)return Promise.resolve(true);if(goLoadP)return goLoadP;
+ goLoadP=Promise.all(['gameover1','gameover2'].map(n=>fetch('/'+n+'.mp3').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf})))
+ .then(()=>{goErr=false;return true}).catch(()=>{goErr=true;goLoadP=null;const b=$('#gobtn');if(b)b.textContent='⚠ Son game over introuvable';return false});
+ return goLoadP}
 function goStop(){goTok++;goPend=false;if(goSrc){try{goSrc.stop()}catch(e){}goSrc=null}}
-function goPlay(){if(muted||!$('#ov')||!$('#ov').classList.contains('elim'))return;const my=++goTok;goPend=true;
- const step=n=>{if(my!==goTok)return;if(!AC||AC.state==='suspended'){goPend=true;return}const b=SB[n];if(!b){sfxLoad();setTimeout(()=>step(n),400);return}goPend=false;
-  try{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.85;s.buffer=b;s.connect(g);g.connect(AC.destination);goSrc=s;duckUntil=Date.now()+(b.duration||2)*1000+200;
-  s.onended=()=>{if(goSrc===s)goSrc=null;if(n==='gameover1')step('gameover2')};s.start()}catch(e){}};
- step('gameover1')}
-document.addEventListener('pointerdown',()=>{if(goPend&&!goSrc&&$('#ov')&&$('#ov').classList.contains('elim')){initAudio();setTimeout(goPlay,60)}},{passive:true});
+function goPlay(){if(muted||!$('#ov')||!$('#ov').classList.contains('elim'))return;initAudio();const my=++goTok;goPend=true;let tries=0;
+ const step=n=>{if(my!==goTok)return;if(!AC){goPend=true;return}
+  if(AC.state==='suspended'){AC.resume&&AC.resume();if(++tries<12){setTimeout(()=>step(n),250)}else goPend=true;return}
+  const b=SB[n];if(!b){goLoad().then(ok=>{if(my!==goTok)return;if(ok)step(n);else if(++tries<4)setTimeout(()=>step(n),600);else goPend=true});return}
+  goPend=false;
+  try{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.9;s.buffer=b;s.connect(g);g.connect(AC.destination);goSrc=s;duckUntil=Date.now()+(b.duration||2)*1000+200;
+  s.onended=()=>{if(goSrc===s)goSrc=null;if(n==='gameover1')step('gameover2')};s.start()}catch(e){goPend=true}};
+ goLoad().then(()=>step('gameover1'))}
+document.addEventListener('pointerdown',()=>{if(goPend&&!goSrc&&$('#ov')&&$('#ov').classList.contains('elim')){initAudio();setTimeout(goPlay,80)}},{passive:true});
 let bedS=null,bedG=null;
 function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.3,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
@@ -2112,9 +2120,9 @@ function renderOv(ov){
  if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
-  const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};
-  setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
+  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button><button id="gobtn" class="btn">🔊 GAME OVER</button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
+  const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};const gb=$('#gobtn');if(gb){if(goErr)gb.textContent='⚠ Son game over introuvable';gb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();goStop();goPlay()}};
+  setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom')||e.target.closest('#gobtn'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
