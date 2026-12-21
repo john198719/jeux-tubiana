@@ -601,13 +601,14 @@ body.grvote #stage{flex:0 1 auto}
 #pwag .gbtn{border:0;border-radius:14px;padding:15px 26px;font:400 20px/1 'Bangers',sans-serif;letter-spacing:1px;color:#14041f;background:linear-gradient(180deg,#fff27a,#ffb300);box-shadow:0 0 16px #ffe60088}
 #pwag .garrow{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:42px;color:#ffe600;animation:pwagbounce 1s ease-in-out infinite alternate}
 @keyframes pwagbounce{from{transform:translate(-50%,-8px)}to{transform:translate(-50%,4px)}}
-.pubbig{width:min(92vw,520px);margin:12px auto;display:block}.pubcard,.pubroom,.pubplayer{background:#ffffff14;border:1px solid #7c3aed;border-radius:18px;padding:16px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubavatars{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pubav{font-size:38px;background:#1e1b4b;border:2px solid transparent;border-radius:14px;padding:6px}.pubav.on{border-color:#facc15}.pubphoto{width:110px;height:110px;object-fit:cover;border-radius:50%;margin:8px}.pubfile{display:block;margin:10px auto}.pubwarn{background:#451a03;border:1px solid #f59e0b;border-radius:14px;padding:12px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubok{background:#052e16;border:1px solid #22c55e;border-radius:14px;padding:12px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubroom{display:flex;align-items:center;gap:10px;text-align:left}.pubroom span{color:#cbd5e1}.pubjoin{margin-left:auto}.pubplayer{display:flex;align-items:center;gap:10px;text-align:left}.pubplayer img{width:52px;height:52px;border-radius:50%;object-fit:cover}.pubface{font-size:38px}.pubtag{background:#164e63;border-radius:999px;padding:4px 9px;font-size:12px}.pubacts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.pubacts button{border:0;border-radius:9px;padding:7px 9px;font-weight:700}
+.pubbig{width:min(92vw,520px);margin:12px auto;display:block}.pubplay{font-size:30px;padding:22px}.publink{display:block;margin:8px auto;background:none;border:0;color:#fff;text-decoration:underline;font:700 17px 'Rajdhani',sans-serif;cursor:pointer}.menub{width:auto;padding:0 10px;font:700 14px 'Rajdhani',sans-serif;white-space:nowrap}.pubcard,.pubroom,.pubplayer{background:#ffffff14;border:1px solid #7c3aed;border-radius:18px;padding:16px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubavatars{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pubav{font-size:38px;background:#1e1b4b;border:2px solid transparent;border-radius:14px;padding:6px}.pubav.on{border-color:#facc15}.pubphoto{width:110px;height:110px;object-fit:cover;border-radius:50%;margin:8px}.pubfile{display:block;margin:10px auto}.pubwarn{background:#451a03;border:1px solid #f59e0b;border-radius:14px;padding:12px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubok{background:#052e16;border:1px solid #22c55e;border-radius:14px;padding:12px;margin:12px auto;width:min(92vw,560px);box-sizing:border-box;text-align:center}.pubroom{display:flex;align-items:center;gap:10px;text-align:left}.pubroom span{color:#cbd5e1}.pubjoin{margin-left:auto}.pubplayer{display:flex;align-items:center;gap:10px;text-align:left}.pubplayer img{width:52px;height:52px;border-radius:50%;object-fit:cover}.pubface{font-size:38px}.pubtag{background:#164e63;border-radius:999px;padding:4px 9px;font-size:12px}.pubacts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.pubacts button{border:0;border-radius:9px;padding:7px 9px;font-weight:700}
+.pubcfg{text-align:left}.pubcfg h3{text-align:center;margin:6px}.pubchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pubchip{border:2px solid #7c3aed;background:#1e1b4b;color:#fff;border-radius:999px;padding:9px 12px;font:700 15px 'Rajdhani',sans-serif}.pubchip.on{background:#facc15;color:#111;border-color:#fff}.pubrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px}.pubrow select{max-width:150px}.pubcustom input,.pubcustom textarea,.pubcustom select{display:block;width:100%;box-sizing:border-box;margin:8px 0}.pubcustom textarea{min-height:64px}.pubmade{text-align:left}.pubmade div{display:flex;gap:8px;align-items:center;margin:7px 0}.pubmade button{margin-left:auto}
 </style>
 </head>
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
-  <header id="top"><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
+  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
   <main id="stage"></main>
   <footer id="lanes"></footer>
   <div id="emo"></div>
@@ -622,9 +623,9 @@ body.grvote #stage{flex:0 1 auto}
 "use strict";
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
-let space=ADMIN_CODE?'family':'home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=false;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null')}catch(e){}
+let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubSelAvatar='🦊',pubSelPhoto='';try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');localStorage.removeItem('fnb_family_code')}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · texte blanc v29';
+const APP_VER='Version 22/12 · public tous jeux v32';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -849,14 +850,14 @@ const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
 function connect(){
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
  ws=new WebSocket(url);
- ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,admin:ADMIN_CODE,space})};
+ ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,admin:ADMIN_CODE,space:'home'})};
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}onMsg(m)};
  ws.onclose=()=>{$('#conn').classList.add('on');setTimeout(connect,1200)};
  ws.onerror=()=>{try{ws.close()}catch(e){}};
 }
 function onMsg(m){
  switch(m.t){
-  case 'home':space='home';famNeed=!!m.familyCode;pubErr=m.famErr||'';setChars(m.chars);phase='lobby';you=-1;mk=-1;pubRoom=null;buildHome();break;
+  case 'home':space='home';famNeed=true;famLocked=!!m.familyLocked;famTok='';pubErr=m.famErr||'';setChars(m.chars);phase='lobby';you=-1;mk=-1;pubRoom=null;buildHome();break;
   case 'adminerr':pubErr=m.msg;if(space==='home')buildHome();break;
   case 'pubList':space='public';pubRooms=m.rooms||[];pubRoom=null;phase='lobby';you=-1;buildPublic();break;
   case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;if(m.room.phase!=='playing'){phase='lobby';buildPublicRoom()}else pttUpdate();break;
@@ -865,7 +866,7 @@ function onMsg(m){
   case 'pubErr':pubErr=m.msg;if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}else if(m.msg)alert(m.msg);break;
   case 'pubKicked':pubRoom=null;pubErr=m.msg;phase='lobby';buildPublic();break;
   case 'pubMic':break;
-  case 'hi':space=m.space||'family';famTok=m.ft||famTok;setChars(m.chars);voiceOn=m.voice!==false;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'hi':space=m.space||'family';famTok=m.ft||'';famCodePending='';setChars(m.chars);voiceOn=m.voice!==false;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'va':if(ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break;
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
@@ -945,10 +946,16 @@ function setPhase(p){
  if(p==='lobby'){lobbyBuilt=false;lanes=[];ctl={mode:'none'};stopBlur();vsHide();{const tb=$('#tbn');if(tb)tb.className='';const jd=$('#judge');if(jd)jd.className=''}renderOv(null);$('#ttl').textContent=space==='public'?'PARTIES PUBLIQUES':'SALON';if(space==='family'&&lobby){buildLobby();updateLobby()}else if(space==='public'){pubRoom?buildPublicRoom():buildPublic()}else if(space==='home')buildHome()}
  if(g&&p==='game')bedOn();else bedOff();
  const sg=$('#stopg');if(sg){sg.style.display=isMgr?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}roleUi();
- buildEmo();renderCtl();pttUpdate();try{pwaSync()}catch(e){}
+ buildEmo();renderCtl();pttUpdate();try{menuSync()}catch(e){}try{pwaSync()}catch(e){}
 }
 
 /* ---------- accueil + mode public ---------- */
+function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':''}
+function goMenu(){if(phase==='game'&&!confirm('Quitter la partie et revenir au menu ?'))return;
+ pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;famTok='';famCodePending='';
+ try{micManualCut()}catch(e){micManualOff=true;vMic=false}
+ send({t:'choose',space:'home'})}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='menub')goMenu()});
 function pubEsc(s){return esc(String(s||''))}
 function buildHome(){
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='TUBIANA BATTLE';
@@ -957,82 +964,139 @@ function buildHome(){
  <button class="btn pubbig" id="goPublic">🌍 PARTIES PUBLIQUES</button>
  <div class="help">Jouer avec d’autres joueurs</div>
  <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 PARTIE FAMILLE</button>
- ${famNeed?'<input class="nin2" id="famCode" placeholder="Code famille" autocomplete="off" style="display:block">':''}
- <div class="help">Salon privé · photos famille privées</div>
+ <input class="nin2" id="famCode" type="password" placeholder="🔐 Mot de passe famille" autocomplete="off" autocapitalize="off" autocorrect="off" style="display:block">
+ <div class="help">${famLocked?'🔒 Partie famille verrouillée sur le serveur.':'Salon privé · code obligatoire · photos famille privées'}</div>
  <div class="pubok">🔒 En public, les photos et sons de ta famille sont invisibles.</div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  $('#goPublic').onclick=()=>{pubErr='';micManualOff=true;vMic=false;send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
- $('#goFamily').onclick=()=>{pubErr='';send({t:'choose',space:'family',code:($('#famCode')||{}).value||''})};
- pttUpdate();
+ const fc=$('#famCode');if(fc){fc.value='';fc.onkeydown=e=>{if(e.key==='Enter')$('#goFamily').click()}}
+ $('#goFamily').onclick=()=>{pubErr='';famCodePending=(($('#famCode')||{}).value||'').trim();send({t:'choose',space:'family',code:famCodePending})};
+ menuSync();pttUpdate();
 }
 function pubProfileHtml(){
  const pr=pubProfile||{name:'',avatar:'🦊',photo:''};
- return `<div class="pubcard"><h2>👋 Ton profil public</h2>
+ if(pubProfile&&pubProfile.name&&!pubEdit)return `<div class="pubcard">${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<div style="font-size:52px">${pubEsc(pr.avatar||'🦊')}</div>`}<b>${pubEsc(pr.name)}</b><button class="publink" id="pubEditBtn">Modifier mon profil</button></div>`;
+ return `<div class="pubcard"><h2>👋 Ton pseudo</h2>
  <div class="pubavatars">${['🦊','🐼','🤖','🦁','🐸','🦄','🐙','🦉'].map(a=>`<button class="pubav${pr.avatar===a?' on':''}" data-av="${a}">${a}</button>`).join('')}</div>
  <input class="nin2" id="pubName" maxlength="18" placeholder="Ton pseudo" value="${pubEsc(pr.name)}" style="display:block">
  ${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:''}
  <label class="btn alt pubfile">📷 Ajouter ma photo<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
- <div class="help">Photo facultative. Sans compte : profil gardé sur ce téléphone.</div>
- <div class="pubwarn">Pseudo filtré · liens interdits · micro coupé par défaut avec les inconnus.</div>
- <button class="btn" id="pubSave">✔ C’EST PARTI</button></div>`;
+ <div class="help">Photo facultative. Micro coupé par défaut.</div></div>`;
 }
 function pubBindProfile(){
- let avatar=(pubProfile&&pubProfile.avatar)||'🦊',photo=(pubProfile&&pubProfile.photo)||'';
- document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{avatar=b.dataset.av;document.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x===b))});
+ pubSelAvatar=(pubProfile&&pubProfile.avatar)||'🦊';pubSelPhoto=(pubProfile&&pubProfile.photo)||'';
+ document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{pubSelAvatar=b.dataset.av;document.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x===b))});
  const f=$('#pubPhoto');
  if(f)f.onchange=()=>{const file=f.files[0];if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
   im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=240;const ctx=cv.getContext('2d'),side=Math.min(im.naturalWidth,im.naturalHeight);
    ctx.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)/2,side,side,0,0,240,240);URL.revokeObjectURL(u);
-   photo=cv.toDataURL('image/jpeg',.72);pubProfile={name:$('#pubName').value.trim(),avatar,photo};buildPublic()};
+   pubSelPhoto=cv.toDataURL('image/jpeg',.72);pubProfile={name:$('#pubName').value.trim(),avatar:pubSelAvatar,photo:pubSelPhoto};pubEdit=true;buildPublic()};
   im.src=u};
- $('#pubSave').onclick=()=>{const name=$('#pubName').value.trim();if(name.length<2){pubErr='Choisis un pseudo.';buildPublic();return}
-  pubProfile={name,avatar,photo};try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}
-  pubErr='';send({t:'pubProfile',profile:pubProfile});send({t:'pubList'})};
+ const eb=$('#pubEditBtn');if(eb)eb.onclick=()=>{pubEdit=true;buildPublic()};
+}
+/* Un seul tap : le profil affiché est enregistré puis l'action part. */
+function pubEnsureProfile(){
+ const nameEl=$('#pubName');
+ if(nameEl){const name=nameEl.value.trim();if(name.length<2){pubErr='Choisis un pseudo, puis touche JOUER.';buildPublic();const n=$('#pubName');if(n)n.focus();return false}
+  pubProfile={name,avatar:pubSelAvatar,photo:pubSelPhoto};pubEdit=false;
+  try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}
+ if(!pubProfile||!pubProfile.name){pubErr='Choisis un pseudo, puis touche JOUER.';pubEdit=true;buildPublic();return false}
+ pubErr='';send({t:'pubProfile',profile:pubProfile});return true;
 }
 function buildPublic(){
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='PARTIES PUBLIQUES';
+ const open=pubRooms.filter(r=>r.phase==='lobby');
  st.innerHTML=`<div class="hero"><div class="logo">PARTIES<br>PUBLIQUES</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  ${pubProfileHtml()}
- <button class="btn pubbig" id="pubQuick">▶ JOUER MAINTENANT</button>
- <div class="pubrooms">${pubRooms.length?pubRooms.map(r=>`<div class="pubroom"><b>${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''} · ${pubEsc(r.modeLabel)}${r.phase==='playing'?' · en partie':''}</span>${r.phase==='lobby'?`<button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button>`:''}</div>`).join(''):'<div class="help">Aucun salon public ouvert. Crée le premier !</div>'}</div>
- <input class="nin2" id="pubRoomName" maxlength="24" placeholder="Nom de mon salon" style="display:block">
- <select class="sin" id="pubMode"><option value="mix">Mix</option><option value="quiz">Questions</option><option value="grim">Grimaces</option><option value="imit">Imite la voix</option></select>
- <button class="btn alt pubbig" id="pubCreate">➕ CRÉER MON SALON PUBLIC</button>
- <button class="btn alt" id="pubBack">← RETOUR</button>
- <div class="help">Aucun salon famille n’apparaît ici.</div>
+ <button class="btn pubbig pubplay" id="pubPlay">▶ JOUER</button>
+ <div class="help">On te met dans un salon. Robots en attendant.</div>
+ ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><b>${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''} · ${pubEsc(r.modeLabel)}</span><button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button></div>`).join('')}</div>`:''}
+ ${pubCreateOpen?`<input class="nin2" id="pubRoomName" maxlength="24" placeholder="Nom de mon salon" style="display:block">
+ <select class="sin" id="pubMode"><option value="mix">Mix · tous les jeux</option><option value="quiz">Questions éclair</option><option value="liste">Les 12 coups</option><option value="blur">Image floue</option><option value="cases">Image cachée</option><option value="intrus">Qui est l’intrus ?</option><option value="draw">Dessine-moi</option><option value="imit">Imite le son</option><option value="grim">Grimaces</option></select>
+ <button class="btn pubbig" id="pubCreateGo">✔ CRÉER ET ENTRER</button>`:'<button class="publink" id="pubCreateLink">Créer mon salon</button>'}
+ <button class="btn alt" id="pubBack">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  pubBindProfile();
- const need=()=>{if(pubProfile&&pubProfile.name)return true;pubErr='Crée d’abord ton profil public.';buildPublic();return false};
- $('#pubQuick').onclick=()=>{if(need()){send({t:'pubProfile',profile:pubProfile});send({t:'pubQuick'})}};
- $('#pubCreate').onclick=()=>{if(need()){send({t:'pubProfile',profile:pubProfile});send({t:'pubCreate',name:$('#pubRoomName').value,mode:$('#pubMode').value})}};
- document.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{if(need()){send({t:'pubProfile',profile:pubProfile});send({t:'pubJoin',id:b.dataset.join})}});
- $('#pubBack').onclick=()=>send({t:'choose',space:'home'});
- pttUpdate();
+ $('#pubPlay').onclick=()=>{if(pubEnsureProfile())send({t:'pubQuick'})};
+ const cl=$('#pubCreateLink');if(cl)cl.onclick=()=>{pubCreateOpen=true;buildPublic()};
+ const cg=$('#pubCreateGo');if(cg)cg.onclick=()=>{if(pubEnsureProfile()){pubCreateOpen=false;send({t:'pubCreate',name:$('#pubRoomName').value,mode:$('#pubMode').value})}};
+ document.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{if(pubEnsureProfile())send({t:'pubJoin',id:b.dataset.join})});
+ $('#pubBack').onclick=goMenu;
+ menuSync();pttUpdate();
+}
+function pubCustomHtml(){
+ const kinds={q:'❓ Question',l:'🎯 12 coups',grim:'🤪 Grimace',draw:'🎨 Mot à dessiner',intrus:'🕵️ Intrus'};
+ const fields={
+  q:`<input class="nin2" id="pcQ" maxlength="140" placeholder="Ta question"><input class="nin2" id="pcGood" maxlength="60" placeholder="Bonne réponse"><textarea class="nin2" id="pcBad" placeholder="3 pièges, un par ligne"></textarea>`,
+  l:`<input class="nin2" id="pcQ" maxlength="120" placeholder="Question 12 coups"><textarea class="nin2" id="pcGood" placeholder="9 bonnes réponses, une par ligne"></textarea><input class="nin2" id="pcBad" maxlength="50" placeholder="Le piège">`,
+  grim:`<input class="nin2" id="pcLabel" maxlength="40" placeholder="Nom de la grimace">${pubCustomPhoto?`<img class="pubphoto" src="${pubCustomPhoto}" alt="">`:''}<label class="btn alt pubfile">📷 Photo modèle<input type="file" id="pcPhoto" accept="image/*" style="display:none"></label>`,
+  draw:`<input class="nin2" id="pcW" maxlength="30" placeholder="Mot à dessiner"><input class="nin2" id="pcAlt" maxlength="80" placeholder="Synonymes, séparés par des virgules">`,
+  intrus:`<input class="nin2" id="pcA" maxlength="50" placeholder="Famille commune"><textarea class="nin2" id="pcWa" placeholder="4 mots communs, un par ligne"></textarea><input class="nin2" id="pcB" maxlength="50" placeholder="Famille de l’intrus"><textarea class="nin2" id="pcWb" placeholder="3 mots intrus, un par ligne"></textarea>`
+ };
+ return `<div class="pubcard pubcustom"><h3>➕ Créer pour ce salon</h3><div class="help">Visible ici seulement. Supprimé à la fermeture.</div>
+ <div class="pubchips">${Object.entries(kinds).map(([k,v])=>`<button class="pubchip${pubCustomKind===k?' on':''}" data-pck="${k}">${v}</button>`).join('')}</div>
+ ${fields[pubCustomKind]}
+ <button class="btn pubbig" id="pcAdd">✔ AJOUTER AU SALON</button></div>`;
 }
 function buildPublicRoom(){
  if(!pubRoom)return buildPublic();
- const st=$('#stage'),r=pubRoom.room;lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
- st.innerHTML=`<div class="hero"><div class="logo">🌍 ${pubEsc(r.name)}</div><div class="tag">${pubEsc(r.modeLabel).toUpperCase()} · PARTIE PUBLIQUE</div></div>
+ const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:true},games=pubRoom.games||{};
+ lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
+ const made=(pubRoom.custom||[]).length?`<div class="pubcard pubmade"><h3>🎲 Créations du salon</h3>${pubRoom.custom.map(x=>`<div><span>${pubEsc(x.label)}</span><small>par ${pubEsc(x.by||'')}</small>${(x.owner===pubRoom.youPid||pubRoom.hostMe)?`<button data-pcdel="${x.kind}|${x.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
+ const hostCfg=pubRoom.hostMe?`<div class="pubcard pubcfg"><h3>👑 Tu es l’hôte</h3><div class="help">Choisis les jeux. Personnages non modifiables en public.</div>
+ <div class="pubchips">${Object.entries(games).map(([id,l])=>`<button class="pubchip${cfg.games.includes(id)?' on':''}" data-pgame="${id}">${cfg.games.includes(id)?'✔ ':''}${pubEsc(l)}</button>`).join('')}</div>
+ <div class="pubrow"><label>Parties <select class="sin" id="pubParties">${[1,2,3,4,5].map(n=>`<option value="${n}"${cfg.parties===n?' selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Questions <select class="sin" id="pubNq">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}"${cfg.nq===n?' selected':''}>${n}</option>`).join('')}</select></label>
+ <button class="pubchip${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'✔':'✕'} Chat vocal</button></div>
+ <div class="pubrow"><button class="pubchip" id="pubBotAdd">🤖 + Robot</button><button class="pubchip" id="pubBotDel">🤖 − Robot</button></div></div>`
+ :`<div class="pubcard"><b>Jeux :</b> ${cfg.games.map(g=>pubEsc(games[g]||g)).join(' · ')}<br><span>${cfg.parties} partie${cfg.parties>1?'s':''} · ${cfg.nq} questions</span></div>`;
+ st.innerHTML=`<div class="hero"><div class="logo">🌍 ${pubEsc(r.name)}</div><div class="tag">PARTIE PUBLIQUE</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <div class="pubplayers">${pubRoom.players.map(p=>`<div class="pubplayer">${p.photo?`<img src="${p.photo}" alt="">`:`<span class="pubface">${pubEsc(p.avatar||'🦊')}</span>`}<b>${pubEsc(p.name)}</b>${p.host?'<span class="pubtag">hôte</span>':''}${p.bot?'<span class="pubtag">robot</span>':''}
- ${!p.bot&&p.pid!==pubRoom.youPid?`<span class="pubacts"><button data-report="${p.pid}">🚨 Signaler</button><button data-kickvote="${p.pid}">🗳️ Exclure</button>${pubRoom.hostMe?`<button data-kick="${p.pid}">✕</button>`:''}</span>`:''}</div>`).join('')}</div>
+ ${!p.bot&&p.pid!==pubRoom.youPid?`<span class="pubacts"><button data-report="${p.pid}">🚨 Signaler</button><button data-kickvote="${p.pid}">🗳️ Exclure</button>${pubRoom.hostMe?`<button data-kick="${p.pid}">✕</button><button data-host="${p.pid}">👑 Main</button>`:''}</span>`:''}</div>`).join('')}</div>
+ ${hostCfg}
+ ${made}
+ ${pubCustomOpen?pubCustomHtml():'<button class="publink" id="pcOpen">➕ Créer un jeu pour ce salon</button>'}
  <div class="pubwarn">🎤 Micro coupé avec les inconnus.<br>Active-le seulement si tu veux, avec le bouton micro.</div>
- ${pubRoom.hostMe?'<button class="btn pubbig" id="pubStart">▶ LANCER LA PARTIE</button>':'<div class="wait">⏳ Attends l’hôte…</div>'}
- <button class="btn alt" id="pubLeave">← QUITTER LE SALON</button>
+ ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER</button>':'<div class="wait">⏳ Attends l’hôte…</div>'}
+ <button class="btn alt" id="pubLeave">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  const go=$('#pubStart');if(go)go.onclick=()=>send({t:'pubStart'});
- $('#pubLeave').onclick=()=>{pubErr='';send({t:'pubLeave'})};
+ $('#pubLeave').onclick=goMenu;
  document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',pid:b.dataset.report}));
  document.querySelectorAll('[data-kickvote]').forEach(b=>b.onclick=()=>send({t:'pubKickVote',pid:b.dataset.kickvote}));
  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>send({t:'pubKick',pid:b.dataset.kick}));
- pttUpdate();
+ document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',pid:b.dataset.host}));
+ document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>send({t:'pubCfg',game:b.dataset.pgame}));
+ document.querySelectorAll('[data-pcdel]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.pcdel.split('|');send({t:'pubCustomDel',kind,id})});
+ const pp=$('#pubParties');if(pp)pp.onchange=()=>send({t:'pubCfg',parties:+pp.value});
+ const pn=$('#pubNq');if(pn)pn.onchange=()=>send({t:'pubCfg',nq:+pn.value});
+ const pv=$('#pubVoice');if(pv)pv.onclick=()=>send({t:'pubCfg',voice:!cfg.voice});
+ const ba=$('#pubBotAdd');if(ba)ba.onclick=()=>send({t:'pubCfg',bot:'add'});
+ const bd=$('#pubBotDel');if(bd)bd.onclick=()=>send({t:'pubCfg',bot:'del'});
+ const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=true;buildPublicRoom()};
+ document.querySelectorAll('[data-pck]').forEach(b=>b.onclick=()=>{pubCustomKind=b.dataset.pck;buildPublicRoom()});
+ const pf=$('#pcPhoto');
+ if(pf)pf.onchange=()=>{const f=pf.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=480;const x=cv.getContext('2d'),sc=Math.max(480/im.naturalWidth,480/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;x.drawImage(im,(480-w)/2,(480-h)/2,w,h);URL.revokeObjectURL(u);pubCustomPhoto=cv.toDataURL('image/jpeg',.72);buildPublicRoom()};im.src=u};
+ const ca=$('#pcAdd');
+ if(ca)ca.onclick=()=>{
+  const v=id=>(($('#'+id)||{}).value||'').trim();let m={t:'pubCustom',kind:pubCustomKind};
+  if(pubCustomKind==='q')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
+  else if(pubCustomKind==='l')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
+  else if(pubCustomKind==='grim')m={...m,label:v('pcLabel'),img:pubCustomPhoto};
+  else if(pubCustomKind==='draw')m={...m,w:v('pcW'),alt:v('pcAlt')};
+  else if(pubCustomKind==='intrus')m={...m,a:v('pcA'),wa:v('pcWa'),b:v('pcB'),wb:v('pcWb')};
+  send(m);
+ };
+ menuSync();pttUpdate();
 }
 
 /* ---------- salon ---------- */
 function buildLobby(){
  lobbyBuilt=true;const st=$('#stage');st.innerHTML='';
  st.append(el('div','hero','<div class="logo">TUBIANA<br>BATTLE</div><div class="tag">TOUTE LA FAMILLE · EN DIRECT · 1 SEUL SURVIVANT</div>'));
+ {const mb=el('button','btn alt','← MENU');mb.id='famMenu';mb.onclick=goMenu;st.append(mb);menuSync()}
  st.append(el('div','lstat'));
 
  const caro=el('div','caro');const prevB=el('button','arr','‹');prevB.setAttribute('aria-label','Personnage précédent');prevB.onclick=()=>caroGo(-1);
@@ -1146,6 +1210,9 @@ function buildLobby(){
  window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (arrière-plan). Réactivation au retour.')};
  window.__tstMicBack=()=>{if(!tstMicTm)tstSay('🎤 Micro prêt ✔')};
  pm.append(tst);
+ const lk=el('button','btn alt','🔒 VERROUILLER LA FAMILLE');lk.style.cssText='display:block;width:100%;margin-top:8px';
+ lk.onclick=goMenu;
+ pm.append(lk);
  pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
  st.append(pm);
 }

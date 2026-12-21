@@ -1,23 +1,40 @@
 'use strict';
 /* Tubiana Battle : serveur temps réel (aucune base de données, tout est en mémoire). */
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 let DATAJS = './public/data.js'; try { require.resolve(DATAJS); } catch (e) { DATAJS = './data.js'; }
 const { CH: CH0, SC, QS, THEMES, LS } = require(DATAJS);
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
-const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || 'jonathan');
-const FAMILY_CODE = String(process.env.FAMILY_CODE || '');
-const FAMTOK = require('crypto').randomBytes(18).toString('hex'); // jeton éphémère : photos/sons Studio servis seulement aux clients famille connectés
-const adminFails = new Map(); // ip -> {n, until}
+const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || ''); // fail-closed : aucun mot de passe admin par défaut
+const FAMILY_CODE = String(process.env.FAMILY_CODE || ''); // fail-closed : sans FAMILY_CODE, famille refusée à tout le monde
+const adminFails = new Map(), famFails = new Map(); // ip -> {n, until, at}
+const famTokens = new Map(); // jeton éphémère par connexion famille authentifiée -> {pid, exp}
 const ipOf = req => String((req && req.headers && req.headers['x-forwarded-for']) || (req && req.socket && req.socket.remoteAddress) || '?').split(',')[0].trim();
-function adminOk(code, ip) {
-  const f = adminFails.get(ip), now = Date.now();
+const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
+function codeOk(code, secret, fails, ip) {
+  if (!secret) return false; // fail-closed
+  const f = fails.get(ip), now = Date.now();
   if (f && f.until > now) return false;
-  if (String(code || '') === ADMIN) { adminFails.delete(ip); return true; }
-  if (code) { const n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1, wait = n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0; adminFails.set(ip, { n, at: now, until: now + wait }); }
+  if (safeEq(code, secret)) { fails.delete(ip); return true; }
+  if (code) { const n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1, wait = n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0; fails.set(ip, { n, at: now, until: now + wait }); }
   return false;
+}
+const adminOk = (code, ip) => codeOk(code, ADMIN, adminFails, ip);
+const familyOk = (code, ip) => codeOk(code, FAMILY_CODE, famFails, ip);
+function issueFamToken(c) {
+  if (c.famTok) famTokens.delete(c.famTok);
+  c.famTok = crypto.randomBytes(24).toString('hex');
+  famTokens.set(c.famTok, { pid: c.pid, exp: Date.now() + 12 * 3600000 });
+  return c.famTok;
+}
+function revokeFamToken(c) { if (c && c.famTok) { famTokens.delete(c.famTok); c.famTok = ''; } }
+function famTokenOk(tok) {
+  const e = famTokens.get(String(tok || ''));
+  if (!e) return false;
+  if (e.exp <= Date.now()) { famTokens.delete(String(tok)); return false; }
+  return true;
 }
 const TS = +process.env.SPEED || 1; // >1 uniquement pour les tests
 const SH = ['A', 'B', 'C', 'D'];
@@ -43,7 +60,7 @@ const server = http.createServer((req, res) => {
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
   if (u === '/healthz') { res.writeHead(200); return res.end('ok'); }
-  if (u === '/version') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
+  if (u === '/version') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
   if (u === '/history') {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (!adminOk(code, ipOf(req))) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
@@ -80,7 +97,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u === '/images-test') { // page de contrôle : 12 images tirées comme dans le jeu, avec la bonne réponse
+  if (u === '/images-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : 12 images tirées comme dans le jeu, avec la bonne réponse
     return landmarkQs(12).then(qs => {
       const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const cells = qs.map(q => '<div style="display:inline-block;width:230px;margin:6px;vertical-align:top;font:14px sans-serif"><img src="/' + e(q.img) + '" style="width:230px;height:160px;object-fit:cover;border-radius:8px"><br><b>' + e(q.txt[q.ci]) + '</b><br><small>' + q.txt.filter((_, i) => i !== q.ci).map(e).join(' · ') + '</small></div>').join('');
@@ -88,18 +105,19 @@ const server = http.createServer((req, res) => {
       res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + e(POOLERR) + ')') + ' · ' + qs.length + ' tirées au hasard (recharge la page pour en tirer d’autres)</h3>' + cells);
     });
   }
-  if (u === '/intrus-test') { // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
+  if (u === '/intrus-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } // page de contrôle : jeux de mots de la manche « Qui est l'intrus ? »
     const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const cells = INTRUS_ALL.concat([...studioG.values()].filter(g => g.kind === 'i').map(g => [g.a + ' (Studio)', g.b, g.wa, g.wb, g.sh, g.ao, g.bo])).map(x => '<div style="margin:8px 0;padding:8px;border:1px solid #555;border-radius:8px;font:14px sans-serif"><b>' + e(x[0]) + '</b> (intrus : <b>' + e(x[1]) + '</b>)<br>Mots : ' + x[2].map(e).join(', ') + '<br>Mots de l’intrus : ' + x[3].map(e).join(', ') + '<br><small>Indices pour tous : ' + x[4].map(e).join(' · ') + '<br>Indices du camp commun : ' + x[5].map(e).join(' · ') + '<br>Indices de l’intrus : ' + x[6].map(e).join(' · ') + '</small></div>').join('');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="background:#111;color:#eee;margin:10px"><h3>Qui est l’intrus ? : ' + INTRUS_ALL.length + ' jeux de mots</h3>' + cells);
   }
-  if (u === '/photos-test') { wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
+  if (u === '/photos-test') { if (!adminOk(new URLSearchParams((req.url.split('?')[1]) || '').get('code'), ipOf(req))) { res.writeHead(403); return res.end('Accès refusé'); } wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const ms = /^\/imit\/(s[a-z0-9]{4,20})\.mp3$/.exec(u);
-  if (ms) { const sn = studioS.get(ms[1]); if (!sn || new URLSearchParams((req.url.split('?')[1]) || '').get('ft') !== FAMTOK) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' }); return res.end(Buffer.from(sn.wav, 'base64')); }
+  if (ms) { const sn = studioS.get(ms[1]); if (!sn || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
-  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || new URLSearchParams((req.url.split('?')[1]) || '').get('ft') !== FAMTOK) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
+  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   if (u === '/') u = '/index.html';
+  { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
   let f = path.join(PUB, path.normalize(u));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
@@ -135,9 +153,9 @@ function rebuildChars() {
   const nc = CH.map(c => { const f = old.find(x => x[0] === c.id); return f ? f[1] : null; });
   claims.length = 0; nc.forEach(x => claims.push(x));
 }
-const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=' + FAMTOK : 'chars/' + c.id + '.jpg';
+const charUrl = (c, tok) => c.img && tok ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=' + tok : 'chars/' + c.id + '.jpg';
 const pubChars = () => CH0.map(c => ({ id: c.id, nick: c.nick, color: c.color, u: 'chars/' + c.id + '.jpg', taunt: '', win: '', b: true }));
-const charPub = c => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c), taunt: c.taunt, win: c.win, b: !!c.builtin });
+const charPub = (c, tok) => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c, tok), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
 function grImgOk(s) { return typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s); }
 const studioM = new Map(); // photos de grimaces du Studio : {id,label,img (JPEG en data URL),owner}
@@ -256,7 +274,7 @@ const isMgr = c => !!c && (!!c.admin || (!!c.pid && c.pid === hostPid)); // droi
 function hostLive() { return !!hostPid && onlinePids().has(hostPid); }
 function hostName() { if (!hostPid) return ''; const x = claims.find(x => x && x.pid === hostPid) || players.find(p => p.pid === hostPid); return x ? x.name : 'UN JOUEUR'; }
 function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: isMgr(c), host: live ? hostName() : '', hostMe: !c.admin && !!c.pid && c.pid === hostPid, hold: adminHold && adminOnline() }; }
-function pushRole() { for (const [ws, c] of conns) if (c.space === 'family') send(ws, { t: 'role', role: roleFor(c) }); }
+function pushRole() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, { t: 'role', role: roleFor(c) }); }
 
 const ownMax = c => c.admin ? 1000 : 150;
 function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko maximum
@@ -272,15 +290,15 @@ function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko 
 const canEdit = (rec, c) => !rec || !rec.owner || rec.owner === c.pid || !!c.admin;
 const ownerCount = pid => [studioQ, studioP, studioL, studioG].reduce((a, mp) => a + [...mp.values()].filter(x => x.owner === pid).length, 0);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const bc = m => { const s = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family') ws.send(s); }; // famille seulement, jamais public
-const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family') send(ws, m); };
-const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family') s.add(c.pid); return s; };
+const bc = m => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok)) ws.send(s0.split('__FAMTOK__').join(c.famTok)); }; // famille authentifiée seulement, jeton propre à chaque connexion
+const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok)) send(ws, m); };
+const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family' && famTokenOk(c.famTok)) s.add(c.pid); return s; };
 const cleanName = (s, k) => (String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12).toUpperCase()) || CH[k].nick;
 
 function lobbyFor(c) {
   const on = onlinePids();
   return {
-    t: 'lobby', chars: CH.map(charPub),
+    t: 'lobby', chars: CH.map(x => charPub(x, c.famTok)),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id), na: themeNa(id), sup: themeSupport(id) })),
       nq: cfg.nq, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
@@ -289,26 +307,26 @@ function lobbyFor(c) {
     role: roleFor(c)
   };
 }
-function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family') send(ws, lobbyFor(c)); }
+function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, lobbyFor(c)); }
 function youIndex(pid) {
   return phase === 'lobby' ? claims.findIndex(x => x && x.pid === pid) : players.findIndex(p => p.pid === pid);
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
-  if (c.space === 'home') { send(ws, { t: 'home', familyCode: !!FAMILY_CODE, chars: pubChars() }); return; }
+  if (c.space === 'home') { send(ws, { t: 'home', familyCode: true, familyLocked: !FAMILY_CODE, chars: pubChars() }); return; }
   if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: true, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', space: 'family', ft: FAMTOK, voice: cfg.voice, chars: CH.map(charPub), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
-    send(ws, { t: 'stage', html: V.stage, title: V.title });
+    send(ws, { t: 'stage', html: String(V.stage).split('__FAMTOK__').join(c.famTok || ''), title: V.title });
     send(ws, { t: 'lanes', lanes: V.lanes });
     if (drawState.active) { send(ws, { t: 'dsync', strokes: drawState.strokes }); send(ws, { t: 'dhint', h: drawState.hint }); }
     send(ws, { t: 'ov', ov: V.ov });
     if (you >= 0) send(ws, Object.assign({ t: 'ctl' }, players[you].ctl));
   }
 }
-function syncAll() { for (const [ws, c] of conns) if (c.space === 'family') syncTo(ws); }
+function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) syncTo(ws); }
 
 /* ---------- messages des clients ---------- */
 wss.on('connection', (ws, req) => {
@@ -316,16 +334,18 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"') && !(raw.length < 100000 && raw.slice(0, 9).toString() === '{"t":"gr"') && !(raw.length < 100000 && raw.slice(0, 14).toString() === '{"t":"saddgrm"')) return; // photos Grimace (10-70 Ko) : sans cette exception, seuls les admins passaient, les autres étaient jetés en silence
+    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 160000 && raw.slice(0, 10).toString() === '{"t":"imr"') && !(raw.length < 100000 && raw.slice(0, 9).toString() === '{"t":"gr"') && !(raw.length < 100000 && raw.slice(0, 14).toString() === '{"t":"saddgrm"') && !(raw.length < 100000 && raw.slice(0, 16).toString() === '{"t":"pubCustom"')) return; // photos Grimace (10-70 Ko) : sans cette exception, seuls les admins passaient, les autres étaient jetés en silence
     if (!m || typeof m !== 'object') return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
       const pid = String(m.pid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       if (!pid) return;
       const ip = ipOf(req), adm = !!m.admin && adminOk(m.admin, ip);
-      let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'family';
-      if (space === 'family' && FAMILY_CODE && !adm && String(m.familyCode || '') !== FAMILY_CODE) space = 'home';
-      conns.set(ws, { pid, admin: adm, last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [] });
+      let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
+      const famAuth = space === 'family' && familyOk(m.familyCode, ip);
+      if (space === 'family' && !famAuth) space = 'home';
+      conns.set(ws, { pid, admin: adm, last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
+      if (famAuth) issueFamToken(conns.get(ws));
       if (m.admin && !adm) send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' });
       syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
     }
@@ -333,16 +353,18 @@ wss.on('connection', (ws, req) => {
     if (!['va', 'dr', 'gr', 'imr'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
     if (m.t === 'choose') {
       const sp = String(m.space || '');
-      if (sp === 'public') { pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); }
+      if (sp === 'public') { revokeFamToken(c); pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); }
       else if (sp === 'family') {
-        if (FAMILY_CODE && !c.admin && String(m.code || '') !== FAMILY_CODE) { send(ws, { t: 'home', familyCode: true, famErr: 'Code famille incorrect.', chars: pubChars() }); return; }
-        pubLeave(ws, false); c.space = 'family'; syncTo(ws); pushLobby(); pushRole();
-      } else { pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
+        if (!FAMILY_CODE) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, familyLocked: true, famErr: 'Partie famille verrouillée.', chars: pubChars() }); return; }
+        if (!familyOk(m.code, c.ip)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, famErr: 'Code famille incorrect.', chars: pubChars() }); return; }
+        pubLeave(ws, false); c.space = 'family'; issueFamToken(c); syncTo(ws); pushLobby(); pushRole();
+      } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
     }
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
-    if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset'].includes(m.t)) { pubHandle(ws, c, m); return; }
+    if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
+    if (!FAMILY_CODE || !famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, familyLocked: !FAMILY_CODE, famErr: 'Partie famille verrouillée.', chars: pubChars() }); return; }
     switch (m.t) {
       case 'pick': {
         if (phase !== 'lobby') return;
@@ -382,7 +404,7 @@ wss.on('connection', (ws, req) => {
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
         const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[players[me].k].id : 'x' + String(c.pid).slice(0, 6), d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
         break;
       }
       case 'cput': {
@@ -663,7 +685,7 @@ wss.on('connection', (ws, req) => {
         if (!pts.length) return;
         const ch = { t: 'dr', n: !!m.n, c: /^#[0-9a-fA-F]{6}$/.test(String(m.c)) ? String(m.c) : '#000000', w: Math.max(2, Math.min(60, (m.w | 0) || 6)), p: pts };
         if (drawState.strokes.length < 4000) drawState.strokes.push(ch);
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family') send(w, ch);
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok)) send(w, ch);
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
@@ -685,7 +707,7 @@ wss.on('connection', (ws, req) => {
       }
     }
   });
-  ws.on('close', () => { const c = conns.get(ws); if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); } });
+  ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c); if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); } });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
 
@@ -693,7 +715,7 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.termin
 class Abort extends Error { }
 const sleep = ms => { const g = gameId; return new Promise(r => setTimeout(r, ms / TS)).then(() => { if (g !== gameId) throw new Abort(); }); };
 const aliveIdx = () => players.map((p, i) => i).filter(i => players[i].alive);
-const portrait = i => charUrl(CH[players[i].k]);
+const portrait = i => { const c = CH[players[i].k]; return c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=__FAMTOK__' : 'chars/' + c.id + '.jpg'; };
 const colorOf = i => CH[players[i].k].color;
 
 function setStage(html, title) { V.stage = html; if (title) V.title = title; bc({ t: 'stage', html, title: V.title }); }
@@ -1710,7 +1732,11 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_MODES = { mix: 'Mix', quiz: 'Questions', grim: 'Grimaces', imit: 'Imite la voix' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces' };
+const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
+const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: true });
+const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, voice: !!r.cfg.voice });
+const pubCustomPub = r => Object.entries(r.custom).flatMap(([kind, arr]) => arr.map(x => ({ id: x.id, kind, label: x.label || x.q || x.w || x.a || 'Création', owner: x.owner, by: x.by })));
 const pubBad = s => {
   const n = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   return /(https?|www|discord|instagram|snapchat|whatsapp|telegram|\.com|\.fr|06\d|07\d|pute|merde|connard|encule|salop|batard|negre|pd|fdp|ntm)/.test(n);
@@ -1726,7 +1752,7 @@ function pubProfile(m) {
   return { name, avatar, photo };
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
-const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: PUB_MODES[r.mode], phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '' });
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · '), phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', cfg: pubCfgPub(r), games: PUB_GAMES });
 const pubListMsg = () => ({ t: 'pubList', rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) });
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
@@ -1739,12 +1765,13 @@ function pubSync(ws) {
   const r = pubRoomOf(c);
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, youPid: c.pid, hostMe: c.pid === r.hostPid, mic: !!c.pubMic,
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, youPid: c.pid, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r),
     players: r.players.filter(p => !p.kicked).map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, photo: p.photo || '', bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) });
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
     send(ws, { t: 'stage', html: r.stage || '', title: r.title || 'PARTIE PUBLIQUE' });
     send(ws, { t: 'lanes', lanes: pubLanes(r) });
+    if (r.draw && r.draw.active) { send(ws, { t: 'dsync', strokes: r.draw.strokes }); send(ws, { t: 'dhint', h: r.draw.hint }); }
     send(ws, { t: 'ov', ov: r.ov || null });
     const me = r.players[you]; if (me && !me.bot) send(ws, Object.assign({ t: 'ctl' }, me.ctl || { mode: 'none' }));
   }
@@ -1788,8 +1815,45 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, kickVotes: {}, used: [] };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, kickVotes: {}, used: [] };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
+}
+const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const pubArr = (x, n, max) => (Array.isArray(x) ? x : String(x || '').split(/[\n,;]+/)).map(v => pubTxt(v, max)).filter(Boolean).slice(0, n);
+function pubCustomAdd(r, c, m) {
+  const kind = String(m.kind || ''), arr = r.custom[kind];
+  if (!arr) return 'Type de création inconnu.';
+  if (r.phase !== 'lobby') return 'Crée tes jeux dans le salon, avant de lancer.';
+  if (arr.length >= 20) return 'Limite atteinte pour ce salon (20).';
+  const now = Date.now(); if (now - (c.lastCustom || 0) < 1500) return 'Doucement : une création à la fois.'; c.lastCustom = now;
+  const base = { id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name };
+  let it = null;
+  if (kind === 'q') {
+    const q = pubTxt(m.q, 140), good = pubTxt(m.good, 60), bad = pubArr(m.bad, 3, 60);
+    if (q.length < 5 || !good || bad.length < 3) return 'Question incomplète : question, bonne réponse et 3 pièges.';
+    it = Object.assign(base, { q, good, bad, label: q });
+  } else if (kind === 'l') {
+    const q = pubTxt(m.q, 120), good = pubArr(m.good, 12, 50), bad = pubArr(m.bad, 6, 50);
+    if (q.length < 5 || good.length < 9 || !bad.length) return '12 coups incomplet : question, 9 bonnes réponses et 1 piège.';
+    it = Object.assign(base, { q, good, bad, label: q });
+  } else if (kind === 'grim') {
+    const label = pubTxt(m.label, 40);
+    if (label.length < 2 || !grImgOk(m.img)) return 'Grimace incomplète : nom et photo.';
+    it = Object.assign(base, { label, img: m.img });
+  } else if (kind === 'draw') {
+    const w = pubTxt(m.w, 30);
+    if (w.length < 2) return 'Donne un mot à dessiner.';
+    it = Object.assign(base, { w, alt: pubArr(m.alt, 4, 30), label: w });
+  } else if (kind === 'intrus') {
+    const a = pubTxt(m.a, 50), b = pubTxt(m.b, 50), wa = pubArr(m.wa, 10, 35), wb = pubArr(m.wb, 6, 35);
+    if (a.length < 2 || b.length < 2 || wa.length < 4 || wb.length < 3) return 'Intrus incomplet : 2 familles, 4 mots communs et 3 mots intrus.';
+    it = Object.assign(base, { a, b, wa, wb, label: a + ' / ' + b,
+      sh: ['On le voit dans la vie de tous les jours', 'Les enfants le connaissent', 'On peut en parler en famille', 'Il a une forme reconnaissable', 'On le trouve dans les livres', 'Il peut être grand ou petit'],
+      ao: ['Il appartient à la première famille', 'Il va avec les autres mots communs'],
+      bo: ['Il appartient à une autre famille', 'Il ne va pas avec les autres'] });
+  }
+  if (!it || pubBad(JSON.stringify(it).replace(/data:image[^"]+/g, ''))) return 'Création refusée : pas de lien ni d’insulte.';
+  arr.push(it); return '';
 }
 function pubHandle(ws, c, m) {
   const r = pubRoomOf(c);
@@ -1810,7 +1874,33 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
-    case 'pubMic': c.pubMic = !!m.on; send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubMic': c.pubMic = !!m.on && (!r || r.cfg.voice); send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubCfg': {
+      if (!r || c.pid !== r.hostPid || r.phase !== 'lobby') return;
+      if (m.game && PUB_GAMES[m.game]) { const g = r.cfg.games; if (g.includes(m.game)) { if (g.length > 1) r.cfg.games = g.filter(x => x !== m.game); } else g.push(m.game); }
+      if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES);
+      if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
+      if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
+      if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
+      if (m.bot === 'add' && r.players.length < 8) r.players.push({ pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
+      if (m.bot === 'del') { const bi = r.players.map((p, i) => i).reverse().find(i => r.players[i].bot); if (bi >= 0) r.players.splice(bi, 1); }
+      pubSyncRoom(r); break;
+    }
+    case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.pid === String(m.pid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
+    case 'pubCustom': {
+      if (!r) return;
+      const err = pubCustomAdd(r, c, m);
+      send(ws, { t: 'pubErr', msg: err || '✔ Ajouté à ce salon seulement.' });
+      if (!err) pubSyncRoom(r);
+      break;
+    }
+    case 'pubCustomDel': {
+      if (!r || r.phase !== 'lobby') return;
+      const arr = r.custom[String(m.kind || '')]; if (!arr) return;
+      const i = arr.findIndex(x => x.id === String(m.id || ''));
+      if (i >= 0 && (arr[i].owner === c.pid || c.pid === r.hostPid)) { arr.splice(i, 1); pubSyncRoom(r); }
+      break;
+    }
     case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
     case 'reset': if (r && c.pid === r.hostPid) pubStop(r); break;
     case 'pubReport': {
@@ -1834,7 +1924,7 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'va': {
-      if (!r || !c.pubMic) return;
+      if (!r || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
       const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
       const me = r.players.findIndex(p => p.pid === c.pid);
@@ -1848,15 +1938,25 @@ function pubHandle(ws, c, m) {
       pubSendRoom(r, { t: 'react', i: r.players.findIndex(p => p.pid === c.pid), e }); break;
     }
     case 'tomato': if (r) pubSendRoom(r, { t: 'tomato', i: r.players.findIndex(p => p.pid === c.pid) }); break;
-    case 'press': case 'gr': case 'gv': case 'imr': {
+    case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
       const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || !r.players[i].alive || r.players[i].kicked) return;
       r.handler(i, m); break;
     }
+    case 'dr': case 'drc': {
+      if (!r || !r.draw.active) return;
+      const i = r.players.findIndex(p => p.pid === c.pid); if (i !== r.draw.drawer) return;
+      if (m.t === 'drc') { r.draw.strokes = []; pubSendRoom(r, { t: 'drc' }); break; }
+      const pts = Array.isArray(m.p) ? m.p.slice(0, 60).map(q => [Math.max(0, Math.min(1000, +q[0] || 0)), Math.max(0, Math.min(750, +q[1] || 0))]) : [];
+      if (!pts.length) return;
+      const ch = { n: !!m.n, c: /^#[0-9a-f]{6}$/i.test(String(m.c || '')) ? m.c : '#111111', w: Math.max(2, Math.min(40, +m.w || 6)), p: pts };
+      if (r.draw.strokes.length < 4000) r.draw.strokes.push(ch);
+      pubSendRoom(r, Object.assign({ t: 'dr' }, ch), c.pid); break;
+    }
   }
 }
 function pubStop(r) {
-  r.gid++; r.phase = 'lobby'; r.handler = null; r.ov = null;
+  r.gid++; r.phase = 'lobby'; r.handler = null; r.ov = null; r.draw.active = false; r.draw.strokes = [];
   r.players = r.players.filter(p => !p.bot && !p.kicked);
   r.players.forEach(p => { p.alive = true; p.ls = ''; p.done = false; p.ctl = { mode: 'none' }; });
   pubOv(r, null); pubSyncRoom(r);
@@ -1883,9 +1983,11 @@ async function pubCollect(r, dur, handler, doneFn) {
 async function pubRoundQuiz(r, n) {
   const al = pubAlive(r), tot = {}; al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
   pubOv(r, { k: 'ann', n, title: 'QUESTIONS ÉCLAIR', rule: 'Réponds juste et vite.', ic: '⚡', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
-  for (let q = 0; q < 3; q++) {
-    const raw = pick(QS), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
-    pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/3');
+  const NQ = r.cfg.nq;
+  for (let q = 0; q < NQ; q++) {
+    const cu = r.custom.q.length && (q < r.custom.q.length || Math.random() < .6) ? r.custom.q[q % r.custom.q.length] : null;
+    const raw = cu ? ['gen', cu.q, cu.good, ...cu.bad] : pick(QS), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
+    pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/' + NQ);
     al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
     al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .7 ? ci : pick([0, 1, 2, 3]), ms: rnd(1500, 8000) }); }, rnd(800, 5000) / TS));
     await pubCollect(r, 12900, (i, m) => {
@@ -1907,14 +2009,16 @@ async function pubRoundQuiz(r, n) {
   return tieLoser(al, i => tot[i]);
 }
 async function pubRoundGrim(r, n) {
-  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), X = pick(GR_PHOTOS), ph = {}, votes = {};
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), ph = {}, votes = {};
+  const cuG = r.custom.grim.length && Math.random() < .7 ? pick(r.custom.grim) : null;
+  const X = cuG ? [cuG.id, cuG.label] : pick(GR_PHOTOS), Ximg = cuG ? cuG.img : X[0] + '.jpg';
   pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: 'Regarde. Photo au 3, 2, 1. Vote.', ic: '🤪', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
-  const model = `<div class="grbig"><img class="grph" src="${X[0]}.jpg" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
+  const model = `<div class="grbig"><img class="grph" src="${Ximg}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
   pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise.</div>`, 'LA GRIMACE');
-  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: X[0] + '.jpg' }));
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: Ximg }));
   await pubSleep(r, 4000);
   pubStage(r, `<div class="theme">🤪 ÉTAPE 2/4 · PHOTO</div>${model}<div class="imsub">📸 3, 2, 1 !</div>`, 'PHOTO !');
-  humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: X[0] + '.jpg' }));
+  humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: Ximg }));
   await pubCollect(r, 25000, (i, m) => {
     if (m.t !== 'gr') return;
     const ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'grack' }, o)); };
@@ -1971,31 +2075,243 @@ async function pubRoundImit(r, n) {
   await pubSleep(r, 6000);
   return tieLoser(al, i => res[i].sc);
 }
-async function pubGame(r) {
-  const order = r.mode === 'mix' ? ['quiz', 'grim', 'imit'] : [r.mode];
-  let n = 0; const elim = [];
-  try {
-    pubOv(r, { k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Partie publique. Que le meilleur gagne !', ic: '🌍', dur: 3000 });
-    await pubSleep(r, 3000); pubOv(r, null);
-    while (pubAlive(r).length > 1) {
-      n++;
-      r.players.forEach(p => { p.done = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
-      const kind = order[(n - 1) % order.length];
-      const loser = kind === 'grim' ? await pubRoundGrim(r, n) : kind === 'imit' ? await pubRoundImit(r, n) : await pubRoundQuiz(r, n);
-      if (loser === null) {
-        pubStage(r, '<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ');
-        await pubSleep(r, 3200);
-      } else {
-        const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
-        pubOv(r, { k: 'elim', id: CH0[p.k % CH0.length].id, name: p.name, n, say: '' });
-        await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500);
+const pubColor = (r, i) => CH0[r.players[i].k % CH0.length].color;
+function pubRank(r, al, score, fmt) {
+  const rank = al.slice().sort((a, b) => score(b) - score(a));
+  rank.forEach(i => { r.players[i].ls = fmt(i); }); pubPushLanes(r);
+  pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="list">${rank.map(i => `<div class="row" style="--c:${pubColor(r, i)}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${esc(fmt(i))}</span></div>`).join('')}</div>`, 'CLASSEMENT');
+  return rank;
+}
+const pubOnline = (r, i) => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id);
+async function pubAnn(r, n, title, rule, ic) { pubOv(r, { k: 'ann', n, title, rule, ic, dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null); }
+async function pubRoundListe(r, n) {
+  await pubAnn(r, n, 'LES 12 COUPS', '9 bonnes réponses, 1 piège. Chacun son tour.', '🎯');
+  const al = shuffle(pubAlive(r)), found = {}; al.forEach(i => { found[i] = 0; r.players[i].ls = '✔ 0'; });
+  for (let listNo = 0; listNo < 3; listNo++) {
+    const L = r.custom.l.length && Math.random() < .7 ? pick(r.custom.l) : pick(LS);
+    const props = shuffle([...shuffle(L.good).slice(0, 9).map(t => ({ t, good: true })), { t: pick(L.bad), good: false }]).map(p => ({ ...p, s: '', by: -1 }));
+    let goodLeft = 9, turn = 0;
+    const items = () => props.map(p => ({ t: p.t, s: p.s, by: p.by }));
+    const stage = (i, msg) => pubStage(r, `<div class="theme">🎯 LES 12 COUPS</div><div class="qtxt">${esc(L.q)}</div><div class="bar" data-dur="14000"><i></i></div><div class="props">${props.map((p, k) => `<div class="prop ${p.s}"><b>${k + 1}</b><span>${esc(p.t)}</span></div>`).join('')}</div><div class="imsub">${esc(msg || ('À toi, ' + r.players[i].name + ' !'))}</div>`, '12 COUPS');
+    while (goodLeft > 0) {
+      const i = al[turn++ % al.length];
+      pubNoCtl(r); al.forEach(k => { r.players[k].turn = k === i; }); pubPushLanes(r); stage(i);
+      al.forEach(k => pubCtl(r, k, r.players[k].bot ? { mode: 'none' } : { mode: 'list', items: items(), act: k === i, who: r.players[i].name }));
+      let choice = null;
+      if (r.players[i].bot) setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: pick(props.map((p, k) => k).filter(k => !props[k].s)) }); }, rnd(900, 3500) / TS);
+      await pubCollect(r, 14900, (k, m) => {
+        if (m.t !== 'press' || k !== i || choice !== null) return;
+        const b = m.b | 0; if (!props[b] || props[b].s) return; choice = b;
+      }, () => choice !== null || (!r.players[i].bot && !pubOnline(r, i)));
+      const b = choice === null ? pick(props.map((p, k) => k).filter(k => !props[k].s)) : choice, p = props[b];
+      p.by = i;
+      if (!p.good) {
+        p.s = 'bad'; props.forEach(x => { if (!x.s) x.s = 'dim'; });
+        r.players[i].turn = false; pubPushLanes(r); stage(i, '💥 PIÈGE !');
+        al.forEach(k => pubCtl(r, k, { mode: 'list', items: items(), act: false, who: r.players[i].name, msg: '💥 Piège !' }));
+        await pubSleep(r, 3000); pubNoCtl(r); return i;
       }
-      if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
+      p.s = 'ok'; goodLeft--; found[i]++; r.players[i].ls = '✔ ' + found[i]; pubPushLanes(r); stage(i, '✔ Bonne proposition !');
+      al.forEach(k => pubCtl(r, k, { mode: 'list', items: items(), act: false, who: r.players[i].name, msg: '✔ Bonne proposition !' }));
+      await pubSleep(r, 1300);
     }
-    const w = pubAlive(r)[0];
-    if (w != null) {
-      pubOv(r, { k: 'win', id: CH0[r.players[w].k % CH0.length].id, name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '' });
-      await pubSleep(r, 9000);
+    pubStage(r, '<div class="theme">🎉 TOUT TROUVÉ</div><div class="qtxt">Personne ne perd.<br>Question suivante !</div>', '12 COUPS');
+    await pubSleep(r, 2600);
+  }
+  pubNoCtl(r); return null;
+}
+async function pubRoundBlur(r, n) {
+  await pubAnn(r, n, 'IMAGE FLOUE', 'Une photo floue devient nette. Trouve vite !', '🔍');
+  const al = pubAlive(r), tot = {}, qs = builtinQs(r.cfg.nq);
+  al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
+  for (let qi = 0; qi < qs.length; qi++) {
+    const q = qs[qi], ans = {}, t0 = Date.now();
+    pubStage(r, `<div class="pic" data-img="${q.img}" data-blur="12000"></div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(q.txt)}`, 'IMAGE ' + (qi + 1) + '/' + qs.length);
+    al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
+    al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .72 ? q.ci : pick([0, 1, 2, 3]), ms: rnd(1800, 9500) }); }, rnd(800, 5000) / TS));
+    await pubCollect(r, 12900, (i, m) => {
+      if (m.t !== 'press' || ans[i] || !al.includes(i)) return;
+      const b = m.b | 0; if (b < 0 || b > 3) return;
+      const ms = Math.max(0, Math.min(+m.ms || (Date.now() - t0), 12000)), pts = b === q.ci ? Math.round(100 + 900 * (1 - ms / 12000)) : 0;
+      ans[i] = { b, pts }; tot[i] += pts; r.players[i].done = true; r.players[i].ls = tot[i] + ' pts';
+      pubCtl(r, i, { mode: 'opts', locked: b, fb: { good: b === q.ci, pts } }); pubPushLanes(r);
+    }, () => al.every(i => ans[i] || (!r.players[i].bot && !pubOnline(r, i))));
+    const picks = { 0: [], 1: [], 2: [], 3: [] }, none = [];
+    al.forEach(i => ans[i] ? picks[ans[i].b].push(i) : none.push(i));
+    pubSendRoom(r, { t: 'reveal', ok: q.ci, picks, none, res: {} });
+    await pubSleep(r, 3500);
+  }
+  pubNoCtl(r); pubRank(r, al, i => tot[i], i => tot[i] + ' pts'); await pubSleep(r, 4500);
+  return tieLoser(al, i => tot[i]);
+}
+async function pubRoundCases(r, n) {
+  await pubAnn(r, n, 'IMAGE CACHÉE', 'Ouvre une case, puis propose. 2 erreurs = éliminé.', '🧩');
+  const al = shuffle(pubAlive(r)), lives = {}, wrong = {}, imgs = builtinQs(Math.min(r.cfg.nq, 3));
+  al.forEach(i => { lives[i] = 2; wrong[i] = 0; r.players[i].ls = '♥♥'; });
+  let turn = 0;
+  for (let im = 0; im < imgs.length; im++) {
+    const it = imgs[im], open = new Set(); let last = -1, solved = false;
+    const stage = (i, msg, all) => pubStage(r, `<div class="theme">🧩 IMAGE CACHÉE</div><div class="cpic${all ? ' all' : ''}"><img alt="" src="${it.img}"><div class="cg">${Array.from({ length: 20 }, (_, k) => `<i class="${open.has(k) ? 'o' : ''}${k === last ? ' nw' : ''}">${open.has(k) ? '' : k + 1}</i>`).join('')}</div></div>${all ? `<div class="qtxt">${esc(it.label)}</div>` : `<div class="imsub">${esc(msg || ('À toi, ' + r.players[i].name + ' !'))}</div>`}`, 'IMAGE ' + (im + 1) + '/' + imgs.length);
+    while (!solved && open.size < 20) {
+      const i = al[turn++ % al.length];
+      pubNoCtl(r); al.forEach(k => { r.players[k].turn = k === i; }); pubPushLanes(r); stage(i);
+      al.forEach(k => pubCtl(r, k, r.players[k].bot ? { mode: 'none' } : { mode: 'tiles', open: [...open], act: k === i, who: r.players[i].name }));
+      let choice = null;
+      if (r.players[i].bot) setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: pick(Array.from({ length: 20 }, (_, k) => k).filter(k => !open.has(k))) }); }, rnd(700, 2200) / TS);
+      await pubCollect(r, 15900, (k, m) => {
+        if (m.t !== 'press' || k !== i || choice !== null) return;
+        const b = m.b | 0; if (b < 0 || b > 19 || open.has(b)) return; choice = b;
+      }, () => choice !== null || (!r.players[i].bot && !pubOnline(r, i)));
+      const b = choice === null ? pick(Array.from({ length: 20 }, (_, k) => k).filter(k => !open.has(k))) : choice;
+      open.add(b); last = b; stage(i, 'Case ' + (b + 1) + ' ouverte'); await pubSleep(r, 900);
+      let result = null;
+      al.forEach(k => pubCtl(r, k, r.players[k].bot ? { mode: 'none' } : { mode: 'guess', act: k === i, who: r.players[i].name, res: null, msg: null }));
+      if (r.players[i].bot) setTimeout(() => { if (r.handler) r.handler(i, { t: 'guess', text: Math.random() < .04 + open.size * .045 ? it.label : '' }); }, rnd(1200, 3200) / TS);
+      await pubCollect(r, 40900, (k, m) => {
+        if (m.t !== 'guess' || k !== i || result) return;
+        const txt = String(m.text || '').trim().slice(0, 60);
+        result = guessOk(txt, it.accept) ? 'ok' : (txt ? 'bad' : 'pass');
+        al.forEach(k2 => pubCtl(r, k2, r.players[k2].bot ? { mode: 'none' } : { mode: 'guess', act: false, who: r.players[i].name, res: k2 === i ? result : null, msg: k2 === i ? (result === 'ok' ? '✔ BONNE RÉPONSE !' : result === 'bad' ? '✗ MAUVAISE RÉPONSE' : 'Tu passes…') : r.players[i].name + ' propose : « ' + txt.slice(0, 40) + ' »' }));
+      }, () => !!result || (!r.players[i].bot && !pubOnline(r, i)));
+      if (!result) result = 'pass';
+      r.players[i].turn = false;
+      if (result === 'ok') { solved = true; pubNoCtl(r); stage(i, '🎉 Trouvé !', true); await pubSleep(r, 3400); break; }
+      if (result === 'bad') {
+        lives[i]--; wrong[i]++; r.players[i].ls = '♥'.repeat(Math.max(0, lives[i])) + '♡'.repeat(2 - Math.max(0, lives[i]));
+        pubPushLanes(r); stage(i, '✗ Faux !'); pubNoCtl(r); await pubSleep(r, 1700);
+        if (lives[i] <= 0) return i;
+      } else { stage(i, 'Passe…'); pubNoCtl(r); await pubSleep(r, 900); }
+    }
+    if (!solved) { pubNoCtl(r); stage(al[0], 'Personne !', true); await pubSleep(r, 3000); }
+  }
+  pubNoCtl(r); return tieLoser(al, i => -wrong[i]);
+}
+async function pubRoundIntrus(r, n) {
+  await pubAnn(r, n, 'QUI EST L’INTRUS ?', 'Mot secret, indices, puis vote.', '🕵️');
+  const al = shuffle(pubAlive(r));
+  const cu = r.custom.intrus.length && Math.random() < .7 ? pick(r.custom.intrus) : null;
+  const set = cu ? [cu.a, cu.b, cu.wa, cu.wb, cu.sh, cu.ao, cu.bo] : pick(INTRUS_ALL);
+  const [catA, catB, WA, WB] = set, intr = pick(al), word = {}, wa = shuffle(WA);
+  let c = 0; al.forEach(i => { word[i] = i === intr ? pick(WB) : wa[c++ % wa.length]; r.players[i].ls = ''; });
+  const used = new Set(), given = [];
+  const mine = i => `Ton mot : <b style="font-size:1.35em;color:#ffd400">${esc(word[i])}</b>`;
+  const tell = (i, extra, items, act) => { if (!r.players[i].bot) pubCtl(r, i, { mode: 'list', items: items || [], act: !!act, who: '', msg: mine(i) + (extra ? ' · ' + extra : '') }); };
+  const clueRows = () => given.length ? `<div class="list">${given.map(g => `<div class="row" style="--c:${pubColor(r, g.i)}"><span class="n">${esc(r.players[g.i].name)}</span><span class="v" style="font-size:18px">${esc(g.t)}</span></div>`).join('')}</div>` : '';
+  pubStage(r, '<div class="theme">🕵️ MOT SECRET</div><div class="qtxt">Regarde ton téléphone !</div>', 'L’INTRUS');
+  al.forEach(i => tell(i, 'mémorise-le')); pubPushLanes(r); await pubSleep(r, 6000);
+  const tours = al.length <= 4 ? 2 : 1;
+  for (let t = 0; t < tours; t++) for (const i of al) {
+    const opts = intrusOptions(set, i === intr, used);
+    al.forEach(k => { r.players[k].turn = k === i; r.players[k].done = false; }); pubPushLanes(r);
+    pubStage(r, `<div class="theme">🕵️ INDICES · TOUR ${t + 1}/${tours}</div>${clueRows()}<div class="bar" data-dur="20000"><i></i></div><div class="imsub">À toi, ${esc(r.players[i].name)} !</div>`, 'INDICES');
+    al.forEach(k => tell(k, k === i ? 'choisis un indice' : '⏳ ' + r.players[i].name + ' choisit', k === i ? opts.map(x => ({ t: x, s: '', by: -1 })) : [], k === i));
+    let choice = null;
+    if (r.players[i].bot) setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.floor(Math.random() * opts.length) }); }, rnd(1200, 4500) / TS);
+    await pubCollect(r, 20900, (k, m) => {
+      if (m.t !== 'press' || k !== i || choice !== null) return;
+      const b = m.b | 0; if (!opts[b]) return; choice = b;
+    }, () => choice !== null || (!r.players[i].bot && !pubOnline(r, i)));
+    const b = choice === null ? Math.floor(Math.random() * opts.length) : choice;
+    used.add(opts[b]); given.push({ i, t: opts[b] }); r.players[i].turn = false; pubPushLanes(r);
+    pubStage(r, `<div class="theme">🕵️ INDICES · TOUR ${t + 1}/${tours}</div>${clueRows()}`, 'INDICES');
+    al.forEach(k => tell(k, '✔ indice donné')); await pubSleep(r, 1500);
+  }
+  const others = {}; al.forEach(i => { others[i] = al.filter(k => k !== i); });
+  pubStage(r, `<div class="theme">🗳️ VOTE</div><div class="qtxt">Qui est l’intrus ?</div>${clueRows()}<div class="bar" data-dur="40000"><i></i></div>`, 'VOTE');
+  al.forEach(i => tell(i, 'qui est l’intrus ?', others[i].map(k => ({ t: r.players[k].name, s: '', by: k })), true));
+  const votes = {};
+  al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < (i === intr ? 0 : .4) ? others[i].indexOf(intr) : Math.floor(Math.random() * others[i].length) }); }, rnd(1500, 7000) / TS));
+  await pubCollect(r, 40900, (i, m) => {
+    if (m.t !== 'press' || votes[i] !== undefined || !al.includes(i)) return;
+    const b = m.b | 0; if (!others[i][b]) return; votes[i] = others[i][b]; r.players[i].done = true;
+    tell(i, '✔ vote envoyé'); pubPushLanes(r);
+  }, () => al.every(i => votes[i] !== undefined || (!r.players[i].bot && !pubOnline(r, i))));
+  const tally = {}; al.forEach(i => { tally[i] = 0; if (votes[i] === undefined) votes[i] = pick(others[i]); tally[votes[i]]++; });
+  const finders = al.filter(i => i !== intr && votes[i] === intr).length, found = finders >= Math.ceil((al.length - 1) / 2);
+  const loser = found ? intr : tieLoser(al.filter(i => i !== intr), i => -tally[i]);
+  al.forEach(i => { r.players[i].ls = tally[i] + ' 🗳️'; }); pubPushLanes(r);
+  pubStage(r, `<div class="theme">🕵️ RÉSULTAT</div><div class="qtxt">${found ? 'L’intrus est démasqué !' : 'L’intrus a échappé à tout le monde…'}</div><div class="list">${al.map(i => `<div class="row" style="--c:${i === intr ? '#ff2b4a' : pubColor(r, i)}"><span class="n">${esc(r.players[i].name)}${i === intr ? ' 🕵️' : ''}</span><span class="v" style="font-size:17px">${esc(word[i])} · ${tally[i]} vote${tally[i] > 1 ? 's' : ''}</span></div>`).join('')}</div><div class="qtxt" style="font-size:22px">Les autres : ${esc(catA)} · L’intrus : ${esc(catB)}</div>`, 'RÉSULTAT');
+  al.forEach(i => { if (!r.players[i].bot) pubCtl(r, i, { mode: 'list', items: [], act: false, who: '', msg: found ? (i === intr ? '🕵️ Tu étais l’intrus : démasqué !' : votes[i] === intr ? '✔ Tu as trouvé l’intrus !' : 'L’intrus est démasqué') : (i === intr ? '🕵️ Tu étais l’intrus : tu t’en sors !' : '✗ Personne n’a trouvé l’intrus') }); });
+  await pubSleep(r, 8000); pubNoCtl(r); return loser;
+}
+async function pubRoundDraw(r, n) {
+  await pubAnn(r, n, 'DESSINE-MOI', 'Un joueur dessine. Les autres devinent.', '🎨');
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), DUR = 20000;
+  const drawers = shuffle(humans).slice(0, Math.min(humans.length, 5)), tot = {};
+  al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
+  try {
+    for (let ti = 0; ti < drawers.length; ti++) {
+      const d = drawers[ti];
+      const cu = r.custom.draw.length && Math.random() < .7 ? pick(r.custom.draw) : null;
+      const X = cu ? { w: cu.w, alt: cu.alt || [], cat: 'Création du salon' } : pick(DRAW_WORDS);
+      const found = {}, guessers = al.filter(i => i !== d), t0 = Date.now();
+      r.draw = { active: true, drawer: d, strokes: [], hint: dHint(X.w, 0) };
+      al.forEach(k => { r.players[k].turn = k === d; r.players[k].done = false; }); pubPushLanes(r);
+      pubSendRoom(r, { t: 'dsync', strokes: [] });
+      pubStage(r, `<div class="theme">🎨 ${esc(X.cat.toUpperCase())}</div><div class="imsub">${esc(r.players[d].name)} dessine !</div><canvas id="dcv" width="1000" height="750"></canvas><div class="dhint" id="dh">${esc(r.draw.hint)}</div><div class="bar" data-dur="${DUR}"><i></i></div>`, 'DESSIN ' + (ti + 1) + '/' + drawers.length);
+      al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : i === d ? { mode: 'draw', word: X.w.toUpperCase() } : { mode: 'dguess', found: false }));
+      const timers = [
+        setTimeout(() => { r.draw.hint = dHint(X.w, 1); pubSendRoom(r, { t: 'dhint', h: r.draw.hint }); }, DUR * .45 / TS),
+        setTimeout(() => { r.draw.hint = dHint(X.w, 2); pubSendRoom(r, { t: 'dhint', h: r.draw.hint }); }, DUR * .75 / TS)
+      ];
+      guessers.filter(i => r.players[i].bot).forEach(i => { if (Math.random() < .6) timers.push(setTimeout(() => { if (r.handler) r.handler(i, { t: 'dg', text: X.w }); }, rnd(.3, .85) * DUR / TS)); });
+      try {
+        await pubCollect(r, DUR + 800, (i, m) => {
+          if (m.t !== 'dg' || i === d || found[i] || !guessers.includes(i)) return;
+          const txt = String(m.text || '').slice(0, 40);
+          if (!dMatch(txt, X)) return;
+          const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
+          found[i] = pts; tot[i] += pts; tot[d] += Math.round(pts * .35);
+          r.players[i].done = true; r.players[i].ls = tot[i] + ' pts'; r.players[d].ls = tot[d] + ' pts';
+          if (!r.players[i].bot) pubCtl(r, i, { mode: 'dguess', found: true, pts, word: X.w.toUpperCase() });
+          pubSendRoom(r, { t: 'sfx', n: 'found' }); pubPushLanes(r);
+        }, () => guessers.every(k => found[k] || (!r.players[k].bot && !pubOnline(r, k))));
+      } finally { timers.forEach(clearTimeout); }
+      r.draw.active = false; pubNoCtl(r); al.forEach(k => { r.players[k].turn = false; r.players[k].ls = tot[k] + ' pts'; }); pubPushLanes(r);
+      const fl = guessers.filter(k => found[k]), nf = guessers.filter(k => !found[k]);
+      pubStage(r, `<div class="theme">🎨 C’ÉTAIT…</div><div class="qtxt" style="font-size:44px">${esc(X.w.toUpperCase())}</div><div class="list">${fl.map(k => `<div class="row" style="--c:${pubColor(r, k)}"><span class="n">${esc(r.players[k].name)}</span><span class="v">+${found[k]}</span></div>`).join('')}${nf.length ? `<div class="qtxt" style="font-size:20px">Pas trouvé : ${nf.map(k => esc(r.players[k].name)).join(', ')}</div>` : ''}</div>`, 'DESSIN');
+      await pubSleep(r, 4800);
+    }
+  } finally { r.draw.active = false; }
+  pubNoCtl(r); pubRank(r, al, i => tot[i], i => tot[i] + ' pts'); await pubSleep(r, 4500);
+  return tieLoser(al, i => tot[i]);
+}
+const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim };
+async function pubGame(r) {
+  const elim = [];
+  try {
+    for (let party = 1; party <= r.cfg.parties; party++) {
+      r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
+      elim.length = 0;
+      pubOv(r, { k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: r.cfg.parties > 1 ? 'Partie ' + party + '/' + r.cfg.parties + '. Que le meilleur gagne !' : 'Partie publique. Que le meilleur gagne !', ic: '🌍', dur: 3000 });
+      await pubSleep(r, 3000); pubOv(r, null);
+      let n = 0, bag = [], last = null;
+      while (pubAlive(r).length > 1) {
+        n++;
+        r.players.forEach(p => { p.done = false; p.turn = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
+        const alN = pubAlive(r).length, hum = pubAlive(r).filter(i => !r.players[i].bot).length;
+        let pool = r.cfg.games.filter(g => (g !== 'intrus' || alN >= 3) && (g !== 'draw' || (alN >= 3 && hum >= 1)) && (g !== 'imit' || hum >= 1) && (g !== 'grim' || (alN >= 2 && hum >= 1)));
+        if (!pool.length) pool = ['quiz'];
+        bag = bag.filter(g => pool.includes(g));
+        if (!bag.length) { bag = shuffle(pool); if (bag.length > 1 && bag[bag.length - 1] === last) bag.reverse(); }
+        const kind = bag.pop(); last = kind;
+        const loser = await PUB_RFN[kind](r, n);
+        if (loser === null) {
+          pubStage(r, '<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ');
+          await pubSleep(r, 3200);
+        } else {
+          const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
+          pubOv(r, { k: 'elim', id: CH0[p.k % CH0.length].id, name: p.name, n, say: '' });
+          await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500);
+        }
+        if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
+      }
+      const w = pubAlive(r)[0];
+      if (w != null) {
+        pubOv(r, { k: 'win', id: CH0[r.players[w].k % CH0.length].id, name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '' });
+        await pubSleep(r, 9000); pubOv(r, null);
+      }
+      if (!pubHumans(r).length) break;
     }
   } finally {
     if (pubRooms.has(r.id)) pubStop(r);
@@ -2046,4 +2362,4 @@ function backToLobby() {
   syncAll();
 }
 
-server.listen(PORT, () => console.log('Tubiana Battle sur le port ' + PORT + ((process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE) ? '' : ' (code admin par défaut : jonathan)')));
+server.listen(PORT, () => console.log('Tubiana Battle sur le port ' + PORT + (FAMILY_CODE ? '' : ' · famille VERROUILLÉE (FAMILY_CODE absent)') + (ADMIN ? '' : ' · admin verrouillé (ADMIN_PASSWORD absent)')));
