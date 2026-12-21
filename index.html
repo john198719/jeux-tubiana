@@ -594,7 +594,45 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · caméra iPhone v10';
+const APP_VER='Version 21/12 · popup caméra + micro coupé v12';
+/* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
+function navDetect(ua,plat,touch){ua=String(ua||'');
+ const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
+ if(/WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Messenger/.test(ua))return{id:'inapp',label:'Navigateur intégré'};
+ if(ios&&/CriOS/.test(ua))return{id:'chrome-ios',label:'Chrome iPhone'};
+ if(ios&&/FxiOS/.test(ua))return{id:'firefox-ios',label:'Firefox iPhone'};
+ if(ios&&/EdgiOS/.test(ua))return{id:'edge-ios',label:'Edge iPhone'};
+ if(ios)return{id:'safari-ios',label:'Safari iPhone'};
+ if(and&&/SamsungBrowser/.test(ua))return{id:'samsung-android',label:'Samsung Internet'};
+ if(and&&/EdgA/.test(ua))return{id:'edge-android',label:'Edge Android'};
+ if(and&&/Firefox/.test(ua))return{id:'firefox-android',label:'Firefox Android'};
+ if(and&&/Chrome\//.test(ua))return{id:'chrome-android',label:'Chrome Android'};
+ if(and)return{id:'android',label:'Android'};
+ if(/Edg\//.test(ua))return{id:'edge',label:'Edge'};
+ if(/Firefox/.test(ua))return{id:'firefox',label:'Firefox'};
+ if(/Chrome\//.test(ua))return{id:'chrome',label:'Chrome'};
+ if(/Safari/.test(ua))return{id:'safari',label:'Safari'};
+ return{id:'inconnu',label:'Navigateur inconnu'}}
+const NAV=navDetect(navigator.userAgent,navigator.platform,navigator.maxTouchPoints);
+function permHelp(kind){ /* kind : 'Caméra' ou 'Micro' */
+ switch(NAV.id){
+  case 'chrome-ios':return 'Réglages iPhone › Chrome › '+kind+' : activer, puis RÉESSAYER.';
+  case 'firefox-ios':return 'Réglages iPhone › Firefox › '+kind+' : activer, puis RÉESSAYER.';
+  case 'edge-ios':return 'Réglages iPhone › Edge › '+kind+' : activer, puis RÉESSAYER.';
+  case 'safari-ios':return 'Safari : aA › Réglages du site › '+kind+' › Autoriser, puis RÉESSAYER.';
+  case 'chrome-android':case 'edge-android':case 'firefox-android':case 'android':
+   return 'Icône réglages à gauche de l’adresse › Autorisations › '+kind+' › Autoriser, puis RÉESSAYER.';
+  case 'samsung-android':return 'Menu ☰ › Paramètres › Sites › Autorisations › '+kind+' › Autoriser, puis RÉESSAYER.';
+  case 'inapp':return 'Ouvre le lien dans Chrome ou Safari.';
+  case 'chrome':case 'edge':case 'firefox':case 'safari':
+   return 'Cadenas à gauche de l’adresse › Autorisations › '+kind+' › Autoriser, puis RÉESSAYER.';
+  default:return 'Autorise dans les réglages du navigateur, puis RÉESSAYER.'}}
+function micErrMsg(name){const n=name||'Erreur';
+ if(n==='InsecureContextError')return '🎤 Ouvre le lien en HTTPS. ('+n+')';
+ if(n==='NotAllowedError'||n==='SecurityError')return '🎤 Micro bloqué, popup impossible. '+permHelp('Micro')+' ('+n+')';
+ if(n==='NotReadableError'||n==='AbortError')return '🎤 Micro occupé. Ferme l’autre appli. ('+n+')';
+ if(n==='NotFoundError'||n==='OverconstrainedError'||n==='NotSupportedError')return '🎤 Pas de micro. ('+n+')';
+ return '🎤 Micro indisponible ('+n+').'}
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
@@ -806,16 +844,31 @@ function buildLobby(){
  tst.querySelector('#tststop').onclick=()=>{tstStopAll();tstSay('Test arrêté.')};
  pm.addEventListener('toggle',()=>{if(!pm.open)tstStopAll()});
  tst.querySelector('#tstcam').onclick=async()=>{tstStopCam();tstSay('Caméra…');
-  try{if(!window.isSecureContext||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){const e=new Error('contexte');e.name='InsecureContextError';throw e}
-   tstS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'}},audio:false});
+  /* Popup : getUserMedia appelé tout de suite dans le tap, avant tout await.
+     permissions.query avant l'appel peut faire perdre l'activation utilisateur (Chrome iPhone). */
+  const camP=grCamTry();
+  const permP=(async()=>{try{return (await navigator.permissions.query({name:'camera'})).state}catch(e){return 'illisible'}})();
+  let perm='?';
+  try{tstS=await camP;perm=await permP; /* mêmes réessais dégradés que Grimace : 720 idéal, facingMode idéal, video:true */
    grPerm='granted';grGrantedOnce=true;grErr=null;
    const p=tst.querySelector('#tstprev'),v=document.createElement('video');
    v.autoplay=true;v.muted=true;v.defaultMuted=true;try{v.playsInline=true}catch(e){}
    v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
    v.style.cssText='display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)';
-   p.innerHTML='';p.append(v);p.style.display='block';v.srcObject=tstS;await v.play().catch(()=>{});
-   tstSay('Caméra ✔');tstStopBtn();tstTm=setTimeout(()=>{tstStopCam();tstSay('Caméra ✔ · test fini.')},8000);
-  }catch(e){grErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))grPerm='denied';tstSay(grErrMsg(e));tstStopCam()}};
+   p.innerHTML='';p.append(v);p.style.display='block';v.srcObject=tstS;
+   let playErr='';await v.play().catch(e=>{playErr=(e&&e.name)||'play'});
+   /* Ne jamais dire ✔ sur une image noire : vérifier de vraies images, diagnostic à rapporter sinon. */
+   let lum=null;for(let i=0;i<20&&tstS;i++){if(v.readyState>=2&&v.videoWidth){const cv=document.createElement('canvas');cv.width=cv.height=64;try{cv.getContext('2d').drawImage(v,0,0,64,64);lum=grLum(cv)}catch(e){}if(lum!==null&&lum>=3)break}
+    await new Promise(r=>setTimeout(r,100))}
+   if(!tstS)return;
+   const tr=tstS.getVideoTracks&&tstS.getVideoTracks()[0];
+   if(lum!==null&&lum>=3){tstSay('Caméra ✔ · '+NAV.label);tstTm=setTimeout(()=>{tstStopCam();tstSay('Caméra ✔ · test fini.')},8000)}
+   else{tstSay('⚠ Image noire · '+NAV.label+' · permission '+perm+' · état '+v.readyState+' · '+v.videoWidth+'×'+v.videoHeight+' · piste '+(tr?tr.readyState+(tr.muted?'/muette':''):'absente')+' · luminosité '+(lum===null?'-':Math.round(lum))+(playErr?' · lecture '+playErr:'')+'. Retouche TEST CAMÉRA.');
+    tstTm=setTimeout(()=>tstStopCam(),8000)}
+   tstStopBtn();
+  }catch(e){grErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))grPerm='denied';
+   try{perm=await permP}catch(_){}
+   tstSay(grErrMsg(e)+' · '+NAV.label+' · permission '+perm);tstStopCam()}};
  tst.querySelector('#tstsnd').onclick=async()=>{try{muted=false;const mb=$('#mute');if(mb)mb.textContent='🔊';unlockSpeech();await imAC();
    if(!AC||AC.state!=='running')throw new Error('audio bloqué');
    const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.type='sine';
@@ -824,8 +877,10 @@ function buildLobby(){
    o.start();o.stop(AC.currentTime+.5);tstSay('Son ✔ · Rien entendu ? Volume / silencieux.');
   }catch(e){tstSay('⚠ Son bloqué. Retouche TEST SON.')}};
  tst.querySelector('#tstmic').onclick=async()=>{tstStopMic();tstSay('Micro…');
-  try{await imAC();const before=(typeof vStream!=='undefined'&&vStream&&vStream.active);
-   const st=await imMic();tstMicOwn=!before&&imOwn;
+  const before=(typeof vStream!=='undefined'&&vStream&&vStream.active);
+  const micP=imMic(); /* synchrone dans le tap, avant tout await : popup micro */
+  try{await imAC();
+   const st=await micP;tstMicOwn=!before&&imOwn;
    const w=tst.querySelector('#tstbarw'),bar=tst.querySelector('#tstbar');w.style.display='block';
    tstSrc=AC.createMediaStreamSource(st);tstAn=AC.createAnalyser();tstAn.fftSize=512;tstSrc.connect(tstAn);
    const buf=new Uint8Array(tstAn.fftSize);tstSay('Micro ✔ · Parle !');tstStopBtn();
@@ -834,9 +889,10 @@ function buildLobby(){
     for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;s+=d*d}
     const rms=Math.sqrt(s/buf.length);if(bar)bar.style.width=Math.min(100,Math.round(rms*350))+'%';
     if(Date.now()-t0>6000){tstStopMic();tstSay('Micro ✔ · test fini.')}},100);
-  }catch(e){tstSay('⚠ Micro refusé ('+((e&&e.name)||imMicErr||'erreur')+'). Safari : aA › Réglages du site › Micro › Autoriser.');tstStopMic()}};
+  }catch(e){tstSay(micErrMsg((e&&e.name)||imMicErr));tstStopMic()}};
+ window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (onglet en arrière-plan). Retouche TEST MICRO.')};
  pm.append(tst);
- pm.append(sh);pm.append(el('div','appver',APP_VER));
+ pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
  st.append(pm);
 }
 let caroK=0,caroInit=false;
@@ -1014,7 +1070,7 @@ function imScore(U,R){ // U = joueur, R = référence -> 0..100
  const d=D[n-1][m-1]/(n+m),len=Math.min(n,m)/Math.max(n,m);
  let sc=Math.max(0,1-d/.58);sc=Math.pow(sc,1.0)*(.5+.5*len);return Math.max(0,Math.min(100,Math.round(sc*100)))}
 
-let imKey='',imRefC={},imS=null,imOwn=false,imMicP=null,imMicErr='',imRunning=null,imRec={},imTm=[];
+let imKey='',imRefC={},imS=null,imOwn=false,imMicP=null,imMicErr='',imRunning=null,imRec={},imTm=[],micGen=0,micGrantedOnce=false,micBgCut=false;
 function imNote(t){const e=$('#imnote');if(e)e.textContent=t||''}
 function imLoadRef(id){if(imRefC[id])return imRefC[id];initAudio();return imRefC[id]=fetch('imit/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>({buf,feat:imFeat(buf.getChannelData(0),buf.sampleRate)})).catch(e=>{delete imRefC[id];throw e})}
 async function imAC(){initAudio();try{if(AC&&AC.state!=='running')await AC.resume()}catch(e){}return AC}
@@ -1027,25 +1083,26 @@ async function imPlayRef(id,rate,vol,gesture){
  try{const a=new Audio('imit/'+id+'.mp3');a.volume=Math.min(1,vol||1);if(rate)a.playbackRate=rate;await a.play();imNote('🔊 Écoute bien.');return true}
  catch(e2){imNote('⚠ Son bloqué. Touche ▶ ÉCOUTER.');return false}}
 function imMic(){if(imS&&imS.active)return Promise.resolve(imS);
- if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;imMicErr='';return Promise.resolve(imS)}
+ if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;imMicErr='';micGrantedOnce=true;return Promise.resolve(imS)}
  if(imMicP)return imMicP;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){imMicErr='InsecureContextError';return Promise.reject(new Error('micro indisponible'))}
+ const gen=micGen;
  imMicP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})
-  .then(st=>{imS=st;imOwn=true;imMicErr='';return st})
+  .then(st=>{if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}const e=new Error('micro coupé');e.name='AbortError';throw e}imS=st;imOwn=true;imMicErr='';micGrantedOnce=true;micBgCut=false;return st})
   .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';throw e})
   .finally(()=>{imMicP=null});
  return imMicP}
 function imMicStatus(){const e=$('#imst');if(!e)return;
  if(imS&&imS.active)e.innerHTML='🎤 Micro prêt ✔';
- else if(imMicErr)e.innerHTML='⚠ Micro refusé ('+esc(imMicErr)+'). Touche 🎤 ACTIVER.';
- else e.innerHTML='🎤 Autorise le micro…'}
+ else if(imMicErr)e.innerHTML=esc(micErrMsg(imMicErr));
+ else e.innerHTML=micBgCut?'🎤 Micro coupé (onglet en arrière-plan). Touche ACTIVER LE MICRO.':'🎤 Touche ACTIVER LE MICRO.'}
 function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null}if(imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}imS=null;imOwn=false}
 function imitCtl(){
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.s;if(imKey===k&&c.dataset.gk==='im')return;imKey=k;c.dataset.gk='im';
  if(ctl.ph==='listen'){
   c.innerHTML='<div class="imstep">ÉTAPE 1/3 · ÉCOUTE</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">▶ ÉCOUTER</button><div class="cmsg" id="imnote" style="font-size:15px;color:#ffd"></div><button class="gb" data-d="immic">🎤 ACTIVER LE MICRO</button><div class="cmsg" id="imst" style="font-size:15px;color:#cfc"></div>';
   imPlayRef(ctl.s).then(ok=>{if(ok)imTm.push(setTimeout(()=>{if(imKey===k&&ctl.ph==='listen')imPlayRef(ctl.s)},4800))});
-  imMic().then(imMicStatus).catch(imMicStatus);imMicStatus();imLoadRef(ctl.s).catch(()=>{});
+  imMicStatus();imLoadRef(ctl.s).catch(()=>{}); /* pas d'appel micro auto sans geste : le bouton ACTIVER fait la demande */
  }else if(ctl.ph==='rec')imRecord(ctl.s);
  else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENVOYÉ</div><div class="cmsg">Attends les autres…</div>';
 }
@@ -1064,7 +1121,18 @@ async function imRecord(id){
  const c=$('#ctl'),run={stop:false};imRunning=run;
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg" id="imm">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Ne parle pas encore.</span></div>';
  let stream,ref;
- try{stream=await imMic()}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro refusé ('+esc(imMicErr||'erreur')+') : score 0<br><span style="font-size:14px;color:#fff">Autorise le micro dans le navigateur.</span></div>';imSend(0);return}
+ if(!(imS&&imS.active)&&!(typeof vStream!=='undefined'&&vStream&&vStream.active)&&!micGrantedOnce){
+  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI</div><button class="gb" id="immicgo">🎤 ACTIVER LE MICRO</button><div class="cmsg" id="imst" style="font-size:15px;color:#ffd"></div>';
+  stream=await new Promise(res=>{const b=$('#immicgo');let done=false;const fin=v=>{if(done)return;done=true;res(v)};
+   if(b)b.onclick=()=>{imMic().then(fin).catch(()=>fin(null))}; /* getUserMedia synchrone dans le tap */
+   setTimeout(()=>fin(null),12000)});
+  if(run.stop)return;
+  if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
+  if(!stream){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">Score 0<br><span style="font-size:14px;color:#fff">'+esc(micErrMsg(imMicErr||'NotAllowedError'))+'</span></div>';imSend(0);return}
+ }else{
+  try{stream=await imMic()}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">Score 0<br><span style="font-size:14px;color:#fff">'+esc(micErrMsg(imMicErr))+'</span></div>';imSend(0);return}
+ }
+ if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
  try{ref=await imLoadRef(id)}catch(e){try{ref=await imLoadRef(id)}catch(e2){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">⚠ Son introuvable : score 0</div>';imSend(0);return}}
  if(run.stop)return;
  await imAC();
@@ -1080,6 +1148,7 @@ async function imRecord(id){
  e.style.fontSize='';for(let n=3;n>=1;n--){e=$('#imcd');if(!e||run.stop)return;e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
  e=$('#imcd');if(!e||run.stop)return;e.style.fontSize='clamp(34px,10vw,52px)';e.textContent='🔴 PARLE !';e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.go&&SFX.go();await new Promise(r=>setTimeout(r,1000));
  if(run.stop)return;
+ if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · PARLE</div><div class="imlive">🔴 PARLE ! <span id="imleft">4,0 s</span></div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
  const cv=$('#imv'),cx=cv.getContext('2d'),RT=4000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[],rpk=imPeaks(ref.buf.getChannelData(0),ref.buf.sampleRate);
  const src=AC.createMediaStreamSource(stream),pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
@@ -1102,13 +1171,13 @@ async function imRecord(id){
   const lf=$('#imleft');if(lf)lf.textContent=Math.max(0,(RT-el)/1000).toFixed(1).replace('.',',')+' s';const bb=$('#imb');if(bb)bb.style.width=Math.min(100,rms*100)+'%';const hz=$('#imhz');if(hz)hz.textContent=lastF>0?'🎵 '+Math.round(lastF)+' Hz':'…';
   cx.fillStyle='#fff';cx.fillRect(Math.min(W-2,el/RT*W),0,2,H);
   if(el<RT&&!run.stop&&cv.isConnected)requestAnimationFrame(draw)}
- draw();
- await new Promise(r=>setTimeout(r,RT));
+ run.recording=true;draw();
+ await new Promise(r=>{run.finish=r;setTimeout(r,RT)});run.recording=false;run.finish=null;
  try{pr.disconnect();src.disconnect();mute.disconnect()}catch(e){}
  if(run.stop)return;
  let tot=0;chunks.forEach(a=>tot+=a.length);const pcm=new Float32Array(tot);let o=0;chunks.forEach(a=>{pcm.set(a,o);o+=a.length});
  const U=imFeat(pcm,sr),sc=imScore(U,ref.feat),a=imB64(imPcm16(pcm,sr,8000)),pk=imPeaks(pcm,sr);
- c.innerHTML='<div class="imstep">ÉTAPE 2/3 · '+(U.mx<.006?'⚠ RIEN ENTENDU':'✔ ENREGISTRÉ')+'</div><div class="cmsg">'+(U.mx<.006?'Parle plus fort, près du micro.':'Attends les autres…')+'</div>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · '+(run.cut?'🎤 MICRO COUPÉ':U.mx<.006?'⚠ RIEN ENTENDU':'✔ ENREGISTRÉ')+'</div><div class="cmsg">'+(run.cut?'Onglet en arrière-plan : envoi de ce qui a été capté.':U.mx<.006?'Parle plus fort, près du micro.':'Attends les autres…')+'</div>';
  imKey='wait|'+id;c.dataset.gk='im';
  send({t:'imr',score:sc,a,ar:8000,pk});
 }
@@ -1204,8 +1273,8 @@ function grCamUi(){const b=$('#grtap');if(!b)return;const live=grLive();b.style.
  const n=grNoteEl();if(n&&live)n.textContent='Caméra ✔';else if(n&&grPerm==='denied'&&!grErr)n.textContent=grErrMsg({name:'NotAllowedError'})}
 function grStop(keep){grBlkStop();if(!keep){grKey='';if(grRun){grRun.stop=true;grRun=null}}grGen++;if(grS){try{grS.getTracks().forEach(t=>t.stop())}catch(e){}grS=null}if(grVid){try{grVid.srcObject=null}catch(e){}}}
 function grErrMsg(e){const n=(e&&e.name)||'Erreur';
- if(n==='InsecureContextError')return '📷 Ouvre le lien en HTTPS dans Safari/Chrome. ('+n+')';
- if(n==='NotAllowedError'||n==='SecurityError')return '📷 Caméra bloquée. Safari : aA › Réglages du site › Caméra › Autoriser, puis RÉESSAYER. Ouvre le lien dans Safari. ('+n+')';
+ if(n==='InsecureContextError')return '📷 Ouvre le lien en HTTPS. ('+n+')';
+ if(n==='NotAllowedError'||n==='SecurityError')return '📷 Caméra bloquée, popup impossible. '+permHelp('Caméra')+' ('+n+')';
  if(n==='NotReadableError'||n==='AbortError')return '📷 Caméra occupée. Ferme l’autre appli ou envoie une photo. ('+n+')';
  if(n==='NotFoundError'||n==='OverconstrainedError'||n==='NotSupportedError')return '📷 Pas de caméra. Envoie une photo. ('+n+')';
  return '📷 Caméra indisponible ('+n+'). Envoie une photo.'}
@@ -1238,13 +1307,16 @@ function grDiag(txt){const d=$('#grdiag');if(!d)return;if(txt){d.textContent=txt
 function grDiagTxt(lum){const v=grVid,tr=grS&&grS.getVideoTracks&&grS.getVideoTracks()[0];
  return '⚠ Image noire · '+(grErr?grErr.name:'sans erreur')+' · état '+(v?v.readyState:'-')+' · '+(v?v.videoWidth:0)+'×'+(v?v.videoHeight:0)
  +' · piste '+(tr?tr.readyState+(tr.muted?'/muette':''):'absente')+' · lecture '+(v?(v.paused?'en pause':'en cours'):'-')
- +' · luminosité '+(lum==null?'-':Math.round(lum))+' · récupération '+grBlkStep+'/5 · '+APP_VER}
+ +' · luminosité '+(lum==null?'-':Math.round(lum))+' · récupération '+grBlkStep+'/5 · '+NAV.label+' · '+APP_VER}
 function grTap(show){const b=$('#grtap');if(!b)return;b.style.display=show?'block':'none';
  if(show)b.textContent=(grErr||grPerm==='denied')?'📷 RÉESSAYER LA CAMÉRA':'📷 ACTIVER LA CAMÉRA';
- b.onclick=async()=>{b.disabled=true;b.textContent='📷 ACTIVATION…';try{
-   /* geste utilisateur : getUserMedia dans le tap, contraintes simples, ce qui débloque iOS */
+ b.onclick=()=>{b.disabled=true;b.textContent='📷 ACTIVATION…';
+   /* Popup : getUserMedia appelé immédiatement et synchronement dans le tap,
+      avant tout await/permissions.query/timer. */
    if(grS&&!grLive()){try{grS.getTracks().forEach(t=>t.stop())}catch(e){}grS=null}
-   await grCam({video:{facingMode:{ideal:'user'}},audio:false});
+   const camP=grCam({video:{facingMode:{ideal:'user'}},audio:false});
+   (async()=>{try{
+   await camP;
    const ok=await grAttach();
    if(ok){grTap(false);const n=grNoteEl();if(n)n.textContent='Caméra ✔';
     if(grWaitingCam&&ctl.mode==='grim'&&ctl.ph==='shoot'&&!grPend){grWaitingCam=false;grRecord()}}
@@ -1252,7 +1324,7 @@ function grTap(show){const b=$('#grtap');if(!b)return;b.style.display=show?'bloc
   }catch(e){grErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))grPerm='denied';
    const n=grNoteEl();if(n)n.textContent=grErrMsg(e);
    const fl=$('#grfl');if(fl&&ctl.ph==='shoot')fl.style.display='block';
-   grTap(true)}finally{b.disabled=false;if(grLive()&&$('#grtap')===b&&b.style.display!=='none'&&!grWaitingCam)grCamUi()}}}
+   grTap(true)}finally{b.disabled=false;if(grLive()&&$('#grtap')===b&&b.style.display!=='none'&&!grWaitingCam)grCamUi()}})()}}
 async function grAttach(){const v=grVideoEl(),slot=$('#grslot');
  if(slot&&v.parentNode!==slot)slot.appendChild(v); /* dans le DOM avant srcObject/play : iOS n'aime pas jouer hors DOM ni être déplacé ensuite */
  if(!grS)return false;
@@ -1461,7 +1533,7 @@ $('#ctl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gtx'
 $('#ctl').addEventListener('pointerdown',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.d==='imrep'){e.preventDefault();unlockSpeech();if(ctl.s)imPlayRef(ctl.s,1,1,true);return}
- if(b.dataset.d==='immic'){e.preventDefault();unlockSpeech();imAC();imMic().then(imMicStatus).catch(imMicStatus);return}
+ if(b.dataset.d==='immic'){e.preventDefault();const mp=imMic();unlockSpeech();imAC();mp.then(imMicStatus).catch(imMicStatus);return} /* getUserMedia synchrone dans le tap */
  if(b.dataset.d){e.preventDefault();dBtn(b);return}
  if(b.dataset.g){e.preventDefault();const g=b.dataset.g;if(g==='t'){const v=($('#gtx')||{}).value||'';if(!v.trim())return;stopRec();send({t:'guess',text:v});ctl={...ctl,act:false,msg:'Vérification…'}}else if(g==='v'){toggleRec(b);return}else{send({t:'guess',text:''});ctl={...ctl,act:false,msg:'Tu passes…'}}renderCtl();return}
  if(b.classList.contains('tapbig')){
@@ -1524,7 +1596,8 @@ function stSndInfo(){const e=$('#snp');if(!e)return;e.innerHTML=stSnd?'✔ Son p
 async function stSndRecord(){
  if(stSndRec){try{stSndRec.stop()}catch(e){}return}
  if(!navigator.mediaDevices||!window.MediaRecorder){stMsg('Enregistrement impossible ici : choisis un fichier son.');return}
- let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
+ const gen=micGen;let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
+ if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
  const mr=new MediaRecorder(st),parts=[];stSndRec=mr;
  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
  mr.onstop=async()=>{try{st.getTracks().forEach(t=>t.stop())}catch(e){}stSndRec=null;const bt=$('#sndrecb');if(bt)bt.textContent='🎙 ENREGISTRER (5 s max)';try{stSnd=await stSndFrom(await new Blob(parts,{type:mr.mimeType||'audio/webm'}).arrayBuffer())}catch(e){stSnd=null;stMsg('Enregistrement trop court ou illisible : réessaie.')}stSndInfo()};
@@ -1851,16 +1924,18 @@ function vCtx(){if(!AC)initAudio();if(AC&&AC.state==='suspended')try{AC.resume()
 function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=1;vOutG.connect(c.destination)}return vOutG}
 function vBar(){
  const e=$('#ptt');if(!e||!e.dataset.b)return;const mb=e.querySelector('.pt'),sb=e.querySelector('.pm');
- if(!vStream){mb.textContent=vErr?('🎙 ACTIVER LE MICRO'):'🎙 ACTIVATION…';mb.className='pt off'}
+ if(!vStream){mb.textContent='🎙 ACTIVER LE MICRO';mb.className='pt off'}
  else if(vMic){mb.textContent='🎙 MICRO ACTIVÉ';mb.className='pt live'+(vSpeaking?' talk':'')}
  else{mb.textContent='🔇 MICRO COUPÉ';mb.className='pt mute'}
  sb.textContent=vSpk?'🔊':'🔇';
  const s=e.querySelector('.ps');if(s&&vErr&&!vStream)s.textContent=vErr;
 }
 async function vOpen(){
- if(vStream||vProc)return;vTried=true;
+ if(vStream||vProc)return;vTried=true;const gen=micGen;
  try{
   const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
+  micGrantedOnce=true;micBgCut=false;
   const c=vCtx();if(!c){st.getTracks().forEach(t=>t.stop());return}
   vStream=st;vErr='';vSrc=c.createMediaStreamSource(st);vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
   vProc.onaudioprocess=ev=>{
@@ -1876,7 +1951,7 @@ async function vOpen(){
 }
 function vClose(){
  try{if(vProc){vProc.onaudioprocess=null;vProc.disconnect()}if(vSrc)vSrc.disconnect();if(vGain)vGain.disconnect()}catch(e){}
- if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vProc=null;vSrc=null;vGain=null;vBuf=[];vSpeaking=false;vTried=false;vHang=0;
+ if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vProc=null;vSrc=null;vGain=null;vBuf=[];vSpeaking=false;vHang=0;
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
@@ -1888,8 +1963,26 @@ function pttUpdate(){
   e.querySelector('.pt').onclick=()=>{if(!vStream){vErr='';vOpen();return}vMic=!vMic;vSpeaking=false;vHang=0;vBuf=[];vBar()};
   e.querySelector('.pm').onclick=()=>{vSpk=!vSpk;if(vOutG)vOutG.gain.value=vSpk?1:0;vBar()};
  }
- if(!vStream&&!vTried)vOpen();vBar();
+ vBar(); /* pas d'ouverture micro auto sans geste : le bouton ACTIVER fait la demande */
 }
+/* Micro coupé dès que l'onglet passe en arrière-plan. Pas de réactivation auto au retour :
+   seul un tap sur ACTIVER LE MICRO / TEST MICRO rouvre. Pas d'écoute du blur fenêtre :
+   la popup d'autorisation elle-même peut faire perdre le focus. */
+function micCutBackground(){
+ micGen++;micBgCut=true;
+ try{if(window.__tstMicBg)window.__tstMicBg()}catch(e){}
+ try{if(typeof stSndRec!=='undefined'&&stSndRec)stSndRec.stop()}catch(e){}
+ try{stopRec()}catch(e){}
+ if(imRunning){imRunning.cut=true;if(imRunning.recording&&imRunning.finish)imRunning.finish()}
+ if(imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
+ imS=null;imOwn=false;imMicP=null;
+ if(vStream||vProc){vClose()}
+ vTried=true;vErr='🎤 Micro coupé (onglet en arrière-plan). Touche ACTIVER LE MICRO.';
+ vBar();imMicStatus();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||document.visibilityState==='hidden')micCutBackground();
+ else{vBar();imMicStatus()}});
+window.addEventListener('pagehide',micCutBackground);
 function vPlay(id,b64){
  if(!vSpk)return;const c=vCtx();if(!c)return;
  try{const bin=atob(b64),n=bin.length,buf=c.createBuffer(1,n,16000),ch=buf.getChannelData(0);for(let k=0;k<n;k++)ch[k]=mlD(bin.charCodeAt(k));
