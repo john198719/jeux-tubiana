@@ -594,7 +594,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · son micro v16';
+const APP_VER='Version 21/12 · game over v18';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
@@ -681,11 +681,20 @@ function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~
 function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3','gameover1','gameover2'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',1.6),boo:()=>splay('v_boo',1)};
+/* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination */
+let goTok=0,goSrc=null,goPend=false;
+function goStop(){goTok++;goPend=false;if(goSrc){try{goSrc.stop()}catch(e){}goSrc=null}}
+function goPlay(){if(muted||!$('#ov')||!$('#ov').classList.contains('elim'))return;const my=++goTok;goPend=true;
+ const step=n=>{if(my!==goTok)return;if(!AC||AC.state==='suspended'){goPend=true;return}const b=SB[n];if(!b){sfxLoad();setTimeout(()=>step(n),400);return}goPend=false;
+  try{const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.85;s.buffer=b;s.connect(g);g.connect(AC.destination);goSrc=s;duckUntil=Date.now()+(b.duration||2)*1000+200;
+  s.onended=()=>{if(goSrc===s)goSrc=null;if(n==='gameover1')step('gameover2')};s.start()}catch(e){}};
+ step('gameover1')}
+document.addEventListener('pointerdown',()=>{if(goPend&&!goSrc&&$('#ov')&&$('#ov').classList.contains('elim')){initAudio();setTimeout(goPlay,60)}},{passive:true});
 let bedS=null,bedG=null;
 function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.3,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
@@ -852,10 +861,10 @@ function buildLobby(){
   const p=tst.querySelector('#tstprev');if(p){p.innerHTML='';p.style.display='none'}tstStopBtn()};
  const tstStopMic=()=>{if(tstMicTm){clearInterval(tstMicTm);tstMicTm=null}
   try{tstSrc&&tstSrc.stop()}catch(e){}tstSrc=null;tstAn=null;
-  if(tstMicOwn&&typeof imS!=='undefined'&&imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}imS=null;imOwn=false}
+  /* Flux micro partagé : la fin du test ne coupe pas le micro du jeu. */
   tstMicOwn=false;const w=tst.querySelector('#tstbarw');if(w)w.style.display='none';tstStopBtn()};
  const tstStopAll=()=>{tstStopCam();tstStopMic()};
- tst.querySelector('#tststop').onclick=()=>{tstStopAll();tstSay('Test arrêté.')};
+ tst.querySelector('#tststop').onclick=()=>{const wasMic=!!tstMicTm;tstStopAll();if(wasMic&&typeof micManualCut==='function')micManualCut();tstSay(wasMic?'Micro coupé.':'Test arrêté.')};
  pm.addEventListener('toggle',()=>{if(!pm.open)tstStopAll()});
  tst.querySelector('#tstcam').onclick=async()=>{tstStopCam();tstSay('Caméra…');
   /* Popup : getUserMedia appelé tout de suite dans le tap, avant tout await.
@@ -892,7 +901,7 @@ function buildLobby(){
   }catch(e){tstSay('⚠ Son bloqué. Retouche TEST SON.')}};
  tst.querySelector('#tstmic').onclick=async()=>{tstStopMic();tstSay('Micro…');
   const before=(typeof vStream!=='undefined'&&vStream&&vStream.active);
-  const micP=imMic(); /* synchrone dans le tap, avant tout await : popup micro */
+  const micP=imMic(true); /* synchrone dans le tap, avant tout await : popup micro */
   try{await imAC();
    const st=await micP;tstMicOwn=!before&&imOwn;
    const w=tst.querySelector('#tstbarw'),bar=tst.querySelector('#tstbar');w.style.display='block';
@@ -906,7 +915,8 @@ function buildLobby(){
     if(Date.now()-t0>1200)tstSay('Micro ✔ · '+micLevelTxt(pk,mr)+'.');
     if(Date.now()-t0>6000){const q=micLevelTxt(pk,mr);tstStopMic();tstSay('Micro ✔ · '+q+'.')}},100);
   }catch(e){tstSay(micErrMsg((e&&e.name)||imMicErr));tstStopMic()}};
- window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (onglet en arrière-plan). Retouche TEST MICRO.')};
+ window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (arrière-plan). Réactivation au retour.')};
+ window.__tstMicBack=()=>{if(!tstMicTm)tstSay('🎤 Micro prêt ✔')};
  pm.append(tst);
  pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
  st.append(pm);
@@ -1087,6 +1097,11 @@ function imScore(U,R){ // U = joueur, R = référence -> 0..100
  let sc=Math.max(0,1-d/.58);sc=Math.pow(sc,1.0)*(.5+.5*len);return Math.max(0,Math.min(100,Math.round(sc*100)))}
 
 let imKey='',imRefC={},imS=null,imOwn=false,imMicP=null,imMicErr='',imRunning=null,imRec={},imTm=[],micGen=0,micGrantedOnce=false,micBgCut=false;
+/* Micro auto v17 : un seul flux partagé (chat vocal, Imite, Studio, TEST MICRO).
+   Activé une fois, il reste actif dans le jeu. Arrière-plan / autre onglet / sortie
+   du navigateur : tracks arrêtées. Retour visible : réactivation auto sans bouton si
+   la permission est déjà accordée. Coupure manuelle : jamais réactivée toute seule. */
+let micWant=false,micManualOff=false,micAutoFailed=false;
 function imNote(t){const e=$('#imnote');if(e)e.textContent=t||''}
 function imLoadRef(id){if(imRefC[id])return imRefC[id];initAudio();return imRefC[id]=fetch('imit/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>({buf,feat:imFeat(buf.getChannelData(0),buf.sampleRate)})).catch(e=>{delete imRefC[id];throw e})}
 async function imAC(){initAudio();try{if(AC&&AC.state!=='running')await AC.resume()}catch(e){}return AC}
@@ -1098,27 +1113,43 @@ async function imPlayRef(id,rate,vol,gesture){
  if(AC&&AC.state==='running'){try{const r=await imLoadRef(id);imPlayBuf(r.buf,rate,vol||1);imNote('🔊 Écoute bien.');return true}catch(e){}}
  try{const a=new Audio('imit/'+id+'.mp3');a.volume=Math.min(1,vol||1);if(rate)a.playbackRate=rate;await a.play();imNote('🔊 Écoute bien.');return true}
  catch(e2){imNote('⚠ Son bloqué. Touche ▶ ÉCOUTER.');return false}}
-function imMic(){if(imS&&imS.active)return Promise.resolve(imS);
- if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;imMicErr='';micGrantedOnce=true;return Promise.resolve(imS)}
+function micStreamOn(){return !!((imS&&imS.active)||(typeof vStream!=='undefined'&&vStream&&vStream.active))}
+function micRemember(){micWant=true;micManualOff=false;micAutoFailed=false;micGrantedOnce=true;micBgCut=false;imMicErr=''}
+function imMic(explicit){if(explicit){micManualOff=false;micAutoFailed=false}
+ if(imS&&imS.active){micRemember();return Promise.resolve(imS)}
+ if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;micRemember();return Promise.resolve(imS)}
  if(imMicP)return imMicP;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){imMicErr='InsecureContextError';return Promise.reject(new Error('micro indisponible'))}
  const gen=micGen;
  imMicP=navigator.mediaDevices.getUserMedia(IM_CONS)
-  .then(st=>{if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}const e=new Error('micro coupé');e.name='AbortError';throw e}imS=st;imOwn=true;imMicErr='';micGrantedOnce=true;micBgCut=false;return st})
-  .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';throw e})
+  .then(st=>{if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}const e=new Error('micro coupé');e.name='AbortError';throw e}imS=st;imOwn=false;micRemember();return st})
+  .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';if(imMicErr==='NotAllowedError'||imMicErr==='SecurityError'){micWant=false;micGrantedOnce=false}throw e})
   .finally(()=>{imMicP=null});
  return imMicP}
-function imMicStatus(){const e=$('#imst');if(!e)return;
- if(imS&&imS.active)e.innerHTML='🎤 Micro prêt ✔';
+function micManualCut(){ /* coupure par l'utilisateur : respectée, pas de réactivation auto */
+ micManualOff=true;micWant=false;micBgCut=false;micGen++;
+ try{if(typeof vClose==='function')vClose(true)}catch(e){}
+ if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
+ imS=null;imOwn=false;imMicP=null;
+ if(typeof vMic!=='undefined')vMic=false;
+ try{vBar()}catch(e){}imMicStatus()}
+function imMicStatus(){const e=$('#imst'),box=$('#immicbox');
+ const on=micStreamOn();
+ if(box)box.innerHTML=(!on&&(micManualOff||micAutoFailed||(!micWant&&!micGrantedOnce)))?'<button class="gb" data-d="immic">🎤 ACTIVER LE MICRO</button>':'';
+ if(!e)return;
+ if(on)e.innerHTML='🎤 Micro prêt ✔';
+ else if(micManualOff)e.innerHTML='🔇 Micro coupé.';
+ else if((micWant||micGrantedOnce)&&!micAutoFailed){e.innerHTML='🎤 Micro…';
+  if(!document.hidden&&!imMicP&&!(typeof vOpening!=='undefined'&&vOpening))imMic().then(()=>{imMicStatus();try{vBar()}catch(x){}}).catch(()=>{if(!document.hidden)micAutoFailed=true;imMicStatus()})}
  else if(imMicErr)e.innerHTML=esc(micErrMsg(imMicErr));
- else e.innerHTML=micBgCut?'🎤 Micro coupé (onglet en arrière-plan). Touche ACTIVER LE MICRO.':'🎤 Touche ACTIVER LE MICRO.'}
-function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null}if(imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}imS=null;imOwn=false}
+ else e.innerHTML='🎤 Touche ACTIVER LE MICRO.'}
+function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null} /* flux partagé : le micro reste actif entre les manches */}
 function imitCtl(){
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.s;if(imKey===k&&c.dataset.gk==='im')return;imKey=k;c.dataset.gk='im';
  if(ctl.ph==='listen'){
-  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · ÉCOUTE</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">▶ ÉCOUTER</button><div class="cmsg" id="imnote" style="font-size:15px;color:#ffd"></div><button class="gb" data-d="immic">🎤 ACTIVER LE MICRO</button><div class="cmsg" id="imst" style="font-size:15px;color:#cfc"></div>';
+  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · ÉCOUTE</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">▶ ÉCOUTER</button><div class="cmsg" id="imnote" style="font-size:15px;color:#ffd"></div><div id="immicbox"></div><div class="cmsg" id="imst" style="font-size:15px;color:#cfc"></div>';
   imPlayRef(ctl.s).then(ok=>{if(ok)imTm.push(setTimeout(()=>{if(imKey===k&&ctl.ph==='listen')imPlayRef(ctl.s)},4800))});
-  imMicStatus();imLoadRef(ctl.s).catch(()=>{}); /* pas d'appel micro auto sans geste : le bouton ACTIVER fait la demande */
+  imMicStatus();imLoadRef(ctl.s).catch(()=>{}); /* micro déjà accordé : prêt sans bouton ; sinon un seul bouton ACTIVER */
  }else if(ctl.ph==='rec')imRecord(ctl.s);
  else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENVOYÉ</div><div class="cmsg">Attends les autres…</div>';
 }
@@ -1141,18 +1172,18 @@ async function imRecord(id){
  const c=$('#ctl'),run={stop:false};imRunning=run;
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg" id="imm">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Ne parle pas encore.</span></div>';
  let stream,ref;
- if(!(imS&&imS.active)&&!(typeof vStream!=='undefined'&&vStream&&vStream.active)&&!micGrantedOnce){
+ if(!micStreamOn()&&(micManualOff||micAutoFailed||!micGrantedOnce)){
   c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI</div><button class="gb" id="immicgo">🎤 ACTIVER LE MICRO</button><div class="cmsg" id="imst" style="font-size:15px;color:#ffd"></div>';
   stream=await new Promise(res=>{const b=$('#immicgo');let done=false;const fin=v=>{if(done)return;done=true;res(v)};
-   if(b)b.onclick=()=>{imMic().then(fin).catch(()=>fin(null))}; /* getUserMedia synchrone dans le tap */
+   if(b)b.onclick=()=>{imMic(true).then(fin).catch(()=>fin(null))}; /* getUserMedia synchrone dans le tap */
    setTimeout(()=>fin(null),12000)});
   if(run.stop)return;
-  if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
+  if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (arrière-plan) : score 0</div>';imSend(0);return}
   if(!stream){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">Score 0<br><span style="font-size:14px;color:#fff">'+esc(micErrMsg(imMicErr||'NotAllowedError'))+'</span></div>';imSend(0);return}
  }else{
   try{stream=await imMic()}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">Score 0<br><span style="font-size:14px;color:#fff">'+esc(micErrMsg(imMicErr))+'</span></div>';imSend(0);return}
  }
- if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
+ if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (arrière-plan) : score 0</div>';imSend(0);return}
  try{ref=await imLoadRef(id)}catch(e){try{ref=await imLoadRef(id)}catch(e2){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">⚠ Son introuvable : score 0</div>';imSend(0);return}}
  if(run.stop)return;
  await imAC();
@@ -1168,7 +1199,7 @@ async function imRecord(id){
  e.style.fontSize='';for(let n=3;n>=1;n--){e=$('#imcd');if(!e||run.stop)return;e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
  e=$('#imcd');if(!e||run.stop)return;e.style.fontSize='clamp(34px,10vw,52px)';e.textContent='🔴 PARLE !';e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.go&&SFX.go();await new Promise(r=>setTimeout(r,1000));
  if(run.stop)return;
- if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (onglet en arrière-plan) : score 0</div>';imSend(0);return}
+ if(run.cut){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro coupé (arrière-plan) : score 0</div>';imSend(0);return}
  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · PARLE</div><div class="imlive">🔴 PARLE ! <span id="imleft">4,0 s</span></div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
  const cv=$('#imv'),cx=cv.getContext('2d'),RT=4000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[],rpk=imPeaks(ref.buf.getChannelData(0),ref.buf.sampleRate);
  const chain=micChain(AC,stream),src=chain.out,pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
@@ -1557,7 +1588,7 @@ $('#ctl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gtx'
 $('#ctl').addEventListener('pointerdown',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.d==='imrep'){e.preventDefault();unlockSpeech();if(ctl.s)imPlayRef(ctl.s,1,1,true);return}
- if(b.dataset.d==='immic'){e.preventDefault();const mp=imMic();unlockSpeech();imAC();mp.then(imMicStatus).catch(imMicStatus);return} /* getUserMedia synchrone dans le tap */
+ if(b.dataset.d==='immic'){e.preventDefault();const mp=imMic(true);unlockSpeech();imAC();mp.then(()=>{imMicStatus();try{pttUpdate()}catch(x){}}).catch(()=>{micAutoFailed=true;imMicStatus()});return} /* getUserMedia synchrone dans le tap */
  if(b.dataset.d){e.preventDefault();dBtn(b);return}
  if(b.dataset.g){e.preventDefault();const g=b.dataset.g;if(g==='t'){const v=($('#gtx')||{}).value||'';if(!v.trim())return;stopRec();send({t:'guess',text:v});ctl={...ctl,act:false,msg:'Vérification…'}}else if(g==='v'){toggleRec(b);return}else{send({t:'guess',text:''});ctl={...ctl,act:false,msg:'Tu passes…'}}renderCtl();return}
  if(b.classList.contains('tapbig')){
@@ -1620,11 +1651,11 @@ function stSndInfo(){const e=$('#snp');if(!e)return;e.innerHTML=stSnd?'✔ Son p
 async function stSndRecord(){
  if(stSndRec){try{stSndRec.stop()}catch(e){}return}
  if(!navigator.mediaDevices||!window.MediaRecorder){stMsg('Enregistrement impossible ici : choisis un fichier son.');return}
- const gen=micGen;let st;try{st=await navigator.mediaDevices.getUserMedia(IM_CONS)}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return}
- if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
+ const gen=micGen;let st;try{st=await imMic(true)}catch(e){stMsg('Micro refusé : autorise-le, ou choisis un fichier son.');return} /* flux partagé, getUserMedia synchrone dans le tap si besoin */
+ if(gen!==micGen)return;
  const mr=new MediaRecorder(st),parts=[];stSndRec=mr;
  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
- mr.onstop=async()=>{try{st.getTracks().forEach(t=>t.stop())}catch(e){}stSndRec=null;const bt=$('#sndrecb');if(bt)bt.textContent='🎙 ENREGISTRER (5 s max)';try{stSnd=await stSndFrom(await new Blob(parts,{type:mr.mimeType||'audio/webm'}).arrayBuffer())}catch(e){stSnd=null;stMsg('Enregistrement trop court ou illisible : réessaie.')}stSndInfo()};
+ mr.onstop=async()=>{stSndRec=null; /* flux partagé : on ne coupe pas le micro du jeu */const bt=$('#sndrecb');if(bt)bt.textContent='🎙 ENREGISTRER (5 s max)';try{stSnd=await stSndFrom(await new Blob(parts,{type:mr.mimeType||'audio/webm'}).arrayBuffer())}catch(e){stSnd=null;stMsg('Enregistrement trop court ou illisible : réessaie.')}stSndInfo()};
  mr.start();const bt=$('#sndrecb');if(bt)bt.textContent='⏹ ARRÊTER';let left=5;
  const tick=()=>{if(stSndRec!==mr)return;const e=$('#snp');if(e)e.textContent='🔴 Enregistrement… '+left+' s';if(left--<=0){try{mr.stop()}catch(x){}return}setTimeout(tick,1000)};tick()}
 
@@ -1939,7 +1970,7 @@ function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=
  go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
+let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
 const vNext={},vHeard={};
 const vOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
@@ -1950,22 +1981,25 @@ function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=
  vOutG.connect(cp);cp.connect(c.destination)}return vOutG} /* limiteur de lecture : pas de saturation dans les oreilles */
 function vBar(){
  const e=$('#ptt');if(!e||!e.dataset.b)return;const mb=e.querySelector('.pt'),sb=e.querySelector('.pm');
- if(!vStream){mb.textContent='🎙 ACTIVER LE MICRO';mb.className='pt off'}
- else if(vMic){mb.textContent='🎙 MICRO ACTIVÉ';mb.className='pt live'+(vSpeaking?' talk':'')}
- else{mb.textContent='🔇 MICRO COUPÉ';mb.className='pt mute'}
+ if(micManualOff){mb.textContent='🔇 MICRO COUPÉ';mb.className='pt mute'}
+ else if(vStream&&vMic){mb.textContent='🎙 MICRO ACTIVÉ';mb.className='pt live'+(vSpeaking?' talk':'')}
+ else if(micWant||vOpening){mb.textContent='🎙 MICRO…';mb.className='pt off'}
+ else{mb.textContent='🎙 ACTIVER LE MICRO';mb.className='pt off'}
  sb.textContent=vSpk?'🔊':'🔇';
- const s=e.querySelector('.ps');if(s&&vErr&&!vStream)s.textContent=vErr;
+ const s=e.querySelector('.ps');if(s)s.textContent=(!vStream&&!micManualOff&&vErr)?vErr:'';
 }
 async function vOpen(){
- if(vStream||vProc)return;vTried=true;const gen=micGen;
+ if(vProc||vOpening)return;vOpening=true;vTried=true;const gen=micGen;vBar();
  try{
-  const st=await navigator.mediaDevices.getUserMedia(MIC_CONS);
-  if(gen!==micGen){try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
-  micGrantedOnce=true;micBgCut=false;
-  const c=vCtx();if(!c){st.getTracks().forEach(t=>t.stop());return}
+  /* Flux partagé : si Imite/Studio/TEST a déjà ouvert le micro, on le réutilise. */
+  const shared=(imS&&imS.active)?imS:null;
+  const st=shared||(imMicP?await imMicP:await navigator.mediaDevices.getUserMedia(MIC_CONS));
+  if(gen!==micGen){if(!shared)try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
+  micRemember();vMic=true;imS=st;imOwn=false;
+  const c=vCtx();if(!c){if(!shared)st.getTracks().forEach(t=>t.stop());return}
   vStream=st;vErr='';vChain=micChain(c,st);vSrc=vChain.out;vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
   vProc.onaudioprocess=ev=>{
-   if(!vMic||!vStream||ctl.mode==='imit')return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/16000,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
+   if(!vMic||micManualOff||!vStream||ctl.mode==='imit'||(typeof stSndRec!=='undefined'&&stSndRec))return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/16000,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
    if(Math.sqrt(sum/d.length)>.007)vHang=8; /* seuil plus bas : voix faibles moins coupées */
    const enc=[];for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];enc.push(mlE(softLimit(a/Math.max(1,t-f))))}
    if(vHang>0){if(!vBuf.length&&vPre.length)vPre.forEach(f=>vBuf.push(...f));vHang--;vBuf.push(...enc);vPre=[]}
@@ -1973,43 +2007,65 @@ async function vOpen(){
    const sp=vHang>0;if(sp!==vSpeaking){vSpeaking=sp;vBar()}
    if(vBuf.length>=640||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));send({t:'va',d:btoa(b)});vBuf=[]} /* paquets 40 ms au lieu de 100 */
   };
-  vSrc.connect(vProc);vProc.connect(vGain);vGain.connect(c.destination);vBar();
- }catch(e){vErr='Micro refusé : autorise-le puis touche le bouton';vBar()}
+  vSrc.connect(vProc);vProc.connect(vGain);vGain.connect(c.destination);vBar();imMicStatus();
+ }catch(e){if(gen!==micGen)return;micAutoFailed=true;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){micWant=false;micGrantedOnce=false}
+  vErr='Micro refusé : autorise-le puis touche le bouton';vBar();imMicStatus()}
+ finally{vOpening=false;vBar()}
 }
-function vClose(){
+function vClose(stopTracks){ /* stopTracks seulement arrière-plan / coupure manuelle / spectateur */
  try{if(vProc){vProc.onaudioprocess=null;vProc.disconnect()}if(vChain)vChain.stop();if(vGain)vGain.disconnect()}catch(e){}
- if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vProc=null;vSrc=null;vChain=null;vGain=null;vBuf=[];vPre=[];vSpeaking=false;vHang=0;
+ if(stopTracks&&vStream)vStream.getTracks().forEach(t=>t.stop());
+ vStream=null;vProc=null;vSrc=null;vChain=null;vGain=null;vBuf=[];vPre=[];vSpeaking=false;vHang=0;
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
  const e=$('#ptt');if(!e)return;const show=voiceOn&&vOk()&&(phase!=='game'||you>=0);
  e.classList.toggle('on',show);
- if(!show){if(vStream||vProc)vClose();return}
+ if(!show){if(vStream||vProc)vClose(phase==='game'&&you<0); /* spectateur : pistes coupées, envie mémorisée */
+  if(phase==='game'&&you<0){imS=null;imOwn=false}return}
  if(!e.dataset.b){e.dataset.b='1';
   e.innerHTML='<button class="pt">🎙</button><span class="ps"></span><button class="pm" aria-label="Couper les voix des autres">🔊</button>';
-  e.querySelector('.pt').onclick=()=>{if(!vStream){vErr='';vOpen();return}vMic=!vMic;vSpeaking=false;vHang=0;vBuf=[];vBar()};
+  e.querySelector('.pt').onclick=()=>{if(micManualOff||!micStreamOn()){vErr='';micManualOff=false;micAutoFailed=false;vMic=true;vOpen();return}
+   micManualCut()}; /* tap sur MICRO ACTIVÉ = coupure manuelle, pistes arrêtées */
   e.querySelector('.pm').onclick=()=>{vSpk=!vSpk;if(vOutG)vOutG.gain.value=vSpk?1:0;vBar()};
  }
- vBar(); /* pas d'ouverture micro auto sans geste : le bouton ACTIVER fait la demande */
+ vBar();
+ /* Micro déjà voulu et accordé : réactivation auto, aucun bouton à retaper.
+    Jamais avant la première activation, jamais après coupure manuelle. */
+ if(micWant&&!micManualOff&&!micAutoFailed&&!vProc&&!document.hidden)vOpen();
 }
-/* Micro coupé dès que l'onglet passe en arrière-plan. Pas de réactivation auto au retour :
-   seul un tap sur ACTIVER LE MICRO / TEST MICRO rouvre. Pas d'écoute du blur fenêtre :
-   la popup d'autorisation elle-même peut faire perdre le focus. */
+/* Micro auto v17 : arrière-plan / autre onglet / sortie du navigateur = pistes
+   arrêtées tout de suite, pour ne pas rester allumé hors du jeu. Retour visible :
+   réactivation automatique sans bouton si le micro était voulu et la permission
+   déjà accordée. Coupure manuelle : jamais réactivée toute seule.
+   Pas d'écoute du blur fenêtre : la popup d'autorisation peut perdre le focus. */
 function micCutBackground(){
- micGen++;micBgCut=true;
+ const wasOn=micStreamOn()||micWant;
+ micGen++;micBgCut=wasOn&&!micManualOff;
  try{if(window.__tstMicBg)window.__tstMicBg()}catch(e){}
  try{if(typeof stSndRec!=='undefined'&&stSndRec)stSndRec.stop()}catch(e){}
  try{stopRec()}catch(e){}
  if(imRunning){imRunning.cut=true;if(imRunning.recording&&imRunning.finish)imRunning.finish()}
- if(imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
+ if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
  imS=null;imOwn=false;imMicP=null;
- if(vStream||vProc){vClose()}
- vTried=true;vErr='🎤 Micro coupé (onglet en arrière-plan). Touche ACTIVER LE MICRO.';
+ if(vStream||vProc){vClose(true)}
+ vTried=true;vErr=(micWant&&!micManualOff)?'🎤 Micro coupé (arrière-plan). Réactivation au retour.':'';
+ vBar();imMicStatus();
+}
+function micAutoRestore(){
+ if(document.hidden||!micWant||micManualOff||micAutoFailed)return;
+ try{if(AC&&AC.state==='suspended'&&!muted)AC.resume()}catch(e){}
+ const e=$('#ptt');
+ if(e&&e.classList.contains('on')){if(!vProc)vOpen()}
+ else if(!micStreamOn())imMic().then(()=>imMicStatus()).catch(()=>{micAutoFailed=true;imMicStatus()});
+ try{if(window.__tstMicBack)window.__tstMicBack()}catch(x){}
  vBar();imMicStatus();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden||document.visibilityState==='hidden')micCutBackground();
- else{vBar();imMicStatus()}});
+ else micAutoRestore()});
 window.addEventListener('pagehide',micCutBackground);
+window.addEventListener('beforeunload',micCutBackground);
+window.addEventListener('pageshow',()=>{if(!document.hidden)micAutoRestore()});
 function vPlay(id,b64){
  if(!vSpk)return;const c=vCtx();if(!c)return;
  try{const bin=atob(b64),n=bin.length,buf=c.createBuffer(1,n,16000),ch=buf.getChannelData(0);for(let k=0;k<n;k++)ch[k]=mlD(bin.charCodeAt(k));
@@ -2051,14 +2107,14 @@ let ovKey='';
 function renderOv(ov){
  if(!ov||ov.k!=='ann')sqId++;
  const ok=ov?JSON.stringify(ov):'';if(ok&&ok===ovKey&&$('#ov').classList.contains('show'))return;ovKey=ok;
- const o=$('#ov');o.onpointerdown=null;$('#app').classList.remove('gray');
+ const o=$('#ov');o.onpointerdown=null;if(!ov||ov.k!=='elim')goStop();$('#app').classList.remove('gray');
  if(!ov){o.className='';o.innerHTML='';return}
  if(ov.k==='ann'){o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();setTimeout(SFX.boo,350);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
+  o.innerHTML=`<div class="band"><div class="ghost"><img src="${src(ov.id)}" alt=""><i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p><p class="tnt">« ${esc(ov.say||'')} »</p><button id="tom" class="tomb" aria-label="Lancer des tomates">🍅<small>HUE-LE !</small></button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
   const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};
-  setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom'))return;o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
+  setTimeout(()=>{o.onpointerdown=e=>{if(e.target.closest('#tom'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
