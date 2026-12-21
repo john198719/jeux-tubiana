@@ -631,7 +631,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
-      case 'gr': case 'gv': { if (!grH) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'joueur introuvable ou éliminé' }); return; } grH(i, m); break; }
+      case 'gr': case 'gv': { if (!grH) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); else send(ws, { t: 'gvack', ok: false, why: 'phase de vote terminée' }); return; } const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'joueur introuvable ou éliminé' }); return; } grH(i, m); break; }
       case 'imr': { if (!imH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; imH(i, m); break; }
       case 'dg': { if (!dgH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; dgH(i, String(m.text || '').slice(0, 40)); break; }
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
@@ -1622,9 +1622,9 @@ async function roundGrim(n) {
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
-    const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}" style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>photo illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
+    const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Toucher pour voter"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>photo illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
-    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS (3 s)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
+    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS (3 s)</div>${model}<div class="grgrid vote n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
     await sleep(3000);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
@@ -1637,20 +1637,20 @@ async function roundGrim(n) {
       humans.forEach(i => voters.includes(i)
         ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) })
         : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
-      setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
+      setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid vote n${order.length}">${order.map(i => tile(i, { vote: true })).join('')}</div><div class="imsub">📱 Touche la photo de l’autre pour voter !</div>`, 'VOTE');
       if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
-      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
+      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'tu ne peux pas voter pour ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'cette photo n’est pas candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo reçue : pas de vote cette fois.' }));
       await sleep(2000);
     }
-    noCtl();
+    /* pas de noCtl ici : l'écran « TU AS VOTÉ POUR X » reste affiché jusqu'au classement */
     const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
     const sc = i => (ph[i] ? tally[i] : -1); // sans photo = dernier
     const ranked = al.slice().sort((a, b) => sc(b) - sc(a) || Math.random() - .5);
     const low = Math.min(...al.map(sc)), lows = al.filter(i => sc(i) === low), loser = pick(lows), top = Math.max(...al.map(sc)), tops = al.filter(i => sc(i) === top);
-    const note = cands.length === 0 ? 'Aucune photo : tirage au sort.' : cands.length === 1 ? 'Une seule photo : les autres ont voté pour elle.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : '';
+    const botNote = bots.length && cands.length ? ' 🤖 Les robots ont aussi voté.' : ''; const note0 = cands.length === 0 ? 'Aucune photo : tirage au sort.' : cands.length === 1 ? 'Une seule photo : les autres ont voté pour elle.' : lows.length > 1 ? 'Égalité pour la dernière place : tirage au sort.' : ''; const note = note0 + botNote;
     ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
     setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) + ' : la grimace la plus ressemblante !' : '')}</div>`, 'CLASSEMENT');
     await sleep(7000);
