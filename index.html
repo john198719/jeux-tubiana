@@ -576,7 +576,7 @@ const PID=getPid();
 /* ---------- sons ---------- */
 let AC=null,muted=false;
 function initAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();if(typeof sfxLoad==='function')sfxLoad()}catch(e){}}
-const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil;g.gain.setTargetAtTime(sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
+const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
 function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo','v_t1','v_t2','v_t3','v_t4','v_t5','v_t6','v_w1','v_w2','v_w3'].forEach(n=>{fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
@@ -584,7 +584,7 @@ function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfCha
 function splay(n,v=1,solo=false){if(!AC||muted)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',1.6),boo:()=>splay('v_boo',1)};
 let bedS=null,bedG=null;
-function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.9,AC.currentTime+1.5)}catch(e){bedS=null}}
+function bedOn(){if(!AC||muted||bedS)return;const b=SB.bed;if(!b){setTimeout(bedOn,600);return}try{if(AC.state==='suspended')AC.resume();bedS=AC.createBufferSource();bedG=AC.createGain();bedG.gain.value=0;bedS.buffer=b;bedS.loop=true;bedS.connect(bedG);bedG.connect(OUT());bedS.start();bedG.gain.linearRampToValueAtTime(.3,AC.currentTime+1.5)}catch(e){bedS=null}}
 function bedOff(){if(!bedS)return;const s=bedS,g=bedG;bedS=null;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){try{s.stop()}catch(_){}}}
 let spOK=false;
 function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
@@ -1392,7 +1392,7 @@ function say(t,d=0,pt=.75,fb){if(muted)return;if(eng()==='robot'){setTimeout(()=
  go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
+let vLastHeard=-1e9,vPre=[],voiceOn=true,vStream=null,vProc=null,vSrc=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='';
 const vNext={},vHeard={};
 const vOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
@@ -1443,7 +1443,7 @@ function pttUpdate(){
 function vPlay(id,b64){
  if(!vSpk)return;const c=vCtx();if(!c)return;
  try{const bin=atob(b64),n=bin.length,buf=c.createBuffer(1,n,16000),ch=buf.getChannelData(0);for(let k=0;k<n;k++)ch[k]=mlD(bin.charCodeAt(k));
-  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.2);if(t-now>.9)t=now+.2;if(!vNext[id]||vNext[id]<now){const fl=Math.min(n,Math.floor(.008*16000));for(let k=0;k<fl;k++)ch[k]*=k/fl}s.start(t);vNext[id]=t+buf.duration;vHeard[id]=performance.now()}catch(e){}
+  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.2);if(t-now>.9)t=now+.2;if(!vNext[id]||vNext[id]<now){const fl=Math.min(n,Math.floor(.008*16000));for(let k=0;k<fl;k++)ch[k]*=k/fl}s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now()}catch(e){}
 }
 setInterval(()=>{if(phase!=='game')return;const now=performance.now();lanes.forEach((l,i)=>{const d=$('#lane'+i);if(!d)return;const me=l.i===you&&vSpeaking&&vMic;d.classList.toggle('talk',me||now-(vHeard[l.id]||0)<500)})},250);
 /* ---------- emojis, bulles ---------- */
