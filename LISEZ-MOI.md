@@ -167,3 +167,5 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 - Sons d'animaux et de la vie : ESC‑50 (Karol Piczak, Freesound, CC BY‑NC 3.0, usage privé) ; lion, éléphant, singe, ours, cheval, canard, chouette, poussin : Wikimedia Commons / SoundBible / freesoundslibrary (CC BY, domaine public).
 - Cris de créatures (loup, cri, monstre, rot) : « 80 CC0 Creature SFX » de Rubberduck (OpenGameArt, CC0).
 - Bruitages du jeu : packs CC0 de Kenney (Interface, Impact, Digital, Sci‑fi, Music Jingles), GUI Sound Effects de Lokif et Rubberduck (OpenGameArt, CC0).
+
+- Sons d’interface (changement de joueur, « à toi », VS, bulle) : SFX Kit by Wyzowl (CC0, github.com/wyzowl/sfx-kit). Huée de l’élimination (`v_boo.mp3`) : synthétisée pour ce projet. Pour la remplacer par une vraie foule, garde le nom `v_boo.mp3`.
