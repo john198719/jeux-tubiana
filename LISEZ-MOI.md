@@ -184,3 +184,7 @@ Configuration (une fois) : créer un jeton GitHub (Settings → Developer settin
 - Les photos s'affichent côte à côte, puis chacun vote (pas pour soi) pour la plus ressemblante. Le moins voté est éliminé ; égalité = tirage au sort ; sans photo = dernier.
 - Les photos ne sont gardées qu'en mémoire pendant la manche (jamais enregistrées ni sauvegardées).
 - Pour ajouter une grimace : `GR_EYES` / `GR_MOUTH` dans server.js et `faceSvg()` dans index.html.
+
+### Grimaces dans le Studio
+
+Studio → carte « 🤪 GRIMACES » : nom + photo (caméra du téléphone ou fichier). Elle sert de modèle dans la manche Grimaces, tirée une fois sur deux avec les 150 grimaces dessinées tant qu'il en reste d'inédites. Limite : 60 photos, sauvegardées comme les autres créations (export, sauvegarde GitHub).

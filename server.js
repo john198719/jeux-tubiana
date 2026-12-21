@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
     const code = new URLSearchParams((req.url.split('?')[1]) || '').get('code');
     if (code !== ADMIN) { res.writeHead(403); return res.end('Code admin invalide'); }
     if (u === '/backup') {
-      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
+      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
       d.hs = hist;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
@@ -120,6 +120,8 @@ function rebuildChars() {
 const charUrl = c => c.img ? 'c/' + c.id + '.jpg?v=' + c.v : 'chars/' + c.id + '.jpg';
 const charPub = c => ({ id: c.id, nick: c.nick, color: c.color, u: charUrl(c), taunt: c.taunt, win: c.win, b: !!c.builtin });
 const BASE_THEMES = [...new Set(QS.map(q => q[0]))];
+function grImgOk(s) { return typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s); }
+const studioM = new Map(); // photos de grimaces du Studio : {id,label,img (JPEG en data URL),owner}
 const studioS = new Map(); // sons « Imite le son » créés dans le Studio : {id,label,emoji,wav (WAV 16 bits mono en base64),owner}
 const studioQ = new Map(), studioP = new Map(), studioT = new Map(), studioL = new Map(), studioG = new Map(); // studioG : jeux de l'intrus (kind i) et mots à dessiner (kind d) // créations de l'admin
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DATA_FILE = path.join(DATA_DIR, 'studio.json');
@@ -127,7 +129,7 @@ let saveTm = null;
 function saveStudio() {
   clearTimeout(saveTm);
   saveTm = setTimeout(() => {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden], hs: hist, uq: [...usedQ].slice(-400), ul: [...usedL].slice(-200) })); fs.renameSync(tmp, DATA_FILE); }
     catch (e) { /* hébergeur sans disque : les créations restent dans le navigateur de l'admin */ }
     scheduleCloud();
   }, 400);
@@ -154,6 +156,7 @@ function applyData(d) {
   (d.t || []).forEach(t => studioT.set(t.name, t)); (d.q || []).forEach(q => { studioQ.set(q.id, q); if (!studioT.has(q.theme)) studioT.set(q.theme, { name: q.theme, emoji: '✨' }); });
   (d.l || []).forEach(l => { studioL.set(l.id, l); if (!studioT.has(l.theme)) studioT.set(l.theme, { name: l.theme, emoji: '✨' }); });
   (d.g || []).forEach(g => { if (g && g.id && (g.kind === 'i' || g.kind === 'd')) { studioG.set(g.id, g); if (!studioT.has(g.theme)) studioT.set(g.theme, { name: g.theme, emoji: '✨' }); } });
+  (d.m || []).forEach(x => { if (x && x.id && typeof x.img === 'string' && grImgOk(x.img)) studioM.set(String(x.id), { id: String(x.id), label: String(x.label || 'Grimace').slice(0, 30), img: x.img, owner: x.owner }); });
   (d.s || []).forEach(x => { if (x && x.id && typeof x.wav === 'string' && wavOk(x.wav)) studioS.set(x.id, { id: String(x.id), label: String(x.label || 'Son').slice(0, 30), emoji: String(x.emoji || '🔊').slice(0, 8), wav: x.wav, owner: x.owner }); });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
   (d.cc || []).forEach(c => chCustom.set(c.id, c)); Object.assign(chOv, d.co || {}); (d.ch || []).forEach(x => chHidden.add(x)); rebuildChars();
@@ -178,7 +181,7 @@ function ghReq(method, p, body, raw) {
 }
 const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt jeux-tubiana.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
 const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
-const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
+const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
 async function cloudSave(mode) {
   if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
   const R = '/repos/' + GH_REPO, txt = JSON.stringify(backupData());
@@ -523,7 +526,7 @@ wss.on('connection', ws => {
       }
       case 'sget': {
         if (!c.pid) return; const mine = x => c.admin || x.owner === c.pid;
-        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine), ss: [...studioS.values()].map(x => ({ id: x.id, label: x.label, emoji: x.emoji, mine: mine(x) })) }); break;
+        send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine), ms: [...studioM.values()].map(x => ({ id: x.id, label: x.label, img: x.img, mine: mine(x) })), ss: [...studioS.values()].map(x => ({ id: x.id, label: x.label, emoji: x.emoji, mine: mine(x) })) }); break;
       }
       case 'cfg': {
         if (phase !== 'lobby' || !isMgr(c)) return;
@@ -594,6 +597,20 @@ wss.on('connection', ws => {
         if ([...studioS.values()].some(x => normT(x.label) === normT(label))) return reply({ ok: false, msg: 'Un son porte déjà ce nom.' });
         const id = 's' + Math.random().toString(36).slice(2, 10); studioS.set(id, { id, label, emoji, wav, owner: c.pid });
         saveStudio(); reply({ ok: true, id, label }); break;
+      }
+      case 'saddgrm': { // photo de grimace du Studio (modèle à imiter dans la manche Grimaces)
+        if (!c.pid) return; const reply = o => send(ws, Object.assign({ t: 'grmres' }, o));
+        const label = String(m.label || '').replace(/[<>&"`]/g, '').trim().slice(0, 30), img = String(m.img || '');
+        if (label.length < 2) return reply({ ok: false, msg: 'Donne un nom à la grimace (ex : Papa dégoûté).' });
+        if (!grImgOk(img)) return reply({ ok: false, msg: 'Photo non valide ou trop lourde, réessaie.' });
+        if (studioM.size >= 60 || ownMax(c) - [...studioM.values()].filter(x => x.owner === c.pid).length <= 0) return reply({ ok: false, msg: 'Limite de grimaces atteinte (60).' });
+        if ([...studioM.values()].some(x => normT(x.label) === normT(label))) return reply({ ok: false, msg: 'Une grimace porte déjà ce nom.' });
+        const id = 'm' + Math.random().toString(36).slice(2, 10); studioM.set(id, { id, label, img, owner: c.pid });
+        saveStudio(); reply({ ok: true, id, label }); break;
+      }
+      case 'sdelgrm': {
+        if (!c.pid) return; const x = studioM.get(String(m.id || '')); if (!x || !canEdit(x, c)) return;
+        studioM.delete(x.id); saveStudio(); send(ws, { t: 'grmres', ok: true, del: true }); break;
       }
       case 'sdelsnd': {
         if (!c.pid) return; const x = studioS.get(String(m.id || '')); if (!x || !canEdit(x, c)) return;
@@ -1581,13 +1598,18 @@ async function roundImit(n) {
 const GR_EYES = ['', 'yeux qui louchent', 'yeux fermés', 'clin d’œil', 'yeux écarquillés', 'yeux crispés', 'regard vers le haut', 'yeux de travers', 'sourcils froncés', 'yeux tristes'];
 const GR_MOUTH = ['Langue tirée', 'Langue de côté', 'Grand sourire', 'Bouche grande ouverte', 'Bouche de poisson', 'Joues gonflées', 'Dents serrées', 'Moue', 'Bouche de travers', 'Lèvre avancée', 'Nez de cochon', 'Sourire tordu', 'Bouche en O', 'Langue vers le nez', 'Lèvres rentrées']; // id = œil × 15 + bouche (150 grimaces, dessinées côté joueur)
 let grH = null, usedGrim = [];
-function pickGrim() { let c = []; for (let k = 0; k < GR_EYES.length * GR_MOUTH.length; k++) if (!usedGrim.includes(k)) c.push(k); if (!c.length) { usedGrim = []; for (let k = 0; k < GR_EYES.length * GR_MOUTH.length; k++) c.push(k); } const id = pick(c); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : '') }; }
-const grImgOk = s => typeof s === 'string' && s.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s);
+function pickGrim() {
+  const N = GR_EYES.length * GR_MOUTH.length, cu = [...studioM.values()].filter(x => !usedGrim.includes(x.id)), dr = []; for (let k = 0; k < N; k++) if (!usedGrim.includes(k)) dr.push(k);
+  if (!cu.length && !dr.length) { usedGrim = []; return pickGrim(); }
+  if (cu.length && (!dr.length || Math.random() < .5)) { const x = pick(cu); usedGrim.push(x.id); return { id: x.id, l: x.label, img: x.img }; } // une photo du Studio : une fois sur deux tant qu'il en reste
+  const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' };
+}
 async function roundGrim(n) {
   await announce(n, 'GRIMACES', '1) Une grimace s’affiche.\n2) Chacun, de son côté : 3, 2, 1… photo !\n3) Les photos s’affichent côte à côte : vote pour celle qui ressemble le plus au modèle.', '🤪');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
-  const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div><div class="grbig" data-g="${X.id}"></div><div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
+  const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
+  const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div>${big(false)}<div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
   const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
     let fin = false; const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
     grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 700)); };
@@ -1596,17 +1618,17 @@ async function roundGrim(n) {
   try {
     // 1) la grimace à imiter + préparation de la caméra
     stg('LA GRIMACE', '🤪 ÉTAPE 1/3 · REGARDE', '📸 Prépare ta tête : la photo part dans quelques secondes !');
-    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l }));
+    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img }));
     await sleep(7500);
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
     stg('PHOTO !', '🤪 ÉTAPE 2/3 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
-    humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l }));
+    humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
     await wait(17000, () => humans.every(h => ph[h]), (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}" style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
-    const model = `<div class="grmini"><div class="grbig sm" data-g="${X.id}"></div><div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
+    const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
     setStage(`<div class="theme">🤪 ÉTAPE 3/3 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
     await sleep(4500);
     // 4) vote : on ne peut pas voter pour soi
