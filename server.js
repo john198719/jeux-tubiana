@@ -211,7 +211,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: true, nq: 5, level: 0, vm: 50, vv: 100 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -275,7 +275,7 @@ wss.on('connection', ws => {
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"')) return;
+    const cc = conns.get(ws); if (raw.length > 8192 && !(cc && cc.admin) && !(raw.length < 450000 && raw.slice(0, 11).toString() === '{"t":"sput"') && !(raw.length < 70000 && raw.slice(0, 9).toString() === '{"t":"imr"')) return;
     if (!m || typeof m !== 'object') return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
@@ -563,6 +563,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
+      case 'imr': { if (!imH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; imH(i, m); break; }
       case 'dg': { if (!dgH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; dgH(i, String(m.text || '').slice(0, 40)); break; }
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
       case 'press': {
@@ -664,7 +665,7 @@ function roundAvail() { // quelles manches ont du contenu pour les thèmes coch�
   const hasQ = allQs().some(q => on.has(q[0])), hasL = LS.some(l => on.has(l.theme)) || [...studioL.values()].some(l => on.has(tk(l.theme)));
   const hasP = [...studioP.values()].some(p => on.has(tk(p.theme))), cats = imgCats();
   const hasI = hasP || LANDM.some(e => (!cats || cats.has(e[2])) && (e[0].startsWith('pool:') || lmCache.get(e[0]) || wikiUsable()));
-  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, intrus: true, draw: true };
+  return { quiz: hasQ, liste: hasL, blur: hasI, cases: hasI, intrus: true, draw: true, imit: true };
 }
 const usedImg = new Set();
 const WIKI = process.env.WIKI_BASE || 'https://fr.wikipedia.org', lmCache = new Map(), lmFail = new Map();
@@ -1316,7 +1317,7 @@ async function roundIntrus(n) {
   for (let t = 0; t < tours; t++) {
     for (const i of al) {
       const opts = intrusOptions(set, i === intr, used);
-      players.forEach(p => { p.turn = false; p.done = false; }); players[i].turn = true; pushLanes();
+      players.forEach(p => { p.turn = false; p.done = false; }); players[i].turn = true; pushLanes(); bc({ t: 'turn', i, name: players[i].name });
       setStage(`<div class="theme">🕵️ INDICES · TOUR ${t + 1}/${tours}</div><div class="turnb" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖 ' : ''}À TOI, ${esc(players[i].name)} !</span></div>${clueRows()}<div class="bar" data-dur="20000"><i></i></div>`, `ÉTAPE ${n} · INDICES`);
       al.forEach(k => k === i ? tell(k, 'choisis un indice', opts.map(x => ({ t: x, s: '', by: -1 })), true) : tell(k, '⏳ ' + esc(players[i].name) + ' choisit'));
       const ans = await collect({ who: [i], dur: 20000, max: opts.length - 1, valid: (_, b) => !!opts[b], botFn: () => ({ b: Math.floor(Math.random() * opts.length), t: rnd(1500, 5500) }) });
@@ -1391,7 +1392,7 @@ async function roundDraw(n) {
     for (let ti = 0; ti < drawers.length; ti++) {
       const d = drawers[ti]; drawCnt[players[d].pid] = (drawCnt[players[d].pid] || 0) + 1; const X = pickDrawWord(), found = {}, g0 = gameId, guessers = al.filter(i => i !== d), t0 = Date.now();
       drawState.active = true; drawState.drawer = d; drawState.strokes = []; drawState.hint = dHint(X.w, 0);
-      players.forEach(p => { p.done = false; p.turn = false; }); players[d].turn = true; pushLanes();
+      players.forEach(p => { p.done = false; p.turn = false; }); players[d].turn = true; pushLanes(); bc({ t: 'turn', i: d, name: players[d].name });
       bc({ t: 'dsync', strokes: [] });
       setStage(`<div class="theme">🎨 ${esc(X.cat.toUpperCase())}</div><div class="turnb" style="--c:${colorOf(d)}"><img src="${portrait(d)}" alt=""><span>${esc(players[d].name)} DESSINE !</span></div><canvas id="dcv" width="1000" height="750"></canvas><div class="dhint" id="dh">${esc(drawState.hint)}</div><div class="bar" data-dur="${DUR}"><i></i></div>`, `ÉTAPE ${n} · DESSIN ${ti + 1}/${drawers.length}`);
       al.forEach(i => setCtl(i, i === d ? { mode: 'draw', word: X.w.toUpperCase() } : { mode: 'dguess', found: false }));
@@ -1428,8 +1429,51 @@ async function roundDraw(n) {
   return pick(cand);
 }
 
+/* ---------- IMITE LE SON ---------- */
+const IMIT = [['lion', 'Le lion', '🦁'], ['elephant', 'L’éléphant', '🐘'], ['monkey', 'Le singe', '🐒'], ['owl', 'La chouette', '🦉'], ['bear', 'L’ours', '🐻'], ['horse', 'Le cheval', '🐴'], ['duck', 'Le canard', '🦆'], ['chick', 'Le poussin', '🐥'], ['cow', 'La vache', '🐮'], ['pig', 'Le cochon', '🐷'], ['dog', 'Le chien', '🐶'], ['cat', 'Le chat', '🐱'], ['rooster', 'Le coq', '🐓'], ['sheep', 'Le mouton', '🐑'], ['frog', 'La grenouille', '🐸'], ['hen', 'La poule', '🐔'], ['crow', 'Le corbeau', '🐦‍⬛'], ['laugh', 'Un rire', '😂'], ['baby', 'Un bébé qui pleure', '👶'], ['siren', 'La sirène', '🚨'], ['horn', 'Le klaxon', '🚗'], ['alarm', 'Le réveil', '⏰'], ['snore', 'Un ronflement', '😴']];
+let imH = null, usedImit = [];
+function pickImit() { let c = IMIT.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = IMIT; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
+async function roundImit(n) {
+  await announce(n, 'IMITE LE SON', 'Écoute le son, puis reproduis-le avec ta voix !\nPersonne n’entend les autres pendant ce temps.\nEnsuite chacun passe sur scène : plus ta voix est proche, plus tu gagnes de points /100.', '🎤');
+  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickImit(), res = {}, g0 = gameId;
+  players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
+  const stg = (t, sub) => setStage(`<div class="theme">🎤 IMITE LE SON</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
+  try {
+    // 1) écoute
+    stg('ÉCOUTE !', '👂 Écoute bien…');
+    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e }));
+    await sleep(4200);
+    // 2) enregistrement : chacun de son côté (3-2-1 puis 3 s), rien ne s’entend
+    stg('À TOI !', '🤫 Chacun reproduit le son de son côté…');
+    const got = new Set(); let fin = false;
+    await new Promise((resolve, reject) => {
+      const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+      imH = (i, m) => { if (got.has(i) || players[i].bot) return; got.add(i); const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0))); const a = typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 60000 ? m.a : ''; res[i] = { sc, a, mime: /^audio\/[a-z0-9;=+. -]{2,40}$/i.test(String(m.mime || '')) ? String(m.mime) : 'audio/webm' }; players[i].done = true; setCtl(i, { mode: 'imit', ph: 'wait', s: X.id, l: X.l, e: X.e }); pushLanes(); if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 500)); };
+      al.forEach(i => { if (players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', mime: '' }; else setCtl(i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
+      tm.push(setTimeout(end, 12500)); // décompte 3 s + 3 s d’enregistrement + marge (temps réel)
+    });
+    humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', mime: '' }; });
+    noCtl();
+    // 3) sur scène, chacun son tour
+    const order = shuffle(al.slice()), last = {};
+    for (const i of order) {
+      players.forEach(p => { p.turn = false; }); players[i].turn = true; pushLanes();
+      setStage(`<div class="theme">🎤 SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
+      await sleep(1500);
+      const r = res[i]; bc({ t: 'implay', i, a: r.a, mime: r.mime, ref: X.id, rate: r.a ? 1 : +rnd(.8, 1.25).toFixed(2) });
+      await sleep(r.a ? 3300 : 2600);
+      bc({ t: 'imscore', v: r.sc, i }); players[i].ls = r.sc + '/100'; pushLanes();
+      await sleep(2400);
+    }
+    players.forEach(p => { p.turn = false; });
+    await recap(al.slice().sort((a, b) => res[b].sc - res[a].sc).map(i => [i, res[i].sc + '/100']), 'CLASSEMENT');
+    const low = Math.min(...al.map(i => res[i].sc));
+    return pick(al.filter(i => res[i].sc === low));
+  } finally { imH = null; }
+}
+
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
@@ -1442,8 +1486,8 @@ async function startGame() {
   let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
-  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
-  explained = new Set(); drawCnt = {}; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
+  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1)), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
+  explained = new Set(); drawCnt = {}; usedImit = []; imH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
@@ -1465,7 +1509,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error(e); }
 }
 function backToLobby() {
-  gameId++; laneH = null; dgH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
+  gameId++; laneH = null; dgH = null; imH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }
