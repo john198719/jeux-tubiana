@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tubiana Battle</title>
-<link rel="manifest" href="/manifest.webmanifest?v=24">
+<link rel="manifest" href="/manifest.webmanifest?v=27">
 <meta name="theme-color" content="#07020f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Tubiana">
+<meta name="apple-mobile-web-app-title" content="Tubiana Battle">
 <link rel="apple-touch-icon" href="/apple-touch-game.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-game-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -622,7 +622,7 @@ body.grvote #stage{flex:0 1 auto}
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · install iPhone v25';
+const APP_VER='Version 22/12 · Tubiana Battle v27';
 /* Navigateur réel : les consignes d'autorisation diffèrent (Chrome iPhone n'est pas Safari). */
 function navDetect(ua,plat,touch){ua=String(ua||'');
  const ios=/iPhone|iPad|iPod/.test(ua)||(plat==='MacIntel'&&(touch|0)>1),and=/Android/.test(ua);
