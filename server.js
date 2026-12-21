@@ -1624,7 +1624,7 @@ async function roundGrim(n) {
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Toucher pour voter"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>photo illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
-    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS (3 s)</div>${model}<div class="grgrid vote n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
+    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS (3 s)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Qui ressemble le plus au modèle ?</div>`, 'LES PHOTOS');
     await sleep(3000);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
@@ -1635,11 +1635,11 @@ async function roundGrim(n) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
       humans.forEach(i => voters.includes(i)
-        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, c: cdata.filter(x => x.i !== i) })
+        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: 30000, c: cdata.filter(x => x.i !== i) })
         : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
-      setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid vote n${order.length}">${order.map(i => tile(i, { vote: true })).join('')}</div><div class="imsub">📱 Touche la photo de l’autre pour voter !</div>`, 'VOTE');
+      setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (30 s max)</div>${model}<div class="imsub">📱 Vote sur ton écran, juste en dessous : touche une photo, puis confirme.</div>`, 'VOTE');
       if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
-      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'tu ne peux pas voter pour ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'cette photo n’est pas candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name }); pushLanes(); });
+      else await wait(30000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'phase photo terminée (photo arrivée trop tard)' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'tu ne peux pas voter pour ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'cette photo n’est pas candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo reçue : pas de vote cette fois.' }));

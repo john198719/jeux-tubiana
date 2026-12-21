@@ -517,13 +517,28 @@ body.game #volf{left:4px;bottom:4px}body.game #volb{width:30px;height:30px;font-
 .g10.one button{font-size:calc(clamp(15px,4.4vw,20px) + var(--gx,0px)*.1)}
 .grbig{width:min(44vh,78%,320px);margin:6px auto}.grbig svg{width:100%;height:auto;display:block;filter:drop-shadow(0 0 12px #ff2bd699)}.grbig.sm{width:64px;margin:0;flex:none}
 .grmini{display:flex;align-items:center;gap:12px;justify-content:center;margin:4px 0}.grml{font:700 15px Rajdhani,sans-serif;text-align:left;color:#dcd}.grml b{color:var(--yel);font-size:19px}
-.grgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;width:100%;max-width:920px;margin:8px auto}.grgrid.n2{max-width:520px}.grgrid.n3{max-width:700px}
+.grgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,170px));justify-content:center;gap:10px;width:100%;max-width:760px;margin:8px auto}
 .grt{margin:0;background:#0007;border:3px solid var(--c,#0ff);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;animation:gop .4s both}.grt>img,.grno img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .grt figcaption{padding:4px 6px;text-align:center;font:700 clamp(14px,2.4vw,18px) Rajdhani,sans-serif;color:#fff}.grt.win{border-color:var(--yel);box-shadow:0 0 24px var(--yel)}.grv{display:block;color:var(--yel)}
 .grno{position:relative}.grno img{opacity:.45}.grno span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px}
-.grcam{position:relative;width:min(68vw,290px);aspect-ratio:1;margin:6px auto;border-radius:16px;overflow:hidden;border:3px solid var(--me,#0ff);background:#000}.grcam.sm{width:min(34vw,120px)}.grcam video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}.grdiag{display:none;font:600 13px/1.35 Rajdhani,sans-serif;color:#ffd;background:#300;border:1px solid #f66;border-radius:10px;padding:6px 8px;margin:6px auto;max-width:420px;word-break:break-word}.appver{text-align:center;font:700 15px Rajdhani,sans-serif;color:#8f8;margin-top:10px}
+.grcam{position:relative;width:min(68vw,290px,42vh);aspect-ratio:1;margin:6px auto;border-radius:16px;overflow:hidden;border:3px solid var(--me,#0ff);background:#000}.grcam.sm{width:min(34vw,120px)}.grcam video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}.grdiag{display:none;font:600 13px/1.35 Rajdhani,sans-serif;color:#ffd;background:#300;border:1px solid #f66;border-radius:10px;padding:6px 8px;margin:6px auto;max-width:420px;word-break:break-word}.appver{text-align:center;font:700 15px Rajdhani,sans-serif;color:#8f8;margin-top:10px}
 .grcd.pop{animation:imp .9s ease-out}.grcd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:400 110px/1 Bangers,sans-serif;color:var(--yel);text-shadow:0 0 18px #000,0 0 6px #000}
-.grvote{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,180px));justify-content:center;gap:8px;margin-top:6px}.grgrid.vote{grid-template-columns:repeat(auto-fit,minmax(84px,140px));justify-content:center;max-width:640px}.grt[data-grv]{cursor:pointer}.grt[data-grv]:active{outline:4px solid var(--yel)}.grt.on{outline:5px solid var(--yel);box-shadow:0 0 22px var(--yel)}#grconfirm{display:none;width:100%;margin:8px 0 2px;padding:16px 10px;border:0;border-radius:14px;background:#2bff8a;color:#062b16;font:400 clamp(20px,6vw,28px) Bangers,sans-serif;letter-spacing:1px;box-shadow:0 0 18px #2bff8a88}#grconfirm:disabled{opacity:.55}.grvote button{padding:0;border:3px solid var(--c,#0ff);border-radius:12px;background:#0008;color:#fff;overflow:hidden;font:700 16px Rajdhani,sans-serif;min-height:44px}.grvote button img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.grvote button.on{outline:4px solid var(--yel)}.grvote button:disabled{opacity:.75}
+/* vote v6 : UN seul affichage (les contrôles), tuiles bornées en px desktop comme mobile */
+body.grvote #stage{flex:0 1 auto}
+.grvote-wrap{width:100%;max-width:760px;margin:0 auto;text-align:center}
+#grtimer{font:400 clamp(20px,5vw,26px)/1.1 Bangers,sans-serif;letter-spacing:1px;color:var(--yel);margin:2px 0}
+#grstep{font:700 clamp(18px,4.6vw,23px)/1.2 Rajdhani,sans-serif;color:#fff;margin:4px 0}
+.grvote{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+.grvote button{position:relative;width:min(180px,42vw,30vh);flex:0 0 auto;padding:0;border:3px solid var(--c,#0ff);border-radius:12px;background:#0008;color:#fff;overflow:hidden;font:700 16px Rajdhani,sans-serif;min-height:44px}
+.grvote.n5 button,.grvote.n6 button,.grvote.n7 button,.grvote.n8 button{width:min(140px,30vw,22vh)}
+.grvote button img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.grvote button .grname{display:block;padding:5px 4px}
+.grvote button .grbadge{display:none;position:absolute;top:6px;left:6px;right:6px;background:var(--yel);color:#14041f;font:400 16px/1.2 Bangers,sans-serif;letter-spacing:1px;border-radius:8px;padding:4px 2px;z-index:2}
+.grvote button.on{outline:6px solid var(--yel);box-shadow:0 0 22px var(--yel)}
+.grvote button.on .grbadge{display:block}
+.grvote button:disabled{opacity:.85}
+#grconfirm{display:block;width:min(560px,100%);margin:10px auto 2px;padding:16px 10px;border:0;border-radius:14px;background:#2bff8a;color:#062b16;font:400 clamp(20px,6vw,28px) Bangers,sans-serif;letter-spacing:1px;box-shadow:0 0 18px #2bff8a88}
+#grconfirm:disabled{background:#3a3a4a;color:#bbb;box-shadow:none;opacity:1}
 .grph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;display:block;border:4px solid var(--yel)}.grbig.sm .grph{border-width:2px}
 .grpherr{width:100%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#222;color:#ffd;font:700 15px Rajdhani,sans-serif;text-align:center}.grmine{width:96px;height:96px;object-fit:cover;border-radius:12px;border:2px solid var(--me,#0ff);display:block;margin:6px auto}
 .imstep{font:400 clamp(18px,5vw,24px)/1 'Bangers',sans-serif;letter-spacing:2px;color:#14041f;background:var(--yel);padding:5px 14px;border-radius:20px;display:inline-block;margin:0 auto 6px}
@@ -579,7 +594,7 @@ body.game #volf{left:4px;bottom:4px}body.game #volb{width:30px;height:30px;font-
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · vote grimace v5';
+const APP_VER='Version 21/12 · vote clair v6';
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
@@ -1128,7 +1143,7 @@ function faceSvg(id){
   case 14:o+=L('M38 68 L62 68',4.5)+L('M43 75 Q50 78 57 75',2.5)}
  return o+'</svg>'}
 function grFill(root){(root||document).querySelectorAll('[data-g]').forEach(el=>{if(!el.firstChild)el.innerHTML=faceSvg(+el.dataset.g)})}
-let grS=null,grKey='',grImg='',grPend=null,grAckTm=null,grRun=null,grP=null,grErr=null,grGen=0,grVid=null,grVoteTm=null,grVoteAt=0,grSel=null,grVoteSent=false,grBlkTm=null,grBlkSince=0,grBlkStep=0,grBlkBusy=false,grLastLum=null;
+let grS=null,grKey='',grImg='',grPend=null,grAckTm=null,grRun=null,grP=null,grErr=null,grGen=0,grVid=null,grVoteTm=null,grVoteAt=0,grSel=null,grVoteSent=false,grVoteInt=null,grVoteEnd=0,grBlkTm=null,grBlkSince=0,grBlkStep=0,grBlkBusy=false,grLastLum=null;
 function grStop(keep){grBlkStop();if(!keep){grKey='';if(grRun){grRun.stop=true;grRun=null}}grGen++;if(grS){try{grS.getTracks().forEach(t=>t.stop())}catch(e){}grS=null}if(grVid){try{grVid.srcObject=null}catch(e){}}}
 function grErrMsg(e){const n=(e&&e.name)||'Erreur';
  if(n==='InsecureContextError')return '📷 Caméra bloquée : ouvre le lien en HTTPS dans Safari ou Chrome, pas depuis WhatsApp/Instagram. ('+n+')';
@@ -1250,15 +1265,18 @@ function grFile(f){if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im
 function grFallback(msg){grBlkStop();if(ctl.mode==='grim'&&(ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote'))return;const m=$('#grm');if(m)m.innerHTML=msg;const fl=$('#grfl'),fi=$('#grfi'),b=$('#grtap');if(b)b.style.display='none';if(fl)fl.style.display='block';if(fi)fi.onchange=ev=>grFile(ev.target.files[0]);grStop(true)}
 function grModel(){return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(ctl.im||'')?'<div class="grbig" style="width:min(46vw,190px)"><img class="grph" alt="" src="'+ctl.im+'"></div>':'<div class="grbig" data-g="'+(+ctl.g||0)+'" style="width:min(46vw,190px)"></div>'}
 function grimCtl(){
+ document.body.classList.toggle('grvote',ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote');
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.g;if(grKey===k&&c.dataset.gk==='gr')return;grKey=k;c.dataset.gk='gr';
   if(ctl.ph==='study'){
   c.innerHTML='<div class="imstep">ÉTAPE 1/4 · REGARDE (4 s)</div>'+grModel()+'<div class="cmsg">'+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Mémorise la grimace : photo juste après, la caméra s’ouvre</span></div><div class="grcam sm"><div id="grslot" style="width:100%;height:100%"></div></div><button class="gb" id="grtap" style="display:none;width:100%;margin:6px 0">📷 Toucher pour activer la caméra</button><div class="grbar"><i></i></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd"></div><div class="grdiag" id="grdiag"></div>';
   grFill(c);grCam().then(()=>grAttach()).catch(e=>{const n=$('#grnote');if(n)n.textContent=grErrMsg(e);grTap(true)});
  }else if(ctl.ph==='shoot')grRecord();
  else if(ctl.ph==='vote'){if(grRun)grRun.stop=true;grStop(true);grVoteAt=Date.now();grSel=null;grVoteSent=false;clearTimeout(grVoteTm);
-  c.innerHTML='<div class="imstep">ÉTAPE 4/4 · VOTE (12 s max)</div><div class="cmsg">Quelle photo ressemble le plus à<br><b style="color:#ffe600">'+esc(ctl.l||'')+'</b> ?<br><span style="font-size:15px;color:#cfc">1) Touche une photo &nbsp; 2) Confirme avec le gros bouton</span></div><div class="grvote">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>photo illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span>'+esc(x.name||'')+'<br>👆 SÉLECTIONNER</span></button>').join('')+'</div><button id="grconfirm" onclick="grVoteConfirm()"></button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div>';
- }else if(ctl.ph==='novote'){if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="imstep">ÉTAPE 4/4 · VOTE</div><div class="cmsg">'+esc(ctl.msg||'Les autres votent…')+'</div>'}
- else if(ctl.ph==='voted'){clearTimeout(grVoteTm);if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="imstep">ÉTAPE 4/4 · ✔ TU AS VOTÉ'+(ctl.vn?' POUR '+esc(String(ctl.vn).toUpperCase()):'')+'</div><div class="cmsg">Résultat sur l’écran…</div>'}
+  const nc=(ctl.c||[]).length;
+  c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div id="grtimer">⏳ 30 s pour voter</div><div id="grstep">1. Touche la photo de ton choix</div><div class="cmsg">Quelle photo ressemble le plus à <b style="color:#ffe600">'+esc(ctl.l||'')+'</b> ?</div><div class="grvote n'+nc+'">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>photo illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span class="grbadge">✔ SÉLECTIONNÉE</span><span class="grname">'+esc(x.name||'')+'</span></button>').join('')+'</div><button id="grconfirm" disabled onclick="grVoteConfirm()">Choisis d’abord une photo</button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div></div>';
+  grVoteClock(ctl.dur||30000);
+ }else if(ctl.ph==='novote'){if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div class="cmsg">'+esc(ctl.msg||'Les autres votent…')+'</div></div>'}
+ else if(ctl.ph==='voted'){clearTimeout(grVoteTm);if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · ✔ TU AS VOTÉ'+(ctl.vn?' POUR '+esc(String(ctl.vn).toUpperCase()):'')+'</div><div class="cmsg">En attente des autres joueurs…</div><div id="grtimer"></div></div>';grVoteClock(0)}
  else{grStop(true);c.innerHTML='<div class="imstep">ÉTAPE 2/4 · ✔ PHOTO REÇUE PAR LE SERVEUR</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Les photos restent secrètes jusqu’au dévoilement</span></div>'+(grImg?'<img class="grmine" alt="" src="'+grImg+'">':'')}
 }
 async function grRecord(){
@@ -1291,7 +1309,8 @@ async function grRecord(){
  if(ctl.mode==='grim'&&(ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote'))return;
  grKey='wait|'+ctl.g;c.dataset.gk='gr';grSend(img);
 }
-function grVoteAck(m){const msg=$('#grvmsg');if(m.ok){clearTimeout(grVoteTm);if(msg&&grSel)msg.textContent='✔ TU AS VOTÉ POUR '+String(grSel.name).toUpperCase();return}grVoteSent=false;clearTimeout(grVoteTm);document.querySelectorAll('[data-grv]').forEach(x=>{x.disabled=false;x.style.pointerEvents=''});const cf=$('#grconfirm');if(cf)cf.disabled=false;if(msg)msg.textContent='⚠ Vote refusé : '+(m.why||'raison inconnue')+' — sélectionne une photo et confirme à nouveau.'}
+function grVoteClock(dur){if(dur)grVoteEnd=Date.now()+dur;clearInterval(grVoteInt);const upd=()=>{const t=$('#grtimer');if(!t){clearInterval(grVoteInt);grVoteInt=null;return}const r=Math.max(0,Math.ceil((grVoteEnd-Date.now())/1000));t.textContent='⏳ '+r+' s pour voter';if(r<=0){clearInterval(grVoteInt);grVoteInt=null}};upd();grVoteInt=setInterval(upd,250)}
+function grVoteAck(m){const msg=$('#grvmsg');if(m.ok){clearTimeout(grVoteTm);if(msg&&grSel)msg.textContent='✔ TU AS VOTÉ POUR '+String(grSel.name).toUpperCase();return}grVoteSent=false;clearTimeout(grVoteTm);document.querySelectorAll('[data-grv]').forEach(x=>{x.disabled=false;x.style.pointerEvents=''});const cf=$('#grconfirm');if(cf&&grSel){cf.disabled=false;cf.textContent='✔ VOTER POUR '+String(grSel.name).toUpperCase()}if(msg)msg.textContent='⚠ Vote refusé : '+(m.why||'raison inconnue')+' — sélectionne une photo et confirme à nouveau.'}
 function grVote(b){ /* étape 1 : sélection seulement, aucun vote envoyé */
  if(!b||b.disabled||grVoteSent)return;const msg=$('#grvmsg');
  if(ctl.mode!=='grim'||ctl.ph!=='vote')return;
@@ -1300,8 +1319,9 @@ function grVote(b){ /* étape 1 : sélection seulement, aucun vote envoyé */
  if(Date.now()-grVoteAt<700){if(msg)msg.textContent='⏳ Une seconde… touche une photo pour la sélectionner.';return}
  grSel={i:cand.i,name:cand.name};
  document.querySelectorAll('[data-grv]').forEach(x=>x.classList.toggle('on',+x.dataset.grv===cand.i));
- const cf=$('#grconfirm');if(cf){cf.style.display='block';cf.disabled=false;cf.textContent='✔ VOTER POUR '+String(cand.name).toUpperCase()}
- if(msg)msg.textContent='Photo sélectionnée : '+cand.name+'. Touche le gros bouton vert pour confirmer ton vote.'}
+ const cf=$('#grconfirm');if(cf){cf.disabled=false;cf.textContent='✔ VOTER POUR '+String(cand.name).toUpperCase()}
+ const st=$('#grstep');if(st)st.textContent='2. Confirme ton vote';
+ if(msg)msg.textContent='Photo de '+cand.name+' sélectionnée. Rien n’est encore voté : touche le gros bouton vert pour confirmer, ou touche une autre photo pour changer.'}
 function grVoteConfirm(){ /* étape 2 : envoi unique du vote */
  if(!grSel||grVoteSent)return;const msg=$('#grvmsg');
  if(ctl.mode!=='grim'||ctl.ph!=='vote')return;
@@ -1316,7 +1336,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 /* ---------- boutons du joueur ---------- */
 function renderCtl(){
- pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim')grStop();
+ pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');if(phase==='lobby'||you<0){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
  const me=lanes[you];
