@@ -1536,7 +1536,7 @@ let imH = null, usedImit = [];
 const imitAll = () => IMIT.concat([...studioS.values()].map(x => [x.id, x.label, x.emoji])); // sons d'origine + sons du Studio
 function pickImit() { const ALL = imitAll(); let c = ALL.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = ALL; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
 async function roundImit(n) {
-  await announce(n, 'IMITE LE SON', '1) Écoute le vrai son.\n2) « Tu es prêt ? 3, 2, 1… » : imite-le avec ta voix, personne n’entend les autres.\n3) Chacun passe sur scène : tout le monde écoute, compare les courbes et voit le score /100.', '🎤');
+  await announce(n, 'IMITE LE SON', '1) Écoute le vrai son (touche ▶ ÉCOUTER si tu n’entends rien).\n2) Quand c’est écrit PARLE MAINTENANT, imite-le avec ta voix.\n3) Chacun passe sur scène une fois : on écoute et on voit le score /100.', '🎤');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickImit(), res = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
@@ -1549,7 +1549,7 @@ async function roundImit(n) {
     stg('À TOI !', '🎤 ÉTAPE 2/3 · IMITE', '🤫 Chacun imite dans son coin… personne n’entend les autres');
     const got = new Set(); let fin = false;
     await new Promise((resolve, reject) => {
-      const tm = []; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+      const tm = []; let iv = null; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
       imH = (i, m) => {
         if (got.has(i) || players[i].bot) return; got.add(i);
         const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0)));
@@ -1560,7 +1560,8 @@ async function roundImit(n) {
         if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 900));
       };
       al.forEach(i => { if (players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', ar: 8000, pk: [], bot: true }; else setCtl(i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
-      tm.push(setTimeout(end, 18000)); // prêt 2 s + 3-2-1 + « à toi » + 4 s d’enregistrement + marge (temps réel)
+      iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } const on = onlinePids(); if (humans.filter(h => players[h] && on.has(players[h].pid)).every(h => got.has(h))) end(); }, 500); // un déconnecté ne bloque pas
+      tm.push(setTimeout(end, 25000)); // autorisation micro + tap déblocage + prêt + 3-2-1 + 4 s d’enregistrement + marge
     });
     humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', ar: 8000, pk: [], bot: false }; });
     noCtl();
@@ -1568,30 +1569,18 @@ async function roundImit(n) {
     const order = shuffle(al.slice());
     for (const i of order) {
       players.forEach(p => { p.turn = false; }); players[i].turn = true; pushLanes();
-      bc({ t: 'turn', i, name: players[i].name });
-      await sleep(1700);
       setStage(`<div class="theme">🎤 ÉTAPE 3/3 · SUR SCÈNE</div><div class="imscene"><div class="imsnd">${X.e} ${esc(X.l)}</div><div class="imstage"><div class="immic">🎤</div><div class="imav walk" style="--c:${colorOf(i)}"><img src="${portrait(i)}" alt=""></div></div><div class="imname" style="color:${colorOf(i)}">${esc(players[i].name.toUpperCase())}</div><canvas id="imwv" width="600" height="130"></canvas><div class="imlis" id="imlis">🔊 Tout le monde écoute…</div><button class="imecoute" data-imp="${i}">▶ Écouter</button><div id="immsg"></div><div class="imsc" id="imsc"></div></div>`, 'SUR SCÈNE');
-      await sleep(2600);
+      await sleep(1700); // le personnage marche jusqu’au micro (une seule fois)
       const r = res[i], has = !!r.a;
       bc({ t: 'implay', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
       await sleep(r.a ? 5000 : r.bot ? 3600 : 2000);
       bc({ t: 'imscore', v: r.sc, i }); players[i].ls = r.sc + '/100'; pushLanes();
-      await sleep(5200);
+      await sleep(3600);
     }
     players.forEach(p => { p.turn = false; });
-    // récap automatique : chaque voix est rejouée à son tour, puis son score est dévoilé
     const ranked = al.slice().sort((a, b) => res[b].sc - res[a].sc), low = Math.min(...al.map(i => res[i].sc)), loser = pick(al.filter(i => res[i].sc === low));
     const rowH = (i, k, v, last) => `<div class="row${last ? ' last' : ''}" data-row="${i}" style="--c:${colorOf(i)};animation-delay:${(k * .1).toFixed(2)}s"><img src="${portrait(i)}" alt=""><span class="n">${esc(players[i].name)}</span><span class="v">${v}</span><button class="imp" data-imp="${i}">▶ Écouter</button></div>`;
     order.forEach(i => { const r = res[i]; bc({ t: 'imrec', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot }); });
-    setStage(`<div class="theme">🎧 ON RÉÉCOUTE TOUT LE MONDE</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div id="immsg"></div><div class="list">${order.map((i, k) => rowH(i, k, '?', false)).join('')}</div>`, 'RÉCAP');
-    await sleep(2500);
-    for (const i of order) {
-      const r = res[i];
-      bc({ t: 'imrp', i, a: r.a, ar: r.ar, pk: r.pk, ref: X.id, rate: r.bot ? +rnd(.8, 1.25).toFixed(2) : 1, bot: r.bot });
-      await sleep(r.a ? 5200 : r.bot ? 3600 : 1800);
-      bc({ t: 'imrs', i, v: r.sc });
-      await sleep(2600);
-    }
     setStage(`<div class="theme">🏁 CLASSEMENT</div><div class="qtxt" style="font-size:26px">${X.e} ${esc(X.l)}</div><canvas id="imwv" width="600" height="130"></canvas><div class="list">${ranked.map((i, k) => rowH(i, k, res[i].sc + '/100', i === loser)).join('')}</div><div id="immsg"></div><div class="imsub">Touche « ▶ Écouter » pour réécouter chaque imitation</div>`, 'CLASSEMENT');
     await sleep(9000);
     return loser;
@@ -1619,7 +1608,7 @@ async function roundGrim(n) {
     const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
     grH = (i, m) => { handler(i, m); if (doneFn()) tm.push(setTimeout(end, 400)); };
     tm.push(setTimeout(end, ms)); if (doneFn()) tm.push(setTimeout(end, 300));
-    iv = setInterval(() => { if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
+    iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
   });
   try {
     // 1) la grimace à imiter + préparation de la caméra
@@ -1629,7 +1618,7 @@ async function roundGrim(n) {
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
     stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 Chacun sa photo, en secret… 3, 2, 1 !');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(15000, () => { const on = onlinePids(); return humans.filter(h => on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    await wait(15000, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr' || ph[i] || players[i].bot || !grImgOk(m.img)) return; ph[i] = m.img; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
@@ -1650,7 +1639,7 @@ async function roundGrim(n) {
         : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Ta photo est la seule : les autres votent pour elle…' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE (12 s max)</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">📱 Vote sur ton téléphone : la plus ressemblante !</div>`, 'VOTE');
       if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
-      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
+      else await wait(12000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t !== 'gv' || voted.has(i) || players[i].bot) return; const v = m.v | 0; if (v === i || !cands.includes(v)) return; voted.add(i); votes[i] = v; players[i].done = true; setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo reçue : pas de vote cette fois.' }));
@@ -1706,7 +1695,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error(e); }
 }
 function backToLobby() {
-  gameId++; laneH = null; dgH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
+  gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }

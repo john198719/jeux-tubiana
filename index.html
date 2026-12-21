@@ -339,6 +339,9 @@ textarea.sin{resize:none}
 .sttabs.sub{position:static;padding:0 0 8px}
 .emos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.emos button{width:48px;height:48px;font-size:26px;border-radius:12px;background:#150a26;border:2px solid #3b2a5a}.emos button.on{border-color:var(--cyan);background:#0b2a38;box-shadow:0 0 10px #00e5ff77}
 #stopg.arm{width:auto;padding:0 10px;font:700 14px 'Rajdhani',sans-serif;background:#ff3b5c;color:#fff;border-color:#fff}
+#stopg{position:fixed;top:calc(6px + env(safe-area-inset-top));right:98px;z-index:400;box-shadow:0 0 12px #000c}
+body.game #stopg{right:88px;top:calc(4px + env(safe-area-inset-top))}
+.imlive{color:#ff3b5c;font:400 clamp(24px,7vw,38px)/1.05 'Bangers',sans-serif;letter-spacing:2px;text-align:center;text-shadow:0 0 14px #ff3b5c88}
 #stage .props{display:none}
 #stage.rv .props{display:grid}
 .props{grid-template-columns:1fr 1fr;gap:6px;width:min(100%,560px)}
@@ -576,7 +579,7 @@ body.game #volf{left:4px;bottom:4px}body.game #volb{width:30px;height:30px;font-
 const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'chars/'+c.id+'.jpg',taunt:'',win:'',b:true})),charsSig='';
 const Q=new URLSearchParams(location.search),ADMIN_CODE=Q.get('admin')||'';
 const $=s=>document.querySelector(s);
-const APP_VER='Version 21/12 · caméra iPhone v2';
+const APP_VER='Version 21/12 · admin + imite le son v3';
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const src=id=>{const c=CH.find(x=>x.id===id);return c?c.u:'chars/'+id+'.jpg'};
@@ -681,7 +684,7 @@ function onMsg(m){
 }
 function roleUi(){
  const b=$('.brand');if(b){const o=b.querySelector('.adm');if(o)o.remove();if(isMgr)b.append(el('span','adm',isAdmin?'ADMIN':'CHEF'))}
- const g=phase!=='lobby',sg=$('#stopg');if(sg)sg.style.display=isMgr&&g?'':'none';
+ const g=phase!=='lobby',sg=$('#stopg');if(sg)sg.style.display=isMgr?'':'none';
  const tb=$('#takeb');if(tb)tb.style.display=isAdmin&&g&&role&&role.host?'':'none';
 }
 function applyRole(r){
@@ -714,9 +717,9 @@ function setPhase(p){
  $('#lanes').classList.toggle('on',g);document.body.classList.toggle('game',g);setTimeout(fitStage,50);$('#emo').classList.toggle('on',g&&you>=0||g);
  $('#ctl').classList.toggle('on',g&&you>=0);
  $('#stage').style.justifyContent=g?'center':'flex-start';
- if(p==='lobby'){lobbyBuilt=false;lanes=[];ctl={mode:'none'};stopBlur();renderOv(null);$('#ttl').textContent='SALON';if(lobby){buildLobby();updateLobby()}}
+ if(p==='lobby'){lobbyBuilt=false;lanes=[];ctl={mode:'none'};stopBlur();vsHide();{const tb=$('#tbn');if(tb)tb.className='';const jd=$('#judge');if(jd)jd.className=''}renderOv(null);$('#ttl').textContent='SALON';if(lobby){buildLobby();updateLobby()}}
  if(g&&p==='game')bedOn();else bedOff();
- const sg=$('#stopg');if(sg){sg.style.display=isMgr&&g?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}roleUi();
+ const sg=$('#stopg');if(sg){sg.style.display=isMgr?'':'none';sg.textContent='⏹';sg.classList.remove('arm')}roleUi();
  buildEmo();renderCtl();pttUpdate();
 }
 
@@ -941,21 +944,38 @@ function imScore(U,R){ // U = joueur, R = référence -> 0..100
  const d=D[n-1][m-1]/(n+m),len=Math.min(n,m)/Math.max(n,m);
  let sc=Math.max(0,1-d/.58);sc=Math.pow(sc,1.0)*(.5+.5*len);return Math.max(0,Math.min(100,Math.round(sc*100)))}
 
-let imKey='',imRefC={},imS=null,imRunning=null,imRec={},imTm=[];
+let imKey='',imRefC={},imS=null,imOwn=false,imMicP=null,imMicErr='',imRunning=null,imRec={},imTm=[];
 function imNote(t){const e=$('#imnote');if(e)e.textContent=t||''}
 function imLoadRef(id){if(imRefC[id])return imRefC[id];initAudio();return imRefC[id]=fetch('imit/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>({buf,feat:imFeat(buf.getChannelData(0),buf.sampleRate)})).catch(e=>{delete imRefC[id];throw e})}
 async function imAC(){initAudio();try{if(AC&&AC.state!=='running')await AC.resume()}catch(e){}return AC}
 function imPlayBuf(buf,rate,vol){const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=vol||1;s.buffer=buf;s.playbackRate.value=rate||1;s.connect(g);g.connect(AC.destination);s.start();return s}
-async function imPlayRef(id,rate,vol){if(muted)return false;await imAC();
- try{const r=await imLoadRef(id);imPlayBuf(r.buf,rate,vol||1);imNote('');return true}
- catch(e){try{const a=new Audio('imit/'+id+'.mp3');a.volume=Math.min(1,vol||1);if(rate)a.playbackRate=rate;await a.play();imNote('');return true}catch(e2){imNote('⚠ Pas de son : touche « Réécouter ». Si rien ne sort, le dossier imit manque sur GitHub.');return false}}}
-async function imMic(){if(imS&&imS.active)return imS;imS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});return imS}
-function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null}if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}imS=null}}
+async function imPlayRef(id,rate,vol,gesture){
+ if(muted&&gesture){muted=false;const mb=$('#mute');if(mb)mb.textContent='🔊'}
+ if(muted){imNote('🔇 Son coupé sur ton téléphone : touche « ▶ ÉCOUTER LE SON ».');return false}
+ await imAC();
+ if(AC&&AC.state==='running'){try{const r=await imLoadRef(id);imPlayBuf(r.buf,rate,vol||1);imNote('🔊 Tu entends le son ? Tu devras l’imiter juste après.');return true}catch(e){}}
+ try{const a=new Audio('imit/'+id+'.mp3');a.volume=Math.min(1,vol||1);if(rate)a.playbackRate=rate;await a.play();imNote('🔊 Tu entends le son ? Tu devras l’imiter juste après.');return true}
+ catch(e2){imNote('⚠ Le son ne démarre pas tout seul sur ce téléphone : touche « ▶ ÉCOUTER LE SON ».');return false}}
+function imMic(){if(imS&&imS.active)return Promise.resolve(imS);
+ if(typeof vStream!=='undefined'&&vStream&&vStream.active){imS=vStream;imOwn=false;imMicErr='';return Promise.resolve(imS)}
+ if(imMicP)return imMicP;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){imMicErr='InsecureContextError';return Promise.reject(new Error('micro indisponible'))}
+ imMicP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})
+  .then(st=>{imS=st;imOwn=true;imMicErr='';return st})
+  .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';throw e})
+  .finally(()=>{imMicP=null});
+ return imMicP}
+function imMicStatus(){const e=$('#imst');if(!e)return;
+ if(imS&&imS.active)e.innerHTML='🎤 Micro prêt ✔';
+ else if(imMicErr)e.innerHTML='⚠ Micro pas autorisé ('+esc(imMicErr)+') : touche « 🎤 ACTIVER LE MICRO » et autorise.';
+ else e.innerHTML='🎤 Autorise le micro quand le téléphone le demande…'}
+function imStop(){imKey='';imTm.forEach(clearTimeout);imTm=[];if(imRunning){imRunning.stop=true;imRunning=null}if(imS&&imOwn){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}imS=null;imOwn=false}
 function imitCtl(){
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.s;if(imKey===k&&c.dataset.gk==='im')return;imKey=k;c.dataset.gk='im';
  if(ctl.ph==='listen'){
-  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · ÉCOUTE</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">🔁 RÉÉCOUTER LE SON</button><div class="cmsg" id="imnote" style="font-size:14px;color:#ffd"></div><div class="cmsg" style="font-size:14px;color:#bbb">Tu devras l’imiter avec ta voix 🎤 (autorise le micro)</div>';
-  imPlayRef(ctl.s);imTm.push(setTimeout(()=>{if(imKey===k)imPlayRef(ctl.s)},4800));imMic().catch(()=>{});imLoadRef(ctl.s).catch(()=>{});
+  c.innerHTML='<div class="imstep">ÉTAPE 1/3 · 👂 ÉCOUTE LE SON</div><div class="cmsg">'+esc(ctl.e||'')+' '+esc(ctl.l||'')+'</div><button class="gb" data-d="imrep">▶ ÉCOUTER LE SON</button><div class="cmsg" id="imnote" style="font-size:15px;color:#ffd"></div><button class="gb" data-d="immic">🎤 ACTIVER LE MICRO</button><div class="cmsg" id="imst" style="font-size:15px;color:#cfc"></div><div class="cmsg" style="font-size:14px;color:#bbb">Étape 2 juste après : tu imiteras ce son avec ta voix, quand ce sera écrit PARLE MAINTENANT.</div>';
+  imPlayRef(ctl.s).then(ok=>{if(ok)imTm.push(setTimeout(()=>{if(imKey===k&&ctl.ph==='listen')imPlayRef(ctl.s)},4800))});
+  imMic().then(imMicStatus).catch(imMicStatus);imMicStatus();imLoadRef(ctl.s).catch(()=>{});
  }else if(ctl.ph==='rec')imRecord(ctl.s);
  else c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENVOYÉ</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Ton score reste secret jusqu’à ton passage sur scène</span></div>';
 }
@@ -972,15 +992,25 @@ function imWaveStage(ref,usr,until){const cv=$('#imwv');if(!cv)return;const cx=c
  const N=Math.max(30,(ref||[]).length,(usr||[]).length);imBars(cx,ref||[],0,W,H*.27,H*.2,'#00e5ff',null,N);imBars(cx,usr||[],0,W,H*.77,H*.2,'#ff2bd6',until,N)}
 async function imRecord(id){
  const c=$('#ctl'),run={stop:false};imRunning=run;
- c.innerHTML='<div class="imstep">ÉTAPE 2/3 · À TOI D’IMITER !</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg" id="imm">Prépare ta voix : tu vas faire '+esc(ctl.e||'')+' '+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Personne n’entend les autres pendant ce temps</span></div>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 À TOI D’IMITER</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg" id="imm">Prépare ta voix : tu vas faire '+esc(ctl.e||'')+' '+esc(ctl.l||'')+'<br><span style="font-size:15px;color:#cfc">Ne parle pas encore : attends « PARLE MAINTENANT »</span></div>';
  let stream,ref;
- try{[stream,ref]=await Promise.all([imMic(),imLoadRef(id)])}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro indisponible : score 0<br><span style="font-size:14px;color:#fff">Autorise le micro dans le navigateur</span></div>';imSend(0);return}
+ try{stream=await imMic()}catch(e){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">🎤 Micro refusé ('+esc(imMicErr||'erreur')+') : score 0<br><span style="font-size:14px;color:#fff">Autorise le micro dans le navigateur, puis ce sera bon la prochaine manche.</span></div>';imSend(0);return}
+ try{ref=await imLoadRef(id)}catch(e){try{ref=await imLoadRef(id)}catch(e2){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">⚠ Son de référence introuvable : score 0</div>';imSend(0);return}}
  if(run.stop)return;
- let e=$('#imcd');if(!e)return;e.textContent='TU ES PRÊT ?';say('Tu es prêt ?',0,1.05);await new Promise(r=>setTimeout(r,2000));
+ await imAC();
+ if(!AC||AC.state!=='running'){ // audio bloqué (non-admin qui n'a pas touché l'écran) : un tap débloque
+  c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 À TOI D’IMITER</div><div class="cmsg">Le micro a besoin d’un toucher pour démarrer sur ce téléphone.</div><button class="gb" id="imgo">🎤 TOUCHE ICI POUR PARLER</button><div class="cmsg" id="imnote" style="font-size:15px;color:#ffd"></div>';
+  await new Promise(res=>{const b=$('#imgo');let done=false;const fin=()=>{if(done)return;done=true;res()};
+   if(b)b.onclick=async()=>{unlockSpeech();await imAC();fin()};setTimeout(fin,7000)});
+  if(run.stop)return;
+  if(!AC||AC.state!=='running'){c.innerHTML='<div class="cmsg" style="color:#ff3b5c">⚠ Audio toujours bloqué sur ce téléphone : score 0<br><span style="font-size:14px;color:#fff">Touche l’écran pendant la manche pour débloquer le son.</span></div>';imSend(0);return}
+ }
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 À TOI D’IMITER</div><div class="imcd" id="imcd" style="font-size:clamp(30px,9vw,44px)">…</div><div class="cmsg">Ne parle pas encore…</div>';
+ let e=$('#imcd');if(!e)return;e.textContent='TU ES PRÊT ?';await new Promise(r=>setTimeout(r,1500));
  e.style.fontSize='';for(let n=3;n>=1;n--){e=$('#imcd');if(!e||run.stop)return;e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
- e=$('#imcd');if(!e||run.stop)return;e.style.fontSize='clamp(34px,10vw,52px)';e.textContent='C’EST À TOI !';e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.go&&SFX.go();await new Promise(r=>setTimeout(r,1000));
+ e=$('#imcd');if(!e||run.stop)return;e.style.fontSize='clamp(34px,10vw,52px)';e.textContent='🎤 PARLE MAINTENANT !';e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.go&&SFX.go();await new Promise(r=>setTimeout(r,1000));
  if(run.stop)return;
- c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 VAS-Y, IMITE !</div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · 🎤 IMITE LE SON</div><div class="imlive">🔴 PARLE MAINTENANT ! <span id="imleft">4,0 s</span></div><canvas id="imv" width="640" height="200"></canvas><div class="imbar"><i id="imb"></i></div><div class="imhz" id="imhz">&nbsp;</div>';
  const cv=$('#imv'),cx=cv.getContext('2d'),RT=4000,t0=performance.now(),sr=AC.sampleRate,chunks=[],live=[],rpk=imPeaks(ref.buf.getChannelData(0),ref.buf.sampleRate);
  const src=AC.createMediaStreamSource(stream),pr=AC.createScriptProcessor(2048,1,1),mute=AC.createGain();mute.gain.value=0;
  let lastF=0,rms=0;
@@ -999,7 +1029,7 @@ async function imRecord(id){
   cx.fillStyle='#ff2bd6';const bw=W/N;for(let i=0;i<N;i++){if(slots[i]==null)continue;const h=Math.max(2,Math.min(1,slots[i]*9)*H*.42);cx.fillRect(i*bw+1,H/2-h,Math.max(2,bw-2),h*2)}
   const vs=live.filter(p=>p.f>0&&p.r>.003).map(p=>12*Math.log2(p.f/110)).sort((a,b)=>a-b),m=vs.length?vs[vs.length>>1]:0;
   cx.fillStyle='#ffe600';live.forEach(p=>{if(p.f>0&&p.r>.003){cx.beginPath();cx.arc(p.t/RT*W,Y(12*Math.log2(p.f/110)-m),3,0,7);cx.fill()}});
-  const bb=$('#imb');if(bb)bb.style.width=Math.min(100,rms*100)+'%';const hz=$('#imhz');if(hz)hz.textContent=lastF>0?'🎵 '+Math.round(lastF)+' Hz':'… parle !';
+  const lf=$('#imleft');if(lf)lf.textContent=Math.max(0,(RT-el)/1000).toFixed(1).replace('.',',')+' s';const bb=$('#imb');if(bb)bb.style.width=Math.min(100,rms*100)+'%';const hz=$('#imhz');if(hz)hz.textContent=lastF>0?'🎵 '+Math.round(lastF)+' Hz':'… parle !';
   cx.fillStyle='#fff';cx.fillRect(Math.min(W-2,el/RT*W),0,2,H);
   if(el<RT&&!run.stop&&cv.isConnected)requestAnimationFrame(draw)}
  draw();
@@ -1008,7 +1038,7 @@ async function imRecord(id){
  if(run.stop)return;
  let tot=0;chunks.forEach(a=>tot+=a.length);const pcm=new Float32Array(tot);let o=0;chunks.forEach(a=>{pcm.set(a,o);o+=a.length});
  const U=imFeat(pcm,sr),sc=imScore(U,ref.feat),a=imB64(imPcm16(pcm,sr,8000)),pk=imPeaks(pcm,sr);
- c.innerHTML='<div class="imstep">ÉTAPE 2/3 · ✔ ENREGISTRÉ</div><div class="cmsg">Attends les autres…<br><span style="font-size:16px;color:#fff">Ton score reste secret jusqu’à ton passage sur scène</span></div>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/3 · '+(U.mx<.006?'⚠ RIEN ENTENDU':'✔ ENREGISTRÉ')+'</div><div class="cmsg">'+(U.mx<.006?'On n’a presque rien entendu : parle plus fort, près du micro, pendant « PARLE MAINTENANT ».':'Attends les autres…')+'<br><span style="font-size:16px;color:#fff">Ton score reste secret jusqu’à ton passage sur scène</span></div>';
  imKey='wait|'+id;c.dataset.gk='im';
  send({t:'imr',score:sc,a,ar:8000,pk});
 }
@@ -1300,7 +1330,8 @@ function renderCtl(){
 $('#ctl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gtx'){const b=$('#ctl .gb.send');if(b)b.dispatchEvent(new Event('pointerdown',{bubbles:true,cancelable:true}))}});
 $('#ctl').addEventListener('pointerdown',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
- if(b.dataset.d==='imrep'){e.preventDefault();if(ctl.s)imPlayRef(ctl.s);return}
+ if(b.dataset.d==='imrep'){e.preventDefault();unlockSpeech();if(ctl.s)imPlayRef(ctl.s,1,1,true);return}
+ if(b.dataset.d==='immic'){e.preventDefault();unlockSpeech();imAC();imMic().then(imMicStatus).catch(imMicStatus);return}
  if(b.dataset.d){e.preventDefault();dBtn(b);return}
  if(b.dataset.g){e.preventDefault();const g=b.dataset.g;if(g==='t'){const v=($('#gtx')||{}).value||'';if(!v.trim())return;stopRec();send({t:'guess',text:v});ctl={...ctl,act:false,msg:'Vérification…'}}else if(g==='v'){toggleRec(b);return}else{send({t:'guess',text:''});ctl={...ctl,act:false,msg:'Tu passes…'}}renderCtl();return}
  if(b.classList.contains('tapbig')){
