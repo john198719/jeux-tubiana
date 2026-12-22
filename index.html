@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v84';
+const APP_VER='Version 22/12 · v85';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1688,7 +1688,7 @@ function wzBuildFam(st){
  const title=el('div','wzt','1 · Qui joue en famille ?');const sub=el('div','wzsub','Flèches pour changer de tête · tap sur la grande photo : sélection + phrase.');
  s1.append(title,sub);
  ['.lstat','.caro'].forEach(sel=>{const n=st.querySelector(sel);if(n)s1.append(n)});
- const minis=el('div','wzminis');minis.id='wzminis';CH.forEach((c,k)=>{const b=el('button','wzmini','<img src="'+src(c.id)+'" alt="'+esc(c.nick)+'">');b.style.setProperty('--c',c.color);b.title=c.nick;b.setAttribute('aria-label','Personnage '+c.nick);b.onclick=()=>{caroK=k;updateCaro();wzMiniSync();pickChar(k)};minis.append(b)});s1.append(minis);
+ const minis=el('div','wzminis');minis.id='wzminis';CH.forEach((c,k)=>{const b=el('button','wzmini','<img src="'+src(c.id)+'" alt="'+esc(c.nick)+'">');b.style.setProperty('--c',c.color);b.title=c.nick;b.setAttribute('aria-label','Personnage '+c.nick);b.onclick=()=>{const c=lobby&&lobby.cards[k];if(c&&c.bot&&isMgr){send({t:'bot',k});return}caroK=k;updateCaro();wzMiniSync();pickChar(k)};minis.append(b)});s1.append(minis);
  ['#botcount','#myname','#rolep'].forEach(sel=>{const n=st.querySelector(sel);if(n)s1.append(n)});
  const bar=el('div','wzbar');bar.id='wzbarRobots';bar.innerHTML='<div style="flex:1"><b>🤖 Robots</b><small>Compteur exact ci-dessus · aucun robot fantôme</small></div><button class="wzpm" id="wzrminus">−</button><button class="wzpm" id="wzrplus">+</button>';
  s1.append(bar);

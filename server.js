@@ -3022,6 +3022,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
 function backToLobby() {
+  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v85 : robots auto retirés au retour salon
   gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
