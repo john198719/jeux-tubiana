@@ -1005,6 +1005,28 @@ body.wiz .rolep .hint{display:none}
 .pubsheet .pubcustom{height:auto;max-height:none;overflow:visible}
 @media(max-width:380px){.tgrid{grid-template-columns:repeat(2,1fr)}.tcard{min-height:92px}}
 @media(min-width:900px){.tgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* v58 Pierre feuille ciseaux en grand VS */
+.minichoice button{min-height:104px;font-size:52px;background:linear-gradient(180deg,#ffffff18,#ffffff08);box-shadow:0 8px 24px #0006}
+.minichoice button small{font-size:16px;margin-top:4px}
+.pfcarena{display:flex;align-items:stretch;justify-content:center;gap:6px;flex-wrap:wrap;width:min(96vw,720px);margin:8px auto}
+.pfccard{flex:1 1 120px;max-width:190px;background:#ffffff10;border:2px solid var(--line);border-radius:20px;padding:12px 6px;text-align:center}
+.pfccard b{display:block;font-size:18px}.pfccard span{font-size:14px}
+.pfcsign{font-size:clamp(64px,18vw,110px);line-height:1.1}
+.pfccard.win{border-color:#2bff8a;box-shadow:0 0 24px #2bff8a66}.pfccard.win .pfcsign{animation:pfcHit .7s ease-in-out 3}
+.pfccard.lose{opacity:.55;border-color:#ff3b5c}.pfccard.lose .pfcsign{animation:pfcBreak 1.1s ease forwards}
+.pfcvs{align-self:center;font:400 34px Bangers,sans-serif;color:#ffe600;text-shadow:0 0 14px #ffe60088}
+.pfcrule{text-align:center;font-size:clamp(18px,5vw,26px);font-weight:900;color:#fff;margin:6px}
+@keyframes pfcHit{0%,100%{transform:translateX(0) scale(1)}35%{transform:translateX(14px) scale(1.14) rotate(5deg)}65%{transform:translateX(-8px) scale(1.05)}}
+@keyframes pfcBreak{0%{transform:scale(1)}35%{transform:scale(1.12) rotate(-7deg)}100%{transform:scale(.72) rotate(16deg);filter:grayscale(1);opacity:.45}}
+
+/* v59 Morpion : une seule grille, en grand */
+.miniboard{width:min(88vw,360px);gap:8px;margin:8px auto}
+.miniboard button{font-size:clamp(44px,14vw,72px);border-radius:16px}
+
+/* v60 Morpion X rouge, O bleu */
+.miniboard button.mx{color:#ff3b5c;text-shadow:0 0 16px #ff3b5c88}
+.miniboard button.mo{color:#38bdf8;text-shadow:0 0 16px #38bdf888}
 </style>
 </head>
 <body>
@@ -1029,7 +1051,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · Studio scroll v56';
+const APP_VER='Version 22/12 · Nombre tour à tour v61';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1294,6 +1316,8 @@ let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted||pageAway)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
 const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',1,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',1.6),boo:()=>splay('v_boo',1)};
+let uiNote=0;function uiPop(){try{if(muted||pageAway)return;initAudio();const ac=AC;if(!ac)return;const notes=[523,587,659,784,880,1047];const f=notes[uiNote++%notes.length],t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.5,t+.09);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.15)}catch(e){}}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button,.wtile,.tcard');if(b&&!b.disabled)uiPop()},{passive:true});
 /* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination.
    Fichiers à la racine du dépôt : /gameover1.mp3 et /gameover2.mp3 (pas dans snd/). */
 let goTok=0,goSrc=null,goPend=false,goLoadP=null,goErr=false;
@@ -2668,9 +2692,9 @@ function renderCtl(){
   if(ctl.kind==='pfc')c.innerHTML='<div class="cmsg">✊✋✌️ Choisis !</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,k)=>'<button data-b="'+k+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+(ctl.locked!=null?'<div class="cmsg">✔ Envoyé</div>':'');
   else if(ctl.kind==='nombre')c.innerHTML='<div class="cmsg">🔢 Choisis de 1 à 100</div><div class="mininum"><b id="minumv">50</b><input id="minum" type="range" min="1" max="100" value="50"><button class="gb" data-mini-num="1" style="width:100%">✔ VALIDER</button></div>';
   else if(ctl.kind==='memory'){const cols=['#ff3b5c','#2bff8a','#38bdf8','#ffe600'],emo=['🔴','🟢','🔵','🟡'];
-   c.innerHTML='<div class="cmsg">🧠 Répète la suite · '+(ctl.prog||0)+'/'+(ctl.total||0)+'</div><div class="minipads">'+cols.map((col,k)=>'<button data-b="'+k+'" style="background:'+col+'33;border-color:'+col+'">'+emo[k]+'</button>').join('')+'</div>'}
+   c.innerHTML='<div class="cmsg">'+(ctl.feedback?'<b style="color:'+(ctl.feedback.startsWith('✗')?'#ff3b5c':'#2bff8a')+'">'+esc(ctl.feedback)+'</b>':'🧠 Répète la suite')+' · '+(ctl.prog||0)+'/'+(ctl.total||0)+'</div><div class="minipads">'+cols.map((col,k)=>'<button data-b="'+k+'" style="background:'+col+'33;border-color:'+col+'"'+(ctl.done?' disabled':'')+'>'+emo[k]+'</button>').join('')+'</div>'}
   else if(ctl.kind==='morpion'){const b=ctl.board||Array(9).fill('');
-   c.innerHTML='<div class="cmsg">'+(ctl.act?'👉 À toi, tu es '+esc(ctl.me||''):'⏳ '+esc(ctl.who||'…')+' joue')+'</div><div class="miniboard">'+b.map((v,k)=>'<button data-b="'+k+'" class="'+((ctl.win||[]).includes(k)?'win':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+esc(v||'')+'</button>').join('')+'</div>'}
+   c.innerHTML='<div class="cmsg">'+(ctl.act?'👉 À toi, tu es '+esc(ctl.me||''):'⏳ '+esc(ctl.who||'…')+' joue')+'</div><div class="miniboard">'+b.map((v,k)=>'<button data-b="'+k+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(k)?' win':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'}
   else if(ctl.kind==='tapfast')c.innerHTML='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig">TAP !</button>';
   else c.innerHTML='<div class="cmsg">👀 Regarde l’écran…</div>';
  }else if(ctl.mode==='draw'){drawCtl();

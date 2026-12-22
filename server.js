@@ -864,8 +864,10 @@ function announce(n, title, rule, ic, durMs) {
   return sleep(dur).then(() => setOv(null));
 }
 const tieLoser = (al, score) => { const low = Math.min(...al.map(score)), lows = al.filter(i => score(i) === low); return lows.length > 1 ? null : lows[0]; }; // égalité en dernière place : personne n'est éliminé
+let multiParty=false;
 async function eliminate(i, n) {
   const p = players[i]; p.alive = false; p.ls = 'ÉLIMINÉ'; p.turn = false; elimOrder.push(i);
+  if(multiParty){pushLanes();setStage('<div class="theme">💥 '+esc(p.name)+' ÉLIMINÉ</div><div class="qtxt">La partie continue…</div>','ÉLIMINÉ');await sleep(2000);return}
   setOv({ k: 'elim', id: CH[p.k].id, name: p.name, n, say: CH[p.k].taunt });
   await sleep(7600);
   setOv(null); pushLanes(); await sleep(500);
@@ -2540,8 +2542,14 @@ async function miniPfc(ctx) {
     const ans = await ctx.collect(al, 8000, 2, () => ({ b: pick([0, 1, 2]), t: rnd(700, 3500) }));
     al.forEach(i => { const c = ans[i] ? ans[i].b : pick([0, 1, 2]); ans[i] = { b: c }; tot[i] += al.filter(j => j !== i && beats(c, ans[j] ? ans[j].b : 0)).length; ctx.ls(i, tot[i] + ' pts'); });
     ctx.noCtl(); ctx.push();
-    ctx.stage(`<div class="theme">✊ MANCHE ${m}/5</div>${miniRows(ctx, al, i => emo[ans[i].b] + ' · ' + tot[i] + ' pts')}`, 'PFC');
-    await ctx.sleep(2600);
+    const rules = [[0,2,'🪨 La pierre casse les ciseaux'],[1,0,'📄 La feuille enveloppe la pierre'],[2,1,'✂️ Les ciseaux coupent la feuille']]
+      .filter(([a,b]) => al.some(i => ans[i].b === a) && al.some(i => ans[i].b === b)).map(x => x[2]);
+    const cards = al.map(i => {
+      const c = ans[i].b, won = al.some(j => j !== i && beats(c, ans[j].b)), lost = al.some(j => j !== i && beats(ans[j].b, c));
+      return `<div class="pfccard ${won && !lost ? 'win' : lost && !won ? 'lose' : ''}"><div class="pfcsign">${emo[c]}</div><b>${esc(ctx.name(i))}</b><span>${['Pierre','Feuille','Ciseaux'][c]} · ${tot[i]} pts</span></div>`;
+    }).join('<div class="pfcvs">VS</div>');
+    ctx.stage(`<div class="theme">✊ MANCHE ${m}/5</div><div class="pfcarena">${cards}</div><div class="pfcrule">${rules.length ? rules.join('<br>') : '🤝 Égalité, personne ne casse personne'}</div>`, 'PFC');
+    await ctx.sleep(4200);
   }
   await ctx.rank(al, i => tot[i], i => tot[i] + ' pts');
   return tieLoser(al, i => tot[i]);
@@ -2597,27 +2605,59 @@ async function miniMemory(ctx) {
   al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'memory', prog: 0, total: len }));
   await ctx.collectMulti(al, 20000, (i, b) => {
     if (prog[i] >= len) return;
-    if (b === seq[prog[i]]) { prog[i]++; score[i] = prog[i] * 10; if (prog[i] >= len) score[i] += 20; }
-    else prog[i] = len + 1;
-    ctx.ctl(i, { mode: 'mini', kind: 'memory', prog: Math.min(prog[i], len), total: len });
+    let feedback;
+    if (b === seq[prog[i]]) { prog[i]++; score[i] = prog[i] * 10; if (prog[i] >= len) score[i] += 20; feedback = prog[i] >= len ? '🎉 PARFAIT !' : '✔ BON, continue'; }
+    else { prog[i] = len + 1; feedback = '✗ ERREUR, c’est perdu pour toi'; }
+    ctx.ctl(i, { mode: 'mini', kind: 'memory', prog: Math.min(prog[i], len), total: len, feedback, done: prog[i] > len || prog[i] >= len });
   }, (i, emit) => { const good = rnd(2, len); for (let k = 0; k < good; k++) emit(seq[k], 900 + k * 650); if (good < len) emit((seq[good] + 1) % 4, 900 + good * 650); });
   ctx.noCtl(); al.forEach(i => ctx.ls(i, Math.min(prog[i], len) + '/' + len)); ctx.push();
   await ctx.rank(al, i => score[i], i => Math.min(prog[i], len) + '/' + len);
   return tieLoser(al, i => score[i]);
 }
 async function miniNombre(ctx) {
-  await ctx.announce('NOMBRE MYSTÈRE', 'Le plus proche du nombre secret gagne des points.', '🔢');
+  await ctx.announce('NOMBRE MYSTÈRE', 'Chacun choisit un nombre secret à son tour. Les autres devinent : plus ou moins !', '🔢');
   const al = ctx.al, tot = {}; al.forEach(i => { tot[i] = 0; ctx.ls(i, '0 pt'); });
-  for (let m = 1; m <= 3; m++) {
-    const target = rnd(1, 100);
+  const setters = shuffle(al.slice());
+  for (let m = 0; m < setters.length; m++) {
+    const setter = setters[m], guessers = al.filter(i => i !== setter);
     ctx.noCtl(); ctx.push();
-    ctx.stage(`<div class="theme">🔢 MANCHE ${m}/3</div><div class="qtxt">Choisis un nombre de 1 à 100</div><div class="bar" data-dur="12000"><i></i></div>`, 'NOMBRE MYSTÈRE');
-    al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'nombre' }));
-    const ans = await ctx.collect(al, 12000, 100, () => ({ b: rnd(1, 100), t: rnd(900, 6000) }), (i, b) => b >= 1);
-    al.forEach(i => { const v = ans[i] ? ans[i].b : 50; ans[i] = { b: v }; tot[i] += Math.max(0, 100 - Math.abs(v - target)); ctx.ls(i, tot[i] + ' pts'); });
+    ctx.stage(`<div class="theme">🔢 MANCHE ${m + 1}/${setters.length}</div><div class="qtxt">🤫 ${esc(ctx.name(setter))} choisit le nombre secret…<br>Les autres ne regardent pas !</div>`, 'NOMBRE MYSTÈRE');
+    ctx.ctl(setter, { mode: 'mini', kind: 'nombre', msg: '🤫 Ton nombre secret de 1 à 100' });
+    const setAns = await ctx.collect([setter], 20000, 100, () => ({ b: rnd(1, 100), t: rnd(900, 3000) }), (i, b) => b >= 1);
+    const target = setAns[setter] ? setAns[setter].b : rnd(1, 100);
     ctx.noCtl(); ctx.push();
-    ctx.stage(`<div class="theme">🔢 C’ÉTAIT ${target}</div>${miniRows(ctx, al, i => ans[i].b + ' · ' + tot[i] + ' pts')}`, 'NOMBRE MYSTÈRE');
-    await ctx.sleep(3000);
+    ctx.stage(`<div class="theme">🔢 À VOUS DE DEVINER</div><div class="qtxt">${esc(ctx.name(setter))} a choisi.<br>À tour de rôle : plus ou moins ?</div>`, 'NOMBRE MYSTÈRE');
+    await ctx.sleep(1800);
+    let lo = 1, hi = 100, found = null, tries = 0;
+    while (!found && tries < 15) {
+      const g = guessers[tries % guessers.length];
+      tries++;
+      ctx.noCtl();
+      ctx.stage(`<div class="theme">🔢 ESSAI ${tries}</div><div class="qtxt">👉 À ${esc(ctx.name(g))} de proposer<br><span style="font-size:.75em">Entre ${lo} et ${hi}</span></div>`, 'NOMBRE MYSTÈRE');
+      ctx.ctl(g, { mode: 'mini', kind: 'nombre', msg: `👉 Ton essai, entre ${lo} et ${hi}` });
+      ctx.push();
+      const ans = await ctx.collect([g], 20000, 100, () => ({ b: Math.floor((lo + hi) / 2), t: rnd(900, 3000) }), (i, b) => b >= 1);
+      const v = ans[g] ? ans[g].b : Math.floor((lo + hi) / 2);
+      ctx.noCtl(); ctx.push();
+      if (v === target) {
+        found = g; tot[g] += 30; tot[setter] += Math.min(20, tries * 2);
+        ctx.stage(`<div class="theme">🎉 TROUVÉ : ${target} !</div><div class="qtxt">${esc(ctx.name(g))} gagne 30 pts<br>${esc(ctx.name(setter))} gagne ${Math.min(20, tries * 2)} pts</div>`, 'NOMBRE MYSTÈRE');
+      } else if (v < target) {
+        lo = Math.max(lo, v + 1);
+        ctx.stage(`<div class="theme">⬆️ PLUS !</div><div class="qtxt">${esc(ctx.name(g))} a proposé ${v}<br>C’est plus grand.</div>`, 'NOMBRE MYSTÈRE');
+      } else {
+        hi = Math.min(hi, v - 1);
+        ctx.stage(`<div class="theme">⬇️ MOINS !</div><div class="qtxt">${esc(ctx.name(g))} a proposé ${v}<br>C’est plus petit.</div>`, 'NOMBRE MYSTÈRE');
+      }
+      al.forEach(i => ctx.ls(i, tot[i] + ' pts')); ctx.push();
+      await ctx.sleep(found ? 3200 : 2200);
+    }
+    if (!found) {
+      tot[setter] += 30;
+      ctx.stage(`<div class="theme">🤫 C’ÉTAIT ${target}</div><div class="qtxt">Personne n’a trouvé.<br>${esc(ctx.name(setter))} gagne 30 pts</div>`, 'NOMBRE MYSTÈRE');
+      al.forEach(i => ctx.ls(i, tot[i] + ' pts')); ctx.push();
+      await ctx.sleep(3200);
+    }
   }
   await ctx.rank(al, i => tot[i], i => tot[i] + ' pts');
   return tieLoser(al, i => tot[i]);
@@ -2637,7 +2677,7 @@ async function morpMatch(ctx, a, b, label, bracket) {
     let turn = draws % 2 ? b : a;
     while (true) {
       const other = turn === a ? b : a;
-      ctx.stage(`<div class="theme">⭕ ${esc(label)}</div><div class="bracket">${bracket}</div><div class="qtxt" style="font-size:28px">${esc(ctx.name(a))} ❌ · ${esc(ctx.name(b))} ⭕</div><div class="miniboard">${board.map(v => `<button disabled>${v}</button>`).join('')}</div><div class="imsub">À ${esc(ctx.name(turn))} de jouer</div>`, 'MORPION');
+      ctx.stage(`<div class="theme">⭕ ${esc(label)}</div><div class="bracket">${bracket}</div><div class="qtxt" style="font-size:28px">${esc(ctx.name(a))} ❌ · ${esc(ctx.name(b))} ⭕</div><div class="imsub">À ${esc(ctx.name(turn))} de jouer</div>`, 'MORPION');
       ctx.al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'morpion', board, act: i === turn, me: sym[i] || '', who: ctx.name(turn) }));
       const ans = await ctx.collect([turn], 15000, 8, () => ({ b: morpBotMove(board, sym[turn]), t: rnd(700, 2600) }), (i, cell) => !board[cell]);
       const cell = ans[turn] && !board[ans[turn].b] ? ans[turn].b : pick(board.map((v, k) => v ? -1 : k).filter(k => k >= 0));
@@ -2647,7 +2687,7 @@ async function morpMatch(ctx, a, b, label, bracket) {
       if (win) {
         const winner = win.sym === '❌' ? a : b, loser = winner === a ? b : a;
         ctx.al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'morpion', board, win: win.line, act: false, me: sym[i] || '', who: ctx.name(winner) }));
-        ctx.stage(`<div class="theme">🏆 ${esc(ctx.name(winner))} GAGNE</div><div class="bracket">${bracket}</div><div class="miniboard">${board.map((v, k) => `<button disabled class="${win.line.includes(k) ? 'win' : ''}">${v}</button>`).join('')}</div>`, 'MORPION');
+        ctx.stage(`<div class="theme">🏆 ${esc(ctx.name(winner))} GAGNE</div><div class="bracket">${bracket}</div><div class="qtxt">${esc(ctx.name(a))} ❌ · ${esc(ctx.name(b))} ⭕</div>`, 'MORPION');
         await ctx.sleep(2800); ctx.noCtl(); return { winner, loser };
       }
       if (board.every(Boolean)) break;
@@ -2706,7 +2746,8 @@ const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfas
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
 const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)) };
 async function pubGame(r) {
-  const elim = [];
+  const elim = [], points = {}, wins = {};
+  r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
   try {
     for (let party = 1; party <= r.cfg.parties; party++) {
       r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
@@ -2730,15 +2771,33 @@ async function pubGame(r) {
           await pubSleep(r, 3200);
         } else {
           const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
-          pubOv(r, { k: 'elim', id: PUB_CHARS[p.k % PUB_CHARS.length].id, avatar: p.bot ? '🤖' : (p.avatar || '🦊'), photo: p.bot ? '' : (p.photo || ''), name: p.name, n, say: '' });
-          await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500);
+          if (r.cfg.parties > 1) { pubStage(r, `<div class="theme">💥 ${esc(p.name)} ÉLIMINÉ</div><div class="qtxt">La partie continue…</div>`, 'ÉLIMINÉ'); await pubSleep(r, 2000); }
+          else { pubOv(r, { k: 'elim', id: PUB_CHARS[p.k % PUB_CHARS.length].id, avatar: p.bot ? '🤖' : (p.avatar || '🦊'), photo: p.bot ? '' : (p.photo || ''), name: p.name, n, say: '' }); await pubSleep(r, 7600); pubOv(r, null); await pubSleep(r, 500); }
         }
         if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
       }
       const w = pubAlive(r)[0];
       if (w != null) {
-        pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: [r.players[w].name, ...elim.slice().reverse().map(i => r.players[i].name)], say: '', party, parties: r.cfg.parties });
-        await pubSleep(r, 9000); pubOv(r, null);
+        wins[w]++;
+        const ranking = [w, ...elim.slice().reverse()];
+        ranking.forEach((i, k) => points[i] += ranking.length - k);
+        r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
+        if (party < r.cfg.parties) {
+          const rows = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${pubColor(r, i)}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
+          pubStage(r, `<div class="theme">🏁 PARTIE ${party}/${r.cfg.parties} TERMINÉE</div><div class="list">${rows}</div><div class="imsub">Les points s’accumulent. Partie suivante…</div>`, 'POINTS');
+          await pubSleep(r, 5000);
+        } else if (r.cfg.parties > 1) {
+          const finalRank = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a] || wins[b] - wins[a]);
+          const champ = finalRank[0], last = finalRank[finalRank.length - 1];
+          const order = finalRank.map(i => r.players[i].name + ' · ' + points[i] + ' pts');
+          const winOv = { k: 'win', id: PUB_CHARS[r.players[champ].k % PUB_CHARS.length].id, avatar: r.players[champ].bot ? '🤖' : (r.players[champ].avatar || '🦊'), photo: r.players[champ].bot ? '' : (r.players[champ].photo || ''), name: r.players[champ].name, order, say: '', party, parties: r.cfg.parties };
+          pubOv(r, winOv); await pubSleep(r, 9000);
+          pubOv(r, { k: 'elim', id: PUB_CHARS[r.players[last].k % PUB_CHARS.length].id, avatar: r.players[last].bot ? '🤖' : (r.players[last].avatar || '🦊'), photo: r.players[last].bot ? '' : (r.players[last].photo || ''), name: r.players[last].name, n: party, say: '' });
+          await pubSleep(r, 7600); pubOv(r, winOv); await pubSleep(r, 4000); pubOv(r, null);
+        } else {
+          pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: ranking.map(i => r.players[i].name), say: '', party, parties: r.cfg.parties });
+          await pubSleep(r, 9000); pubOv(r, null);
+        }
       }
       if (!pubHumans(r).length) break;
     }
@@ -2770,8 +2829,9 @@ async function startGame() {
     setOv({ k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
-    const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {};
-    players.forEach((p, i) => wins[i] = 0);
+    const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {}, points = {};
+    multiParty = parties > 1;
+    players.forEach((p, i) => { wins[i] = 0; points[i] = 0; });
     for (let party = 1; party <= parties; party++) {
       players.forEach(p => { p.alive = true; p.ls = ''; p.turn = false; p.done = false; });
       elimOrder = []; roundIdx = 0; bag = []; lastR = null;
@@ -2791,10 +2851,26 @@ async function startGame() {
       }
       const w = aliveIdx()[0];
       wins[w]++;
-      noCtl(); players[w].ls = '👑 ' + wins[w] + ' victoire' + (wins[w] > 1 ? 's' : ''); pushLanes();
-      const order = [w, ...elimOrder.slice().reverse()].map(i => players[i].name + (parties > 1 ? ' · ' + wins[i] + ' victoire' + (wins[i] > 1 ? 's' : '') : ''));
-      setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
-      if (party < parties) { await sleep(9000); setOv(null); }
+      const ranking = [w, ...elimOrder.slice().reverse()];
+      ranking.forEach((i, k) => points[i] += players.length - k);
+      noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
+      if (party < parties) {
+        const rows = players.map((p, i) => i).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${colorOf(i)}"><span class="n">${esc(players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
+        setStage(`<div class="theme">🏁 PARTIE ${party}/${parties} TERMINÉE</div><div class="list">${rows}</div><div class="imsub">Les points s’accumulent. Partie suivante…</div>`, 'POINTS');
+        await sleep(5000);
+      } else if (parties > 1) {
+        const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a]);
+        const champ = finalRank[0], last = finalRank[finalRank.length - 1];
+        const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
+        setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties });
+        await sleep(9000);
+        setOv({ k: 'elim', id: CH[players[last].k].id, name: players[last].name, n: party, say: CH[players[last].k].taunt });
+        await sleep(7600);
+        setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties });
+      } else {
+        const order = ranking.map(i => players[i].name);
+        setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
+      }
     }
   } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
