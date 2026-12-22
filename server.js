@@ -2529,8 +2529,8 @@ function famCtx(n) {
     collect: (who, dur, max, botFn, valid) => collect({ who, dur, max, botFn, valid }),
     collectMulti: (who, dur, onAns, botEvents, isDone) => new Promise((res, rej) => {
       const g = gameId, tm = []; let done = false;
-      const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); laneH = null; g !== gameId ? rej(new Abort()) : res(); };
-      laneH = (i, b, m) => { if (done || !who.includes(i)) return; onAns(i, b | 0, m); if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); laneH = null; setTimeout(() => g !== gameId ? rej(new Abort()) : res(), 500 / TS); } };
+      const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); laneH = null; res(); }; // v89 : reset pendant collecte ne plante plus le serveur
+      laneH = (i, b, m) => { if (done || !who.includes(i)) return; onAns(i, b | 0, m); if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); laneH = null; setTimeout(() => res(), 500 / TS); } };
       who.forEach(i => { if (players[i].bot && botEvents) botEvents(i, (b, delay) => tm.push(setTimeout(() => laneH && laneH(i, b, null), delay / TS))); });
       tm.push(setTimeout(finish, dur / TS));
     })
@@ -2799,7 +2799,7 @@ function fleetLayout() {
   for (const len of NV_FLEET) {
     let cells;
     do {
-      const horiz = Math.random() < .5, x = rnd(0, horiz ? NV - len : NV - 1), y = rnd(0, horiz ? NV - 1 : NV - len);
+      const horiz = Math.random() < .5, x = rndInt(0, horiz ? NV - len : NV - 1), y = rndInt(0, horiz ? NV - 1 : NV - len); // v88 : cases entières, sinon aucun tir ne touche
       cells = Array.from({ length: len }, (_, k) => (y + (horiz ? 0 : k)) * NV + x + (horiz ? k : 0));
     } while (cells.some(c => used.has(c)));
     cells.forEach(c => used.add(c)); ships.push(cells);
