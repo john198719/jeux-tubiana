@@ -1809,13 +1809,11 @@ async function roundGrim(n) {
   });
   try {
     // 1) la grimace à imiter + préparation de la caméra
-    stg('LA GRIMACE', '🤪 ÉTAPE 1/4 · REGARDE', '👀 Mémorise. Photo dans 10 secondes.');
+    stg('LA GRIMACE', '🤪 REGARDE LE MODÈLE', '');
     al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img, dur: GR_T.study }));
     await sleep(GR_T.study);
-    stg('PRÊT ?', '⏳ PRÊT ?', '📸 Photo dans 3 secondes…');
-    await sleep(GR_T.ready);
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
-    stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 Fais la grimace. 45 secondes.');
+    stg('PHOTO !', '📸 À TOI', '');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
     await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
@@ -1823,7 +1821,7 @@ async function roundGrim(n) {
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Choisir"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
-    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
+    setStage(`<div class="theme">🤪 LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
     await sleep(GR_T.photos);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
@@ -2217,12 +2215,10 @@ async function pubRoundGrim(r, n) {
   const X = cuG ? [cuG.id, cuG.label] : pubPick(r, 'grim', GR_PHOTOS, x => x[0]), Ximg = cuG ? cuG.img : X[0] + '.jpg';
   pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: '1. Regarde le modèle. 2. Fais la même grimace en photo. 3. Vote la meilleure.', ic: '🤪', dur: GR_T.ann }); await pubSleep(r, GR_T.ann); pubOv(r, null);
   const model = `<div class="grbig"><img class="grph" src="${Ximg}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise. Photo dans 10 secondes.</div>`, 'LA GRIMACE');
+  pubStage(r, `<div class="theme">🤪 REGARDE LE MODÈLE</div>${model}`, 'LA GRIMACE');
   al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: Ximg, dur: GR_T.study }));
   await pubSleep(r, GR_T.study);
-  pubStage(r, `<div class="theme">⏳ PRÊT ?</div>${model}<div class="imsub">📸 Photo dans 3 secondes…</div>`, 'PRÊT ?');
-  await pubSleep(r, GR_T.ready);
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 2/4 · PHOTO</div>${model}<div class="imsub">📸 Fais la grimace. 45 secondes.</div>`, 'PHOTO !');
+  pubStage(r, `<div class="theme">📸 À TOI</div>${model}`, 'PHOTO !');
   humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: Ximg }));
   await pubCollect(r, GR_T.shoot, (i, m) => {
     if (m.t !== 'gr') return;
@@ -2233,7 +2229,7 @@ async function pubRoundGrim(r, n) {
   }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => ph[i]));
   pubNoCtl(r);
   const cands = al.filter(i => ph[i]);
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
+  pubStage(r, `<div class="theme">🤪 LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
   await pubSleep(r, GR_T.photos);
   const voters = humans.filter(i => cands.some(x => x !== i)), voted = new Set();
   if (cands.length) {
