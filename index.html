@@ -1225,6 +1225,27 @@ body.game.nv:not(.nvme) .nv-pub{width:min(96vw,560px)}
 .nv-watch{display:flex;gap:10px;justify-content:center;width:min(96vw,560px);margin:6px auto}
 .nv-watch .nv-side{flex:1;max-width:260px}
 .nv-watch .nv-mini i.ship{background:#cbd5e1}
+
+/* v78 paramètres refermables, robots faciles à toucher */
+#wzsheet{left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));bottom:calc(10px + env(safe-area-inset-bottom));overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;border-radius:20px}
+#wzsheet .params{max-height:none;overflow:visible}
+.wzpm{width:54px;height:54px;font-size:28px;touch-action:manipulation}
+
+/* v79 plus de boutons robots : complétion automatique au lancement */
+#wzbarRobots{display:none!important}.wzbar:has(#pubBotAdd),.wzbar:has(#pubBotCount){display:none!important}
+
+/* v80 duel mobile : avatars grands, marges réduites, plateau plus grand */
+body.game #stage{gap:4px;padding:2px 8px}
+body.game .theme{font-size:15px;padding:2px 12px;letter-spacing:2px}
+body.game #lanes.on{gap:10px;padding:2px 6px 8px}
+body.game #lanes:has(>.lane:nth-child(2):last-child){gap:56px}
+body.game #lanes:has(>.lane:nth-child(2):last-child) .lane{width:96px}
+body.game #lanes:has(>.lane:nth-child(2):last-child) .ln{font-size:15px;font-weight:900}
+body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
+.vsline{width:min(96vw,560px);gap:6px}
+.vsline span{font-size:19px;padding:9px 4px}
+.mp-pub,.miniboard{width:min(93vw,390px,54dvh);gap:8px;padding:9px;margin:4px auto}
+@media(max-height:700px){body.game #lanes:has(>.lane:nth-child(2):last-child) .lane{width:76px}.mp-pub,.miniboard{width:min(92vw,340px,48dvh)}}
 </style>
 </head>
 <body>
@@ -1249,7 +1270,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v77';
+const APP_VER='Version 22/12 · v80';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1596,13 +1617,13 @@ function wzNav(spaceName,dir){
  selMusicSync();
 }
 function wzValidFam(step){if(!lobby||!lobby.cfg)return false;
- if(step===0)return (lobby.total||0)>=2;
- if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on&&(lobby.total||0)>=(WZ_MIN[r.id]||2));
+ if(step===0)return (lobby.total||0)>=1;
+ if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on);
  if(step===2)return !wzNeedThemes(lobby.cfg.themes)||lobby.cfg.themes.some(t=>t.on&&!t.na);
  return true}
 function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot=pubRoom.players.length;
- if(step===0)return tot>=2;
- if(step===1)return (cfg.games||[]).some(g=>tot>=(WZ_MIN[g]||2));
+ if(step===0)return tot>=1;
+ if(step===1)return (cfg.games||[]).length>0;
  if(step===2)return !wzNeedThemes(cfg.themes)||(cfg.themes||[]).some(t=>t.on&&!t.na);
  return true}
 function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
@@ -1615,7 +1636,7 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  const games=cfg.rounds.filter(r=>r.id!=='voice');
  const selGames=games.filter(r=>r.on);
  const chef=isMgr?'':'<div class="wzchef">'+(role&&role.host?'<span>👑 '+esc(role.host)+' choisit les jeux et lance la partie.</span>':role&&role.hold?'<span>👑 L’administrateur choisit les jeux.</span>':'<span>Personne ne choisit encore les jeux.</span><button data-wchef="1">👑 C’est moi</button>')+'</div>';
- const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=tot<min,ok=!few&&!(r.na&&!isMgr);
+ const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=false,ok=!few&&!(r.na&&!isMgr);
   tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few&&!r.on,few?min+' joueurs min':'','data-wgame="'+r.id+'"').replace('class="wtile','class="wtile'+(isMgr?'':' ro'))});
  const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}}; /* redessiner pendant qu'on touche faisait « perdre » le toucher */
  if(s2){const old=s2.querySelector('.wzgames'),sc=old?old.scrollTop:0;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.querySelector('.wzgames').scrollTop=sc}
@@ -1669,8 +1690,8 @@ function wzBuildFam(st){
  if(go){const old=document.querySelector('body>#go');if(old&&old!==go)old.remove();go.style.display='none';document.body.append(go)} /* lancement via le pied de l'assistant, même handler */
  if(ge)ge.remove();
  if(pm){pm.open=true;const oldS=$('#wzsheet');if(oldS)oldS.remove();const sheet=el('div');sheet.id='wzsheet';sheet.append(pm);document.body.append(sheet)}
- bar.querySelector('#wzrplus').onclick=()=>{if(!isMgr||!lobby)return;const k=lobby.cards.findIndex(c=>!c);if(k>=0)send({t:'bot',k})};
- bar.querySelector('#wzrminus').onclick=()=>{if(!isMgr||!lobby)return;const ks=lobby.cards.map((c,i)=>c&&c.bot?i:-1).filter(i=>i>=0);if(ks.length)send({t:'bot',k:ks[ks.length-1]})};
+ bar.querySelector('#wzrplus').onpointerdown=e=>{e.preventDefault();if(!isMgr||!lobby)return;const k=lobby.cards.findIndex(c=>!c);if(k>=0){lobby.cards[k]={bot:true,name:CH[k].nick};wzMiniSync();send({t:'bot',k})}};
+ bar.querySelector('#wzrminus').onpointerdown=e=>{e.preventDefault();if(!isMgr||!lobby)return;const ks=lobby.cards.map((c,i)=>c&&c.bot?i:-1).filter(i=>i>=0);if(ks.length){lobby.cards[ks[ks.length-1]]=null;wzMiniSync();send({t:'bot',k:ks[ks.length-1]})}};
  const team=el('div','wzteam');team.id='wzteam';wz.insertBefore(team,wz.querySelector('.wzfoot')); /* qui est dans la partie */
  wzBindFoot(wz,'family');selMusicSync();
 }
@@ -1682,7 +1703,7 @@ function wzMiniSync(){wzTeamSync();const m=document.getElementById('wzminis');if
 function wzGear(){let sheet=$('#wzsheet');
  if(!sheet){sheet=el('div');sheet.id='wzsheet';sheet.innerHTML='<div class="wzt">⚙️ Paramètres</div><div class="wzsub">'+APP_VER+' · '+NAV.label+'</div><button class="btn alt" id="wzsheetmute" style="width:100%">🔊 Son : '+(muted?'coupé':'activé')+'</button>';document.body.append(sheet);
   sheet.querySelector('#wzsheetmute').onclick=()=>{const m=$('#mute');if(m)m.click();sheet.classList.remove('on')}}
- sheet.classList.toggle('on')}
+ if(!sheet.querySelector('#wzsheetclose')){const x=el('button','btn alt','✕ FERMER');x.id='wzsheetclose';x.style.cssText='position:sticky;top:0;z-index:2;width:100%;margin-bottom:8px';x.onclick=()=>sheet.classList.remove('on');sheet.prepend(x)}sheet.classList.toggle('on')}
 
 /* ---------- état ---------- */
 let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
@@ -2011,7 +2032,7 @@ function buildPublicRoom(){
  :`<div class="wzbar"><b id="pubBotCount">${pubBotCount}</b></div><div class="wait">⏳ L’hôte prépare la partie…</div>`}
  ${made}
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
- const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=pubTotal<min,on=(cfg.games||[]).includes(id);
+ const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=false,on=(cfg.games||[]).includes(id);
   ptiles[id]=wzTile(WZ_ICON[id]||'🎮',pubEsc(l),on,few&&!on,few?min+' joueurs min':'','data-pgame="'+id+'"').replace('class="wtile','class="wtile'+(pubRoom.hostMe?'':' ro'))});
  const step1=`<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">${pubTotal} joueurs · ${pubRoom.hostMe?(cfg.games||[]).length+' jeu(x) choisi(s)':'l’hôte choisit les jeux'}</div>`+wzGamesHtml(ptiles)+(pubRoom.hostMe?wzAllBar:'');
  const step2=`<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div><div class="wtiles th" style="grid-template-columns:repeat(${wzCols((cfg.themes||[]).length,true)},1fr)">`
@@ -2027,7 +2048,7 @@ function buildPublicRoom(){
   +wzFootHtml(wzP,wzP===3?pubRoom.hostMe:wzValidPub(wzP),pubRoom.hostMe?'▶ Lancer la partie':'⏳ Attends l’hôte…')
   +'<button class="btn alt" id="pubLeave" style="display:none">← MENU</button></div>';
  wzBindFoot(st,'public');selMusicSync();
- const go=$('#pubStart');if(go)go.onclick=()=>{menuSnd('lancer');if(!cfg.games.length){pubErr='Choisis au moins un jeu.';buildPublicRoom();return}const need3=cfg.games.every(g=>g==='intrus'||g==='draw');if(pubTotal<2||(need3&&pubTotal<3)){pubErr=need3&&pubTotal>=2?'Il faut au moins 3 joueurs pour ces jeux.':'Il faut au moins 2 joueurs.';buildPublicRoom();return}pubErr='';send({t:'pubStart'})};
+ const go=$('#pubStart');if(go)go.onclick=()=>{menuSnd('lancer');if(!cfg.games.length){pubErr='Choisis au moins un jeu.';buildPublicRoom();return}if(pubTotal<1){pubErr='Il faut au moins 1 joueur.';buildPublicRoom();return}pubErr='';send({t:'pubStart'})};
  $('#pubLeave').onclick=goMenu;
  document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',rid:b.dataset.report}));
  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(confirm('Exclure ce joueur du salon ?'))send({t:'pubKick',rid:b.dataset.kick})});
@@ -2045,8 +2066,8 @@ function buildPublicRoom(){
  
  const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.textContent=on?'COUPER':'ACTIVER';send({t:'pubCfg',voice:on})};
  const ba=$('#pubBotAdd'),bd=$('#pubBotDel'),botOpt=d=>{const nb=pubBots+d,nt=pubTotal+d,bc=$('#pubBotCount');if(bc)bc.textContent=`🤖 Robots : ${nb} · Joueurs : ${nt} au total${nt>=8?' · Maximum atteint (8)':nb===0?' · Minimum : 0 robot':''}`;if(ba)ba.disabled=nt>=8;if(bd)bd.disabled=nb===0};
- if(ba)ba.onclick=()=>{botOpt(1);send({t:'pubCfg',bot:'add'})};
- if(bd)bd.onclick=()=>{botOpt(-1);send({t:'pubCfg',bot:'del'})};
+ if(ba)ba.onpointerdown=e=>{e.preventDefault();botOpt(1);send({t:'pubCfg',bot:'add'})};
+ if(bd)bd.onpointerdown=e=>{e.preventDefault();botOpt(-1);send({t:'pubCfg',bot:'del'})};
  const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=!pubCustomOpen;buildPublicRoom()};
  const cc=$('#pcClose');if(cc)cc.onclick=()=>{pubCustomOpen=false;buildPublicRoom()};
  const sr=$('#sndrecb');if(sr)sr.onclick=()=>stSndRecord();
@@ -2104,7 +2125,7 @@ function buildLobby(){
  let tmr=0;nm.oninput=()=>{nmEdited=true;clearTimeout(tmr);tmr=setTimeout(()=>send({t:'name',name:nm.value}),300)};
  st.append(nm);
  st.append(el('div','help','‹ › pour défiler · touche la photo.'));
- const go=el('button','btn','▶ LANCER LA PARTIE');go.id='go';go.onclick=()=>{menuSnd('lancer');const min=+go.dataset.min||2;if(lobby&&lobby.total<min){const e=$('#goerr');if(e){e.textContent='Il faut au moins '+min+' joueurs.';e.style.display=''}return}const e=$('#goerr');if(e)e.style.display='none';send({t:'start'})};go.style.display=isMgr?'':'none';st.append(go);const ge=el('div','pubwarn');ge.id='goerr';ge.style.display='none';st.append(ge);
+ const go=el('button','btn','▶ LANCER LA PARTIE');go.id='go';go.onclick=()=>{menuSnd('lancer');if(lobby&&lobby.total<1){const e=$('#goerr');if(e){e.textContent='Choisis ton personnage.';e.style.display=''}return}const e=$('#goerr');if(e)e.style.display='none';send({t:'start'})};go.style.display=isMgr?'':'none';st.append(go);const ge=el('div','pubwarn');ge.id='goerr';ge.style.display='none';st.append(ge);
  const rp=el('div','rolep');rp.id='rolep';st.append(rp);
  const fo=el('button','btn alt','🧹 LIBÉRER LES PORTRAITS DES ABSENTS');fo.id='freeoff';fo.style.display='none';fo.onclick=()=>send({t:'freeoff'});st.append(fo);
  const cp=el('div','cfgp');cp.id='cfgp';st.append(cp);

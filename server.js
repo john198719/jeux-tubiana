@@ -715,9 +715,13 @@ wss.on('connection', (ws, req) => {
       }
       case 'start': {
         if (!isMgr(c) || phase !== 'lobby') break;
-        const tot = claims.filter(Boolean).length, av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
+        const av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu (et un thème compatible).' }); break; }
-        if (tot < 2 || (en.every(id => id === 'intrus' || id === 'draw') && tot < 3)) { send(ws, { t: 'pubErr', msg: tot < 2 ? 'Il faut au moins 2 joueurs.' : 'Il faut au moins 3 joueurs pour ces jeux.' }); break; }
+        claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v79 : robots automatiques seulement, juste avant le VS
+        const need = Math.max(...en.map(id => (id === 'intrus' || id === 'draw' || id === 'grim') ? 3 : 2));
+        while (claims.filter(Boolean).length < need) { const k = claims.findIndex(x => !x); if (k < 0) break; claims[k] = { pid: 'bot' + k, name: CH[k].nick, bot: true }; }
+        if (claims.filter(Boolean).length < need) { send(ws, { t: 'pubErr', msg: 'Pas assez de personnages disponibles.' }); break; }
+        pushLobby();
         startGame(); break;
       }
       case 'reset': if (isMgr(c)) backToLobby(); break;
@@ -2193,11 +2197,9 @@ function pubStart(r) {
     for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu.' });
     pubSyncRoom(r); return;
   }
-  const need3 = r.cfg.games.every(g => g === 'intrus' || g === 'draw');
-  if (r.players.length < 2 || (need3 && r.players.length < 3)) {
-    for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Il faut au moins 2 joueurs.' });
-    pubSyncRoom(r); return;
-  }
+  r.players = r.players.filter(p => !p.bot); // v79 : robots automatiques seulement, juste avant le VS
+  const need = Math.max(...r.cfg.games.map(g => (g === 'intrus' || g === 'draw' || g === 'grim') ? 3 : 2));
+  while (r.players.length < need) r.players.push({ pid: 'pubbot' + Math.random().toString(36).slice(2), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', done: false, ctl: { mode: 'none' } });
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
   for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id) c.pubMic = false;
   r.phase = 'playing'; r.gid++;
