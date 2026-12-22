@@ -574,7 +574,7 @@ body.grvote #stage{flex:0 1 auto}
 .caro .cw{display:none}
 .caro .cw.on{display:flex}
 .caropos{font:400 17px 'Bangers',sans-serif;letter-spacing:2px;color:var(--cyan);text-align:center}
-#caropick{width:min(100%,360px)}
+.caro .card{cursor:pointer}.caro .card.me{outline:4px solid var(--yel);outline-offset:2px}
 .grbar{width:min(100%,420px);height:10px;border-radius:6px;background:#ffffff22;overflow:hidden;margin:8px auto 2px;border:1px solid #fff4}
 .grbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--pink));transform-origin:left;animation:grprog 10s linear both}
 @keyframes grprog{from{transform:scaleX(1)}to{transform:scaleX(0)}}
@@ -606,6 +606,44 @@ body.grvote #stage{flex:0 1 auto}
 .secretin:-webkit-autofill{animation:secretAutofill .01s}@keyframes secretAutofill{from{opacity:.99}to{opacity:1}}
 .hostvoice{display:block;width:min(92vw,520px);margin:12px auto;padding:16px 14px;border:3px solid #facc15;border-radius:16px;background:#451a03;color:#fff;font:800 19px 'Rajdhani',sans-serif;cursor:pointer}.hostvoice.on{background:#052e16;border-color:#22c55e}.hostvoice small{display:block;font:700 14px 'Rajdhani',sans-serif;margin-top:4px}.hostvoiceb{width:auto!important;padding:0 10px;font:800 13px 'Rajdhani',sans-serif;white-space:nowrap;background:#451a03!important;color:#fff!important;border:2px solid #facc15!important}.hostvoiceb.on{background:#052e16!important;border-color:#22c55e!important}body.game #top{flex-wrap:wrap}
 .pubcfg{text-align:left}.pubcfg h3{text-align:center;margin:6px}.pubchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pubchip{border:2px solid #7c3aed;background:#1e1b4b;color:#fff;border-radius:999px;padding:9px 12px;font:700 15px 'Rajdhani',sans-serif}.pubchip.on{background:#facc15;color:#111;border-color:#fff}.pubrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px}.pubrow select{max-width:150px}.pubcustom input,.pubcustom textarea,.pubcustom select{display:block;width:100%;box-sizing:border-box;margin:8px 0}.pubcustom textarea{min-height:64px}.pubmade{text-align:left}.pubmade div{display:flex;gap:8px;align-items:center;margin:7px 0}.pubmade button{margin-left:auto}
+
+/* v45 mobile-first */
+#top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 8px;min-height:44px}
+#top>div:last-child{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+#ttl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menub{flex:0 0 auto;min-height:36px;padding:0 8px}.ib{flex:0 0 auto;min-width:34px;min-height:36px}
+#stopg{position:static!important;right:auto;top:auto}.hostvoiceb{min-height:36px;padding:0 8px!important;font-size:12px!important}
+#stage{justify-content:flex-start;gap:6px;padding:6px 10px;overflow-y:auto;overflow-x:hidden}#stage>*{flex:0 0 auto;max-width:100%}
+.pic,.cpic{width:min(100%,560px);height:clamp(190px,34dvh,320px);aspect-ratio:auto;max-height:none;flex:0 0 auto;margin:0 auto}
+.pic img,.cpic>img{width:100%;height:100%;object-fit:cover}.bar{flex:0 0 auto;margin:0 auto}
+.qtxt{font-size:clamp(21px,6vw,34px);line-height:1.08;overflow-wrap:anywhere}
+.cmsg{min-height:24px;margin:0 0 4px;font-size:clamp(17px,4.8vw,23px);letter-spacing:1px}
+#ctl{width:min(100%,560px);margin:0 auto;padding:4px 10px calc(8px + env(safe-area-inset-bottom))}
+.g4,.g4.one{display:grid;grid-template-columns:1fr 1fr!important;gap:8px;width:100%}
+body.game .g4 button.ans,.g4 button.ans{min-height:58px;height:auto;padding:7px 9px;border-radius:13px}
+.g4 button.ans .al{gap:6px}.g4 button.ans i{font-size:24px}.g4 button.ans .at{font-size:clamp(15px,4.2vw,18px);line-height:1.12;overflow-wrap:anywhere}
+.g10,.g10.one{display:grid;grid-template-columns:1fr 1fr!important;gap:6px;width:100%}
+.g10 button{min-height:46px;height:auto;padding:6px 8px;font-size:clamp(13px,3.7vw,16px)}
+.opts,.props{width:min(100%,560px);margin:0 auto}.opt{min-height:42px;padding:6px 8px;font-size:clamp(14px,4vw,18px)}
+#ptt{width:min(100%,560px);margin:0 auto;padding:2px 10px;gap:6px}#ptt .pt{height:40px;min-width:0;font-size:clamp(13px,3.8vw,16px);padding:0 6px}
+#ptt .pm{flex-basis:36px;height:40px}#ptt .ps{max-width:34%;font-size:12px}
+#lanes{padding:2px 6px 4px}#lanes.on{gap:clamp(3px,1.5vw,10px)}#lanes .lane,#lanes.many .lane{width:clamp(36px,11vw,54px)}
+#lanes.many .lane{width:clamp(32px,9.5vw,48px)}#lanes .ln{font-size:10px}#lanes .ls{font-size:10px;line-height:11px}
+.theme{font-size:clamp(14px,4vw,18px);padding:3px 10px;text-align:center}.imsub{font-size:clamp(15px,4.2vw,19px);text-align:center}
+.list{width:min(100%,560px)}.row{min-height:44px;padding:4px 6px}.row .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}.row .v{font-size:18px}
+.gt{gap:5px}.gt .tb{min-height:44px;font-size:16px}.gs{flex-wrap:wrap}.gs input{min-width:0;font-size:16px}.gb{min-height:46px}
+#dcv{width:min(100%,560px);height:clamp(220px,36dvh,340px);aspect-ratio:auto}
+.dhint{font-size:clamp(20px,6vw,30px);letter-spacing:3px;text-align:center;overflow-wrap:anywhere}.dpal button{width:40px;height:40px}
+.imbig{font-size:clamp(52px,16vw,84px)}.imstage{height:clamp(86px,24vw,120px)}.imsc{min-height:52px;font-size:clamp(42px,13vw,64px)}.imcd{font-size:clamp(42px,13vw,64px)}
+.grbig{width:min(54vw,220px,30dvh)}.grcam{width:min(74vw,280px,38dvh)}.grgrid{grid-template-columns:repeat(auto-fit,minmax(96px,150px));gap:8px}
+.grvote button{width:min(150px,42vw,26dvh)}
+.pubcard,.pubroom,.pubplayer,.pubwarn,.pubok,.pubbig,.hostvoice{width:min(100%,560px);max-width:100%}
+.btn{max-width:100%;white-space:normal;line-height:1.08}.chip,.pubchip{min-height:40px}.pubacts button{min-height:40px}
+input,select,textarea{font-size:16px}.elim h1{font-size:clamp(42px,13vw,96px)}.win h1{font-size:clamp(38px,12vw,84px)}.tomb{width:78px;height:78px}
+#vsx .nm{font-size:clamp(18px,6vw,32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann h1{font-size:clamp(28px,8.5vw,54px)!important}
+@media(max-width:560px){body.game #mute,body.game #fs{display:none}body.game .brand{display:none}.brand{font-size:12px}}
+@media(max-height:700px){.pic,.cpic{height:clamp(168px,29dvh,240px)}body.game .g4 button.ans,.g4 button.ans{min-height:52px}#lanes .lane{width:clamp(32px,10vw,44px)}.qtxt{font-size:clamp(19px,5.6vw,28px)}}
+@media(min-width:900px){.pic,.cpic{height:min(42dvh,380px)}body.game .g4 button.ans,.g4 button.ans{min-height:64px}}
 </style>
 </head>
 <body>
@@ -630,7 +668,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · choix jeux sans saut + grimace lente + admin direct v43';
+const APP_VER='Version 22/12 · manche mobile propre v45';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -896,7 +934,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
 let stageT0=0,goSeen=false,blurRAF=0,tapQueue=0,lobbyBuilt=false;
 const myColor=()=>mk>=0?CH[mk].color:'#ffffff';
-const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
+const send=m=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(m));return true}return false};
 
 function connect(){
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
@@ -1046,7 +1084,7 @@ function setPhase(p){
 }
 
 /* ---------- accueil + mode public ---------- */
-function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none';const v=$('#pubvoiceb');if(v){const host=phase==='game'&&((space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr));const on=space==='public'?!!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice):!!voiceOn;v.style.display=host?'':'none';v.textContent='🎤 MICRO JEU : '+(on?'ACTIVÉ':'COUPÉ');v.classList.toggle('on',on);v.style.opacity='1'}}
+function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none';const v=$('#pubvoiceb');if(v){const host=phase==='game'&&((space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr));const on=space==='public'?!!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice):!!voiceOn;v.style.display=host?'':'none';v.textContent='🎤 MICRO : '+(on?'ACTIVÉ':'COUPÉ');v.classList.toggle('on',on);v.style.opacity='1'}}
 function goMenu(){if(phase==='game'&&!confirm('Quitter la partie et revenir au menu ?'))return;
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;pubRoomEdit=false;pubCustomOpen=false;famTok='';famCodePending='';
  space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;
@@ -1162,7 +1200,7 @@ function buildPublic(){
  ${open.length?`<div class="help"><b>2 · Rejoindre un salon</b></div><div class="pubrooms">${open.map(r=>`<div class="pubroom"><b>${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''} · ${pubEsc(r.modeLabel)}</span><button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button></div>`).join('')}</div>`
   :'<div class="help"><b>2 · Aucun salon ouvert</b><br>Crée le tien :</div>'}
  <button class="btn pubbig pubplay" id="pubCreateGo">➕ CRÉER UN NOUVEAU SALON</button>
- <div class="help">Tu seras l’hôte : jeux, Studio et modération.</div>
+ 
  <button class="btn alt" id="pubBack">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  pubBindProfile();
@@ -1182,8 +1220,9 @@ function pubCustomHtml(){
   photo:`<input class="nin2" id="pcLabel" maxlength="50" placeholder="Ce qu’il faut trouver"><textarea class="nin2" id="pcBad" placeholder="3 mauvaises réponses, une par ligne"></textarea>${pubCustomPhoto?`<img class="pubphoto" src="${pubCustomPhoto}" alt="">`:''}<label class="btn alt pubfile">📷 Photo<input type="file" id="pcPhoto" accept="image/*" style="display:none"></label>`,
   sound:`<input class="nin2" id="pcLabel" maxlength="40" placeholder="Nom du son"><input class="nin2" id="pcEmoji" maxlength="8" placeholder="Emoji (🎤)"><div class="help" id="snp">Aucun son : enregistre ta voix ou choisis un fichier.</div><button class="btn alt" id="sndrecb">🎙 ENREGISTRER (5 s max)</button><label class="btn alt pubfile">📁 Fichier son<input type="file" id="pcSndFile" accept="audio/*" style="display:none"></label>`
  };
- return `<div class="pubcard pubcustom"><h3>🎨 STUDIO DE CRÉATION</h3><div class="help">Hôte seulement · visible dans ce salon seulement · supprimé à la fermeture · aucun personnage.</div>
+ return `<div class="pubcard pubcustom"><h3>🎨 Studio du salon</h3>
  <div class="sth">➕ CRÉER UN CONTENU</div><div class="tgrid">${Object.entries(kinds).map(([k,v])=>`<button class="tcard" data-pck="${k}" style="${pubCustomKind===k?'border-color:#facc15':''}"><span class="te">${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></button>`).join('')}</div>
+ <label class="help">Thème <select class="sin" id="pcTheme">${((pubRoom&&pubRoom.cfg&&pubRoom.cfg.themes)||[]).map(t=>`<option value="${t.id}">${t.e} ${pubEsc(t.l)}</option>`).join('')}</select></label>
  ${fields[pubCustomKind]}
  <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button><button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
 }
@@ -1199,28 +1238,30 @@ function buildPublicRoom(){
  const made=(pubRoom.custom||[]).length?`<div class="pubcard pubmade"><h3>🎲 Créations du salon</h3>${pubRoom.custom.map(x=>`<div><span>${pubEsc(x.label)}</span><small>par ${pubEsc(x.by||'')}</small>${pubRoom.hostMe?`<button data-pcdel="${x.kind}|${x.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
  const pubBots=pubRoom.players.filter(p=>p.bot).length,pubTotal=pubRoom.players.length;
  const pubBotCount=`🤖 Robots : ${pubBots} · Joueurs : ${pubTotal} au total${pubTotal>=8?' · Maximum atteint (8)':pubBots===0?' · Minimum : 0 robot':''}`;
- const hostCfg=pubRoom.hostMe?`<div class="pubcard pubcfg"><h3>👑 Tu es l’hôte modérateur</h3><div class="help">Toi seul peux exclure, modifier ou supprimer ce salon.</div>
- <div class="pubrow"><button class="pubchip" id="pubRoomEditBtn">✏️ Modifier le salon</button><button class="pubchip" id="pubRoomDelete">🗑️ Supprimer le salon</button></div><button class="hostvoice${cfg.voice?' on':''}" id="pubVoice">🎤 Chat vocal pendant le jeu : ${cfg.voice?'OUI':'NON'}<small>Toi seul, l’hôte, peux changer. Micro coupé dans ce salon d’attente.</small></button>
+ const hostCfg=pubRoom.hostMe?`<div class="pubcard pubcfg">
+ <div class="pubrow"><button class="pubchip" id="pubRoomEditBtn">✏️ Modifier</button><button class="pubchip" id="pcOpen">🎨 Studio</button><button class="pubchip" id="pubRoomDelete">🗑️ Supprimer</button></div><button class="hostvoice${cfg.voice?' on':''}" id="pubVoice">🎤 Chat vocal pendant le jeu : ${cfg.voice?'OUI':'NON'}</button>
  <div class="pubrow"><button class="pubchip" id="pubBotAdd"${pubTotal>=8?' disabled':''}>🤖 + Robot</button><b class="help" id="pubBotCount">${pubBotCount}</b><button class="pubchip" id="pubBotDel"${pubBots===0?' disabled':''}>🤖 − Robot</button></div>
  ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block">
  <div class="pubchips">${Object.entries(games).map(([id,l])=>`<button class="pubchip${cfg.games.includes(id)?' on':''}" data-pgame="${id}">${cfg.games.includes(id)?'✔ ':''}${pubEsc(l)}</button>`).join('')}</div>
+ <div class="help"><b>Thèmes des questions</b></div>
+ <div class="pubchips">${(cfg.themes||[]).map(t=>`<button class="pubchip${t.on?' on':''}" data-ptheme="${t.id}">${t.on?'✔ ':''}${t.e} ${pubEsc(t.l)}</button>`).join('')}</div>
+ <div class="pubrow"><button class="pubchip" id="pubAllThemes">TOUT ACTIVER</button><button class="pubchip" id="pubNoneThemes">TOUT DÉSACTIVER</button></div>
  <div class="pubrow"><label>Parties <select class="sin" id="pubParties">${[1,2,3,4,5].map(n=>`<option value="${n}"${cfg.parties===n?' selected':''}>${n}</option>`).join('')}</select></label>
  <label>Questions <select class="sin" id="pubNq">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}"${cfg.nq===n?' selected':''}>${n}</option>`).join('')}</select></label>
  </div>
  <button class="btn pubbig" id="pubRoomSave">✔ ENREGISTRER</button>`:''}</div>`
- :`<div class="pubcard"><b>Jeux :</b> ${cfg.games.map(g=>pubEsc(games[g]||g)).join(' · ')}<br><span>${cfg.parties} partie${cfg.parties>1?'s':''} · ${cfg.nq} questions</span><br><b id="pubBotCount">${pubBotCount}</b></div>`;
+ : `<div class="pubcard"><b>Jeux :</b> ${cfg.games.map(g=>pubEsc(games[g]||g)).join(' · ')}<br><b>Thèmes :</b> ${(cfg.themes||[]).filter(t=>t.on).map(t=>pubEsc(t.l)).join(' · ')}<br><span>${cfg.parties} partie${cfg.parties>1?'s':''} · ${cfg.nq} questions</span><br><b id="pubBotCount">${pubBotCount}</b></div>`;
  st.innerHTML=`<div class="hero"><div class="logo">🌍 ${pubEsc(r.name)}</div><div class="tag">PARTIE PUBLIQUE</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <div class="help"><b>Joueurs</b></div><div class="pubplayers">${pubRoom.players.map(p=>`<div class="pubplayer">${p.photo?`<img src="${p.photo}" alt="">`:`<span class="pubface">${pubEsc(p.avatar||'🦊')}</span>`}<b>${pubEsc(p.name)}</b>${p.host?'<span class="pubtag">hôte</span>':''}${p.bot?'<span class="pubtag">robot</span>':''}
  ${!p.bot&&!p.me?`<span class="pubacts"><button data-report="${p.rid}">🚨 Signaler</button>${pubRoom.hostMe?`<button data-kick="${p.rid}">✕ Exclure</button><button data-host="${p.rid}">👑 Main</button>`:''}</span>`:''}</div>`).join('')}</div>
  ${hostCfg}
  ${made}
- ${pubRoom.hostMe?(pubCustomOpen?pubCustomHtml():'<button class="btn alt" id="pcOpen" style="width:min(92vw,520px);margin:12px auto;display:block">🎨 STUDIO DE CRÉATION</button>'):''}
- <div class="pubwarn">${cfg.voice?'🎤 Chat vocal pendant le jeu : coupé dans ce salon d’attente. Pendant les manches, tout le monde entend, même micro personnel coupé ; ton micro sert seulement à parler.':'🔇 Chat vocal coupé. Seul l’hôte peut l’activer, pour le jeu seulement.'}</div>
- ${pubRoom.hostMe?(pubTotal<2||(cfg.games.length&&cfg.games.every(g=>g==='intrus'||g==='draw')&&pubTotal<3)?'<div class="pubwarn">⚠ Ajoute un robot ou un joueur pour lancer.</div><button class="btn pubbig pubplay" id="pubStart" disabled>▶ LANCER LA PARTIE</button>':'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER LA PARTIE</button>'):'<div class="wait">⏳ L’hôte lance la partie…</div>'}
+ ${pubRoom.hostMe&&pubCustomOpen?pubCustomHtml():''}
+ ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER LA PARTIE</button>':'<div class="wait">⏳ L’hôte lance la partie…</div>'}
  <button class="btn alt" id="pubLeave">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
- const go=$('#pubStart');if(go)go.onclick=()=>send({t:'pubStart'});
+ const go=$('#pubStart');if(go)go.onclick=()=>{const need3=cfg.games.length&&cfg.games.every(g=>g==='intrus'||g==='draw');if(pubTotal<2||(need3&&pubTotal<3)){pubErr=need3&&pubTotal>=2?'Il faut au moins 3 joueurs pour ces jeux.':'Il faut au moins 2 joueurs.';buildPublicRoom();return}pubErr='';send({t:'pubStart'})};
  $('#pubLeave').onclick=goMenu;
  document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',rid:b.dataset.report}));
  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(confirm('Exclure ce joueur du salon ?'))send({t:'pubKick',rid:b.dataset.kick})});
@@ -1229,14 +1270,17 @@ function buildPublicRoom(){
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
  document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
  document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on'),lab=b.textContent.replace(/^✔ /,'');b.classList.toggle('on',on);b.textContent=(on?'✔ ':'')+lab;send({t:'pubCfg',game:b.dataset.pgame})});
+ document.querySelectorAll('[data-ptheme]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');if(!on&&document.querySelectorAll('[data-ptheme].on').length<=1)return;const lab=b.textContent.replace(/^✔ /,'');b.classList.toggle('on',on);b.textContent=(on?'✔ ':'')+lab;send({t:'pubCfg',theme:b.dataset.ptheme})});
+ const pat=$('#pubAllThemes');if(pat)pat.onclick=()=>send({t:'pubCfg',allThemes:true});
+ const pnt=$('#pubNoneThemes');if(pnt)pnt.onclick=()=>send({t:'pubCfg',noneThemes:true});
  document.querySelectorAll('[data-pcdel]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.pcdel.split('|');send({t:'pubCustomDel',kind,id})});
  const pp=$('#pubParties');if(pp)pp.onchange=()=>send({t:'pubCfg',parties:+pp.value});
  const pn=$('#pubNq');if(pn)pn.onchange=()=>send({t:'pubCfg',nq:+pn.value});
- const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.innerHTML='🎤 Chat vocal pendant le jeu : '+(on?'OUI':'NON')+'<small>Toi seul, l’hôte, peux changer. Micro coupé dans ce salon d’attente.</small>';send({t:'pubCfg',voice:on})};
+ const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.textContent='🎤 Chat vocal pendant le jeu : '+(on?'OUI':'NON');send({t:'pubCfg',voice:on})};
  const ba=$('#pubBotAdd'),bd=$('#pubBotDel'),botOpt=d=>{const nb=pubBots+d,nt=pubTotal+d,bc=$('#pubBotCount');if(bc)bc.textContent=`🤖 Robots : ${nb} · Joueurs : ${nt} au total${nt>=8?' · Maximum atteint (8)':nb===0?' · Minimum : 0 robot':''}`;if(ba)ba.disabled=nt>=8;if(bd)bd.disabled=nb===0};
  if(ba)ba.onclick=()=>{botOpt(1);send({t:'pubCfg',bot:'add'})};
  if(bd)bd.onclick=()=>{botOpt(-1);send({t:'pubCfg',bot:'del'})};
- const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=true;buildPublicRoom()};
+ const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=!pubCustomOpen;buildPublicRoom()};
  const cc=$('#pcClose');if(cc)cc.onclick=()=>{pubCustomOpen=false;buildPublicRoom()};
  const sr=$('#sndrecb');if(sr)sr.onclick=()=>stSndRecord();
  const sf=$('#pcSndFile');if(sf)sf.onchange=()=>{const f=sf.files[0];if(f)f.arrayBuffer().then(ab=>stSndFrom(ab)).then(r=>{stSnd=r;stSndInfo()}).catch(()=>{stSnd=null;const e=$('#snp');if(e)e.textContent='Fichier son illisible ou trop court.'})};
@@ -1246,7 +1290,7 @@ function buildPublicRoom(){
  if(pf)pf.onchange=()=>{const f=pf.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=480;const x=cv.getContext('2d'),sc=Math.max(480/im.naturalWidth,480/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;x.drawImage(im,(480-w)/2,(480-h)/2,w,h);URL.revokeObjectURL(u);pubCustomPhoto=cv.toDataURL('image/jpeg',.72);buildPublicRoom()};im.src=u};
  const ca=$('#pcAdd');
  if(ca)ca.onclick=()=>{
-  const v=id=>(($('#'+id)||{}).value||'').trim();let m={t:'pubCustom',kind:pubCustomKind};
+  const v=id=>(($('#'+id)||{}).value||'').trim();let m={t:'pubCustom',kind:pubCustomKind,theme:(($('#pcTheme')||{}).value||'gen')};
   if(pubCustomKind==='q')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
   else if(pubCustomKind==='l')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
   else if(pubCustomKind==='grim')m={...m,label:v('pcLabel'),img:pubCustomPhoto};
@@ -1266,17 +1310,21 @@ function buildLobby(){
  lobbyBuilt=true;const st=$('#stage');st.innerHTML='';
  st.append(el('div','hero','<div class="logo">TUBIANA<br>BATTLE</div><div class="tag">TOUTE LA FAMILLE · EN DIRECT · 1 SEUL SURVIVANT</div>'));
  {const mb=el('button','btn alt','← MENU');mb.id='famMenu';mb.onclick=goMenu;st.append(mb);menuSync()}
- st.append(el('div','help','<b>1 · Choisis ton personnage</b>'));st.append(el('div','lstat'));
+ st.append(el('div','help','<b>1 · Ton personnage</b>'));st.append(el('div','lstat'));
 
  const caro=el('div','caro');const prevB=el('button','arr','‹');prevB.setAttribute('aria-label','Personnage précédent');prevB.onclick=()=>caroGo(-1);
  const grid=el('div','cards');grid.id='cards';
  const nextB=el('button','arr','›');nextB.setAttribute('aria-label','Personnage suivant');nextB.onclick=()=>caroGo(1);
  caro.append(prevB,grid,nextB);
  let tx0=null,ty0=null;caro.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
- caro.addEventListener('touchend',e=>{if(tx0==null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)caroGo(dx<0?1:-1)},{passive:true});
+ caro.addEventListener('touchend',e=>{if(tx0==null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){caroSwipeAt=Date.now();caroGo(dx<0?1:-1)}},{passive:true});
  CH.forEach((c,k)=>{
   const w=el('div','cw'),card=el('div','card',`<img src="${src(c.id)}" alt=""><span class="bd"></span><span class="nm"></span>`);
   card.style.setProperty('--c',c.color);w.style.setProperty('--c',c.color);
+  card.setAttribute('role','button');card.setAttribute('aria-label','Personnage '+c.nick);card.tabIndex=0;
+  let pd=null;card.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,t:Date.now()}});
+  card.addEventListener('click',e=>{const moved=pd?Math.hypot(e.clientX-pd.x,e.clientY-pd.y):0;pd=null;if(moved>12||Date.now()-caroSwipeAt<350)return;pickChar(k)});
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickChar(k)}});
   const adm=el('div','cadm');adm.style.display=isMgr?'flex':'none';
   const b=el('button','bt','🤖 + robot');b.onclick=()=>send({t:'bot',k});adm.append(b);
   const rb=el('button','rel','⏏ libérer');rb.style.display='none';rb.onclick=()=>{const c=lobby&&lobby.cards[k];if(c&&c.online&&!rb.dataset.arm){rb.dataset.arm='1';rb.textContent='Confirmer ?';setTimeout(()=>{delete rb.dataset.arm},3000);return}delete rb.dataset.arm;send({t:'release',k})};adm.append(rb);
@@ -1285,18 +1333,15 @@ function buildLobby(){
  st.append(caro);
  const bc=el('div','help','🤖 Robots : 0 · Joueurs : 0 au total');bc.id='botcount';bc.style.fontWeight='800';st.append(bc);
  const cpos=el('div','caropos');cpos.id='caropos';st.append(cpos);
- const cpick=el('button','btn','✔ CHOISIR CE PERSONNAGE');cpick.id='caropick';
- cpick.onclick=()=>{const c=lobby&&lobby.cards[caroK];if(c&&!c.mine)return;SFX.pop();send({t:'pick',k:caroK,name:nmEdited?(($('#myname')||{}).value||''):''})};
- st.append(cpick);
  const nm=el('input','nin2');nm.id='myname';nm.placeholder='Ton prénom';nm.maxLength=12;nm.style.display='none';
  let tmr=0;nm.oninput=()=>{nmEdited=true;clearTimeout(tmr);tmr=setTimeout(()=>send({t:'name',name:nm.value}),300)};
  st.append(nm);
- st.append(el('div','help','‹ › pour défiler, puis <b>CHOISIR</b>.'));
- const go=el('button','btn','▶ LANCER LA PARTIE');go.id='go';go.onclick=()=>send({t:'start'});go.style.display=isMgr?'':'none';st.append(go);
+ st.append(el('div','help','‹ › pour défiler · touche la photo.'));
+ const go=el('button','btn','▶ LANCER LA PARTIE');go.id='go';go.onclick=()=>{const min=+go.dataset.min||2;if(lobby&&lobby.total<min){const e=$('#goerr');if(e){e.textContent='Il faut au moins '+min+' joueurs.';e.style.display=''}return}const e=$('#goerr');if(e)e.style.display='none';send({t:'start'})};go.style.display=isMgr?'':'none';st.append(go);const ge=el('div','pubwarn');ge.id='goerr';ge.style.display='none';st.append(ge);
  const rp=el('div','rolep');rp.id='rolep';st.append(rp);
  const fo=el('button','btn alt','🧹 LIBÉRER LES PORTRAITS DES ABSENTS');fo.id='freeoff';fo.style.display='none';fo.onclick=()=>send({t:'freeoff'});st.append(fo);
  const cp=el('div','cfgp');cp.id='cfgp';st.append(cp);
- {const sb=el('button','btn alt','🎨 STUDIO DE CRÉATION');sb.id='stbtn';sb.onclick=openStudio;st.append(sb)}
+ {const sb=el('button','pubchip','🎨 Studio');sb.id='stbtn';sb.style.margin='8px auto';sb.onclick=openStudio;st.append(sb)}
  const w2=el('div','wait','⏳ Attends le chef…');w2.id='wt';w2.style.display=isMgr?'none':'';st.append(w2);
  const pm=el('details','params');pm.innerHTML='<summary>⚙️ PARAMÈTRES</summary><div class="help">Tests caméra, son et micro · voix · app · version</div>';
  const sh=el('div','share'),url=location.origin+location.pathname,txt='🎮 Viens jouer au Tubiana Battle avec nous ! '+url;
@@ -1386,15 +1431,16 @@ function buildLobby(){
  pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
  st.append(pm);
 }
-let caroK=0,caroInit=false;
+let caroK=0,caroInit=false,caroSwipeAt=0;
+function playCharVoice(k){const c=CH[k];if(!c||!c.taunt||muted)return;sqId++;try{speechSynthesis.cancel()}catch(e){}if(curS){try{curS.stop()}catch(e){}curS=null}unlockSpeech();say(c.taunt,0,.75)}
+function pickChar(k){const c=lobby&&lobby.cards[k];if(c&&!c.mine)return;caroK=k;updateCaro();playCharVoice(k);if(c&&c.mine)return;send({t:'pick',k,name:nmEdited?(($('#myname')||{}).value||''):''})}
 function caroGo(d){if(!CH.length)return;caroK=(caroK+d+CH.length)%CH.length;SFX.pop();updateCaro()}
 function updateCaro(){
  const ws=document.querySelectorAll('#cards .cw');if(!ws.length)return;
  if(caroK>=ws.length)caroK=0;
  ws.forEach((w,k)=>w.classList.toggle('on',k===caroK));
  const pos=$('#caropos');if(pos)pos.textContent=(caroK+1)+' / '+ws.length+' · '+(CH[caroK]?CH[caroK].nick:'');
- const b=$('#caropick'),c=lobby&&lobby.cards[caroK];
- if(b){if(c&&c.mine){b.disabled=true;b.textContent='✔ C’EST MOI'}else if(c){b.disabled=true;b.textContent=c.bot?'🤖 ROBOT':'🔒 DÉJÀ PRIS'}else{b.disabled=false;b.textContent='✔ CHOISIR CE PERSONNAGE'}}
+ const c=lobby&&lobby.cards[caroK];const card=ws[caroK]&&ws[caroK].querySelector('.card');if(card)card.classList.toggle('me',!!(c&&c.mine))
 }
 function updateLobby(){
  if(!lobby)return;
@@ -1405,10 +1451,10 @@ function updateLobby(){
   const w=cards[k];if(!w)return;const card=w.querySelector('.card'),bd=card.querySelector('.bd'),nm=card.querySelector('.nm');
   card.classList.remove('taken','me');
   nm.textContent=c?c.name:CH[k].nick;
-  if(!c){bd.textContent='TOUCHE-MOI'}
-  else if(c.mine){bd.textContent='✔ MOI';card.classList.add('me');mine=k}
-  else if(c.bot){bd.textContent='🤖 ROBOT';card.classList.add('taken')}
-  else{bd.textContent=(c.online?'🟢':'⚪')+' PRIS';card.classList.add('taken')}
+  if(!c){bd.textContent='';bd.style.display='none'}
+  else if(c.mine){bd.style.display='';bd.textContent='✔ MOI';card.classList.add('me');mine=k}
+  else if(c.bot){bd.style.display='';bd.textContent='🤖 ROBOT';card.classList.add('taken')}
+  else{bd.style.display='';bd.textContent=(c.online?'🟢':'⚪')+' PRIS';card.classList.add('taken')}
   const b=w.querySelector('.cadm .bt'),rb=w.querySelector('.cadm .rel'),human=!!c&&!c.bot&&!c.mine;
   if(b){b.textContent=c&&c.bot?'✕ retirer le robot':'🤖 + robot';b.style.display=human?'none':''}
   if(rb){rb.style.display=human?'':'none';if(!rb.dataset.arm)rb.textContent=c&&c.online?'⏏ exclure':'⏏ libérer'}
@@ -1417,19 +1463,19 @@ function updateLobby(){
  mk=mine;you=mine;if(mine>=0&&!caroInit){caroK=mine;caroInit=true}updateCaro();
  const nm=$('#myname');if(nm){nm.style.display=mine>=0?'':'none';nm.style.setProperty('--me',myColor());if(mine!==nmLast){nmLast=mine;if(mine>=0&&document.activeElement!==nm&&(!nmEdited||!nm.value))nm.value=lobby.cards[mine].name;if(mine<0&&!nmEdited)nm.value=''}}
  const famBots=lobby.cards.filter(c=>c&&c.bot).length,famBotTxt=`🤖 Robots : ${famBots} · Joueurs : ${lobby.total} au total${lobby.total>=lobby.cards.length?' · Maximum atteint ('+lobby.cards.length+')':famBots===0?' · Minimum : 0 robot':''}`;
- $('.lstat').innerHTML=`🟢 ${lobby.online} connecté${lobby.online>1?'s':''} · ✔ ${lobby.total} dans la partie<br><b>${famBotTxt}</b>`+(mine<0?'<br><span style="color:var(--yel)">👆 Choisis avec ‹ ›</span>':'');
+ $('.lstat').innerHTML=`🟢 ${lobby.online} connecté${lobby.online>1?'s':''} · ✔ ${lobby.total} dans la partie<br><b>${famBotTxt}</b>`+(mine<0?'<br><span style="color:var(--yel)">👆 Touche une photo</span>':'');
  const bc=$('#botcount');if(bc)bc.textContent=famBotTxt;
  const fo=$('#freeoff');if(fo)fo.style.display=isMgr&&lobby.cards.some(c=>c&&!c.bot&&!c.online&&!c.mine)?'':'none';
  const wt=$('#wt');if(wt)wt.style.display=isMgr?'none':'';
  const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>{if(b.dataset.r==='admout'){ADMIN_TOK='';isAdmin=false;send({t:'adminLogout'});return}send({t:b.dataset.r})}})}}
- const go=$('#go');if(go){const onR=lobby.cfg?lobby.cfg.rounds.filter(x=>x.on&&x.id!=='voice'):[];const need3=onR.length&&onR.every(x=>x.id==='intrus'||x.id==='draw');go.style.display=isMgr?'':'none';go.disabled=lobby.total<2||(need3&&lobby.total<3);go.textContent=(lobby.total<2||(need3&&lobby.total<3))?'Ajoute un robot ou un joueur':'▶ LANCER ('+lobby.total+' joueurs)'}
+ const go=$('#go');if(go){const onR=lobby.cfg?lobby.cfg.rounds.filter(x=>x.on&&x.id!=='voice'):[];const need3=onR.length&&onR.every(x=>x.id==='intrus'||x.id==='draw');go.style.display=isMgr?'':'none';go.disabled=false;go.dataset.min=need3?3:2;go.textContent='▶ LANCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
   const rl=id=>{const r=lobby.cfg.rounds.find(y=>y.id===id);return r?r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,''):id};
    const ttl=(x,key)=>key==='theme'?(x.na?'Pas adapté aux manches cochées : rien à y jouer'+((x.sup||[]).length?' (utile pour : '+x.sup.map(rl).join(', ')+')':''):((x.sup||[]).length?'Contenu pour : '+x.sup.map(rl).join(', '):'')):(x.na?'Rien à jouer avec les thèmes cochés':'');
    const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>{const tt=ttl(x,key);return `<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${tt?' title="'+esc(tt)+'"':''}>${x.e?x.e+' ':''}${x.l}</button>`}).join('')+'</div>';
   const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=(isMgr?'<button class="hostvoice'+(voiceOn?' on':'')+'" id="famVoice">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Admin/chef seulement. Dans ce salon famille et pendant le jeu, tout le monde entend ; ton micro sert à parler.</small></button>':'<div class="hostvoice'+(voiceOn?' on':'')+'">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Réglé par l’admin/chef. Salon famille et jeu : tu entends même micro coupé ; ton micro sert à parler.</small></div>')+mk('MANCHES',lobby.cfg.rounds.filter(x=>x.id!=='voice'),'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+(lobby.cfg.themes.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Thème grisé : aucune des manches cochées ne peut l’utiliser (ex. pas de photo pour l’image floue). Passe la souris dessus pour voir où il sert.</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
-  volBind(cp);const fv=$('#famVoice');if(fv)fv.onclick=()=>{if(!isMgr)return;const on=!voiceOn;fv.classList.toggle('on',on);fv.innerHTML='🎤 Chat vocal pendant le jeu : '+(on?'OUI':'NON')+'<small>Admin/chef seulement. Dans ce salon famille et pendant le jeu, tout le monde entend ; ton micro sert à parler.</small>';send({t:'cfg',round:'voice'})};const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
+  cp.innerHTML=(isMgr?'<button class="hostvoice'+(voiceOn?' on':'')+'" id="famVoice">🎤 Chat vocal famille : '+(voiceOn?'OUI':'NON')+'</button>':'<div class="hostvoice'+(voiceOn?' on':'')+'">🎤 Chat vocal famille : '+(voiceOn?'OUI':'NON')+'</div>')+mk('MANCHES',lobby.cfg.rounds.filter(x=>x.id!=='voice'),'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+(lobby.cfg.themes.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Thème grisé : aucune des manches cochées ne peut l’utiliser (ex. pas de photo pour l’image floue). Passe la souris dessus pour voir où il sert.</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  volBind(cp);const fv=$('#famVoice');if(fv)fv.onclick=()=>{if(!isMgr)return;const on=!voiceOn;fv.classList.toggle('on',on);fv.textContent='🎤 Chat vocal famille : '+(on?'OUI':'NON');send({t:'cfg',round:'voice'})};const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
   cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all'){cp.querySelectorAll('.chip[data-k="theme"]').forEach(x=>x.classList.add('on'));send({t:'cfg',theme:'x',all:true})}else if(k==='none'){cp.querySelectorAll('.chip[data-k="theme"]').forEach(x=>x.classList.remove('on'));send({t:'cfg',theme:'x',none:true})}else{b.classList.toggle('on');send({t:'cfg',[k]:b.dataset.id})}});
  }
  if(isAdmin&&$('.brand')&&!$('.adm'))$('.brand').append(el('span','adm','ADMIN'));
@@ -1442,14 +1488,7 @@ let optTxt=[],rev=null;
 function updRv(){const me=lanes[you];$('#stage').classList.toggle('rv',you<0||!!(me&&!me.alive))}
 const PRE={};function preImgs(u){(u||[]).forEach(x=>{if(typeof x==='string'&&x&&!PRE[x]){const i=new Image();i.src=x;PRE[x]=i}})}
 let lastTtl='',lastCp='';
-function fitStage(){const st=$('#stage'),ct=$('#ctl');if(!st||phase!=='game')return;const ks=[...st.children];ks.forEach(c=>c.style.zoom='');
- const gr=ct&&ct.querySelector('.g10,.g4');let rows=0,cap=0;if(ct)ct.style.setProperty('--gx','0px');
- if(gr){gr.classList.remove('one');const n=gr.children.length,two=gr.classList.contains('g10');
-  if(st.clientHeight>0){gr.classList.add('one');if(st.clientHeight/st.scrollHeight<.74)gr.classList.remove('one')}
-  const one=gr.classList.contains('one');rows=one?n:Math.ceil(n/2);cap=two?(one?26:34):(one?44:60)}
- if(rows&&ks.length&&st.scrollHeight<=st.clientHeight+1){const r0=ks[0].getBoundingClientRect(),r1=ks[ks.length-1].getBoundingClientRect(),free=st.clientHeight-(r1.bottom-r0.top)-30;let g=Math.min(cap,Math.floor(free/rows));
-  while(g>=3){ct.style.setProperty('--gx',g+'px');if(st.scrollHeight<=st.clientHeight+1)break;g=Math.floor(g*.7)}if(g<3)ct.style.setProperty('--gx','0px')}
- for(let n=0;n<2;n++){const ch=st.clientHeight,sh=st.scrollHeight;if(sh<=ch+1)break;const z=Math.max(.45,(+(ks[0]&&ks[0].style.zoom)||1)*(ch-1)/sh);ks.forEach(c=>c.style.zoom=z.toFixed(3))}}
+function fitStage(){const st=$('#stage'),ct=$('#ctl');if(!st||phase!=='game')return;[...st.children].forEach(c=>c.style.zoom='');const gr=ct&&ct.querySelector('.g10,.g4');if(gr)gr.classList.remove('one');if(ct)ct.style.setProperty('--gx','0px')}
 addEventListener('resize',()=>setTimeout(fitStage,60));
 function setStage(html,title){
  const st=$('#stage');stopBlur();
@@ -1637,6 +1676,7 @@ setInterval(()=>{try{
   if(!vProc||!tr||tr.readyState!=='live'){if(vProc||vStream)vClose(true);if(space==='public')send({t:'pubMic',on:true});vOpen()}
  }
  if(camOn&&!mediaCamAllowed())grStop();
+ try{if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))){if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();vBar()}}catch(e){}
  let b=document.querySelector('#mediabadge');
  const show=(micStreamOn()||(typeof grLive==='function'&&grLive()));
  if(!show){if(b)b.style.display='none';return}
@@ -2487,13 +2527,13 @@ function say(t,d=0,pt=.75,fb){if(muted)return;const gen=sqId;if(eng()==='robot')
  go(0)}catch(e){}},d)}
 const TAUNTS=n=>[n+', t’es nul !','Nul !','Nul, nul, nul !','Quel nul !','Dehors, '+n+' ! T’es nul !','Même pas mal ? Si, t’es nul !'];
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vLastHeard=-1e9,vPre=[],voiceOn=false,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
+let vLastHeard=-1e9,vPre=[],voiceOn=false,vTx=0,vRx=0,vLevel=0,vLastTx=0,vLastRx=0,vMicSince=0,vBarAt=0,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
 const vNext={},vHeard={};
 const vOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
 function mlD(u){u=(~u)&255;const sg=u&128,e=(u>>4)&7;let v=((((u&15)<<3)+132)<<e)-132;return (sg?-v:v)/32768}
 function vCtx(){if(!AC)initAudio();if(AC&&AC.state==='suspended')try{AC.resume()}catch(e){}return AC}
-function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=.95;
+function vOut(){const c=vCtx();if(!vOutG){vOutG=c.createGain();vOutG.gain.value=2.2; /* voix reçue nettement audible, limiteur derrière */
  const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=12;cp.ratio.value=8;cp.attack.value=.002;cp.release.value=.16;
  vOutG.connect(cp);cp.connect(c.destination)}return vOutG} /* limiteur de lecture : pas de saturation dans les oreilles */
 function vBar(){
@@ -2506,7 +2546,8 @@ function vBar(){
  else if(micWant||vOpening){mb.textContent='🎤 Ton micro : …';mb.className='pt off'}
  else{mb.textContent='🎤 Ton micro : ACTIVER';mb.className='pt off'}
  sb.textContent=vSpk?'🔊':'🔇';sb.title=vSpk?'Couper les voix des autres':'Réactiver les voix des autres';
- const s=e.querySelector('.ps');if(s)s.textContent=(vSpk?'🔊 Tu entends le chat':'🔇 Tu n’entends pas le chat')+((!vStream&&!micManualOff&&vErr)?' · '+vErr:'');
+ const s=e.querySelector('.ps');if(s){const now=Date.now(),rx=now-vLastRx<2500,tx=now-vLastTx<2500;
+  s.textContent=!vSpk?'🔇 Voix des autres coupées':rx?'🔊 Voix reçue ✔':vStream?(tx?'🎤 Ton micro envoie ✔':'⚠ Micro ouvert, aucun son capté : parle plus près'):(vErr||'🔊 Chat activé · aucune voix reçue pour l’instant')}
 }
 async function vOpen(){
  if(!mediaMicAllowed())return;
@@ -2516,21 +2557,22 @@ async function vOpen(){
   const shared=(imS&&imS.active)?imS:null;
   const st=shared||(imMicP?await imMicP:await navigator.mediaDevices.getUserMedia(MIC_CONS));
   if(gen!==micGen){if(!shared)try{st.getTracks().forEach(t=>t.stop())}catch(e){}return}
-  micRemember();vMic=true;imS=st;imOwn=false;
-  const c=vCtx();if(!c){if(!shared)st.getTracks().forEach(t=>t.stop());return}
+  micRemember();vMic=true;imS=st;imOwn=false;vMicSince=Date.now();
+  const c=vCtx();try{if(c&&c.state!=='running')await c.resume()}catch(e){}
+  try{const tr=st.getAudioTracks&&st.getAudioTracks()[0];if(tr){tr.onended=()=>{if(micWant&&!micManualOff&&mediaMicAllowed()){vClose(true);setTimeout(()=>vOpen(),300)}};tr.onmute=()=>{vErr='🎤 Micro muet côté navigateur : vérifie l’autorisation';vBar()};tr.onunmute=()=>{vErr='';vBar()}}}catch(e){}if(!c){if(!shared)st.getTracks().forEach(t=>t.stop());return}
   vStream=st;vErr='';vChain=micChain(c,st);vSrc=vChain.out;vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
   vProc.onaudioprocess=ev=>{
    if(!vMic||micManualOff||!vStream||ctl.mode==='imit'||(typeof stSndRec!=='undefined'&&stSndRec))return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/16000,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
-   if(Math.sqrt(sum/d.length)>.007)vHang=8; /* seuil plus bas : voix faibles moins coupées */
-   const enc=[];for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];enc.push(mlE(softLimit(a/Math.max(1,t-f))))}
+   vLevel=Math.sqrt(sum/d.length);if(vLevel>.0035)vHang=12; /* v44 : seuil sensible PC/smartphone, voix faible transmise */
+   const enc=[];for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];enc.push(mlE(softLimit(2.2*a/Math.max(1,t-f)))) /* gain voix avant encodage */}
    if(vHang>0){if(!vBuf.length&&vPre.length)vPre.forEach(f=>vBuf.push(...f));vHang--;vBuf.push(...enc);vPre=[]}
    else{vPre.push(enc);if(vPre.length>2)vPre.shift()} /* ~85 ms de pré-buffer : début de phrase non mangé */
-   const sp=vHang>0;if(sp!==vSpeaking){vSpeaking=sp;vBar()}
-   if(vBuf.length>=640||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));send({t:'va',d:btoa(b)});vBuf=[]} /* paquets 40 ms au lieu de 100 */
+   const sp=vHang>0;if(sp!==vSpeaking){vSpeaking=sp;vBar()}else if(Date.now()-vBarAt>700){vBarAt=Date.now();vBar()}
+   if(vBuf.length>=640||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));if(send({t:'va',d:btoa(b)})){vTx++;vLastTx=Date.now()}vBuf=[]} /* paquets 40 ms au lieu de 100 */
   };
   vSrc.connect(vProc);vProc.connect(vGain);vGain.connect(c.destination);vBar();imMicStatus();
  }catch(e){if(gen!==micGen)return;micAutoFailed=true;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){micWant=false;micGrantedOnce=false}
-  vErr='Micro refusé : autorise-le puis touche le bouton';vBar();imMicStatus()}
+  vErr=micErrMsg((e&&e.name)||imMicErr);vBar();imMicStatus()}
  finally{vOpening=false;vBar()}
 }
 function vClose(stopTracks){ /* stopTracks seulement arrière-plan / coupure manuelle / spectateur */
@@ -2540,15 +2582,15 @@ function vClose(stopTracks){ /* stopTracks seulement arrière-plan / coupure man
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
- const e=$('#ptt');if(!e)return;const show=voiceOn&&!!(window.AudioContext||window.webkitAudioContext)&&mediaMicAllowed()&&you>=0; /* entendre ne demande pas de micro */
+ const e=$('#ptt');if(!e)return;const show=voiceOn&&!!(window.AudioContext||window.webkitAudioContext)&&mediaMicAllowed()&&(you>=0||(space==='family'&&phase==='lobby')); /* famille : parler dès l’entrée salon, personnage pas obligatoire */ /* entendre ne demande pas de micro */
  e.classList.toggle('on',show);
  if(!show){if(vStream||vProc)vClose(phase==='game'&&you<0); /* spectateur : pistes coupées, envie mémorisée */
   if(phase==='game'&&you<0){imS=null;imOwn=false}return}
  if(!e.dataset.b){e.dataset.b='1';
   e.innerHTML='<button class="pt">🎤 Ton micro : ACTIVER</button><span class="ps">🔊 Tu entends le chat</span><button class="pm" aria-label="Couper les voix des autres">🔊</button>';
-  e.querySelector('.pt').onclick=()=>{if(micManualOff||!micStreamOn()){vErr='';micManualOff=false;micAutoFailed=false;vMic=true;if(space==='public')send({t:'pubMic',on:true});vOpen();return}
+  e.querySelector('.pt').onclick=()=>{initAudio();if(micManualOff||!micStreamOn()){vErr='';micManualOff=false;micAutoFailed=false;vMic=true;if(space==='public')send({t:'pubMic',on:true});vOpen();return}
    if(space==='public')send({t:'pubMic',on:false});micManualCut()}; /* tap sur MICRO ACTIVÉ = coupure manuelle, pistes arrêtées */
-  e.querySelector('.pm').onclick=()=>{vSpk=!vSpk;if(vOutG)vOutG.gain.value=vSpk?1:0;vBar()};
+  e.querySelector('.pm').onclick=()=>{vSpk=!vSpk;initAudio();if(vOutG)vOutG.gain.value=vSpk?2.2:0;vBar()};
  }
  vBar();
  /* Micro déjà voulu et accordé : réactivation auto, aucun bouton à retaper.
@@ -2589,12 +2631,12 @@ window.addEventListener('pagehide',micCutBackground);
 window.addEventListener('beforeunload',micCutBackground);
 window.addEventListener('pageshow',()=>{if(!document.hidden)micAutoRestore()});
 function vPlay(id,b64){
- if(!vSpk)return;const c=vCtx();if(!c)return;
+ vRx++;vLastRx=Date.now();if(!vSpk){vBar();return}const c=vCtx();if(!c)return;try{if(c.state==='suspended')c.resume()}catch(e){}
  try{const bin=atob(b64),n=bin.length,buf=c.createBuffer(1,n,16000),ch=buf.getChannelData(0);for(let k=0;k<n;k++)ch[k]=mlD(bin.charCodeAt(k));
   const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.12);if(t-now>.65)t=now+.12;
   const fl=Math.min(n,Math.floor(.005*16000));for(let k=0;k<fl;k++)ch[n-1-k]*=k/fl; /* fondu de sortie : moins de clics entre paquets */
   if(!vNext[id]||vNext[id]<now)for(let k=0;k<fl;k++)ch[k]*=k/fl;
-  s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now()}catch(e){}
+  s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now();vBar()}catch(e){vErr='⚠ Voix reçue mais lecture bloquée : touche l’écran';vBar()}
 }
 setInterval(()=>{if(phase!=='game')return;const now=performance.now();lanes.forEach((l,i)=>{const d=$('#lane'+i);if(!d)return;const me=l.i===you&&vSpeaking&&vMic;d.classList.toggle('talk',me||now-(vHeard[l.id]||0)<500)})},250);
 /* ---------- emojis, bulles ---------- */

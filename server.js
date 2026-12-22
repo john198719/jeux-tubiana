@@ -408,13 +408,13 @@ wss.on('connection', (ws, req) => {
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       const famAuth = space === 'family' && familyOk(m.familyCode, ip);
       if (space === 'family' && !famAuth) space = 'home';
-      conns.set(ws, { pid, admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
+      conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
       if (famAuth) issueFamToken(conns.get(ws));
       if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
       syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
     }
     if (!c) return;
-    { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } // plafond global, média compris
+    { if (m.t !== 'va') { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } } // plafond global ; va a sa propre limite 60/s
     if (!['va', 'dr', 'gr', 'imr'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
     if (m.t === 'adminLogin') {
       if (c.space !== 'home') { send(ws, { t: 'adminerr', msg: 'Admin : depuis l’accueil seulement.' }); return; }
@@ -451,6 +451,7 @@ wss.on('connection', (ws, req) => {
       } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
     }
+    if (m.t === 'lmres') { const rq = lmReq.get(m.id | 0); if (rq && rq.from.has(ws)) { const ok = rq.from.get(ws); (Array.isArray(m.r) ? m.r : []).slice(0, 30).forEach(p => { if (Array.isArray(p) && ok.has(String(p[0])) && okWikiUrl(String(p[1] || ''))) lmCache.set(String(p[0]), String(p[1])); }); rq.from.delete(ws); if (!rq.from.size) rq.done(); } return; } // public aussi : résolution d'images génériques par les navigateurs
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
     if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
@@ -490,11 +491,12 @@ wss.on('connection', (ws, req) => {
       }
       case 'va': { // chat vocal famille : salon d'attente famille (choix des jeux) + jeu. Public : jeu seulement, inchangé.
         if (!cfg.voice || !c.pid) return;
-        const inGame = phase === 'game', me = inGame ? players.findIndex(p => p.pid === c.pid) : claims.findIndex(x => x && x.pid === c.pid); if (me < 0) return;
+        const inGame = phase === 'game', me = inGame ? players.findIndex(p => p.pid === c.pid) : claims.findIndex(x => x && x.pid === c.pid);
+        if (inGame && me < 0) return; // jeu : joueurs seulement ; salon famille : toute personne authentifiée famille, personnage pas obligatoire
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
-        const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
-        const out = JSON.stringify({ t: 'va', i: CH[inGame ? players[me].k : me].id, d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (inGame ? players.some(p => p.pid === c2.pid) : claims.some(x => x && x.pid === c2.pid))) w.send(out);
+        const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 60) return;
+        const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[inGame ? players[me].k : me].id : ('fam' + (c.vid || 'x')), d });
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (!inGame || players.some(p => p.pid === c2.pid))) w.send(out); // réception indépendante du micro et du personnage en salon
         break;
       }
       case 'cput': {
@@ -699,7 +701,7 @@ wss.on('connection', (ws, req) => {
       case 'start': {
         if (!isMgr(c) || phase !== 'lobby') break;
         const tot = claims.filter(Boolean).length, av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
-        if (tot < 2 || (en.length && en.every(id => id === 'intrus' || id === 'draw') && tot < 3)) { send(ws, { t: 'pubErr', msg: 'Ajoute un robot ou un joueur pour lancer.' }); break; }
+        if (tot < 2 || (en.length && en.every(id => id === 'intrus' || id === 'draw') && tot < 3)) { send(ws, { t: 'pubErr', msg: 'Il faut au moins 2 joueurs.' }); break; }
         startGame(); break;
       }
       case 'reset': if (isMgr(c)) backToLobby(); break;
@@ -965,26 +967,32 @@ function clientWarm() { // prépare à l'avance des images depuis les navigateur
   lmWarmAt = Date.now();
   askClientResolve(shuffle(LANDM.map(e => e[0]).filter(t => !t.startsWith('pool:'))).slice(0, 40), 15000).catch(() => { });
 }
-async function landmarkQs(k) {
-  const cats = imgCats(), isPool = e => e[0].startsWith('pool:');
+async function landmarkQs(k, opt = {}) {
+  const cats = opt.cats !== undefined ? opt.cats : imgCats(), used = opt.used || usedImg, isPool = e => e[0].startsWith('pool:');
   if (cats && !cats.size) return []; // thèmes perso seuls : uniquement leurs propres photos
   // Wikipédia n'est utilisé que s'il répond (ou si les navigateurs ont déjà fourni des adresses) ; la banque intégrée marche toujours
   const wikiUse = wikiUsable();
   const base0 = cats ? LANDM.filter(e => cats.has(e[2])) : LANDM;
   const base = base0.filter(e => isPool(e) || lmCache.get(e[0]) || wikiUse);
-  let pool = base.filter(e => !usedImg.has(e[0])); if (pool.length < k + 4) { base.forEach(e => usedImg.delete(e[0])); pool = base.slice(); }
-  const pick = shuffle(pool).slice(0, k + 4), got = [];
-  if (wikiBad() && pick.some(e => !isPool(e) && !lmCache.get(e[0]))) await askClientResolve(pick.map(e => e[0]));
-  await Promise.all(pick.map(async e => { const u = await landmarkImg(e[0]); if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }));
-  const su = new Set(), got2 = got.filter(g => !su.has(g.img) && su.add(g.img) && !su.has(g.label) && su.add(g.label));
+  let pool = base.filter(e => !used.has(e[0])); if (pool.length < k + 4) { base.forEach(e => used.delete(e[0])); pool = base.slice(); }
+  const pick = shuffle(pool).slice(0, Math.min(pool.length, Math.max(k + 4, k * 4 + 8))), got = [];
+  for (const e of pick) { const u = isPool(e) ? await landmarkImg(e[0]) : (lmCache.get(e[0]) || ''); if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }
+  if (got.length < k && pick.some(e => !isPool(e) && !lmCache.get(e[0]))) { // navigateurs des joueurs (public compris) avant tout recours aux photos fixes
+    await askClientResolve(pick.map(e => e[0]));
+    for (const e of pick) { if (got.some(g => g.t === e[0])) continue; const u = lmCache.get(e[0]) || ''; if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }
+  }
+  if (got.length < k) await Promise.all(pick.map(async e => { if (got.some(g => g.t === e[0])) return; const u = await landmarkImg(e[0]); if (u) got.push({ img: u, label: e[1], cat: e[2], t: e[0] }); }));
+  const su = new Set(), uniq = shuffle(got.filter(g => !su.has(g.img) && su.add(g.img) && !su.has(g.label) && su.add(g.label)));
+  const got2 = [], catSeen = new Set();
+  for (const g of uniq) { if (got2.length >= k) break; if (!catSeen.has(g.cat)) { catSeen.add(g.cat); got2.push(g); } } // catégories mélangées d'abord
+  for (const g of uniq) { if (got2.length >= k) break; if (!got2.includes(g)) got2.push(g); }
   if (got2.length < k && POOL.length) { // complète avec la banque intégrée
     const have = new Set(got2.map(g => g.t)), lab = new Set(got2.map(g => g.label));
-    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0]) && (!cats || cats.has(e[2]))))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); have.add(e[0]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
-    // thème sans photo dans la banque : on prend n'importe quelle photo plutôt que de revenir aux 6 photos fixes
-    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0])))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
+    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0]) && !used.has(e[0]) && (!cats || cats.has(e[2]))))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); have.add(e[0]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
+    for (const e of shuffle(LANDM.filter(e => isPool(e) && !have.has(e[0]) && !used.has(e[0])))) { if (got2.length >= k) break; if (lab.has(e[1])) continue; lab.add(e[1]); have.add(e[0]); got2.push({ img: await landmarkImg(e[0]), label: e[1], cat: e[2], t: e[0] }); }
   }
   return got2.slice(0, k).map(g => {
-    usedImg.add(g.t);
+    used.add(g.t);
     const same = shuffle(LANDM.filter(x => x[2] === g.cat && x[1] !== g.label).map(x => x[1])), other = shuffle(base0.filter(x => x[2] !== g.cat).map(x => x[1]));
     const d3 = [...new Set(same.concat(other))].filter(l => l !== g.label).slice(0, 3);
     const o = shuffle([g.label, ...d3]); return { img: g.img, txt: o, ci: o.indexOf(g.label) };
@@ -1081,6 +1089,27 @@ function photoQ(p) {
   const pool = shuffle(others).slice(0, 3); for (const l of shuffle(LANDM.map(x => x[1]))) { if (pool.length >= 3) break; if (!pool.includes(l) && normT(l) !== normT(p.name)) pool.push(l); }
   const o = shuffle([p.name, ...pool]);
   return { img: p.img, txt: o, ci: o.indexOf(p.name), accept: [p.name], label: p.name };
+}
+async function pubImgQs(r, k) { // public : grand pool générique mélangé, jamais les 6 photos fixes sauf secours, aucune famille
+  if (!r.usedImg) r.usedImg = new Set();
+  const cu = shuffle(pubCu(r, 'photo')).filter(x => !r.usedImg.has('cu:' + x.id)).map(x => { const o = shuffle([x.label, ...x.bad]); return { img: x.img, txt: o, ci: o.indexOf(x.label), accept: [x.label], label: x.label, key: 'cu:' + x.id }; });
+  const takeCu = cu.slice(0, Math.ceil(k / 2));
+  let cats = null; if (r.cfg.themes && !r.cfg.themes.has('gen')) { cats = new Set(); r.cfg.themes.forEach(t => (IMGCAT[t] || []).forEach(c => cats.add(c))); }
+  let gen = await landmarkQs(Math.max(0, k - takeCu.length), { cats, used: r.usedImg });
+  gen = gen.map(q => ({ ...q, accept: [q.txt[q.ci]], label: q.txt[q.ci], key: 'gen:' + q.img }));
+  let out = shuffle(takeCu.concat(gen));
+  if (out.length < k) out = out.concat(cu.slice(takeCu.length)).slice(0, k);
+  if (out.length < k) { const have = new Set(out.map(q => q.label)); out = out.concat(builtinQs(k * 2).filter(q => !have.has(q.label) && !r.usedImg.has('bi:' + q.label)).map(q => ({ ...q, key: 'bi:' + q.label }))).slice(0, k); }
+  out.forEach(q => r.usedImg.add(q.key));
+  return shuffle(out);
+}
+function pubPick(r, kind, arr, keyFn) { // sans répétition dans le salon tant que le pool n'est pas épuisé
+  if (!arr.length) return undefined;
+  if (!r.usedC) r.usedC = {};
+  if (!r.usedC[kind]) r.usedC[kind] = new Set();
+  let c = arr.filter(x => !r.usedC[kind].has(keyFn(x)));
+  if (!c.length) { r.usedC[kind].clear(); c = arr; }
+  const x = pick(c); r.usedC[kind].add(keyFn(x)); return x;
 }
 async function roundBlur(n) {
   await announce(n, 'IMAGE FLOUE', 'Une photo floue devient nette peu à peu.\nTrouve ce que c’est, vite !\nLe dernier est éliminé !', '🔍');
@@ -1837,8 +1866,10 @@ async function roundGrim(n) {
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
 const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
-const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: false }); // hôte seulement
-const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, voice: !!r.cfg.voice });
+const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
+const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, voice: !!r.cfg.voice, themes: BASE_THEMES.map(id => ({ id, e: THEMES[id][0], l: THEMES[id][1], on: !r.cfg.themes || r.cfg.themes.has(id) })) });
+const pubThemeOn = (r, id) => !r.cfg.themes || r.cfg.themes.has(id);
+const pubCu = (r, kind) => (r.custom[kind] || []).filter(x => pubThemeOn(r, x.theme || 'gen')); // créations du salon seulement si thème compatible
 const pubCustomPub = (r, pid) => Object.entries(r.custom).flatMap(([kind, arr]) => arr.map(x => ({ id: x.id, kind, label: x.label || x.q || x.w || x.a || 'Création', mine: x.owner === pid, by: x.by })));
 const pubBad = s => {
   const n = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1935,7 +1966,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [] };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -1946,7 +1977,7 @@ function pubCustomAdd(r, c, m) {
   if (r.phase !== 'lobby') return 'Crée tes jeux dans le salon, avant de lancer.';
   if (arr.length >= 20) return 'Limite atteinte pour ce salon (20).';
   const now = Date.now(); if (now - (c.lastCustom || 0) < 1500) return 'Doucement : une création à la fois.'; c.lastCustom = now;
-  const base = { id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name };
+  const base = { id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: BASE_THEMES.includes(m.theme) ? m.theme : 'gen' };
   let it = null;
   if (kind === 'q') {
     const q = pubTxt(m.q, 140), good = pubTxt(m.good, 60), bad = pubArr(m.bad, 3, 60);
@@ -2033,6 +2064,10 @@ function pubHandle(ws, c, m) {
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
       if (m.game && PUB_GAMES[m.game]) { const g = r.cfg.games; if (g.includes(m.game)) { if (g.length > 1) r.cfg.games = g.filter(x => x !== m.game); } else g.push(m.game); }
       if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES);
+      if (!r.cfg.themes) r.cfg.themes = new Set(BASE_THEMES);
+      if (m.theme && BASE_THEMES.includes(m.theme)) { if (r.cfg.themes.has(m.theme)) { if (r.cfg.themes.size > 1) r.cfg.themes.delete(m.theme); } else r.cfg.themes.add(m.theme); }
+      if (m.allThemes) r.cfg.themes = new Set(BASE_THEMES);
+      if (m.noneThemes) r.cfg.themes = new Set(['gen']); // au moins culture générale, jamais zéro thème
       if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
       if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
       if (m.bot === 'add' && r.players.length < 8) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
@@ -2084,7 +2119,7 @@ function pubHandle(ws, c, m) {
     case 'va': {
       if (!r || r.phase !== 'playing' || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
-      const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
+      const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 60) return;
       const me = r.players.findIndex(p => p.pid === c.pid && !p.kicked);
       if (me < 0) return;
       const out = JSON.stringify({ t: 'va', i: PUB_CHARS[r.players[me].k % PUB_CHARS.length].id, d });
@@ -2127,7 +2162,7 @@ function pubStart(r) {
   // v43 : aucun remplissage automatique à 4. Joueurs = humains présents + robots choisis par l'hôte, rien d'autre.
   const need3 = r.cfg.games.length && r.cfg.games.every(g => g === 'intrus' || g === 'draw');
   if (r.players.length < 2 || (need3 && r.players.length < 3)) {
-    for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Ajoute un robot ou un joueur pour lancer.' });
+    for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Il faut au moins 2 joueurs.' });
     pubSyncRoom(r); return;
   }
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
@@ -2151,8 +2186,8 @@ async function pubRoundQuiz(r, n) {
   pubOv(r, { k: 'ann', n, title: 'QUESTIONS ÉCLAIR', rule: 'Réponds juste et vite.', ic: '⚡', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
   const NQ = r.cfg.nq;
   for (let q = 0; q < NQ; q++) {
-    const cu = r.custom.q.length && (q < r.custom.q.length || Math.random() < .6) ? r.custom.q[q % r.custom.q.length] : null;
-    const raw = cu ? ['gen', cu.q, cu.good, ...cu.bad] : pick(QS), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
+    const cuQ = pubCu(r, 'q'); const cu = cuQ.length && (q < cuQ.length || Math.random() < .6) ? cuQ[q % cuQ.length] : null;
+    const raw = cu ? [cu.theme || 'gen', cu.q, cu.good, ...cu.bad] : pubPick(r, 'q', QS.filter(x => pubThemeOn(r, x[0])), x => x[1]), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
     pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/' + NQ);
     al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
     al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .7 ? ci : pick([0, 1, 2, 3]), ms: rnd(1500, 8000) }); }, rnd(800, 5000) / TS));
@@ -2176,8 +2211,8 @@ async function pubRoundQuiz(r, n) {
 }
 async function pubRoundGrim(r, n) {
   const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), ph = {}, votes = {};
-  const cuG = r.custom.grim.length && Math.random() < .7 ? pick(r.custom.grim) : null;
-  const X = cuG ? [cuG.id, cuG.label] : pick(GR_PHOTOS), Ximg = cuG ? cuG.img : X[0] + '.jpg';
+  const cuG = pubCu(r, 'grim').length && Math.random() < .7 ? pubPick(r, 'grimcu', pubCu(r, 'grim'), x => x.id) : null;
+  const X = cuG ? [cuG.id, cuG.label] : pubPick(r, 'grim', GR_PHOTOS, x => x[0]), Ximg = cuG ? cuG.img : X[0] + '.jpg';
   pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: '1. Regarde le modèle. 2. Fais la même grimace en photo. 3. Vote la meilleure.', ic: '🤪', dur: GR_T.ann }); await pubSleep(r, GR_T.ann); pubOv(r, null);
   const model = `<div class="grbig"><img class="grph" src="${Ximg}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
   pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise. Photo dans 10 secondes.</div>`, 'LA GRIMACE');
@@ -2222,7 +2257,7 @@ async function pubRoundGrim(r, n) {
   return tieLoser(al, sc);
 }
 async function pubRoundImit(r, n) {
-  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), cuS = r.custom.sound.length && Math.random() < .7 ? pick(r.custom.sound) : null, X0 = pick(IMIT), X = cuS ? { id: cuS.id, l: cuS.label, e: cuS.emoji || '🎤', wav: cuS.wav } : { id: X0[0], l: X0[1], e: X0[2] }, res = {};
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), cuS = pubCu(r, 'sound').length && Math.random() < .7 ? pubPick(r, 'sndcu', pubCu(r, 'sound'), x => x.id) : null, X0 = pubPick(r, 'imit', IMIT, x => x[0]), X = cuS ? { id: cuS.id, l: cuS.label, e: cuS.emoji || '🎤', wav: cuS.wav } : { id: X0[0], l: X0[1], e: X0[2] }, res = {};
   pubOv(r, { k: 'ann', n, title: 'IMITE LE SON', rule: 'Écoute. Imite. Score /100.', ic: '🎤', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
   pubStage(r, `<div class="theme">🎤 ÉTAPE 1/3 · ÉCOUTE</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">👂 Écoute bien.</div>`, 'ÉCOUTE !');
   al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e, wav: X.wav || '' }));
@@ -2256,7 +2291,7 @@ async function pubRoundListe(r, n) {
   await pubAnn(r, n, 'LES 12 COUPS', '9 bonnes réponses, 1 piège. Chacun son tour.', '🎯');
   const al = shuffle(pubAlive(r)), found = {}; al.forEach(i => { found[i] = 0; r.players[i].ls = '✔ 0'; });
   for (let listNo = 0; listNo < 3; listNo++) {
-    const L = r.custom.l.length && Math.random() < .7 ? pick(r.custom.l) : pick(LS);
+    const L = pubCu(r, 'l').length && Math.random() < .7 ? pubPick(r, 'lcu', pubCu(r, 'l'), x => x.q) : pubPick(r, 'l', LS.filter(x => pubThemeOn(r, x.theme)), x => x.q);
     const props = shuffle([...shuffle(L.good).slice(0, 9).map(t => ({ t, good: true })), { t: pick(L.bad), good: false }]).map(p => ({ ...p, s: '', by: -1 }));
     let goodLeft = 9, turn = 0;
     const items = () => props.map(p => ({ t: p.t, s: p.s, by: p.by }));
@@ -2290,7 +2325,7 @@ async function pubRoundListe(r, n) {
 }
 async function pubRoundBlur(r, n) {
   await pubAnn(r, n, 'IMAGE FLOUE', 'Une photo floue devient nette. Trouve vite !', '🔍');
-  const al = pubAlive(r), tot = {}, cuQs = shuffle(r.custom.photo).map(x => { const o = shuffle([x.label, ...x.bad]); return { img: x.img, txt: o, ci: o.indexOf(x.label), accept: [x.label], label: x.label }; }), qs = cuQs.concat(builtinQs(Math.max(0, r.cfg.nq - cuQs.length))).slice(0, Math.max(r.cfg.nq, Math.min(cuQs.length, r.cfg.nq)));
+  const al = pubAlive(r), tot = {}, qs = await pubImgQs(r, r.cfg.nq);
   al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
   for (let qi = 0; qi < qs.length; qi++) {
     const q = qs[qi], ans = {}, t0 = Date.now();
@@ -2314,7 +2349,7 @@ async function pubRoundBlur(r, n) {
 }
 async function pubRoundCases(r, n) {
   await pubAnn(r, n, 'IMAGE CACHÉE', 'Ouvre une case, puis propose. 2 erreurs = éliminé.', '🧩');
-  const al = shuffle(pubAlive(r)), lives = {}, wrong = {}, cuImgs = shuffle(r.custom.photo).map(x => ({ img: x.img, label: x.label, accept: [x.label] })), imgs = cuImgs.concat(builtinQs(Math.max(0, Math.min(r.cfg.nq, 3) - cuImgs.length))).slice(0, Math.min(r.cfg.nq, 3));
+  const al = shuffle(pubAlive(r)), lives = {}, wrong = {}, imgs = await pubImgQs(r, Math.min(r.cfg.nq, 3));
   al.forEach(i => { lives[i] = 2; wrong[i] = 0; r.players[i].ls = '♥♥'; });
   let turn = 0;
   for (let im = 0; im < imgs.length; im++) {
@@ -2357,8 +2392,8 @@ async function pubRoundCases(r, n) {
 async function pubRoundIntrus(r, n) {
   await pubAnn(r, n, 'QUI EST L’INTRUS ?', 'Mot secret, indices, puis vote.', '🕵️');
   const al = shuffle(pubAlive(r));
-  const cu = r.custom.intrus.length && Math.random() < .7 ? pick(r.custom.intrus) : null;
-  const set = cu ? [cu.a, cu.b, cu.wa, cu.wb, cu.sh, cu.ao, cu.bo] : pick(INTRUS_ALL);
+  const cu = pubCu(r, 'intrus').length && Math.random() < .7 ? pubPick(r, 'icu', pubCu(r, 'intrus'), x => x.a + '|' + x.b) : null;
+  const set = cu ? [cu.a, cu.b, cu.wa, cu.wb, cu.sh, cu.ao, cu.bo] : pubPick(r, 'i', INTRUS_ALL, x => x[0] + '|' + x[1]);
   const [catA, catB, WA, WB] = set, intr = pick(al), word = {}, wa = shuffle(WA);
   let c = 0; al.forEach(i => { word[i] = i === intr ? pick(WB) : wa[c++ % wa.length]; r.players[i].ls = ''; });
   const used = new Set(), given = [];
@@ -2410,8 +2445,8 @@ async function pubRoundDraw(r, n) {
   try {
     for (let ti = 0; ti < drawers.length; ti++) {
       const d = drawers[ti];
-      const cu = r.custom.draw.length && Math.random() < .7 ? pick(r.custom.draw) : null;
-      const X = cu ? { w: cu.w, alt: cu.alt || [], cat: 'Création du salon' } : pick(DRAW_WORDS);
+      const cu = pubCu(r, 'draw').length && Math.random() < .7 ? pubPick(r, 'dcu', pubCu(r, 'draw'), x => x.w) : null;
+      const X = cu ? { w: cu.w, alt: cu.alt || [], cat: 'Création du salon' } : pubPick(r, 'd', DRAW_WORDS, x => x.w);
       const found = {}, guessers = al.filter(i => i !== d), t0 = Date.now();
       r.draw = { active: true, drawer: d, strokes: [], hint: dHint(X.w, 0) };
       al.forEach(k => { r.players[k].turn = k === d; r.players[k].done = false; }); pubPushLanes(r);
