@@ -1866,8 +1866,8 @@ async function roundGrim(n) {
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
 const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
-const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
-const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, voice: !!r.cfg.voice, themes: BASE_THEMES.map(id => ({ id, e: THEMES[id][0], l: THEMES[id][1], on: !r.cfg.themes || r.cfg.themes.has(id) })) });
+const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
+const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, level: r.cfg.level || 0, voice: !!r.cfg.voice, themes: BASE_THEMES.map(id => ({ id, e: THEMES[id][0], l: THEMES[id][1], on: !r.cfg.themes || r.cfg.themes.has(id) })) });
 const pubThemeOn = (r, id) => !r.cfg.themes || r.cfg.themes.has(id);
 const pubCu = (r, kind) => (r.custom[kind] || []).filter(x => pubThemeOn(r, x.theme || 'gen')); // créations du salon seulement si thème compatible
 const pubCustomPub = (r, pid) => Object.entries(r.custom).flatMap(([kind, arr]) => arr.map(x => ({ id: x.id, kind, label: x.label || x.q || x.w || x.a || 'Création', mine: x.owner === pid, by: x.by })));
@@ -2070,6 +2070,7 @@ function pubHandle(ws, c, m) {
       if (m.noneThemes) r.cfg.themes = new Set(['gen']); // au moins culture générale, jamais zéro thème
       if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
       if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
+      if (m.level !== undefined) r.cfg.level = Math.max(0, Math.min(4, m.level | 0));
       if (m.bot === 'add' && r.players.length < 8) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
       if (m.bot === 'del') { const bi = r.players.map((p, i) => i).reverse().find(i => r.players[i].bot); if (bi >= 0) r.players.splice(bi, 1); }
       pubSyncRoom(r); break;
@@ -2187,7 +2188,8 @@ async function pubRoundQuiz(r, n) {
   const NQ = r.cfg.nq;
   for (let q = 0; q < NQ; q++) {
     const cuQ = pubCu(r, 'q'); const cu = cuQ.length && (q < cuQ.length || Math.random() < .6) ? cuQ[q % cuQ.length] : null;
-    const raw = cu ? [cu.theme || 'gen', cu.q, cu.good, ...cu.bad] : pubPick(r, 'q', QS.filter(x => pubThemeOn(r, x[0])), x => x[1]), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
+    const lvT = (r.cfg.level || 0) === 4 ? (q < NQ / 3 ? 1 : q < 2 * NQ / 3 ? 2 : 3) : (r.cfg.level || 0);
+    const raw = cu ? [cu.theme || 'gen', cu.q, cu.good, ...cu.bad] : pubPick(r, 'q', byLevel(QS.filter(x => pubThemeOn(r, x[0])), lvT), x => x[1]), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
     pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/' + NQ);
     al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
     al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .7 ? ci : pick([0, 1, 2, 3]), ms: rnd(1500, 8000) }); }, rnd(800, 5000) / TS));
