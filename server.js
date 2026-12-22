@@ -391,7 +391,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
     if (!Buffer.isBuffer(raw)) raw = Buffer.from(String(raw));
     const head = raw.slice(0, 24).toString();
-    const bigOk = (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubCustom"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => head.startsWith(p)))
+    const bigOk = (raw.length < 320000 && head.startsWith('{"t":"pubCustom"')) || (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => head.startsWith(p)))
       || (raw.length < 450000 && head.startsWith('{"t":"sput"')) || (raw.length < 320000 && head.startsWith('{"t":"saddsnd"'))
       || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
     if (raw.length > 8192 && !bigOk) return; // aucune exception admin : taille bornée par type de message
@@ -1877,7 +1877,7 @@ function pubDeleteRoom(r, why) {
   const name = r.name;
   r.gid++; r.phase = 'deleted'; r.handler = null; r.ov = null;
   r.draw = { active: false, drawer: -1, strokes: [], hint: '' };
-  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [] };
+  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] };
   r.players = [];
   for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id) {
     c.roomId = ''; c.pubMic = false;
@@ -1909,7 +1909,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [] };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [] };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -1945,8 +1945,16 @@ function pubCustomAdd(r, c, m) {
       sh: ['On le voit dans la vie de tous les jours', 'Les enfants le connaissent', 'On peut en parler en famille', 'Il a une forme reconnaissable', 'On le trouve dans les livres', 'Il peut être grand ou petit'],
       ao: ['Il appartient à la première famille', 'Il va avec les autres mots communs'],
       bo: ['Il appartient à une autre famille', 'Il ne va pas avec les autres'] });
+  } else if (kind === 'photo') {
+    const label = pubTxt(m.label, 50), bad = pubArr(m.bad, 3, 50);
+    if (label.length < 2 || bad.length < 3 || !grImgOk(m.img)) return 'Photo incomplète : réponse, 3 mauvaises réponses et photo.';
+    it = Object.assign(base, { label, bad, img: m.img });
+  } else if (kind === 'sound') {
+    const label = pubTxt(m.label, 40), emoji = pubTxt(m.emoji, 8) || '🎤';
+    if (label.length < 2 || !wavOk(m.wav)) return 'Son incomplet : nom et son de 5 secondes maximum.';
+    it = Object.assign(base, { label, emoji, wav: m.wav });
   }
-  if (!it || pubBad(JSON.stringify(it).replace(/data:image[^"]+/g, ''))) return 'Création refusée : pas de lien ni d’insulte.';
+  if (!it || pubBad(JSON.stringify(it).replace(/data:image[^"]+/g, '').replace(/"wav":"[^"]+"/g, ''))) return 'Création refusée : pas de lien ni d’insulte.';
   arr.push(it); return '';
 }
 function pubSetProfile(ws, c, rawProfile) {
@@ -1986,7 +1994,7 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
-    case 'pubMic': c.pubMic = !!m.on && !!r && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubMic': c.pubMic = !!m.on && !!r && r.phase === 'playing' && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
     case 'pubCfg': {
       if (!r) return;
       if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut modifier le salon.' }); return; }
@@ -2008,6 +2016,7 @@ function pubHandle(ws, c, m) {
     case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
     case 'pubCustom': {
       if (!r) return;
+      if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut utiliser le Studio du salon.' }); return; }
       const err = pubCustomAdd(r, c, m);
       send(ws, { t: 'pubErr', msg: err || '✔ Ajouté à ce salon seulement.' });
       if (!err) pubSyncRoom(r);
@@ -2015,9 +2024,10 @@ function pubHandle(ws, c, m) {
     }
     case 'pubCustomDel': {
       if (!r || r.phase !== 'lobby') return;
+      if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut utiliser le Studio du salon.' }); return; }
       const arr = r.custom[String(m.kind || '')]; if (!arr) return;
       const i = arr.findIndex(x => x.id === String(m.id || ''));
-      if (i >= 0 && (arr[i].owner === c.pid || c.pid === r.hostPid)) { arr.splice(i, 1); pubSyncRoom(r); }
+      if (i >= 0) { arr.splice(i, 1); pubSyncRoom(r); }
       break;
     }
     case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
@@ -2046,7 +2056,7 @@ function pubHandle(ws, c, m) {
       pubDeleteRoom(r, r.phase === 'playing' ? 'hôte pendant partie' : 'hôte');
       break;
     case 'va': {
-      if (!r || !r.cfg.voice || !c.pubMic) return;
+      if (!r || r.phase !== 'playing' || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
       const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
       const me = r.players.findIndex(p => p.pid === c.pid);
@@ -2078,6 +2088,7 @@ function pubHandle(ws, c, m) {
   }
 }
 function pubStop(r) {
+  for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pubMic) { c.pubMic = false; send(ws, { t: 'pubMic', on: false }); }
   r.gid++; r.phase = 'lobby'; r.handler = null; r.ov = null; r.draw.active = false; r.draw.strokes = [];
   r.players = r.players.filter(p => !p.bot && !p.kicked);
   r.players.forEach(p => { p.alive = true; p.ls = ''; p.done = false; p.ctl = { mode: 'none' }; });
@@ -2088,6 +2099,7 @@ function pubStart(r) {
   let bn = 1;
   while (r.players.length < 4) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + bn, name: 'Robot ' + bn, avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } }), bn++;
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
+  for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id) c.pubMic = false;
   r.phase = 'playing'; r.gid++;
   pubSyncRoom(r);
   pubGame(r).catch(e => { if (!(e instanceof Abort)) console.error('erreur partie publique'); });
@@ -2176,14 +2188,14 @@ async function pubRoundGrim(r, n) {
   return tieLoser(al, sc);
 }
 async function pubRoundImit(r, n) {
-  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), X0 = pick(IMIT), X = { id: X0[0], l: X0[1], e: X0[2] }, res = {};
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), cuS = r.custom.sound.length && Math.random() < .7 ? pick(r.custom.sound) : null, X0 = pick(IMIT), X = cuS ? { id: cuS.id, l: cuS.label, e: cuS.emoji || '🎤', wav: cuS.wav } : { id: X0[0], l: X0[1], e: X0[2] }, res = {};
   pubOv(r, { k: 'ann', n, title: 'IMITE LE SON', rule: 'Écoute. Imite. Score /100.', ic: '🎤', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
   pubStage(r, `<div class="theme">🎤 ÉTAPE 1/3 · ÉCOUTE</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">👂 Écoute bien.</div>`, 'ÉCOUTE !');
-  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e }));
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'imit', ph: 'listen', s: X.id, l: X.l, e: X.e, wav: X.wav || '' }));
   await pubSleep(r, 9500);
   pubStage(r, `<div class="theme">🎤 ÉTAPE 2/3 · IMITE</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">🤫 À toi, en secret.</div>`, 'À TOI !');
   const got = new Set();
-  al.forEach(i => { if (r.players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', bot: true }; else pubCtl(r, i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
+  al.forEach(i => { if (r.players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', bot: true }; else pubCtl(r, i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e, wav: X.wav || '' }); });
   await pubCollect(r, 25000, (i, m) => {
     if (m.t !== 'imr' || got.has(i) || r.players[i].bot) return; got.add(i);
     res[i] = { sc: Math.max(0, Math.min(100, Math.round(+m.score || 0))), a: typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 120000 ? m.a : '', ar: Math.max(4000, Math.min(16000, Math.round(+m.ar || 8000))), ae: m.ae === 'mu' ? 'mu' : '', pk: Array.isArray(m.pk) ? m.pk.slice(0, 100) : [], bot: false };
@@ -2244,7 +2256,7 @@ async function pubRoundListe(r, n) {
 }
 async function pubRoundBlur(r, n) {
   await pubAnn(r, n, 'IMAGE FLOUE', 'Une photo floue devient nette. Trouve vite !', '🔍');
-  const al = pubAlive(r), tot = {}, qs = builtinQs(r.cfg.nq);
+  const al = pubAlive(r), tot = {}, cuQs = shuffle(r.custom.photo).map(x => { const o = shuffle([x.label, ...x.bad]); return { img: x.img, txt: o, ci: o.indexOf(x.label), accept: [x.label], label: x.label }; }), qs = cuQs.concat(builtinQs(Math.max(0, r.cfg.nq - cuQs.length))).slice(0, Math.max(r.cfg.nq, Math.min(cuQs.length, r.cfg.nq)));
   al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
   for (let qi = 0; qi < qs.length; qi++) {
     const q = qs[qi], ans = {}, t0 = Date.now();
@@ -2268,7 +2280,7 @@ async function pubRoundBlur(r, n) {
 }
 async function pubRoundCases(r, n) {
   await pubAnn(r, n, 'IMAGE CACHÉE', 'Ouvre une case, puis propose. 2 erreurs = éliminé.', '🧩');
-  const al = shuffle(pubAlive(r)), lives = {}, wrong = {}, imgs = builtinQs(Math.min(r.cfg.nq, 3));
+  const al = shuffle(pubAlive(r)), lives = {}, wrong = {}, cuImgs = shuffle(r.custom.photo).map(x => ({ img: x.img, label: x.label, accept: [x.label] })), imgs = cuImgs.concat(builtinQs(Math.max(0, Math.min(r.cfg.nq, 3) - cuImgs.length))).slice(0, Math.min(r.cfg.nq, 3));
   al.forEach(i => { lives[i] = 2; wrong[i] = 0; r.players[i].ls = '♥♥'; });
   let turn = 0;
   for (let im = 0; im < imgs.length; im++) {
@@ -2398,6 +2410,7 @@ async function pubRoundDraw(r, n) {
   pubNoCtl(r); pubRank(r, al, i => tot[i], i => tot[i] + ' pts'); await pubSleep(r, 4500);
   return tieLoser(al, i => tot[i]);
 }
+const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
 const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim };
 async function pubGame(r) {
   const elim = [];
@@ -2405,8 +2418,8 @@ async function pubGame(r) {
     for (let party = 1; party <= r.cfg.parties; party++) {
       r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
       elim.length = 0;
-      pubOv(r, { k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: r.cfg.parties > 1 ? 'Partie ' + party + '/' + r.cfg.parties + '. Que le meilleur gagne !' : 'Partie publique. Que le meilleur gagne !', ic: '🌍', dur: 3000 });
-      await pubSleep(r, 3000); pubOv(r, null);
+      pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
+      await pubSleep(r, 5400);
       let n = 0, bag = [], last = null;
       while (pubAlive(r).length > 1) {
         n++;
@@ -2417,6 +2430,7 @@ async function pubGame(r) {
         bag = bag.filter(g => pool.includes(g));
         if (!bag.length) { bag = shuffle(pool); if (bag.length > 1 && bag[bag.length - 1] === last) bag.reverse(); }
         const kind = bag.pop(); last = kind;
+        if (n > 1 && pubAlive(r).length > 1) { pubSendRoom(r, { t: 'vs', vs: pubVs(r, pubAlive(r)), ms: 3800 }); await pubSleep(r, 4100); }
         const loser = await PUB_RFN[kind](r, n);
         if (loser === null) {
           pubStage(r, '<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ');
