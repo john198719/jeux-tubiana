@@ -765,7 +765,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · personnage un tap v47';
+const APP_VER='Version 22/12 · personnage son premier tap v48';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1529,8 +1529,21 @@ function buildLobby(){
  st.append(pm);
 }
 let caroK=0,caroInit=false,caroSwipeAt=0,lastPickK=-1,lastPickAt=0;
-function playCharVoice(k){const c=CH[k];if(!c||!c.taunt||muted)return;sqId++;try{speechSynthesis.cancel()}catch(e){}if(curS){try{curS.stop()}catch(e){}curS=null}unlockSpeech();say(c.taunt,0,.75)}
-function pickChar(k){const now=Date.now();if(k===lastPickK&&now-lastPickAt<900)return; /* v47 : anti-double tap/click, voix une seule fois */lastPickK=k;lastPickAt=now;
+function playCharVoice(k){const c=CH[k];if(!c||!c.taunt||muted)return;const gen=++sqId; /* v48 : phrase dès le premier tap, dans le geste, sans cancel juste avant speak (Chrome avalait la 1re phrase, d'où le 2e appui nécessaire) */
+ if(curS){try{curS.stop()}catch(e){}curS=null}try{if(robotSrc)robotSrc.stop()}catch(e){}
+ initAudio();try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
+ spOK=true; /* la vraie phrase débloque la voix : pas d'utterance silencieuse concurrente */
+ if(eng()==='robot'){robotSay(c.taunt,.75,1.05,2.8);return}
+ if(!('speechSynthesis' in window))return;if(!vcs)pickV();
+ const attempt=n=>{if(gen!==sqId||muted)return;const S=speechSynthesis;let started=false;
+  const u=new SpeechSynthesisUtterance(c.taunt);u.lang='fr-FR';if(vcs)u.voice=vcs;u.pitch=.9;u.rate=1.05;u.volume=Math.min(1,VV/100);
+  u.onstart=()=>{started=true;lastSay=Date.now()};
+  if((S.speaking||S.pending)&&n===0){try{S.cancel()}catch(e){}setTimeout(()=>attempt(1),160);return} /* déblocage silencieux en file : on le retire, puis on parle */
+  try{S.resume()}catch(e){}
+  try{S.speak(u)}catch(e){}
+  if(n<2)setTimeout(()=>{if(gen===sqId&&!started&&!muted&&!S.speaking&&!S.pending)attempt(n+1)},1100)}; /* relance unique si le moteur n'a rien démarré, jamais de doublon si ça parle */
+ attempt(0)}
+function pickChar(k){const now=Date.now();if(k===lastPickK&&now-lastPickAt<900)return; /* v48 : anti-double tap/click, sélection + phrase une seule fois dès le premier appui */lastPickK=k;lastPickAt=now;
  const c=lobby&&lobby.cards[k];if(c&&!c.mine)return;caroK=k;
  if(lobby&&!(c&&c.mine)){const hadMine=lobby.cards.some(x=>x&&x.mine);lobby.cards.forEach((x,i)=>{if(x&&x.mine&&i!==k)lobby.cards[i]=null});lobby.cards[k]={mine:true,online:true,name:(nmEdited&&($('#myname')||{}).value)||CH[k].nick};if(!hadMine)lobby.total=(lobby.total||0)+1;updateLobby()} /* sélection immédiate à l'écran, le serveur confirme */
  updateCaro();playCharVoice(k);if(c&&c.mine)return;send({t:'pick',k,name:nmEdited?(($('#myname')||{}).value||''):''})}
