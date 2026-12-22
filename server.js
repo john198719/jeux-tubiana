@@ -464,7 +464,7 @@ wss.on('connection', (ws, req) => {
         if (claims[k] && claims[k].pid !== c.pid) return; // déjà pris
         if (cur >= 0 && cur !== k) { claims[k] = { pid: c.pid, name: claims[cur].name === CH[cur].nick ? CH[k].nick : claims[cur].name }; claims[cur] = null; }
         else if (cur < 0) claims[k] = { pid: c.pid, name: cleanName(m.name, k) };
-        else claims[k] = null; // retoucher sa carte la libère
+        /* v47 : pick idempotent, un double tap/click ne libère plus le personnage */
         syncAll(); break;
       }
       case 'name': {
