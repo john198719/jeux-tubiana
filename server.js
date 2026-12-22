@@ -2058,9 +2058,11 @@ function pubHandle(ws, c, m) {
       if (!r || r.phase !== 'playing' || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
       const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
-      const me = r.players.findIndex(p => p.pid === c.pid);
-      const out = JSON.stringify({ t: 'va', i: me >= 0 ? PUB_CHARS[r.players[me].k % PUB_CHARS.length].id : 'x', d });
-      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pubMic) w.send(out);
+      const me = r.players.findIndex(p => p.pid === c.pid && !p.kicked);
+      if (me < 0) return;
+      const out = JSON.stringify({ t: 'va', i: PUB_CHARS[r.players[me].k % PUB_CHARS.length].id, d });
+      // Réception pour tous les joueurs du salon pendant le jeu : pubMic ne sert qu'à émettre, jamais à entendre.
+      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) w.send(out);
       break;
     }
     case 'react': {
