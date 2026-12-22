@@ -1246,6 +1246,15 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 .vsline span{font-size:19px;padding:9px 4px}
 .mp-pub,.miniboard{width:min(93vw,390px,54dvh);gap:8px;padding:9px;margin:4px auto}
 @media(max-height:700px){body.game #lanes:has(>.lane:nth-child(2):last-child) .lane{width:76px}.mp-pub,.miniboard{width:min(92vw,340px,48dvh)}}
+
+/* v82 personnages Studio : cartes lisibles mobile */
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.ccard{padding:6px;border-width:2px;border-radius:16px;gap:5px;overflow:hidden}
+.ccard img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:11px}
+.ccard b{width:100%;font-size:14px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}
+.ccard .cb{display:flex;gap:5px;width:100%}
+.ccard .cb button{flex:1;min-width:0;height:38px;padding:0;font-size:15px}
+@media(min-width:700px){.cgrid{grid-template-columns:repeat(5,1fr)}}
 </style>
 </head>
 <body>
@@ -1270,7 +1279,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v80';
+const APP_VER='Version 22/12 · v82';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */

@@ -2715,11 +2715,11 @@ function morpBotMove(board, sym) {
 }
 /* ---------- duels en tournoi (Morpion, Bataille navale) ----------
    Tout le monde voit le duel : les joueurs sur leur grille, les autres en spectateurs. */
-const bracketHtml = (ctx, pairs, title, done, now) => `<div class="bracket"><b class="bk-t">${esc(title)}</b>${pairs.map((p, k) => {
+const bracketHtml = (ctx, pairs, title, done, now) => `<div class="bracket"><b class="bk-t">${esc(title)}</b>${pairs.map((pp, k) => { const p = pp[1] == null ? pp : [...pp].sort((x, y) => x - y);
   const w = done && done[k], tag = p[1] == null ? '⏳ passe au tour suivant' : w != null ? '✔ Gagnant : ' + esc(ctx.name(w)) : k === now ? '▶ Maintenant' : 'Ensuite';
   return `<div class="bk-d${k === now ? ' now' : ''}"><small>${p[1] == null ? 'Sans adversaire' : 'Duel ' + (k + 1)} · ${tag}</small><div class="bk-m"><span style="--c:${ctx.color(p[0])}">${esc(ctx.name(p[0]))}</span>${p[1] == null ? '' : `<em>VS</em><span style="--c:${ctx.color(p[1])}">${esc(ctx.name(p[1]))}</span>`}</div></div>`;
 }).join('')}</div>`;
-const vsHtml = (ctx, a, b, turn, ma, mb) => `<div class="vsline"><span class="${turn === a ? 'on' : ''}" style="--c:${ctx.color(a)}">${ma} ${esc(ctx.name(a))}</span><em>VS</em><span class="${turn === b ? 'on' : ''}" style="--c:${ctx.color(b)}">${esc(ctx.name(b))} ${mb}</span></div>`;
+const vsHtml = (ctx, a, b, turn, ma, mb) => { const [x, y, mx, my] = a < b ? [a, b, ma, mb] : [b, a, mb, ma]; return `<div class="vsline"><span class="${turn === x ? 'on' : ''}" style="--c:${ctx.color(x)}">${mx} ${esc(ctx.name(x))}</span><em>VS</em><span class="${turn === y ? 'on' : ''}" style="--c:${ctx.color(y)}">${esc(ctx.name(y))} ${my}</span></div>`; }; // v81 : même ordre gauche/droite que les avatars
 /* Tournoi à élimination directe : celui qui gagne la finale gagne la partie, sans rattrapage des perdants. */
 async function duelTournament(ctx, match, title, icon) {
   let pool = shuffle(ctx.al.slice()), round = 1; const out = [];
@@ -2760,7 +2760,7 @@ async function morpMatch(ctx, a, b, label) {
     let turn = draws % 2 ? b : a, lastCell = -1;
     const show = (line, note) => {
       ev++;
-      const duo = [a, b].map(i => ({ n: ctx.name(i), c: ctx.color(i), s: sym[i], on: !line && turn === i }));
+      const duo = [a, b].sort((x, y) => x - y).map(i => ({ n: ctx.name(i), c: ctx.color(i), s: sym[i], on: !line && turn === i }));
       ctx.al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'morpion', board, win: line || null, act: !line && !note && i === turn, me: sym[i] || '', who: ctx.name(turn), duo, note: note || '', last: lastCell, id: ev, secs: 20 }));
       ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '<i class="sym sx"></i>', '<i class="sym so"></i>')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line, ctx.color(a), ctx.color(b))}`, 'MORPION');
     };
@@ -2860,9 +2860,9 @@ async function batailleMatch(ctx, a, b, label) {
         hitsFoe: fleets[q].map(sh => sh.filter(x => shots[p].has(x)).length), hitsMe: fleets[p].map(sh => sh.filter(x => shots[q].has(x)).length),
         last: last && { me: last.by === p, cell: last.cell, res: last.res }, banner: banner || '', secs: live ? 25 : 0 });
     });
-    watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch', sides: [a, b].map(p => { const q = foeOf(p); return { name: ctx.name(p), fleet: fleets[p], inc: nvMarks(shots[q], fleets[p]), lost: nvSunk(shots[q], fleets[p]) }; }) }));
+    watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch', sides: [a, b].sort((x, y) => x - y).map(p => { const q = foeOf(p); return { name: ctx.name(p), fleet: fleets[p], inc: nvMarks(shots[q], fleets[p]), lost: nvSunk(shots[q], fleets[p]) }; }) }));
     const side = p => { const q = foeOf(p), sk = nvSunk(shots[p], fleets[q]); return `<div class="nv-side" style="--c:${ctx.color(p)}"><b>Tirs de ${esc(ctx.name(p))}</b>${nvSea(nvMarks(shots[p], fleets[q]), sk)}<small>Coulés : ${sk.length}/${NV_FLEET.length}</small></div>`; };
-    ctx.stage(`<i data-fx="${fx || ''}"></i><div class="theme">🚢 ${esc(label)}</div>${vsHtml(ctx, a, b, live ? turn : -1, '🚢', '🚢')}<div class="nv-banner ${cls || ''}">${esc(banner || '🎯 À ' + ctx.name(turn) + ' de tirer')}</div><div class="nv-pub">${side(a)}${side(b)}</div>`, 'BATAILLE NAVALE');
+    ctx.stage(`<i data-fx="${fx || ''}"></i><div class="theme">🚢 ${esc(label)}</div>${vsHtml(ctx, a, b, live ? turn : -1, '🚢', '🚢')}<div class="nv-banner ${cls || ''}">${esc(banner || '🎯 À ' + ctx.name(turn) + ' de tirer')}</div><div class="nv-pub">${[a, b].sort((x, y) => x - y).map(side).join('')}</div>`, 'BATAILLE NAVALE');
   };
   while (true) {
     const foe = foeOf(turn);
