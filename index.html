@@ -981,6 +981,30 @@ body.wiz .rolep .hint{display:none}
  .prev{height:13dvh}.cpv{height:16dvh}
 }
 @media(min-width:900px){.wz,.pubrooms{width:min(100%,640px)}.tgrid{grid-template-columns:repeat(4,1fr)}}
+/* v54 logo accueil : le dégradé doit rester dans les lettres, jamais un bloc blanc */
+.logo{background:linear-gradient(180deg,#ffffff 0%,#ddd3ff 45%,#b7a6f5 75%,#8fd3f4 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+/* v54 mini-jeux */
+.miniboard{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:min(78vw,300px,42dvh);margin:6px auto}
+.miniboard button{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);background:#ffffff12;color:#fff;font-size:clamp(30px,10vw,48px);font-weight:900}
+.miniboard button:disabled{opacity:.75}.miniboard button.win{border-color:#2bff8a;background:#2bff8a33}
+.minipads{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(76vw,300px);margin:6px auto}
+.minipads button{min-height:74px;border-radius:16px;border:3px solid #ffffff33;font-size:34px}
+.minichoice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px auto;width:min(94vw,460px)}
+.minichoice button{min-height:82px;border-radius:16px;border:2px solid var(--line);background:#ffffff12;color:#fff;font-size:34px;font-weight:800}
+.minichoice button small{display:block;font-size:14px}
+.mininum{width:min(92vw,420px);margin:8px auto;text-align:center}.mininum input{width:100%;accent-color:#b7a6f5}.mininum b{font-size:42px}
+.bracket{width:min(94vw,520px);margin:4px auto;display:grid;gap:5px}.bracket div{background:#ffffff10;border:1px solid var(--line);border-radius:11px;padding:6px 9px;font-weight:700}
+
+/* v56 Studio agréable avec scroll, cartes jamais écrasées */
+#studio{overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.stin{height:auto!important;max-height:none!important;min-height:100dvh;display:block!important;overflow:visible!important;padding:10px 12px calc(18px + env(safe-area-inset-bottom))}
+.tgrid{grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0;flex:none;grid-auto-rows:auto}
+.tcard{min-height:96px;padding:10px 5px;gap:4px;overflow:visible;justify-content:center}
+.tcard .te{font-size:30px;line-height:1.1}.tcard b{font-size:15px;line-height:1.15}.tcard small{font-size:11.5px;line-height:1.25}
+.pubsheet{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.pubsheet .pubcustom{height:auto;max-height:none;overflow:visible}
+@media(max-width:380px){.tgrid{grid-template-columns:repeat(2,1fr)}.tcard{min-height:92px}}
+@media(min-width:900px){.tgrid{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
@@ -1005,7 +1029,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · Grimace simple + victoire v53';
+const APP_VER='Version 22/12 · Studio scroll v56';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1305,8 +1329,9 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2};
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢'};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2};
+const WZ_NO_THEME=new Set(['imit','grim','morpion','pfc','reflex','tapfast','memory','nombre']);
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -1332,12 +1357,12 @@ function wzNav(spaceName,dir){
 function wzValidFam(step){if(!lobby||!lobby.cfg)return false;
  if(step===0)return (lobby.total||0)>=2;
  if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on&&(lobby.total||0)>=(WZ_MIN[r.id]||2));
- if(step===2)return lobby.cfg.themes.some(t=>t.on);
+ if(step===2)return lobby.cfg.rounds.filter(r=>r.on).every(r=>WZ_NO_THEME.has(r.id))||lobby.cfg.themes.some(t=>t.on);
  return true}
 function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot=pubRoom.players.length;
  if(step===0)return tot>=2;
  if(step===1)return (cfg.games||[]).some(g=>tot>=(WZ_MIN[g]||2));
- if(step===2)return (cfg.themes||[]).some(t=>t.on);
+ if(step===2)return (cfg.games||[]).every(g=>WZ_NO_THEME.has(g))||(cfg.themes||[]).some(t=>t.on);
  return true}
 function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
  wz.querySelectorAll('.wzscr').forEach((e,i)=>e.classList.toggle('on',i===wzF));
@@ -1350,19 +1375,19 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  if(s2)s2.innerHTML='<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · plusieurs choix possibles, jeux adaptés en couleur.</div><div class="wtiles" style="grid-template-columns:repeat('+wzCols(games.length,false)+',1fr)">'
   +games.map(r=>{const min=WZ_MIN[r.id]||2,ok=tot>=min&&!r.na,why=tot<min?min+' joueurs min':(r.na?'thème manquant':'');
    return wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')),r.on,!ok||!isMgr,why,'data-wgame="'+r.id+'"')}).join('')+'</div>';
- if(s3)s3.innerHTML='<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Selon les jeux choisis · plusieurs choix possibles.</div><div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
+ if(s3)s3.innerHTML='<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">'+(selGames.length&&selGames.every(r=>WZ_NO_THEME.has(r.id))?'Pas de thème pour ces mini-jeux, Suivant.':'Selon les jeux choisis · plusieurs choix possibles.')+'</div><div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
   +cfg.themes.map(t=>{const ok=!t.na;return wzTile(t.e||'🏷️',esc(t.l),t.on,!ok||!isMgr,ok?'':'jeu incompatible','data-wtheme="'+t.id+'"')}).join('')+'</div>'
   +(isMgr?'<div class="wzbar"><button class="pubchip" data-wzall="1">TOUT ACTIVER</button><button class="pubchip" data-wzall="0">TOUT DÉSACTIVER</button></div>':'');
  const lvn=['🎲 Mélange','🟢 Facile','🟠 Moyen','🔴 Difficile','📈 Progressif'];
  if(s4)s4.innerHTML='<div class="wzt">4 · La partie</div><div class="wzsub">Dernier réglage, puis on joue.</div>'
-  +'<div class="wzlab">Nombre de questions</div><div class="wzseg">'+[3,5,10,15].map(n=>'<button data-wnq="'+n+'" class="'+(cfg.nq===n?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+n+'</button>').join('')+'</div>'
+  +'<div class="wzlab">Nombre de parties</div><div class="wzseg">'+[1,2,3,4,5].map(n=>'<button data-wparties="'+n+'" class="'+((cfg.parties||1)===n?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+n+'</button>').join('')+'</div>'
   +'<div class="wzlab">Difficulté</div><div class="wzseg df">'+lvn.map((t,k)=>'<button data-wlv="'+k+'" class="'+((cfg.level||0)===k?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+t+'</button>').join('')+'</div>'
-  +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b><br>🏷️ '+esc(cfg.themes.filter(t=>t.on).map(t=>t.l).join(', ')||'—')+'<br>❓ <b>'+cfg.nq+' questions</b> · '+lvn[cfg.level||0]+'</div>'
+  +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b><br>🏷️ '+esc(cfg.themes.filter(t=>t.on).map(t=>t.l).join(', ')||'—')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b> · '+lvn[cfg.level||0]+'</div>'
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>';
  wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr)return;b.classList.toggle('sel');send({t:'cfg',round:b.dataset.wgame})});
  wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr)return;b.classList.toggle('sel');send({t:'cfg',theme:b.dataset.wtheme})});
  wz.querySelectorAll('[data-wzall]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',theme:'x',all:b.dataset.wzall==='1',none:b.dataset.wzall!=='1'})});
- wz.querySelectorAll('[data-wnq]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',nq:+b.dataset.wnq})});
+ wz.querySelectorAll('[data-wparties]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',parties:+b.dataset.wparties})});
  wz.querySelectorAll('[data-wlv]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',level:+b.dataset.wlv})});
  const chat=$('#wzfamchat');if(chat){chat.textContent=voiceOn?'COUPER':'ACTIVER';chat.classList.toggle('on',voiceOn);chat.disabled=!isMgr;
   const cs=$('#wzfamchatstate');if(cs)cs.textContent=voiceOn?'Activé · tout le monde entend, micro pour parler':'Coupé · parlez-vous pendant le choix'}
@@ -1734,14 +1759,13 @@ function buildPublicRoom(){
  const step1=`<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">${pubTotal} joueurs · plusieurs choix possibles, jeux adaptés en couleur.</div><div class="wtiles" style="grid-template-columns:repeat(${wzCols(Object.keys(games).length,false)},1fr)">`
   +Object.entries(games).map(([id,l])=>{const min=WZ_MIN[id]||2,ok=pubTotal>=min;
    return wzTile(WZ_ICON[id]||'🎮',pubEsc(l),(cfg.games||[]).includes(id),!ok||!pubRoom.hostMe,ok?'':min+' joueurs min','data-pgame="'+id+'"')}).join('')+'</div>';
- const step2=`<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Selon les jeux choisis · plusieurs choix possibles.</div><div class="wtiles th" style="grid-template-columns:repeat(${wzCols((cfg.themes||[]).length,true)},1fr)">`
+ const step2=`<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">${(cfg.games||[]).length&&(cfg.games||[]).every(g=>WZ_NO_THEME.has(g))?'Pas de thème pour ces mini-jeux, Suivant.':'Selon les jeux choisis · plusieurs choix possibles.'}</div><div class="wtiles th" style="grid-template-columns:repeat(${wzCols((cfg.themes||[]).length,true)},1fr)">`
   +(cfg.themes||[]).map(t=>wzTile(t.e||'🏷️',pubEsc(t.l),t.on,!pubRoom.hostMe,'','data-ptheme="'+t.id+'"')).join('')+'</div>'
   +(pubRoom.hostMe?'<div class="wzbar"><button class="pubchip" id="pubAllThemes">TOUT ACTIVER</button><button class="pubchip" id="pubNoneThemes">TOUT DÉSACTIVER</button></div>':'');
  const step3=`<div class="wzt">4 · La partie</div><div class="wzsub">Dernier réglage, puis on joue.</div>
  <div class="wzlab">Nombre de parties</div><div class="wzseg">${[1,2,3,4,5].map(n=>`<button data-pparties="${n}" class="${cfg.parties===n?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${n}</button>`).join('')}</div>
- <div class="wzlab">Questions par étape</div><div class="wzseg">${[2,3,5,8].map(n=>`<button data-pnq="${n}" class="${cfg.nq===n?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${n}</button>`).join('')}</div>
  <div class="wzlab">Difficulté</div><div class="wzseg df">${lvnP.map((t,k)=>`<button data-plevel="${k}" class="${(cfg.level||0)===k?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${t}</button>`).join('')}</div>
- <div class="wzrecap">👥 <b>${pubTotal} joueurs</b> · 🤖 ${pubBots} robots<br>🎮 <b>${pubEsc(selGameNames.join(', ')||'—')}</b><br>🏷️ ${pubEsc((cfg.themes||[]).filter(t=>t.on).map(t=>t.l).join(', ')||'—')}<br>❓ <b>${cfg.nq} questions</b> · ${cfg.parties} partie${cfg.parties>1?'s':''} · ${lvnP[cfg.level||0]}</div>
+ <div class="wzrecap">👥 <b>${pubTotal} joueurs</b> · 🤖 ${pubBots} robots<br>🎮 <b>${pubEsc(selGameNames.join(', ')||'—')}</b><br>🏷️ ${pubEsc((cfg.themes||[]).filter(t=>t.on).map(t=>t.l).join(', ')||'—')}<br>🏁 <b>${cfg.parties} partie${cfg.parties>1?'s':''}</b> · ${lvnP[cfg.level||0]}</div>
  ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart" style="display:none">▶ LANCER LA PARTIE</button>':'<div class="wait">⏳ L’hôte lance la partie…</div>'}`;
  st.innerHTML='<div class="wz" id="wzpub">'+wzStepsHtml(wzP)
   +[step0,step1,step2,step3].map((c,i)=>'<section class="wzscr'+(i===wzP?' on':'')+'" data-wzscr="'+i+'">'+c+'</section>').join('')
@@ -2599,6 +2623,7 @@ function grVoteConfirm(){ /* étape 2 : envoi unique du vote */
  clearTimeout(grVoteTm);grVoteTm=setTimeout(()=>{if(ctl.mode==='grim'&&ctl.ph==='vote'&&grVoteSent){grVoteSent=false;document.querySelectorAll('[data-grv]').forEach(x=>{x.disabled=false;x.style.pointerEvents=''});const c2=$('#grconfirm');if(c2){c2.disabled=false;c2.textContent='✔ VOTER POUR '+String(grSel.name).toUpperCase()}const m2=$('#grvmsg');if(m2)m2.textContent='⚠ Pas confirmé. Retouche le bouton vert.'}},2500)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-grv]');if(!b)return;e.preventDefault();grVote(b)});
 
+function cMsgMini(){const c=$('#ctl');if(c)c.innerHTML='<div class="cmsg">✔ Envoyé, attends les autres…</div>'}
 /* ---------- boutons du joueur ---------- */
 function renderCtl(){
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
@@ -2639,6 +2664,15 @@ function renderCtl(){
   const lbl=ctl.locked?'':(ctl.wait?'ATTENDS…':(reflex?'TAP !':'TAP TAP TAP !'));
   const msg=ctl.fb?`<span style="color:${ctl.fb.bad?'#ff3b5c':'#2bff8a'}">${ctl.fb.text}</span>`:(reflex?'Tape dès que ça devient VERT':'Tape le plus vite possible !');
   c.innerHTML=`<div class="cmsg">${msg}</div><button class="tapbig"${ctl.locked||ctl.wait?' disabled':''}>${lbl||'✔'}</button>`;
+ }else if(ctl.mode==='mini'){
+  if(ctl.kind==='pfc')c.innerHTML='<div class="cmsg">✊✋✌️ Choisis !</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,k)=>'<button data-b="'+k+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+(ctl.locked!=null?'<div class="cmsg">✔ Envoyé</div>':'');
+  else if(ctl.kind==='nombre')c.innerHTML='<div class="cmsg">🔢 Choisis de 1 à 100</div><div class="mininum"><b id="minumv">50</b><input id="minum" type="range" min="1" max="100" value="50"><button class="gb" data-mini-num="1" style="width:100%">✔ VALIDER</button></div>';
+  else if(ctl.kind==='memory'){const cols=['#ff3b5c','#2bff8a','#38bdf8','#ffe600'],emo=['🔴','🟢','🔵','🟡'];
+   c.innerHTML='<div class="cmsg">🧠 Répète la suite · '+(ctl.prog||0)+'/'+(ctl.total||0)+'</div><div class="minipads">'+cols.map((col,k)=>'<button data-b="'+k+'" style="background:'+col+'33;border-color:'+col+'">'+emo[k]+'</button>').join('')+'</div>'}
+  else if(ctl.kind==='morpion'){const b=ctl.board||Array(9).fill('');
+   c.innerHTML='<div class="cmsg">'+(ctl.act?'👉 À toi, tu es '+esc(ctl.me||''):'⏳ '+esc(ctl.who||'…')+' joue')+'</div><div class="miniboard">'+b.map((v,k)=>'<button data-b="'+k+'" class="'+((ctl.win||[]).includes(k)?'win':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+esc(v||'')+'</button>').join('')+'</div>'}
+  else if(ctl.kind==='tapfast')c.innerHTML='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig">TAP !</button>';
+  else c.innerHTML='<div class="cmsg">👀 Regarde l’écran…</div>';
  }else if(ctl.mode==='draw'){drawCtl();
  }else if(ctl.mode==='dguess'){guessCtl();
  }else if(ctl.mode==='imit'){imitCtl();
@@ -2647,13 +2681,17 @@ function renderCtl(){
  buildEmo();setTimeout(fitStage,0);
 }
 $('#ctl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gtx'){const b=$('#ctl .gb.send');if(b)b.dispatchEvent(new Event('pointerdown',{bubbles:true,cancelable:true}))}});
+$('#ctl').addEventListener('input',e=>{if(e.target.id==='minum'){const v=$('#minumv');if(v)v.textContent=e.target.value}});
 $('#ctl').addEventListener('pointerdown',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.d==='imrep'){e.preventDefault();unlockSpeech();if(ctl.s)imPlayRef(ctl.s,1,1,true,ctl.wav);return}
  if(b.dataset.d==='immic'){e.preventDefault();const mp=imMic(true);unlockSpeech();imAC();mp.then(()=>{imMicStatus();try{pttUpdate()}catch(x){}}).catch(()=>{micAutoFailed=true;imMicStatus()});return} /* getUserMedia synchrone dans le tap */
  if(b.dataset.d){e.preventDefault();dBtn(b);return}
  if(b.dataset.g){e.preventDefault();const g=b.dataset.g;if(g==='t'){const v=($('#gtx')||{}).value||'';if(!v.trim())return;stopRec();send({t:'guess',text:v});ctl={...ctl,act:false,msg:'Vérification…'}}else if(g==='v'){toggleRec(b);return}else{send({t:'guess',text:''});ctl={...ctl,act:false,msg:'Tu passes…'}}renderCtl();return}
+ if(b.dataset.miniNum){e.preventDefault();const v=+((($('#minum')||{}).value)||50);ctl={...ctl,locked:v};send({t:'press',b:v,ms:performance.now()-stageT0});cMsgMini();return}
+ if(ctl.mode==='mini'&&ctl.kind==='memory'&&b.dataset.b!==undefined){e.preventDefault();SFX.tick();send({t:'press',b:+b.dataset.b,ms:performance.now()-stageT0});return}
  if(b.classList.contains('tapbig')){
+  if(ctl.mode==='mini'&&ctl.kind==='tapfast'){send({t:'press',b:1,ms:performance.now()-stageT0});b.style.transform='scale(.95)';setTimeout(()=>b.style.transform='',50);return}
   if($('.rz')){const early=!goSeen;ctl={...ctl,locked:true};send({t:'press',b:0,ms:performance.now()-stageT0,early});renderCtl()}
   else{tapQueue++;b.style.transform='scale(.95)';setTimeout(()=>b.style.transform='',50)}
   return;
@@ -3186,7 +3224,7 @@ function renderOv(ov){
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
-  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:110px">${esc(ov.avatar||'🏆')}</span>`)}</div><h1>VICTOIRE !</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
+  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:110px">${esc(ov.avatar||'🏆')}</span>`)}</div><h1>${ov.parties>1?'PARTIE '+ov.party+'/'+ov.parties+' · VICTOIRE !':'VICTOIRE !'}</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(ov.parties>1&&ov.party<ov.parties?'<div class="wait">Partie suivante dans quelques secondes…</div>':isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
   winPlay();const wf=()=>splay(pick(['v_w1','v_w2','v_w3']),3);if(ov.say)say(ov.say,4000,.75,wf);else setTimeout(()=>splay(pick(['v_w1','v_w2','v_w3']),3),1800);confetti(o.querySelector('canvas'));
   const a=$('#again');if(a)a.onclick=()=>send({t:'reset'});
  }
@@ -3249,9 +3287,6 @@ function fitAll(){
  try{
   const H=innerHeight,W=innerWidth,st=$('#stage');
   /* listes longues paginées (une fois par rendu) */
-  document.querySelectorAll('#studio .stin').forEach(box=>{
-   if(box.dataset.pg)return;const items=[...box.querySelectorAll(':scope > .sit')];
-   if(items.length>7){box.dataset.pg='1';paginate(items,H<560?5:7,items[items.length-1])}});
   document.querySelectorAll('.pubrooms').forEach(box=>{
    if(box.dataset.pg)return;const items=[...box.querySelectorAll(':scope > .pubroom')];
    if(items.length>4){box.dataset.pg='1';paginate(items,4,box)}});
@@ -3278,9 +3313,8 @@ function fitAll(){
    if(ctl&&ctl.classList.contains('on'))fitZoom(ctl,Math.max(120,H*.42),W);
   }
   /* Studio, paramètres, studio public, modales */
-  const stu=$('#studio');if(stu&&stu.classList.contains('on'))fitZoom(stu.querySelector('.stin'),H,W);
+  /* Studio : scroll naturel, aucun zoom qui écrase les cartes */
   const sheet=$('#wzsheet');if(sheet&&sheet.classList.contains('on'))fitZoom(sheet,H-12,W-24);
-  document.querySelectorAll('.pubsheet .pubcustom').forEach(e=>fitZoom(e,H-16,Math.min(W-20,560)));
   const ov=$('#ov');if(ov&&ov.classList.contains('show')&&ov.firstElementChild)fitZoom(ov.firstElementChild,H-16,W-20);
   const pw=$('#pwag');if(pw&&pw.classList.contains('on'))fitZoom(pw,H,W);
  }catch(e){}
