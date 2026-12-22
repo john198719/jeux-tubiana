@@ -280,7 +280,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(['quiz', 'liste']), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150 };
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1865,7 +1865,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const pubCfgPub = r => ({ games: [...r.cfg.games], parties: r.cfg.parties, nq: r.cfg.nq, level: r.cfg.level || 0, voice: !!r.cfg.voice, themes: BASE_THEMES.map(id => ({ id, e: THEMES[id][0], l: THEMES[id][1], on: !r.cfg.themes || r.cfg.themes.has(id) })) });
@@ -2741,10 +2741,78 @@ async function miniMorpion(ctx) {
   await ctx.sleep(3200);
   return lastPool[0];
 }
-const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre };
+function fleetLayout() {
+  const ships = [];
+  for (const len of [3, 2, 2]) {
+    let cells;
+    do {
+      const horiz = Math.random() < .5, x = rnd(0, horiz ? 6 - len : 5), y = rnd(0, horiz ? 5 : 6 - len);
+      cells = Array.from({ length: len }, (_, k) => (y + (horiz ? 0 : k)) * 6 + x + (horiz ? k : 0));
+    } while (cells.some(c => ships.flat().includes(c)));
+    ships.push(cells);
+  }
+  return ships;
+}
+async function batailleMatch(ctx, a, b, label, bracket) {
+  const fleets = {}, shots = { [a]: new Set(), [b]: new Set() };
+  for (const p of [a, b]) {
+    const options = [fleetLayout(), fleetLayout(), fleetLayout()];
+    ctx.stage(`<div class="theme">🚢 ${esc(label)}</div><div class="bracket">${bracket}</div><div class="qtxt">⚓ ${esc(ctx.name(p))} place ses bateaux…<br><span style="font-size:.75em">Les autres attendent leur tour.</span></div>`, 'BATAILLE NAVALE');
+    ctx.noCtl(); ctx.ctl(p, { mode: 'mini', kind: 'bataille', options: options.map(o => o.flat()) }); ctx.push();
+    const ans = await ctx.collect([p], 30000, 2, () => ({ b: rnd(0, 2), t: rnd(900, 3000) }), (i, v) => v >= 0);
+    fleets[p] = options[ans[p] ? ans[p].b : 0];
+  }
+  let turn = a;
+  while (true) {
+    const foe = turn === a ? b : a;
+    const marks = Array.from({ length: 36 }, (_, c) => !shots[turn].has(c) ? '' : fleets[foe].flat().includes(c) ? '💥' : '🌊');
+    ctx.stage(`<div class="theme">🚢 ${esc(ctx.name(a))} ⚔️ ${esc(ctx.name(b))}</div><div class="qtxt">🎯 À ${esc(ctx.name(turn))} de tirer !</div>`, 'BATAILLE NAVALE');
+    ctx.noCtl(); ctx.ctl(turn, { mode: 'mini', kind: 'bataille', marks }); ctx.push();
+    const free = marks.map((v, c) => v ? -1 : c).filter(c => c >= 0);
+    const ans = await ctx.collect([turn], 25000, 35, () => ({ b: pick(free), t: rnd(900, 3500) }), (i, v) => v >= 0 && !shots[turn].has(v));
+    const cell = ans[turn] && free.includes(ans[turn].b) ? ans[turn].b : pick(free);
+    shots[turn].add(cell);
+    const hitShip = fleets[foe].find(ship => ship.includes(cell));
+    const sunk = hitShip && hitShip.every(c => shots[turn].has(c));
+    const allSunk = fleets[foe].flat().every(c => shots[turn].has(c));
+    ctx.noCtl(); ctx.push();
+    ctx.stage(`<div class="theme">${allSunk ? '🏆 FLOTTE COULÉE !' : sunk ? '💥 BATEAU COULÉ !' : hitShip ? '💥 TOUCHÉ !' : '🌊 DANS L’EAU…'}</div><div class="qtxt">${esc(ctx.name(turn))} tire en ${'ABCDEF'[cell % 6]}${Math.floor(cell / 6) + 1}</div>`, 'BATAILLE NAVALE');
+    await ctx.sleep(2200);
+    if (allSunk) return { winner: turn, loser: foe };
+    turn = foe;
+  }
+}
+async function miniBataille(ctx) {
+  await ctx.announce('BATAILLE NAVALE', 'Duels de 2 joueurs. Place tes bateaux, puis tire à tour de rôle. Les autres attendent.', '🚢');
+  let pool = shuffle(ctx.al.slice()), champion = null;
+  while (pool.length > 1) {
+    const pairs = []; for (let k = 0; k + 1 < pool.length; k += 2) pairs.push([pool[k], pool[k + 1]]);
+    const bracket = pairs.map(([a, b]) => `${esc(ctx.name(a))} ⚔️ ${esc(ctx.name(b))}`).join('<br>') + (pool.length % 2 ? `<br>⏳ ${esc(ctx.name(pool[pool.length - 1]))} attend` : '');
+    ctx.stage(`<div class="theme">🏆 TOURNOI BATAILLE NAVALE</div><div class="bracket">${bracket}</div>`, 'TOURNOI');
+    await ctx.sleep(3200);
+    const next = pool.length % 2 ? [pool[pool.length - 1]] : [];
+    for (const [a, b] of pairs) next.push((await batailleMatch(ctx, a, b, 'TOURNOI', bracket)).winner);
+    pool = next;
+  }
+  champion = pool[0];
+  let lastPool = shuffle(ctx.al.slice());
+  while (lastPool.length > 1) {
+    const pairs = []; for (let k = 0; k + 1 < lastPool.length; k += 2) pairs.push([lastPool[k], lastPool[k + 1]]);
+    const bracket = pairs.map(([a, b]) => `${esc(ctx.name(a))} ⚔️ ${esc(ctx.name(b))}`).join('<br>') + (lastPool.length % 2 ? `<br>⏳ ${esc(ctx.name(lastPool[lastPool.length - 1]))} attend` : '');
+    ctx.stage(`<div class="theme">⚔️ TOURNOI DES PERDANTS</div><div class="bracket">${bracket}</div><div class="imsub">Le perdant avance vers l’élimination.</div>`, 'BATAILLE NAVALE');
+    await ctx.sleep(3200);
+    const next = lastPool.length % 2 ? [lastPool[lastPool.length - 1]] : [];
+    for (const [a, b] of pairs) next.push((await batailleMatch(ctx, a, b, 'PERDANTS', bracket)).loser);
+    lastPool = next;
+  }
+  ctx.stage(`<div class="theme">🏆 CHAMPION : ${esc(ctx.name(champion))}</div><div class="qtxt">Dernier : ${esc(ctx.name(lastPool[0]))}</div>`, 'BATAILLE NAVALE');
+  await ctx.sleep(3200);
+  return lastPool[0];
+}
+const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille };
 
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
-const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)) };
+const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
@@ -2807,7 +2875,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)) };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;

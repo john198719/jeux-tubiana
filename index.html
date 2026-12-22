@@ -1027,6 +1027,15 @@ body.wiz .rolep .hint{display:none}
 /* v60 Morpion X rouge, O bleu */
 .miniboard button.mx{color:#ff3b5c;text-shadow:0 0 16px #ff3b5c88}
 .miniboard button.mo{color:#38bdf8;text-shadow:0 0 16px #38bdf888}
+
+/* v62 Bataille navale */
+.fleetopts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.fleetopt{display:grid;grid-template-columns:repeat(6,22px);gap:2px;background:linear-gradient(180deg,#0b3b5c,#082a44);border:2px solid #38bdf8;border-radius:14px;padding:8px;color:#fff}
+.fleetopt i{width:22px;height:22px;background:#ffffff14;border-radius:4px;font-size:14px;font-style:normal;display:flex;align-items:center;justify-content:center}
+.fleetopt i.ship{background:#38bdf855}.fleetopt b{grid-column:1/-1;margin-top:4px}
+.seagrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:min(88vw,360px);margin:6px auto;padding:10px;background:linear-gradient(180deg,#0b3b5c,#082a44);border:2px solid #38bdf8;border-radius:18px}
+.seagrid button{aspect-ratio:1;border:1px solid #38bdf866;border-radius:8px;background:#ffffff14;color:#fff;font-size:24px}
+.seagrid button.hit{background:#ff3b5c55}.seagrid button.miss{background:#ffffff08;opacity:.75}
 </style>
 </head>
 <body>
@@ -1051,7 +1060,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · Nombre tour à tour v61';
+const APP_VER='Version 22/12 · Bataille navale v62';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1353,9 +1362,9 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2};
-const WZ_NO_THEME=new Set(['imit','grim','morpion','pfc','reflex','tapfast','memory','nombre']);
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢'};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2};
+const WZ_NO_THEME=new Set(['imit','grim','morpion','pfc','reflex','tapfast','memory','nombre','bataille']);
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -2690,6 +2699,10 @@ function renderCtl(){
   c.innerHTML=`<div class="cmsg">${msg}</div><button class="tapbig"${ctl.locked||ctl.wait?' disabled':''}>${lbl||'✔'}</button>`;
  }else if(ctl.mode==='mini'){
   if(ctl.kind==='pfc')c.innerHTML='<div class="cmsg">✊✋✌️ Choisis !</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,k)=>'<button data-b="'+k+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+(ctl.locked!=null?'<div class="cmsg">✔ Envoyé</div>':'');
+  else if(ctl.kind==='bataille'){
+   if(ctl.options)c.innerHTML='<div class="cmsg">⚓ Choisis le placement de tes bateaux</div><div class="fleetopts">'+ctl.options.map((cells,k)=>'<button data-b="'+k+'" class="fleetopt">'+Array.from({length:36},(_,c)=>'<i class="'+(cells.includes(c)?'ship':'')+'">'+(cells.includes(c)?'🚢':'')+'</i>').join('')+'<b>Placement '+(k+1)+'</b></button>').join('')+'</div>';
+   else c.innerHTML='<div class="cmsg">🎯 Tire sur la grille ennemie</div><div class="seagrid">'+(ctl.marks||[]).map((v,k)=>'<button data-b="'+k+'" class="'+(v==='💥'?'hit':v==='🌊'?'miss':'')+'"'+(v?' disabled':'')+'>'+v+'</button>').join('')+'</div>';
+  }
   else if(ctl.kind==='nombre')c.innerHTML='<div class="cmsg">🔢 Choisis de 1 à 100</div><div class="mininum"><b id="minumv">50</b><input id="minum" type="range" min="1" max="100" value="50"><button class="gb" data-mini-num="1" style="width:100%">✔ VALIDER</button></div>';
   else if(ctl.kind==='memory'){const cols=['#ff3b5c','#2bff8a','#38bdf8','#ffe600'],emo=['🔴','🟢','🔵','🟡'];
    c.innerHTML='<div class="cmsg">'+(ctl.feedback?'<b style="color:'+(ctl.feedback.startsWith('✗')?'#ff3b5c':'#2bff8a')+'">'+esc(ctl.feedback)+'</b>':'🧠 Répète la suite')+' · '+(ctl.prog||0)+'/'+(ctl.total||0)+'</div><div class="minipads">'+cols.map((col,k)=>'<button data-b="'+k+'" style="background:'+col+'33;border-color:'+col+'"'+(ctl.done?' disabled':'')+'>'+emo[k]+'</button>').join('')+'</div>'}
