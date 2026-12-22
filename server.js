@@ -473,14 +473,13 @@ wss.on('connection', (ws, req) => {
         const on = onlinePids(); claims.forEach((x, k) => { if (x && !x.bot && !on.has(x.pid)) claims[k] = null; });
         pushLobby(); break;
       }
-      case 'va': { // chat vocal : tous les connectés au salon, seulement les joueurs pendant la partie
-        if (!cfg.voice || !c.pid) return;
-        const me = players.findIndex(p => p.pid === c.pid); if (phase === 'game' && me < 0) return;
+      case 'va': { // chat vocal famille : pendant le jeu seulement, jamais salon d'attente
+        if (!cfg.voice || !c.pid || phase !== 'game') return;
+        const me = players.findIndex(p => p.pid === c.pid); if (me < 0) return;
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
-        const ci = claims.findIndex(x => x && x.pid === c.pid);
-        const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[players[me].k].id : ci >= 0 ? CH[ci].id : 'salon', d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (phase !== 'game' || players.some(p => p.pid === c2.pid))) w.send(out);
+        const out = JSON.stringify({ t: 'va', i: CH[players[me].k].id, d });
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && players.some(p => p.pid === c2.pid)) w.send(out);
         break;
       }
       case 'cput': {
