@@ -1842,17 +1842,18 @@ async function roundGrim(n) {
     setStage(`<div class="theme">🤪 LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
     await sleep(GR_T.photos);
     // 4) vote : on ne peut pas voter pour soi
-    const bots = al.filter(i => players[i].bot);
+    const bots = players.map((p, i) => i).filter(i => players[i].bot && (al.length > 2 ? al.includes(i) : !al.includes(i)));
     // vote dès qu'il y a au moins une photo et quelqu'un pour voter dessus (une seule photo suffit :
     // avant, cands<2 sautait le vote en silence, donc impossible de voter à 2 si une photo manquait)
-    const voters = humans.filter(i => cands.some(x => x !== i));
+    const jury = players.map((p, i) => i).filter(i => !players[i].bot && !al.includes(i));
+    const voters = al.length === 2 ? jury : humans.filter(i => cands.some(x => x !== i));
     if (cands.length >= 1) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
       const leftVotes = () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid) && !voted.has(h)).length; };
-      humans.forEach(i => voters.includes(i)
+      players.map((p, i) => i).filter(i => !players[i].bot).forEach(i => voters.includes(i)
         ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: GR_T.vote, nb: bots.length, c: cdata.filter(x => x.i !== i) })
-        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: GR_T.vote, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
+        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: GR_T.vote, left: voters.length, msg: al.length === 2 ? '👀 Le jury éliminé vote pour départager.' : 'Ta seule photo : les autres votent.' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div>${model}<div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
       if (!voters.length) await sleep(5000); // seuls les robots votent : laisser voir l'écran de vote
       else await wait(GR_T.vote, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'trop tard' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'photo non candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); const left = leftVotes(); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name, left }); humans.forEach(h => { if (h !== i && !players[h].bot) sendPid(players[h].pid, { t: 'grleft', left }); }); pushLanes(); });
@@ -2264,10 +2265,11 @@ async function pubRoundGrim(r, n) {
   const cands = al.filter(i => ph[i]);
   pubStage(r, `<div class="theme">🤪 LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
   await pubSleep(r, GR_T.photos);
-  const voters = humans.filter(i => cands.some(x => x !== i)), voted = new Set();
+  const jury = r.players.map((p, i) => i).filter(i => !p.bot && !p.kicked && !al.includes(i));
+  const voters = al.length === 2 ? jury : humans.filter(i => cands.some(x => x !== i)), voted = new Set();
   if (cands.length) {
     const cdata = cands.map(i => ({ i, name: r.players[i].name, color: PUB_CHARS[r.players[i].k % PUB_CHARS.length].color, img: ph[i] }));
-    humans.forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: GR_T.vote, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: GR_T.vote, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
+    r.players.map((p, i) => i).filter(i => !r.players[i].bot && !r.players[i].kicked).forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: GR_T.vote, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: GR_T.vote, left: voters.length, msg: al.length === 2 ? '👀 Le jury éliminé vote pour départager.' : 'Ta seule photo : les autres votent.' }));
     pubStage(r, `<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div><div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
     if (voters.length) await pubCollect(r, GR_T.vote, (i, m) => {
       if (m.t !== 'gv' || voted.has(i)) return;
@@ -2278,7 +2280,7 @@ async function pubRoundGrim(r, n) {
       pubCtl(r, i, { mode: 'grim', ph: 'voted', g: X[0], l: X[1], vn: r.players[v].name, left });
       pubSendRoom(r, { t: 'grleft', left }); pubPushLanes(r);
     }, () => voters.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => voted.has(i)));
-    al.filter(i => r.players[i].bot).forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
+    r.players.map((p, i) => i).filter(i => r.players[i].bot && !r.players[i].kicked && (al.length > 2 ? al.includes(i) : !al.includes(i))).forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
   }
   const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
   const sc = i => ph[i] ? tally[i] : -1, rank = al.slice().sort((a, b) => sc(b) - sc(a));
@@ -2856,7 +2858,7 @@ async function batailleMatch(ctx, a, b, label) {
         hitsFoe: fleets[q].map(sh => sh.filter(x => shots[p].has(x)).length), hitsMe: fleets[p].map(sh => sh.filter(x => shots[q].has(x)).length),
         last: last && { me: last.by === p, cell: last.cell, res: last.res }, banner: banner || '', secs: live ? 25 : 0 });
     });
-    watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch' }));
+    watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch', sides: [a, b].map(p => { const q = foeOf(p); return { name: ctx.name(p), fleet: fleets[p], inc: nvMarks(shots[q], fleets[p]), lost: nvSunk(shots[q], fleets[p]) }; }) }));
     const side = p => { const q = foeOf(p), sk = nvSunk(shots[p], fleets[q]); return `<div class="nv-side" style="--c:${ctx.color(p)}"><b>Tirs de ${esc(ctx.name(p))}</b>${nvSea(nvMarks(shots[p], fleets[q]), sk)}<small>Coulés : ${sk.length}/${NV_FLEET.length}</small></div>`; };
     ctx.stage(`<i data-fx="${fx || ''}"></i><div class="theme">🚢 ${esc(label)}</div>${vsHtml(ctx, a, b, live ? turn : -1, '🚢', '🚢')}<div class="nv-banner ${cls || ''}">${esc(banner || '🎯 À ' + ctx.name(turn) + ' de tirer')}</div><div class="nv-pub">${side(a)}${side(b)}</div>`, 'BATAILLE NAVALE');
   };
@@ -2904,7 +2906,7 @@ async function pubGame(r) {
         n++;
         r.players.forEach(p => { p.done = false; p.turn = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
         const alN = pubAlive(r).length, hum = pubAlive(r).filter(i => !r.players[i].bot).length;
-        let pool = r.cfg.games.filter(g => (g !== 'intrus' || alN >= 3) && (g !== 'draw' || (alN >= 3 && hum >= 1)) && (g !== 'imit' || hum >= 1) && (g !== 'grim' || (alN >= 2 && hum >= 1)));
+        let pool = r.cfg.games.filter(g => (g !== 'intrus' || alN >= 3) && (g !== 'draw' || (alN >= 3 && hum >= 1)) && (g !== 'imit' || hum >= 1) && (g !== 'grim' || (alN >= 2 && hum >= 1 && r.players.filter(p => !p.kicked).length >= 3)));
         if (!pool.length) pool = ['quiz'];
         bag = bag.filter(g => pool.includes(g));
         if (!bag.length) { bag = shuffle(pool); if (bag.length > 1 && bag[bag.length - 1] === last) bag.reverse(); }
@@ -2966,7 +2968,7 @@ async function startGame() {
   let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
-  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
+  const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1 && players.length >= 3))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
   explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
