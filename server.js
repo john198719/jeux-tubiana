@@ -2716,44 +2716,36 @@ const bracketHtml = (ctx, pairs, title, done, now) => `<div class="bracket"><b c
   return `<div class="bk-d${k === now ? ' now' : ''}"><small>${p[1] == null ? 'Sans adversaire' : 'Duel ' + (k + 1)} · ${tag}</small><div class="bk-m"><span style="--c:${ctx.color(p[0])}">${esc(ctx.name(p[0]))}</span>${p[1] == null ? '' : `<em>VS</em><span style="--c:${ctx.color(p[1])}">${esc(ctx.name(p[1]))}</span>`}</div></div>`;
 }).join('')}</div>`;
 const vsHtml = (ctx, a, b, turn, ma, mb) => `<div class="vsline"><span class="${turn === a ? 'on' : ''}" style="--c:${ctx.color(a)}">${ma} ${esc(ctx.name(a))}</span><em>VS</em><span class="${turn === b ? 'on' : ''}" style="--c:${ctx.color(b)}">${esc(ctx.name(b))} ${mb}</span></div>`;
-/* Tournoi principal puis tournoi des perdants : le dernier du second est éliminé. */
+/* Tournoi à élimination directe : celui qui gagne la finale gagne la partie, sans rattrapage des perdants. */
 async function duelTournament(ctx, match, title, icon) {
-  const run = async (pool, phase, keep, heading) => {
-    let round = 1;
-    while (pool.length > 1) {
-      const pairs = []; for (let k = 0; k < pool.length; k += 2) pairs.push([pool[k], pool[k + 1] == null ? null : pool[k + 1]]);
-      const duels = pairs.filter(p => p[1] != null).length, label = phase || (pool.length === 2 ? 'FINALE' : 'TOUR ' + round), head = heading ? heading + (round > 1 ? ' · tour ' + round : '') : label;
-      const next = [], done = {};
-      const board = async (now, ms) => {
-        ctx.noCtl();
-        ctx.stage(`<div class="theme">${icon} ${esc(title)}</div>${bracketHtml(ctx, pairs, head, done, now)}${phase ? '<div class="imsub">Le perdant d’ici continue vers l’élimination.</div>' : ''}`, title);
-        await ctx.sleep(ms);
-      };
-      let num = 0;
-      for (let k = 0; k < pairs.length; k++) {
-        const [a, b] = pairs[k];
-        if (b == null) { next.unshift(a); continue; } // l'exempté joue en premier au tour suivant (jamais exempté deux fois de suite)
-        num++;
-        await board(k, 3200);
-        await ctx.duel(a, b, `${phase ? 'PERDANTS' : label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`);
-        const r = await match(ctx, a, b, label);
-        done[k] = r.winner; next.push(keep(r));
-        await ctx.champ(r.winner, r.loser, `${phase ? 'PERDANTS' : label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`);
-      }
-      if (duels > 1) await board(-1, 3000);
-      pool = next; round++;
+  let pool = shuffle(ctx.al.slice()), round = 1; const out = [];
+  while (pool.length > 1) {
+    const pairs = []; for (let k = 0; k < pool.length; k += 2) pairs.push([pool[k], pool[k + 1] == null ? null : pool[k + 1]]);
+    const duels = pairs.filter(p => p[1] != null).length, label = pool.length === 2 ? 'FINALE' : 'TOUR ' + round;
+    const next = [], done = {};
+    const board = async (now, ms) => {
+      ctx.noCtl();
+      ctx.stage(`<div class="theme">${icon} ${esc(title)}</div>${bracketHtml(ctx, pairs, label, done, now)}`, title);
+      await ctx.sleep(ms);
+    };
+    let num = 0;
+    for (let k = 0; k < pairs.length; k++) {
+      const [a, b] = pairs[k];
+      if (b == null) { next.unshift(a); continue; } // l'exempté joue en premier au tour suivant (jamais exempté deux fois de suite)
+      num++;
+      await board(k, 3200);
+      const tag = `${label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`;
+      await ctx.duel(a, b, tag);
+      const r = await match(ctx, a, b, label);
+      done[k] = r.winner; next.push(r.winner); out.push(r.loser);
+      await ctx.champ(r.winner, r.loser, tag);
     }
-    return pool[0];
-  };
-  const losers = [];
-  const champion = await run(shuffle(ctx.al.slice()), null, r => { losers.push(r.loser); return r.winner; });
-  ctx.ls(champion, '🏆 champion'); ctx.push();
-  if (!losers.length) return null;
-  const last = await run(losers.slice(), 'PERDANTS', r => r.loser, 'TOURNOI DES PERDANTS');
-  ctx.noCtl();
-  ctx.stage(`<i data-fx="win"></i><div class="theme">${icon} RÉSULTAT</div><div class="bigres">🏆 ${esc(ctx.name(champion))}</div><div class="qtxt">Éliminé : ${esc(ctx.name(last))}</div>`, title);
-  await ctx.sleep(3200);
-  return last;
+    if (duels > 1) await board(-1, 3000);
+    pool = next; round++;
+  }
+  if (!out.length) return null;
+  ctx.ls(pool[0], '🏆 champion'); ctx.push();
+  return { champion: pool[0], out }; // out : du premier éliminé au finaliste
 }
 const morpPub = (board, line) => `<div class="mp-pub">${board.map((v, k) => `<i class="${v === '❌' ? 'mx' : v === '⭕' ? 'mo' : ''}${line && line.includes(k) ? ' win' : ''}">${v === '❌' ? '✕' : v === '⭕' ? '○' : ''}</i>`).join('')}</div>`;
 async function morpMatch(ctx, a, b, label) {
@@ -2766,7 +2758,7 @@ async function morpMatch(ctx, a, b, label) {
       ev++;
       const duo = [a, b].map(i => ({ n: ctx.name(i), c: ctx.color(i), s: sym[i], on: !line && turn === i }));
       ctx.al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'morpion', board, win: line || null, act: !line && !note && i === turn, me: sym[i] || '', who: ctx.name(turn), duo, note: note || '', last: lastCell, id: ev, secs: 20 }));
-      ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '✕', '○')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line)}`, 'MORPION');
+      ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '<i class="sym sx"></i>', '<i class="sym so"></i>')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line)}`, 'MORPION');
     };
     while (true) {
       show();
@@ -2794,7 +2786,7 @@ async function morpMatch(ctx, a, b, label) {
   }
 }
 async function miniMorpion(ctx) {
-  await ctx.announce('MORPION TOURNOI', 'Duels à deux. Aligne 3 symboles.\nLe dernier du tournoi des perdants est éliminé.', '⭕');
+  await ctx.announce('MORPION TOURNOI', 'Duels à deux. Aligne 3 symboles.\nLe gagnant du tournoi gagne la partie !', '⭕');
   return duelTournament(ctx, morpMatch, 'TOURNOI MORPION', '⭕');
 }
 /* ----- Bataille navale : mer 7×7, flotte 4-3-2-2, touché = on rejoue ----- */
@@ -2923,6 +2915,8 @@ async function pubGame(r) {
         if (loser === null) {
           pubStage(r, '<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ');
           await pubSleep(r, 3200);
+        } else if (loser.out) {
+          loser.out.forEach(i => { r.players[i].alive = false; r.players[i].ls = 'ÉLIMINÉ'; elim.push(i); }); pubPushLanes(r);
         } else {
           const p = r.players[loser]; p.alive = false; p.ls = 'ÉLIMINÉ'; elim.push(loser); pubPushLanes(r);
           if (r.cfg.parties > 1) { pubStage(r, `<div class="theme">💥 ${esc(p.name)} ÉLIMINÉ</div><div class="qtxt">La partie continue…</div>`, 'ÉLIMINÉ'); await pubSleep(r, 2000); }
@@ -2938,16 +2932,14 @@ async function pubGame(r) {
         r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
         if (party < r.cfg.parties) {
           const rows = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${pubColor(r, i)}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
-          pubStage(r, `<div class="theme">🏁 PARTIE ${party}/${r.cfg.parties} TERMINÉE</div><div class="list">${rows}</div><div class="imsub">Les points s’accumulent. Partie suivante…</div>`, 'POINTS');
+          pubStage(r, `<div class="theme">🏁 PARTIE ${party}/${r.cfg.parties} TERMINÉE</div><div class="pfcres won" style="--c:${pubColor(r, w)}">🏆 ${esc(r.players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
           await pubSleep(r, 5000);
         } else if (r.cfg.parties > 1) {
-          const finalRank = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a] || wins[b] - wins[a]);
-          const champ = finalRank[0], last = finalRank[finalRank.length - 1];
+          const finalRank = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
+          const champ = finalRank[0];
           const order = finalRank.map(i => r.players[i].name + ' · ' + points[i] + ' pts');
           const winOv = { k: 'win', id: PUB_CHARS[r.players[champ].k % PUB_CHARS.length].id, avatar: r.players[champ].bot ? '🤖' : (r.players[champ].avatar || '🦊'), photo: r.players[champ].bot ? '' : (r.players[champ].photo || ''), name: r.players[champ].name, order, say: '', party, parties: r.cfg.parties };
-          pubOv(r, winOv); await pubSleep(r, 9000);
-          pubOv(r, { k: 'elim', id: PUB_CHARS[r.players[last].k % PUB_CHARS.length].id, avatar: r.players[last].bot ? '🤖' : (r.players[last].avatar || '🦊'), photo: r.players[last].bot ? '' : (r.players[last].photo || ''), name: r.players[last].name, n: party, say: '' });
-          await pubSleep(r, 7600); pubOv(r, winOv); await pubSleep(r, 4000); pubOv(r, null);
+          winOv.grand = true; pubOv(r, winOv); await pubSleep(r, 13000); pubOv(r, null);
         } else {
           pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: ranking.map(i => r.players[i].name), say: '', party, parties: r.cfg.parties });
           await pubSleep(r, 9000); pubOv(r, null);
@@ -3002,6 +2994,7 @@ async function startGame() {
         if (!enabled.some(r => RFN[r] === rf)) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
         if (loser === null) { noCtl(); setStage('<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ'); await sleep(3200); }
+        else if (loser.out) { loser.out.forEach(i => { players[i].alive = false; players[i].ls = 'ÉLIMINÉ'; elimOrder.push(i); }); pushLanes(); } // tournoi : un seul vainqueur
         else await eliminate(loser, n);
         roundIdx++;
       }
@@ -3012,17 +3005,13 @@ async function startGame() {
       noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
       if (party < parties) {
         const rows = players.map((p, i) => i).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${colorOf(i)}"><span class="n">${esc(players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
-        setStage(`<div class="theme">🏁 PARTIE ${party}/${parties} TERMINÉE</div><div class="list">${rows}</div><div class="imsub">Les points s’accumulent. Partie suivante…</div>`, 'POINTS');
+        setStage(`<div class="theme">🏁 PARTIE ${party}/${parties} TERMINÉE</div><div class="pfcres won" style="--c:${colorOf(w)}">🏆 ${esc(players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
         await sleep(5000);
       } else if (parties > 1) {
-        const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a]);
-        const champ = finalRank[0], last = finalRank[finalRank.length - 1];
+        const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
+        const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
-        setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties });
-        await sleep(9000);
-        setOv({ k: 'elim', id: CH[players[last].k].id, name: players[last].name, n: party, say: CH[players[last].k].taunt });
-        await sleep(7600);
-        setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties });
+        setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties, grand: true });
       } else {
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
