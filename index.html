@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v85';
+const APP_VER='Version 22/12 · v87';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1644,8 +1644,8 @@ function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot
 function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
  wz.querySelectorAll('.wzscr').forEach((e,i)=>e.classList.toggle('on',i===wzF));
  const bar=wz.querySelector('.wzsteps'),bh=wzStepsHtml(wzF);if(bar&&bar._h!==bh){bar.outerHTML=bh;wz.querySelector('.wzsteps')._h=bh}
- const foot=wz.querySelector('.wzfoot'),fh=wzFootHtml(wzF,wzF===3?isMgr:wzValidFam(wzF),isMgr?'▶ Lancer la partie':'⏳ Attends le chef…');
- if(foot&&foot._h!==fh){foot.outerHTML=fh;wz.querySelector('.wzfoot')._h=fh;wzBindFoot(wz,'family')}}
+ let foot=wz.querySelector('.wzfoot');const fh=wzFootHtml(wzF,wzF===3?isMgr:wzValidFam(wzF),isMgr?'▶ Lancer la partie':'⏳ Attends le chef…');
+ if(!foot){wz.insertAdjacentHTML('beforeend',fh);foot=wz.querySelector('.wzfoot');foot._h=fh;wzBindFoot(wz,'family')}else if(foot._h!==fh){foot.outerHTML=fh;wz.querySelector('.wzfoot')._h=fh;wzBindFoot(wz,'family')}}
 function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;const cfg=lobby.cfg,tot=lobby.total||0;
  const s2=wz.querySelector('[data-wzscr="1"]'),s3=wz.querySelector('[data-wzscr="2"]'),s4=wz.querySelector('[data-wzscr="3"]');
  const games=cfg.rounds.filter(r=>r.id!=='voice');
@@ -1768,7 +1768,7 @@ function onMsg(m){
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
-  case 'lobby':setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
+  case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'grack':grAck(m);break;

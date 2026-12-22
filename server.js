@@ -417,7 +417,7 @@ wss.on('connection', (ws, req) => {
     if (!c) return;
     { if (m.t !== 'va') { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } } // plafond global ; va a sa propre limite 60/s
     if (m.t === 'press') { const now = Date.now(); c.prate = (c.prate || []).filter(x => now - x < 10000); if (c.prate.length >= 200) return; c.prate.push(now); } // touches de jeu : limite à part (Tap rapide)
-    else if (!['va', 'dr', 'gr', 'imr'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
+    else if (!['va', 'dr', 'gr', 'imr', 'start', 'cfg', 'reset', 'pick', 'host'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
     if (m.t === 'adminLogin') {
       if (c.space !== 'home') { send(ws, { t: 'adminerr', msg: 'Admin : depuis l’accueil seulement.' }); return; }
       if (!adminOk(typeof m.code === 'string' ? m.code.slice(0, 200) : '', c.ip)) { send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' }); return; }
@@ -712,7 +712,8 @@ wss.on('connection', (ws, req) => {
         pushLobby(); break;
       }
       case 'start': {
-        if (!isMgr(c) || phase !== 'lobby') break;
+        if (!isMgr(c)) { send(ws, { t: 'pubErr', msg: 'Seul le chef ou l’admin peut lancer.' }); break; }
+        if (phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'La partie précédente se termine, réessaie dans un instant.' }); break; }
         const av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu (et un thème compatible).' }); break; }
         claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v79 : robots automatiques seulement, juste avant le VS
@@ -3022,7 +3023,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
 function backToLobby() {
-  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v85 : robots auto retirés au retour salon
+  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); cfg.rounds.clear(); cfg.parties = 1; // v86 : rien de mémorisé entre deux parties
   gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
