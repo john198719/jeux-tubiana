@@ -1255,6 +1255,12 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 .ccard .cb{display:flex;gap:5px;width:100%}
 .ccard .cb button{flex:1;min-width:0;height:38px;padding:0;font-size:15px}
 @media(min-width:700px){.cgrid{grid-template-columns:repeat(5,1fr)}}
+
+/* v83 pied Suivant toujours visible, même seul non-chef */
+#wzfam,#wzpub{display:flex;flex-direction:column;height:100%;min-height:0}
+#wzfam .wzscr,#wzpub .wzscr{flex:1 1 auto;min-height:0;overflow:hidden}
+#wzfam .wzteam{flex:none}
+#wzfam .wzfoot,#wzpub .wzfoot{flex:none;position:sticky;bottom:0;z-index:20;background:#17142bee;padding-top:8px}
 </style>
 </head>
 <body>
@@ -1279,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v82';
+const APP_VER='Version 22/12 · v84';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1890,17 +1896,17 @@ function buildHome(){document.body.classList.remove('wiz');wzF=0;wzP=0;wzRoomId=
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <button class="btn pubbig" id="goPublic">🌍 PARTIES PUBLIQUES</button>
  <div class="help">Jouer avec d’autres joueurs</div>
- <div class="help"><b>Famille :</b> un seul champ. Code famille, ou mot de passe admin pour entrer directement en admin.</div>
- <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Mot de passe famille ou admin" aria-label="Mot de passe famille ou admin" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
+ <div class="help"><b>Famille :</b> accès libre, sans mot de passe. Champ seulement pour l’admin.</div>
+ <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Admin seulement (optionnel)" aria-label="Mot de passe admin optionnel" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
  <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 ENTRER EN FAMILLE</button>
- <div class="help">${famLocked?'🔒 Partie famille verrouillée sur le serveur.':'Salon privé · photos famille jamais en public'}</div>
+ <div class="help">Salon famille · photos famille jamais en public</div>
  ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  $('#goPublic').onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  secretBind('fam');secretBind('adm');
  const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;secretClearAll();send({t:'adminLogout'});buildHome()};
  const fc=secretInput('fam');if(fc)fc.addEventListener('keydown',e=>{if(e.key==='Enter')$('#goFamily').click()});
- $('#goFamily').onclick=()=>{const v=secretTake('fam',true);famCodePending='';if(v===null){pubErr='Tape le mot de passe famille ou admin.';buildHome();return}pubErr='';send({t:'choose',space:'family',code:v})};
+ $('#goFamily').onclick=()=>{const v=secretTake('fam',true)||'';famCodePending='';pubErr='';send({t:'choose',space:'family',code:v})};
  menuSync();pttUpdate();
 }
 function pubProfileHtml(){
