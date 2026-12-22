@@ -2879,11 +2879,13 @@ async function batailleMatch(ctx, a, b, label) {
     ctx.push();
     await ctx.sleep(bots ? 900 : allSunk ? 3000 : 1800);
     if (allSunk) {
-      const reveal = p => { const q = foeOf(p); return `<div class="nv-side" style="--c:${ctx.color(p)}"><b>Flotte de ${esc(ctx.name(p))}</b><div class="nv-mini">${[...Array(NV * NV).keys()].map(c => `<i class="${nvSunk(shots[q], fleets[p]).some(sh => sh.includes(c)) ? 'sunk' : fleets[p].some(sh => sh.includes(c)) ? 'hit' : shots[q].has(c) ? 'miss' : ''}"></i>`).join('')}</div><small>Coulés : ${nvSunk(shots[q], fleets[p]).length}/${NV_FLEET.length}</small></div>`; };
-      ctx.stage(`<div class="theme">🚢 POSITIONS DES BATEAUX</div>${vsHtml(ctx, a, b, -1, '🚢', '🚢')}<div class="nv-banner boom">Voici les bateaux des deux capitaines</div><div class="nv-pub">${[a, b].sort((x, y) => x - y).map(reveal).join('')}</div>`, 'BATAILLE NAVALE');
-      ctx.push(); await ctx.sleep(4500);
+      ctx.stage('<div class="theme">🚢 BATEAUX DE L’ADVERSAIRE</div>', 'BATAILLE NAVALE');
+      duo.forEach(p => { const q = foeOf(p); ctx.ctl(p, { mode: 'mini', kind: 'bataille', view: 'play', reveal: true, id: ++ev, size: NV, fleet: NV_FLEET, turn: false, foe: ctx.name(p), foeName: ctx.name(q), mine: fleets[q], inc: nvMarks(shots[p], fleets[q]), shots: nvMarks(shots[q], fleets[p]), sunk: nvSunk(shots[p], fleets[q]), lost: nvSunk(shots[q], fleets[p]), hitsFoe: fleets[q].map(sh => sh.filter(x => shots[p].has(x)).length), hitsMe: fleets[p].map(sh => sh.filter(x => shots[q].has(x)).length), banner: '👀 Voici l’écran de ' + ctx.name(q), secs: 0 }); });
+      watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch', sides: [a, b].sort((x, y) => x - y).map(p => { const q = foeOf(p); return { name: ctx.name(p), fleet: fleets[p], inc: nvMarks(shots[q], fleets[p]), lost: nvSunk(shots[q], fleets[p]) }; }) }));
+      ctx.push();
+      await ctx.collect(duo, 30000, 0, () => ({ b: 0, t: 60000 }));
       show(false, '🏆 ' + ctx.name(turn) + ' gagne la bataille !', 'boom', 'win');
-      await ctx.sleep(2600); ctx.noCtl(); return { winner: turn, loser: foe };
+      ctx.push(); await ctx.sleep(2600); ctx.noCtl(); return { winner: turn, loser: foe };
     }
     if (!ship) turn = foe;
   }

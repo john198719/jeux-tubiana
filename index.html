@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v90';
+const APP_VER='Version 22/12 · v92';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2969,6 +2969,8 @@ function nvRotate(i){const s=nvP.ships[i];if(!s)return;const vert=s[1]-s[0]===NV
 const nvDots=(fleet,hits)=>'<div class="nv-dots">'+fleet.map((n,k)=>{const h=(hits&&hits[k])||0;return '<span class="'+(h>=n?'dead':'')+'">'+Array.from({length:n},(_,j)=>'<i'+(j<h?' class="h"':'')+'></i>').join('')+'</span>'}).join('')+'</div>';
 const nvMini=(ships,marks,sunk)=>'<div class="nv-mini">'+nvAllCells(c=>'<i class="'+(marks[c]===1?(sunk.some(s=>s.includes(c))?'sunk':'hit'):marks[c]===0?'miss':ships.some(s=>s.includes(c))?'ship':'')+'"></i>')+'</div>';
 function nvHtml(){
+ if(ctl.view==='reveal'){const board=nvBoard(ctl.foeFleet.map(sh=>nvShipDiv(sh,ctl.sunk.some(d=>d[0]===sh[0])?'dead':'')).join(''),nvAllCells((c,n)=>{const m=ctl.shots[c],k=m===1?(ctl.sunk.some(sh=>sh.includes(c))?'sunk':'hit'):m===0?'miss':'';return '<button disabled aria-label="'+n+'" class="'+k+'"></button>'}));
+  return '<div class="nv-wrap"><div class="nv-title">🚢 Les bateaux de '+esc(ctl.foe)+'</div>'+board+'<div class="nvhelp">💥 Tes tirs touchés · 🌊 Tes tirs dans l’eau</div><div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div></div>'}
  if(ctl.view==='watch'){if(!ctl.sides)return '<div class="cmsg">👀 Les capitaines placent leurs bateaux…</div>';return '<div class="cmsg">👀 Tu vois les bateaux des 2 côtés</div><div class="nv-watch">'+ctl.sides.map(x=>'<div class="nv-side"><b>Flotte de '+esc(x.name)+'</b>'+nvMini(x.fleet,x.inc,x.lost)+'<small>Coulés : '+x.lost.length+'/4</small></div>').join('')+'</div>'}
  if(!nvP||nvP.id!==ctl.id&&ctl.view==='place')nvP={id:ctl.id,ships:ctl.fleet.map(()=>null),sel:0,sent:false};
  if(ctl.view==='place'){
@@ -2979,7 +2981,7 @@ function nvHtml(){
    +(nvP.sent?'':'<div class="nv-dock">'+ctl.fleet.map((n,i)=>'<button data-nv="pick" data-k="'+i+'" class="'+(i===nvP.sel?'sel':'')+'" aria-label="Bateau de '+n+' cases">'+'<i></i>'.repeat(n)+'</button>').join('')+'</div>'
    +'<div class="nvhelp">Choisis un bateau en bas, puis touche une case. Re-touche-le pour le tourner.</div><div class="nv-acts"><button data-nv="rot">🔄 Tourner</button><button data-nv="rand">🎲 Au hasard</button><button data-nv="ok" class="ok"'+(nvP.ships.some(x=>!x)?' disabled':'')+'>✔ PRÊT !</button></div><div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>')+'</div>';
  }
- const L=ctl.last,radar=ctl.turn||(L&&L.me&&!ctl.turn&&ctl.secs===0),showRadar=nvPeek?!radar:radar,fresh=nvSeen!==''+ctl.id;
+ const L=ctl.last,radar=ctl.turn||(L&&L.me&&!ctl.turn&&ctl.secs===0),showRadar=ctl.reveal?false:(nvPeek?!radar:radar),fresh=nvSeen!==''+ctl.id;
  const isNew=(c,mine)=>fresh&&L&&ctl.secs===0&&L.cell===c&&L.me===mine?' new':'';
  let board;
  if(showRadar)board=nvBoard(ctl.sunk.map(s=>nvShipDiv(s,'dead')).join(''),nvAllCells((c,n)=>{const m=ctl.shots[c],k=m===1?(ctl.sunk.some(s=>s.includes(c))?'sunk':'hit'):m===0?'miss':'';return '<button data-nv="cell" data-c="'+c+'" aria-label="'+n+'" class="'+k+isNew(c,true)+'"'+(!ctl.turn||ctl.fired||m!==undefined?' disabled':'')+'></button>'}));
@@ -2988,7 +2990,7 @@ function nvHtml(){
  const title=ctl.banner?esc(ctl.banner):ctl.turn?'🎯 À toi ! Touche une case à viser':'⏳ '+esc(ctl.foe)+' vise ta flotte…';
  return '<div class="nv-wrap"><div class="nv-title '+(ctl.turn?'go':res)+'">'+title+'</div>'+board
   +'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>'
-  +(ctl.turn?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')+'</div>';
+  +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':ctl.turn?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')+'</div>';
 }
 function mgRender(c){
  let h='';const k=ctl.kind;
