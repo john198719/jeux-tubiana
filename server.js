@@ -27,6 +27,9 @@ function codeOk(code, secret, fails, ip) {
   return false;
 }
 const adminOk = (code, ip) => codeOk(code, ADMIN, adminFails, ip);
+/* Champ unique famille/admin v43 : blocage progressif commun aux deux codes. */
+const codeBlocked = (fails, ip) => { const f = fails.get(ip); return !!(f && f.until > Date.now()); };
+const codeFail = (fails, ip) => { const now = Date.now(), f = fails.get(ip), n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1; fails.set(ip, { n, at: now, until: now + (n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0) }); };
 function issueAdminToken(c) { revokeAdminToken(c); c.admTok = crypto.randomBytes(24).toString('hex'); adminTokens.set(c.admTok, { pid: c.pid, exp: Date.now() + 4 * 3600000 }); return c.admTok; }
 function revokeAdminToken(c) { if (c && c.admTok) { adminTokens.delete(c.admTok); c.admTok = ''; } if (c) c.admin = false; } // ne pas appeler après c.admin=true : issueAdminToken révoque l'ancien jeton d'abord
 function adminTokenOk(tok, pid) { const e = adminTokens.get(String(tok || '')); if (!e) return false; if (e.exp <= Date.now()) { adminTokens.delete(String(tok)); return false; } return !pid || e.pid === pid; }
@@ -366,7 +369,7 @@ function syncTo(ws) {
   if (c.space === 'home') { send(ws, { t: 'home', familyCode: true, familyLocked: !FAMILY_CODE, admin: !!c.admin, chars: pubChars() }); return; }
   if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: false, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
     send(ws, { t: 'stage', html: String(V.stage).split('__FAMTOK__').join(c.famTok || ''), title: V.title });
@@ -430,9 +433,21 @@ wss.on('connection', (ws, req) => {
       const sp = String(m.space || '');
       if (sp === 'public') { revokeFamToken(c); revokeAdminToken(c); pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); } // hôte public : aucun droit admin
       else if (sp === 'family') {
-        if (!FAMILY_CODE) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, familyLocked: true, famErr: 'Partie famille verrouillée.', chars: pubChars() }); return; }
-        if (!familyOk(m.code, c.ip)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, famErr: 'Code famille incorrect.', chars: pubChars() }); return; }
-        pubLeave(ws, false); c.space = 'family'; issueFamToken(c); syncTo(ws); pushLobby(); pushRole();
+        /* Un seul champ : code famille = entrée famille normale ;
+           mot de passe admin = entrée famille + admin directe, sans double saisie.
+           Comparaisons en temps constant, blocage commun, message neutre. */
+        if (!FAMILY_CODE && !ADMIN) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: true, familyLocked: true, famErr: 'Partie famille verrouillée.', chars: pubChars() }); return; }
+        const code = typeof m.code === 'string' ? m.code.slice(0, 200) : '';
+        const isFam = !!FAMILY_CODE && safeEq(code, FAMILY_CODE), isAdm = !!ADMIN && safeEq(code, ADMIN);
+        if (codeBlocked(famFails, c.ip) || codeBlocked(adminFails, c.ip) || (!isFam && !isAdm)) {
+          if (code && !codeBlocked(famFails, c.ip)) { codeFail(famFails, c.ip); codeFail(adminFails, c.ip); }
+          revokeFamToken(c); revokeAdminToken(c); c.space = 'home';
+          send(ws, { t: 'home', familyCode: true, famErr: 'Code incorrect ou temporairement bloqué.', chars: pubChars() }); return;
+        }
+        famFails.delete(c.ip); adminFails.delete(c.ip);
+        pubLeave(ws, false); c.space = 'family'; issueFamToken(c);
+        if (isAdm) { issueAdminToken(c); c.admin = true; } else revokeAdminToken(c);
+        syncTo(ws); pushLobby(); pushRole();
       } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
     }
@@ -473,13 +488,13 @@ wss.on('connection', (ws, req) => {
         const on = onlinePids(); claims.forEach((x, k) => { if (x && !x.bot && !on.has(x.pid)) claims[k] = null; });
         pushLobby(); break;
       }
-      case 'va': { // chat vocal famille : pendant le jeu seulement, jamais salon d'attente
-        if (!cfg.voice || !c.pid || phase !== 'game') return;
-        const me = players.findIndex(p => p.pid === c.pid); if (me < 0) return;
+      case 'va': { // chat vocal famille : salon d'attente famille (choix des jeux) + jeu. Public : jeu seulement, inchangé.
+        if (!cfg.voice || !c.pid) return;
+        const inGame = phase === 'game', me = inGame ? players.findIndex(p => p.pid === c.pid) : claims.findIndex(x => x && x.pid === c.pid); if (me < 0) return;
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 30) return;
-        const out = JSON.stringify({ t: 'va', i: CH[players[me].k].id, d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && players.some(p => p.pid === c2.pid)) w.send(out);
+        const out = JSON.stringify({ t: 'va', i: CH[inGame ? players[me].k : me].id, d });
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (inGame ? players.some(p => p.pid === c2.pid) : claims.some(x => x && x.pid === c2.pid))) w.send(out);
         break;
       }
       case 'cput': {
@@ -681,7 +696,12 @@ wss.on('connection', (ws, req) => {
         }
         pushLobby(); break;
       }
-      case 'start': if (isMgr(c) && phase === 'lobby' && claims.filter(Boolean).length >= 2) startGame(); break;
+      case 'start': {
+        if (!isMgr(c) || phase !== 'lobby') break;
+        const tot = claims.filter(Boolean).length, av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
+        if (tot < 2 || (en.length && en.every(id => id === 'intrus' || id === 'draw') && tot < 3)) { send(ws, { t: 'pubErr', msg: 'Ajoute un robot ou un joueur pour lancer.' }); break; }
+        startGame(); break;
+      }
       case 'reset': if (isMgr(c)) backToLobby(); break;
       case 'host': { // un joueur se déclare chef de partie (le premier qui coche)
         if (!c.pid || c.admin) return;
@@ -833,10 +853,10 @@ function recap(list, title, tie) {
   return sleep(3800);
 }
 let explained = new Set();
-function announce(n, title, rule, ic) {
+function announce(n, title, rule, ic, durMs) {
   if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(2600).then(() => setOv(null)); }
   explained.add(title);
-  const dur = Math.min(8000, Math.max(4200, 1800 + String(rule).length * 52));
+  const dur = durMs || Math.min(8000, Math.max(4200, 1800 + String(rule).length * 52));
   setOv({ k: 'ann', n, title, rule, ic: ic || '🎮', dur });
   return sleep(dur).then(() => setOv(null));
 }
@@ -1730,6 +1750,11 @@ async function roundImit(n) {
 const GR_EYES = ['', 'yeux qui louchent', 'yeux fermés', 'clin d’œil', 'yeux écarquillés', 'yeux crispés', 'regard vers le haut', 'yeux de travers', 'sourcils froncés', 'yeux tristes'];
 const GR_MOUTH = ['Langue tirée', 'Langue de côté', 'Grand sourire', 'Bouche grande ouverte', 'Bouche de poisson', 'Joues gonflées', 'Dents serrées', 'Moue', 'Bouche de travers', 'Lèvre avancée', 'Nez de cochon', 'Sourire tordu', 'Bouche en O', 'Langue vers le nez', 'Lèvres rentrées']; // id = œil × 15 + bouche (150 grimaces, dessinées côté joueur)
 let grH = null, usedGrim = [];
+/* v43 Grimace lente et lisible, public et famille : annonce 5 s, étude du
+   modèle 10 s, transition « Prêt ? » 3 s, photo 45 s, photos 8 s,
+   vote 45 s, résultats 10 s. Photo/vote finissent dès que tout le monde
+   a répondu, mais un joueur lent n'est jamais coupé avant la limite. */
+const GR_T = { ann: 5000, study: 10000, ready: 3000, shoot: 45000, photos: 8000, vote: 45000, results: 10000 };
 /* Photos grimaces fournies par Jonathan (v15, 26 photos), note dans SOURCES-GRIMACES.md.
    Tirage : Studio prioritaire une fois sur deux, sinon photo prédéfinie, visages dessinés en secours quand le pool photo est épuisé. */
 const GR_PHOTOS = [['g_dentsyeux', 'Dents serrées, yeux fous'], ['g_souriregeant', 'Sourire géant, yeux fermés'], ['g_oreillestirees', 'Oreilles tirées, bouche de poisson'], ['g_degout', 'Dégoût, nez plissé'], ['g_visageecrase', 'Visage écrasé par les mains'], ['g_criafro', 'Cri bouche grande ouverte'], ['g_crifurieux', 'Cri furieux'], ['g_degoutprofil', 'Dégoût, dents serrées'], ['g_langueexorbite', 'Langue tirée, yeux exorbités'], ['g_languenez', 'Langue vers le nez'], ['g_mainstete', 'Mains sur la tête, cri'], ['g_dentsgeant', 'Dents serrées en gros plan'], ['g_travers', 'Bouche de travers'], ['g_boucheo', 'Bouche en O'], ['g_langueyeux', 'Langue tirée, yeux écarquillés'], ['g_languefermes', 'Langue tirée, yeux fermés'], ['g_langueecarquilles', 'Langue tirée, yeux écarquillés'], ['g_poisson', 'Bouche de poisson'], ['g_joues', 'Joues gonflées'], ['g_languecote', 'Langue de côté'], ['g_boucheouverte', 'Bouche grande ouverte'], ['g_yeuxcote', 'Regard de côté'], ['g_souriretravers', 'Sourire de travers'], ['g_oreilles', 'Mains sur les oreilles'], ['g_clindoeil', 'Clin d\'œil'], ['g_sourcils', 'Sourcils levés']];
@@ -1741,7 +1766,7 @@ function pickGrim() {
   const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' }; // secours dessiné
 }
 async function roundGrim(n) {
-  await announce(n, 'GRIMACES', 'Regarde.\nPhoto au 3, 2, 1.\nVote la meilleure.', '🤪');
+  explained.delete('GRIMACES'); await announce(n, 'GRIMACES', '1. Regarde le modèle.\n2. Fais la même grimace en photo.\n3. Vote la meilleure.', '🤪', GR_T.ann);
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
@@ -1755,20 +1780,22 @@ async function roundGrim(n) {
   });
   try {
     // 1) la grimace à imiter + préparation de la caméra
-    stg('LA GRIMACE', '🤪 ÉTAPE 1/4 · REGARDE', '👀 Mémorise.');
-    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img }));
-    await sleep(4000);
+    stg('LA GRIMACE', '🤪 ÉTAPE 1/4 · REGARDE', '👀 Mémorise. Photo dans 10 secondes.');
+    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img, dur: GR_T.study }));
+    await sleep(GR_T.study);
+    stg('PRÊT ?', '⏳ PRÊT ?', '📸 Photo dans 3 secondes…');
+    await sleep(GR_T.ready);
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
-    stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 3, 2, 1 !');
+    stg('PHOTO !', '🤪 ÉTAPE 2/4 · PHOTO', '📸 Fais la grimace. 45 secondes.');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(25000, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Choisir"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
-    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 La plus ressemblante ?</div>`, 'LES PHOTOS');
-    await sleep(3000);
+    setStage(`<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
+    await sleep(GR_T.photos);
     // 4) vote : on ne peut pas voter pour soi
     const bots = al.filter(i => players[i].bot);
     // vote dès qu'il y a au moins une photo et quelqu'un pour voter dessus (une seule photo suffit :
@@ -1779,15 +1806,15 @@ async function roundGrim(n) {
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
       const leftVotes = () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid) && !voted.has(h)).length; };
       humans.forEach(i => voters.includes(i)
-        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: 30000, nb: bots.length, c: cdata.filter(x => x.i !== i) })
-        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: 30000, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
+        ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: GR_T.vote, nb: bots.length, c: cdata.filter(x => x.i !== i) })
+        : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: GR_T.vote, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div>${model}<div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
-      if (!voters.length) await sleep(2500); // seuls les robots votent : laisser voir l'écran de vote
-      else await wait(30000, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'trop tard' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'photo non candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); const left = leftVotes(); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name, left }); humans.forEach(h => { if (h !== i && !players[h].bot) sendPid(players[h].pid, { t: 'grleft', left }); }); pushLanes(); });
+      if (!voters.length) await sleep(5000); // seuls les robots votent : laisser voir l'écran de vote
+      else await wait(GR_T.vote, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'trop tard' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'photo non candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); const left = leftVotes(); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name, left }); humans.forEach(h => { if (h !== i && !players[h].bot) sendPid(players[h].pid, { t: 'grleft', left }); }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
       humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, msg: 'Aucune photo. Pas de vote.' }));
-      await sleep(2000);
+      await sleep(4000);
     }
     /* pas de noCtl ici : l'écran « TU AS VOTÉ POUR X » reste affiché jusqu'au classement */
     const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
@@ -1797,7 +1824,7 @@ async function roundGrim(n) {
     const botNote = bots.length && cands.length ? ' 🤖 Robots : voté aussi.' : ''; const note0 = cands.length === 0 ? 'Aucune photo.' : cands.length === 1 ? 'Une seule photo.' : lows.length > 1 ? '🤝 ÉGALITÉ' : ''; const note = note0 + botNote;
     ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
     setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) : '')}</div>`, 'CLASSEMENT');
-    await sleep(7000);
+    await sleep(GR_T.results);
     return loser;
   } finally { grH = null; }
 }
@@ -2091,14 +2118,18 @@ function pubHandle(ws, c, m) {
 function pubStop(r) {
   for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pubMic) { c.pubMic = false; send(ws, { t: 'pubMic', on: false }); }
   r.gid++; r.phase = 'lobby'; r.handler = null; r.ov = null; r.draw.active = false; r.draw.strokes = [];
-  r.players = r.players.filter(p => !p.bot && !p.kicked);
+  r.players = r.players.filter(p => !p.kicked); // v43 : les robots CHOISIS par l'hôte restent dans le salon, compteur cohérent
   r.players.forEach(p => { p.alive = true; p.ls = ''; p.done = false; p.ctl = { mode: 'none' }; });
   pubOv(r, null); pubSyncRoom(r);
 }
 function pubStart(r) {
   r.players = r.players.filter(p => !p.kicked);
-  let bn = 1;
-  while (r.players.length < 4) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + bn, name: 'Robot ' + bn, avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } }), bn++;
+  // v43 : aucun remplissage automatique à 4. Joueurs = humains présents + robots choisis par l'hôte, rien d'autre.
+  const need3 = r.cfg.games.length && r.cfg.games.every(g => g === 'intrus' || g === 'draw');
+  if (r.players.length < 2 || (need3 && r.players.length < 3)) {
+    for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Ajoute un robot ou un joueur pour lancer.' });
+    pubSyncRoom(r); return;
+  }
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
   for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id) c.pubMic = false;
   r.phase = 'playing'; r.gid++;
@@ -2147,14 +2178,16 @@ async function pubRoundGrim(r, n) {
   const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), ph = {}, votes = {};
   const cuG = r.custom.grim.length && Math.random() < .7 ? pick(r.custom.grim) : null;
   const X = cuG ? [cuG.id, cuG.label] : pick(GR_PHOTOS), Ximg = cuG ? cuG.img : X[0] + '.jpg';
-  pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: 'Regarde. Photo au 3, 2, 1. Vote.', ic: '🤪', dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null);
+  pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: '1. Regarde le modèle. 2. Fais la même grimace en photo. 3. Vote la meilleure.', ic: '🤪', dur: GR_T.ann }); await pubSleep(r, GR_T.ann); pubOv(r, null);
   const model = `<div class="grbig"><img class="grph" src="${Ximg}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise.</div>`, 'LA GRIMACE');
-  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: Ximg }));
-  await pubSleep(r, 4000);
-  pubStage(r, `<div class="theme">🤪 ÉTAPE 2/4 · PHOTO</div>${model}<div class="imsub">📸 3, 2, 1 !</div>`, 'PHOTO !');
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 1/4 · REGARDE</div>${model}<div class="imsub">👀 Mémorise. Photo dans 10 secondes.</div>`, 'LA GRIMACE');
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: Ximg, dur: GR_T.study }));
+  await pubSleep(r, GR_T.study);
+  pubStage(r, `<div class="theme">⏳ PRÊT ?</div>${model}<div class="imsub">📸 Photo dans 3 secondes…</div>`, 'PRÊT ?');
+  await pubSleep(r, GR_T.ready);
+  pubStage(r, `<div class="theme">🤪 ÉTAPE 2/4 · PHOTO</div>${model}<div class="imsub">📸 Fais la grimace. 45 secondes.</div>`, 'PHOTO !');
   humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: Ximg }));
-  await pubCollect(r, 25000, (i, m) => {
+  await pubCollect(r, GR_T.shoot, (i, m) => {
     if (m.t !== 'gr') return;
     const ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'grack' }, o)); };
     if (ph[i]) return ack({ ok: true, dup: true });
@@ -2164,13 +2197,13 @@ async function pubRoundGrim(r, n) {
   pubNoCtl(r);
   const cands = al.filter(i => ph[i]);
   pubStage(r, `<div class="theme">🤪 ÉTAPE 3/4 · LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
-  await pubSleep(r, 3000);
+  await pubSleep(r, GR_T.photos);
   const voters = humans.filter(i => cands.some(x => x !== i)), voted = new Set();
   if (cands.length) {
     const cdata = cands.map(i => ({ i, name: r.players[i].name, color: PUB_CHARS[r.players[i].k % PUB_CHARS.length].color, img: ph[i] }));
-    humans.forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: 30000, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: 30000, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
+    humans.forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: GR_T.vote, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: GR_T.vote, left: voters.length, msg: 'Ta seule photo : les autres votent.' }));
     pubStage(r, `<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div><div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
-    if (voters.length) await pubCollect(r, 30000, (i, m) => {
+    if (voters.length) await pubCollect(r, GR_T.vote, (i, m) => {
       if (m.t !== 'gv' || voted.has(i)) return;
       const v = m.v | 0, ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'gvack' }, o)); };
       if (v === i || !cands.includes(v)) return ack({ ok: false, why: 'vote refusé' });
@@ -2185,7 +2218,7 @@ async function pubRoundGrim(r, n) {
   const sc = i => ph[i] ? tally[i] : -1, rank = al.slice().sort((a, b) => sc(b) - sc(a));
   rank.forEach(i => { r.players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pubPushLanes(r);
   pubStage(r, `<div class="theme">🏁 CLASSEMENT</div><div class="grgrid n${rank.length}">${rank.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>📵</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b><span class="grv">${ph[i] ? tally[i] : 0} vote${tally[i] > 1 ? 's' : ''}</span></figcaption></figure>`).join('')}</div>`, 'CLASSEMENT');
-  await pubSleep(r, 6000);
+  await pubSleep(r, GR_T.results);
   return tieLoser(al, sc);
 }
 async function pubRoundImit(r, n) {

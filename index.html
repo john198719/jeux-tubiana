@@ -576,7 +576,7 @@ body.grvote #stage{flex:0 1 auto}
 .caropos{font:400 17px 'Bangers',sans-serif;letter-spacing:2px;color:var(--cyan);text-align:center}
 #caropick{width:min(100%,360px)}
 .grbar{width:min(100%,420px);height:10px;border-radius:6px;background:#ffffff22;overflow:hidden;margin:8px auto 2px;border:1px solid #fff4}
-.grbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--pink));transform-origin:left;animation:grprog 4s linear both}
+.grbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--pink));transform-origin:left;animation:grprog 10s linear both}
 @keyframes grprog{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .row .imp{width:auto;min-width:104px;height:46px;border-radius:23px;padding:0 14px;font:900 16px 'Rajdhani',sans-serif}
 .imecoute{min-height:50px;border-radius:25px;border:2px solid #2bff8a;background:#0a2a1a;color:#fff;font:900 18px 'Rajdhani',sans-serif;padding:0 22px;margin-top:4px}
@@ -628,9 +628,9 @@ const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'',
 const Q=new URLSearchParams(location.search);
 if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){} /* ?admin= retiré : ignoré, jamais utilisé ni mémorisé */
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
-let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
+let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · chat vocal entendu par tous v42';
+const APP_VER='Version 22/12 · choix jeux sans saut + grimace lente + admin direct v43';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -914,16 +914,16 @@ function onMsg(m){
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;if(space==='home')buildHome();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;pubErr=m.msg;if(space==='home')buildHome();break;
   case 'pubList':space='public';pubRooms=m.rooms||[];pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
-  case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{micManualCut()}catch(e){}if(m.room.phase!=='playing'){buildPublicRoom()}else pttUpdate();menuSync();break;
+  case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else pttUpdate();menuSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'pubErr':pubErr=m.msg;if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}else if(m.msg)alert(m.msg);break;
   case 'pubKicked':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg;you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
   case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
-  case 'pubMic':if(!m.on)try{micManualCut()}catch(e){}break;
+  case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
-  case 'hi':space=m.space||'family';famTok=m.ft||'';famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
-  case 'va':if(voiceOn&&phase==='game'&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* réception indépendante du micro personnel */
+  case 'hi':space=m.space||'family';famTok=m.ft||'';if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
   case 'sfx':if(m.n==='found')splay('found',1);break;
@@ -977,7 +977,7 @@ function roleHtml(){
  const r=role;if(!r)return'';
  if(r.admin){
   if(r.hold)return '<b>👑 Tu as la main.</b> Aucun joueur ne peut devenir chef.<br><button class="chip all" data-r="free">RENDRE LA MAIN AUX JOUEURS</button>';
-  return (r.host?'<b>Chef de partie : '+esc(r.host)+'</b> (il gère la partie sans toi)':'<span class="hint">Aucun chef de partie.</span>')+'<br><button class="chip all" data-r="take">👑 PRENDRE LA MAIN'+(r.host?' (retirer le chef)':'')+'</button>';
+  return (r.host?'<b>Chef de partie : '+esc(r.host)+'</b> (il gère la partie sans toi)':'<span class="hint">Aucun chef de partie.</span>')+'<br><button class="chip all" data-r="take">👑 PRENDRE LA MAIN'+(r.host?' (retirer le chef)':'')+'</button><br><button class="publink" data-r="admout">Quitter le mode admin</button>';
  }
  const dis=r.hold||(r.host&&!r.hostMe);
  return '<label class="hostl"><input type="checkbox" id="hostck"'+(r.hostMe?' checked':'')+(dis?' disabled':'')+'> Je suis le chef de cette partie</label>'+(r.hold?'<div class="hint">👑 L’administrateur a la main.</div>':r.host&&!r.hostMe?'<div class="hint">Chef de partie : <b>'+esc(r.host)+'</b></div>':r.hostMe?'<div class="hint">Tu choisis les thèmes, le niveau et tu lances la partie.</div>':'<div class="hint">Coche pour gérer la partie sans l’administrateur.</div>');
@@ -1056,7 +1056,7 @@ document.addEventListener('click',e=>{if(e.target&&e.target.id==='menub')goMenu(
 window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr='';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;famTok='';space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}); /* retour navigateur (bfcache) : menu propre, code famille redemandé */
 function pubEsc(s){return esc(String(s||''))}
 function buildHome(){
- cleanGameUi(false);
+ pubRoomShownId=null;cleanGameUi(false);
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='TUBIANA BATTLE';
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
@@ -1064,21 +1064,17 @@ function buildHome(){
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <button class="btn pubbig" id="goPublic">🌍 PARTIES PUBLIQUES</button>
  <div class="help">Jouer avec d’autres joueurs</div>
- <div class="help"><b>Famille :</b> tape le code, puis entre.</div>
- <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Mot de passe famille" aria-label="Mot de passe famille" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
+ <div class="help"><b>Famille :</b> un seul champ. Code famille, ou mot de passe admin pour entrer directement en admin.</div>
+ <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Mot de passe famille ou admin" aria-label="Mot de passe famille ou admin" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
  <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 ENTRER EN FAMILLE</button>
  <div class="help">${famLocked?'🔒 Partie famille verrouillée sur le serveur.':'Salon privé · photos famille jamais en public'}</div>
- ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`
-  :adminOpen?`<input class="nin2 secretin" data-secret="adm" name="tb-${secSuffix}-b" type="password" value="" readonly placeholder="Mot de passe admin" aria-label="Mot de passe admin" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block"><button class="publink" id="admGo">Valider</button>`
-  :`<button class="publink" id="admOpen" style="font-size:14px;opacity:.65">🔐 Admin</button>`}
+ ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  $('#goPublic').onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  secretBind('fam');secretBind('adm');
- const ao=$('#admOpen');if(ao)ao.onclick=()=>{adminOpen=true;buildHome()};
- const ag=$('#admGo');if(ag){const go=()=>{const v=secretTake('adm',false);if(v===null){pubErr='Tape le mot de passe admin.';adminOpen=true;buildHome();return}pubErr='';send({t:'adminLogin',code:v})};ag.onclick=go;const i=secretInput('adm');if(i)i.addEventListener('keydown',e=>{if(e.key==='Enter')go()})}
  const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;secretClearAll();send({t:'adminLogout'});buildHome()};
  const fc=secretInput('fam');if(fc)fc.addEventListener('keydown',e=>{if(e.key==='Enter')$('#goFamily').click()});
- $('#goFamily').onclick=()=>{const v=secretTake('fam',true);famCodePending='';if(v===null){pubErr='Tape le mot de passe famille.';buildHome();return}pubErr='';send({t:'choose',space:'family',code:v})};
+ $('#goFamily').onclick=()=>{const v=secretTake('fam',true);famCodePending='';if(v===null){pubErr='Tape le mot de passe famille ou admin.';buildHome();return}pubErr='';send({t:'choose',space:'family',code:v})};
  menuSync();pttUpdate();
 }
 function pubProfileHtml(){
@@ -1157,7 +1153,7 @@ async function pubEnsureProfileInner(){
  return profile;
 }
 function buildPublic(){
- cleanGameUi(false);
+ pubRoomShownId=null;cleanGameUi(false);
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='PARTIES PUBLIQUES';
  const open=pubRooms.filter(r=>r.phase==='lobby');
  st.innerHTML=`<div class="hero"><div class="logo">PARTIES<br>PUBLIQUES</div><div class="tag">REJOINDRE OU CRÉER UN SALON</div></div>
@@ -1193,6 +1189,10 @@ function pubCustomHtml(){
 }
 function buildPublicRoom(){
  if(!pubRoom)return buildPublic();
+ /* v43 : même salon = mise à jour sur place, défilement conservé au pixel.
+    Avant, cleanGameUi remettait #stage à 0 et le rerendu complet faisait
+    remonter l'écran à chaque jeu coché/décoché ou réglage de l'hôte. */
+ const st0=$('#stage'),keepScroll=(pubRoomShownId===pubRoom.room.id&&st0)?st0.scrollTop:null;
  cleanGameUi(false);
  const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:false},games=pubRoom.games||{};
  lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
@@ -1217,7 +1217,7 @@ function buildPublicRoom(){
  ${made}
  ${pubRoom.hostMe?(pubCustomOpen?pubCustomHtml():'<button class="btn alt" id="pcOpen" style="width:min(92vw,520px);margin:12px auto;display:block">🎨 STUDIO DE CRÉATION</button>'):''}
  <div class="pubwarn">${cfg.voice?'🎤 Chat vocal pendant le jeu : coupé dans ce salon d’attente. Pendant les manches, tout le monde entend, même micro personnel coupé ; ton micro sert seulement à parler.':'🔇 Chat vocal coupé. Seul l’hôte peut l’activer, pour le jeu seulement.'}</div>
- ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER LA PARTIE</button>':'<div class="wait">⏳ L’hôte lance la partie…</div>'}
+ ${pubRoom.hostMe?(pubTotal<2||(cfg.games.length&&cfg.games.every(g=>g==='intrus'||g==='draw')&&pubTotal<3)?'<div class="pubwarn">⚠ Ajoute un robot ou un joueur pour lancer.</div><button class="btn pubbig pubplay" id="pubStart" disabled>▶ LANCER LA PARTIE</button>':'<button class="btn pubbig pubplay" id="pubStart">▶ LANCER LA PARTIE</button>'):'<div class="wait">⏳ L’hôte lance la partie…</div>'}
  <button class="btn alt" id="pubLeave">← MENU</button>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  const go=$('#pubStart');if(go)go.onclick=()=>send({t:'pubStart'});
@@ -1228,13 +1228,14 @@ function buildPublicRoom(){
  const rsv=$('#pubRoomSave');if(rsv)rsv.onclick=()=>{const n=(($('#pubEditName')||{}).value||'').trim();if(n.length<2){pubErr='Nom du salon : 2 lettres minimum.';buildPublicRoom();return}send({t:'pubCfg',name:n});pubRoomEdit=false};
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
  document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
- document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>send({t:'pubCfg',game:b.dataset.pgame}));
+ document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on'),lab=b.textContent.replace(/^✔ /,'');b.classList.toggle('on',on);b.textContent=(on?'✔ ':'')+lab;send({t:'pubCfg',game:b.dataset.pgame})});
  document.querySelectorAll('[data-pcdel]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.pcdel.split('|');send({t:'pubCustomDel',kind,id})});
  const pp=$('#pubParties');if(pp)pp.onchange=()=>send({t:'pubCfg',parties:+pp.value});
  const pn=$('#pubNq');if(pn)pn.onchange=()=>send({t:'pubCfg',nq:+pn.value});
- const pv=$('#pubVoice');if(pv)pv.onclick=()=>send({t:'pubCfg',voice:!cfg.voice});
- const ba=$('#pubBotAdd');if(ba)ba.onclick=()=>send({t:'pubCfg',bot:'add'});
- const bd=$('#pubBotDel');if(bd)bd.onclick=()=>send({t:'pubCfg',bot:'del'});
+ const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.innerHTML='🎤 Chat vocal pendant le jeu : '+(on?'OUI':'NON')+'<small>Toi seul, l’hôte, peux changer. Micro coupé dans ce salon d’attente.</small>';send({t:'pubCfg',voice:on})};
+ const ba=$('#pubBotAdd'),bd=$('#pubBotDel'),botOpt=d=>{const nb=pubBots+d,nt=pubTotal+d,bc=$('#pubBotCount');if(bc)bc.textContent=`🤖 Robots : ${nb} · Joueurs : ${nt} au total${nt>=8?' · Maximum atteint (8)':nb===0?' · Minimum : 0 robot':''}`;if(ba)ba.disabled=nt>=8;if(bd)bd.disabled=nb===0};
+ if(ba)ba.onclick=()=>{botOpt(1);send({t:'pubCfg',bot:'add'})};
+ if(bd)bd.onclick=()=>{botOpt(-1);send({t:'pubCfg',bot:'del'})};
  const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=true;buildPublicRoom()};
  const cc=$('#pcClose');if(cc)cc.onclick=()=>{pubCustomOpen=false;buildPublicRoom()};
  const sr=$('#sndrecb');if(sr)sr.onclick=()=>stSndRecord();
@@ -1255,6 +1256,7 @@ function buildPublicRoom(){
   else if(pubCustomKind==='sound'){if(!stSnd){pubErr='Enregistre ou choisis d’abord un son.';buildPublicRoom();return}m={...m,label:v('pcLabel'),emoji:v('pcEmoji')||'🎤',wav:stSnd.b64}}
   send(m);
  };
+ pubRoomShownId=r.id;if(keepScroll!==null)st.scrollTop=keepScroll;
  menuSync();pttUpdate();
 }
 
@@ -1396,6 +1398,7 @@ function updateCaro(){
 }
 function updateLobby(){
  if(!lobby)return;
+ const stL=$('#stage'),keepScrollL=(lobbyBuilt&&stL)?stL.scrollTop:null; /* v43 : réglages famille sans saut d'écran */
  const cards=document.querySelectorAll('#cards .cw');
  let mine=-1;
  lobby.cards.forEach((c,k)=>{
@@ -1418,18 +1421,19 @@ function updateLobby(){
  const bc=$('#botcount');if(bc)bc.textContent=famBotTxt;
  const fo=$('#freeoff');if(fo)fo.style.display=isMgr&&lobby.cards.some(c=>c&&!c.bot&&!c.online&&!c.mine)?'':'none';
  const wt=$('#wt');if(wt)wt.style.display=isMgr?'none':'';
- const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>send({t:b.dataset.r})})}}
- const go=$('#go');if(go){go.style.display=isMgr?'':'none';go.disabled=lobby.total<2;go.textContent=lobby.total<2?'Il faut au moins 2 joueurs':'▶ LANCER ('+lobby.total+' joueurs)'}
+ const rp=$('#rolep');if(rp){const h=roleHtml();if(rp.dataset.h!==h){rp.dataset.h=h;rp.innerHTML=h;const ck=$('#hostck');if(ck)ck.onchange=()=>send({t:'host',on:ck.checked});rp.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>{if(b.dataset.r==='admout'){ADMIN_TOK='';isAdmin=false;send({t:'adminLogout'});return}send({t:b.dataset.r})}})}}
+ const go=$('#go');if(go){const onR=lobby.cfg?lobby.cfg.rounds.filter(x=>x.on&&x.id!=='voice'):[];const need3=onR.length&&onR.every(x=>x.id==='intrus'||x.id==='draw');go.style.display=isMgr?'':'none';go.disabled=lobby.total<2||(need3&&lobby.total<3);go.textContent=(lobby.total<2||(need3&&lobby.total<3))?'Ajoute un robot ou un joueur':'▶ LANCER ('+lobby.total+' joueurs)'}
  const cp=$('#cfgp');if(cp&&lobby.cfg){
   const rl=id=>{const r=lobby.cfg.rounds.find(y=>y.id===id);return r?r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,''):id};
    const ttl=(x,key)=>key==='theme'?(x.na?'Pas adapté aux manches cochées : rien à y jouer'+((x.sup||[]).length?' (utile pour : '+x.sup.map(rl).join(', ')+')':''):((x.sup||[]).length?'Contenu pour : '+x.sup.map(rl).join(', '):'')):(x.na?'Rien à jouer avec les thèmes cochés':'');
    const mk=(t,arr,key)=>'<div class="cfgt">'+t+'</div><div class="cfgr">'+arr.map(x=>{const tt=ttl(x,key);return `<button class="chip${x.on?' on':''}${x.na?' na':''}" data-k="${key}" data-id="${x.id}"${isMgr&&!x.na?'':' disabled'}${tt?' title="'+esc(tt)+'"':''}>${x.e?x.e+' ':''}${x.l}</button>`}).join('')+'</div>';
   const nq=lobby.cfg.nq||5,lvn=['🎲 MÉLANGE','🟢 FACILE','🟠 MOYEN','🔴 DIFFICILE','📈 PROGRESSIF'],lv=lobby.cfg.level||0,lvh='<div class="cfgt">NIVEAU DES QUESTIONS</div><div class="cfgr">'+(isMgr?'<select id="lvsel" class="sin">'+lvn.map((t,k)=>`<option value="${k}"${k===lv?' selected':''}>${t}</option>`).join('')+'</select>':'<b>'+lvn[lv]+'</b>')+'</div>',nqh='<div class="cfgt">QUESTIONS PAR ÉTAPE</div><div class="cfgr">'+(isMgr?'<select id="nqsel" class="sin">'+Array.from({length:15},(_,k)=>k+1).map(v=>`<option value="${v}"${v===nq?' selected':''}>${v} question${v>1?'s':''}</option>`).join('')+'</select>':'<b>'+nq+' questions</b>')+'</div>';
-  cp.innerHTML=(isMgr?'<button class="hostvoice'+(voiceOn?' on':'')+'" id="famVoice">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Admin/chef seulement. Micro coupé dans ce salon d’attente. Pendant le jeu, tout le monde entend.</small></button>':'<div class="hostvoice'+(voiceOn?' on':'')+'">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Réglé par l’admin/chef. Pendant le jeu, tu entends même micro coupé ; ton micro sert à parler.</small></div>')+mk('MANCHES',lobby.cfg.rounds.filter(x=>x.id!=='voice'),'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+(lobby.cfg.themes.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Thème grisé : aucune des manches cochées ne peut l’utiliser (ex. pas de photo pour l’image floue). Passe la souris dessus pour voir où il sert.</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
-  volBind(cp);const fv=$('#famVoice');if(fv)fv.onclick=()=>{if(isMgr)send({t:'cfg',round:'voice'})};const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
-  cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all')send({t:'cfg',theme:'x',all:true});else if(k==='none')send({t:'cfg',theme:'x',none:true});else send({t:'cfg',[k]:b.dataset.id})});
+  cp.innerHTML=(isMgr?'<button class="hostvoice'+(voiceOn?' on':'')+'" id="famVoice">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Admin/chef seulement. Dans ce salon famille et pendant le jeu, tout le monde entend ; ton micro sert à parler.</small></button>':'<div class="hostvoice'+(voiceOn?' on':'')+'">🎤 Chat vocal pendant le jeu : '+(voiceOn?'OUI':'NON')+'<small>Réglé par l’admin/chef. Salon famille et jeu : tu entends même micro coupé ; ton micro sert à parler.</small></div>')+mk('MANCHES',lobby.cfg.rounds.filter(x=>x.id!=='voice'),'round')+(lobby.cfg.rounds.some(x=>x.on&&(x.id==='intrus'||x.id==='draw'))&&(lobby.total||0)<3?'<div class="hint" style="margin:4px 0;color:#ffd400">⚠ L’intrus et Dessine-moi demandent au moins 3 joueurs (robots compris). Avec moins, c’est le Réflexe qui est joué à la place.</div>':'')+(lobby.cfg.rounds.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Manche grisée : rien à jouer avec les thèmes cochés (ex. aucune photo pour l’image floue).</div>':'')+(lobby.cfg.themes.some(x=>x.na)?'<div class="hint" style="margin:4px 0">⚪ Thème grisé : aucune des manches cochées ne peut l’utiliser (ex. pas de photo pour l’image floue). Passe la souris dessus pour voir où il sert.</div>':'')+nqh+lvh+volHtml()+mk('THÈMES DES QUESTIONS',lobby.cfg.themes,'theme')+(isMgr?'<button class="chip all" data-k="all">TOUT ACTIVER</button><button class="chip all" data-k="none">TOUT DÉSACTIVER</button>':'');
+  volBind(cp);const fv=$('#famVoice');if(fv)fv.onclick=()=>{if(!isMgr)return;const on=!voiceOn;fv.classList.toggle('on',on);fv.innerHTML='🎤 Chat vocal pendant le jeu : '+(on?'OUI':'NON')+'<small>Admin/chef seulement. Dans ce salon famille et pendant le jeu, tout le monde entend ; ton micro sert à parler.</small>';send({t:'cfg',round:'voice'})};const ns=$('#nqsel');if(ns)ns.onchange=()=>send({t:'cfg',nq:+ns.value});const ls=$('#lvsel');if(ls)ls.onchange=()=>send({t:'cfg',level:+ls.value});
+  cp.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(!isMgr)return;const k=b.dataset.k;if(k==='all'){cp.querySelectorAll('.chip[data-k="theme"]').forEach(x=>x.classList.add('on'));send({t:'cfg',theme:'x',all:true})}else if(k==='none'){cp.querySelectorAll('.chip[data-k="theme"]').forEach(x=>x.classList.remove('on'));send({t:'cfg',theme:'x',none:true})}else{b.classList.toggle('on');send({t:'cfg',[k]:b.dataset.id})}});
  }
  if(isAdmin&&$('.brand')&&!$('.adm'))$('.brand').append(el('span','adm','ADMIN'));
+ if(keepScrollL!==null&&stL)stL.scrollTop=keepScrollL;
 }
 
 /* ---------- scène ---------- */
@@ -1591,7 +1595,14 @@ function imMic(explicit){if(!explicit&&!mediaMicAllowed()){const e=new Error('mi
   .catch(e=>{imMicErr=(e&&e.name)||'Erreur micro';if(imMicErr==='NotAllowedError'||imMicErr==='SecurityError'){micWant=false;micGrantedOnce=false}throw e})
   .finally(()=>{imMicP=null});
  return imMicP}
-function micManualCut(){ /* coupure par l'utilisateur : respectée, pas de réactivation auto */
+function micSoftCut(){ /* attente/hors jeu : pistes coupées, envie volontaire conservée pour le jeu */
+ micGen++;
+ try{if(typeof vClose==='function')vClose(true)}catch(e){}
+ if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
+ imS=null;imOwn=false;imMicP=null;
+ if(typeof vMic!=='undefined')vMic=false;
+ try{vBar()}catch(e){}imMicStatus()}
+function micManualCut(){ /* coupure par l'utilisateur ou l'hôte : respectée, pas de réactivation auto */
  micManualOff=true;micWant=false;micBgCut=false;micGen++;
  try{if(typeof vClose==='function')vClose(true)}catch(e){}
  if(imS){try{imS.getTracks().forEach(t=>t.stop())}catch(e){}}
@@ -1605,7 +1616,8 @@ function mediaMicAllowed(){try{
  if(window.__tstMicOn)return true;
  if(typeof stSndRec!=='undefined'&&stSndRec)return true;
  if(ctl&&ctl.mode==='imit')return true;
- if(space==='family')return !!(voiceOn&&phase==='game');
+ if(ctl&&ctl.mode==='grim')return !!(voiceOn&&phase==='game'); /* Grimace : étude/photo/vote/résultats, chat vocal jamais exclu */
+ if(space==='family')return !!(voiceOn&&(phase==='game'||phase==='lobby')); /* salon famille : parler pendant le choix des jeux */
  if(space==='public')return !!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice&&pubRoom.room&&pubRoom.room.phase==='playing'&&phase==='game');
  return false}catch(e){return false}}
 function mediaCamAllowed(){try{return !!window.__tstCamOn||!!(ctl&&ctl.mode==='grim'&&(ctl.ph==='study'||ctl.ph==='shoot'))}catch(e){return false}}
@@ -1615,7 +1627,15 @@ function mediaCutAll(){try{micManualCut()}catch(e){}
  try{stopRec()}catch(e){}}
 setInterval(()=>{try{
  const micOn=micStreamOn(),camOn=typeof grLive==='function'&&grLive();
- if(micOn&&!mediaMicAllowed()){if(space==='public')send({t:'pubMic',on:false});micManualCut()}
+ if(micOn&&!mediaMicAllowed()){if(space==='public')send({t:'pubMic',on:false});micSoftCut()}
+ /* Caméra Grimace : elle peut suspendre l'audio ou tuer la piste micro sur
+    certains téléphones. On reprend le contexte et on rouvre le micro voulu,
+    sans jamais forcer un micro coupé manuellement ou par l'hôte. */
+ if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&micWant&&!micManualOff&&!micAutoFailed&&!document.hidden){
+  try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
+  const tr=vStream&&vStream.getAudioTracks&&vStream.getAudioTracks()[0];
+  if(!vProc||!tr||tr.readyState!=='live'){if(vProc||vStream)vClose(true);if(space==='public')send({t:'pubMic',on:true});vOpen()}
+ }
  if(camOn&&!mediaCamAllowed())grStop();
  let b=document.querySelector('#mediabadge');
  const show=(micStreamOn()||(typeof grLive==='function'&&grLive()));
@@ -1954,7 +1974,7 @@ function grimCtl(){
  document.body.classList.toggle('grvote',ctl.ph==='vote'||ctl.ph==='voted'||ctl.ph==='novote');
  const c=$('#ctl'),k=ctl.ph+'|'+ctl.g;if(grKey===k&&c.dataset.gk==='gr')return;grKey=k;c.dataset.gk='gr';
   if(ctl.ph==='study'){
-  c.innerHTML='<div class="imstep">ÉTAPE 1/4 · REGARDE</div><div class="cmsg">👀 <b style="color:#ffe600">'+esc(ctl.l||'')+'</b></div><div class="grcam sm"><div id="grslot" style="width:100%;height:100%"></div></div><button class="gb" id="grtap" style="display:'+(grLive()?'none':'block')+';width:100%;margin:6px 0">📷 ACTIVER LA CAMÉRA</button><div class="grbar"><i></i></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd">'+(grLive()?'Caméra ✔':'')+'</div><div class="grdiag" id="grdiag"></div>';
+  c.innerHTML='<div class="imstep">ÉTAPE 1/4 · REGARDE</div><div class="cmsg">👀 Mémorise. Photo dans 10 s.<br><b style="color:#ffe600">'+esc(ctl.l||'')+'</b></div><div class="grcam sm"><div id="grslot" style="width:100%;height:100%"></div></div><button class="gb" id="grtap" style="display:'+(grLive()?'none':'block')+';width:100%;margin:6px 0">📷 ACTIVER LA CAMÉRA</button><div class="grbar"><i></i></div><div class="cmsg" id="grnote" style="font-size:14px;color:#ffd">'+(grLive()?'Caméra ✔':'')+'</div><div class="grdiag" id="grdiag"></div>';
   grTap(!grLive());
   if(grLive())grAttach();
   else grPermQuery().then(st=>{if(ctl.mode!=='grim'||ctl.ph!=='study'||grLive())return;grCamUi();
@@ -1964,15 +1984,15 @@ function grimCtl(){
  }else if(ctl.ph==='shoot')grRecord();
  else if(ctl.ph==='vote'){if(grRun)grRun.stop=true;grStop(true);grVoteAt=Date.now();grSel=null;grVoteSent=false;clearTimeout(grVoteTm);
   const nc=(ctl.c||[]).length;
-  c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div id="grtimer">⏳ 30 s</div><div id="grstep">1. Choisis une photo</div><div class="cmsg"><b style="color:#ffe600">'+esc(ctl.l||'')+'</b></div>'+(nc===1?'<div class="cmsg" style="font-size:16px;color:#cfc">Seul choix : <b>'+esc((ctl.c[0]||{}).name||'')+'</b>'+((ctl.nb|0)>0?' · Robots : pas de photo':'')+'.</div>':'')+'<div class="grvote n'+nc+'">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span class="grbadge">✔ SÉLECTIONNÉE</span><span class="grname">'+esc(x.name||'')+'</span></button>').join('')+'</div><button id="grconfirm" disabled onclick="grVoteConfirm()">Choisis une photo</button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div></div>';
-  grVoteClock(ctl.dur||30000);
+  c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div id="grtimer">⏳ 45 s</div><div id="grstep">1. Choisis une photo</div><div class="cmsg"><b style="color:#ffe600">'+esc(ctl.l||'')+'</b></div>'+(nc===1?'<div class="cmsg" style="font-size:16px;color:#cfc">Seul choix : <b>'+esc((ctl.c[0]||{}).name||'')+'</b>'+((ctl.nb|0)>0?' · Robots : pas de photo':'')+'.</div>':'')+'<div class="grvote n'+nc+'">'+(ctl.c||[]).map(x=>'<button data-grv="'+(x.i|0)+'" style="--c:'+esc(x.color||'#0ff')+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img||'')?'<img alt="Photo de '+esc(x.name||'')+'" src="'+x.img+'" onerror="this.outerHTML=\'<div class=grpherr>📷<br>illisible</div>\'">':'<div class="grpherr">📵<br>pas de photo</div>')+'<span class="grbadge">✔ SÉLECTIONNÉE</span><span class="grname">'+esc(x.name||'')+'</span></button>').join('')+'</div><button id="grconfirm" disabled onclick="grVoteConfirm()">Choisis une photo</button><div class="cmsg" id="grvmsg" style="font-size:15px;color:#ffd"></div></div>';
+  grVoteClock(ctl.dur||45000);
  }else if(ctl.ph==='novote'){if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · VOTE</div><div class="cmsg">'+esc(ctl.msg||'Les autres votent…')+'</div>'+(ctl.left!=null?'<div class="cmsg" id="grleft" style="font-size:16px;color:#cfc">'+esc(grLeftTxt(ctl.left|0))+'</div><div id="grtimer"></div>':'')+'</div>';grVoteClock(ctl.dur||0)}
  else if(ctl.ph==='voted'){clearTimeout(grVoteTm);if(grRun)grRun.stop=true;grStop(true);c.innerHTML='<div class="grvote-wrap"><div class="imstep">ÉTAPE 4/4 · ✔ TU AS VOTÉ'+(ctl.vn?' POUR '+esc(String(ctl.vn).toUpperCase()):'')+'</div><div class="cmsg" id="grleft">'+esc(grLeftTxt(ctl.left|0))+'</div><div id="grtimer"></div></div>';grVoteClock(0)}
  else{grStop(true);c.innerHTML='<div class="imstep">ÉTAPE 2/4 · ✔ PHOTO REÇUE</div><div class="cmsg">Attends les autres…</div>'+(grImg?'<img class="grmine" alt="" src="'+grImg+'">':'')}
 }
 async function grRecord(){
  const c=$('#ctl'),run={stop:false};grRun=run;grWaitingCam=false;
- c.innerHTML='<div class="imstep">ÉTAPE 2/4 · PHOTO</div><div class="grcam"><div id="grslot" style="width:100%;height:100%"></div><div class="grcd" id="grcd"></div></div><button class="gb" id="grtap" style="display:'+(grLive()?'none':'block')+';width:100%;margin:6px 0">📷 ACTIVER LA CAMÉRA</button><div class="cmsg" id="grm">'+esc(ctl.l||'')+'</div><div class="grdiag" id="grdiag"></div><label class="gb" id="grfl" style="display:'+(grLive()?'none':'block')+';text-align:center;line-height:48px">📷 ENVOYER UNE PHOTO<input type="file" accept="image/*" capture="user" id="grfi" style="display:none"></label>';
+ c.innerHTML='<div class="imstep">ÉTAPE 2/4 · PHOTO</div><div class="cmsg">📸 Fais la grimace, puis attends le 3, 2, 1.</div><div class="grcam"><div id="grslot" style="width:100%;height:100%"></div><div class="grcd" id="grcd"></div></div><button class="gb" id="grtap" style="display:'+(grLive()?'none':'block')+';width:100%;margin:6px 0">📷 ACTIVER LA CAMÉRA</button><div class="cmsg" id="grm">'+esc(ctl.l||'')+'</div><div class="grdiag" id="grdiag"></div><label class="gb" id="grfl" style="display:'+(grLive()?'none':'block')+';text-align:center;line-height:48px">📷 ENVOYER UNE PHOTO<input type="file" accept="image/*" capture="user" id="grfi" style="display:none"></label>';
  grTap(!grLive());const fi0=$('#grfi');if(fi0)fi0.onchange=ev=>grFile(ev.target.files[0]);
  if(!grLive()){
   const st=await grPermQuery();if(run.stop)return;grCamUi();
@@ -1993,8 +2013,8 @@ async function grRecord(){
  if(run.stop)return;
  if(ready){grTap(false);const fl=$('#grfl');if(fl)fl.style.display='none'}
  if(!ready){grFallback('📷 Pas d’image'+(grErr?' ('+grErr.name+')':'')+'. Envoie une photo :');return}
- let e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='clamp(26px,8vw,38px)';e.textContent='PRÊT ?';say&&say('Tu es prêt ?',0,1.05);await new Promise(r=>setTimeout(r,700));
- for(let n=3;n>=1;n--){e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='';e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,700))}
+ let e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='clamp(26px,8vw,38px)';e.textContent='PRÊT ?';say&&say('Tu es prêt ?',0,1.05);await new Promise(r=>setTimeout(r,1500));
+ for(let n=3;n>=1;n--){e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='';e.textContent=n;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');SFX.tick();await new Promise(r=>setTimeout(r,1000))}
  e=$('#grcd');if(!e||run.stop)return;e.style.fontSize='clamp(40px,12vw,64px)';e.textContent='📸';SFX.go&&SFX.go();
  v=grVideoEl();let w=v.videoWidth||0,h=v.videoHeight||0;const tr2=grS&&grS.getVideoTracks&&grS.getVideoTracks()[0];
  if(!w||v.readyState<2||!tr2||tr2.readyState!=='live'){grFallback('📷 Pas d’image. Envoie une photo :');return}
@@ -2520,7 +2540,7 @@ function vClose(stopTracks){ /* stopTracks seulement arrière-plan / coupure man
  Object.keys(vNext).forEach(k=>delete vNext[k]);
 }
 function pttUpdate(){
- const e=$('#ptt');if(!e)return;const show=voiceOn&&!!(window.AudioContext||window.webkitAudioContext)&&mediaMicAllowed()&&(phase!=='game'||you>=0); /* entendre ne demande pas de micro */
+ const e=$('#ptt');if(!e)return;const show=voiceOn&&!!(window.AudioContext||window.webkitAudioContext)&&mediaMicAllowed()&&you>=0; /* entendre ne demande pas de micro */
  e.classList.toggle('on',show);
  if(!show){if(vStream||vProc)vClose(phase==='game'&&you<0); /* spectateur : pistes coupées, envie mémorisée */
   if(phase==='game'&&you<0){imS=null;imOwn=false}return}
@@ -2533,7 +2553,7 @@ function pttUpdate(){
  vBar();
  /* Micro déjà voulu et accordé : réactivation auto, aucun bouton à retaper.
     Jamais avant la première activation, jamais après coupure manuelle. */
- if(space!=='public'&&micWant&&!micManualOff&&!micAutoFailed&&!vProc&&!document.hidden)vOpen();
+ if(micWant&&!micManualOff&&!micAutoFailed&&!vProc&&!document.hidden){if(space==='public')send({t:'pubMic',on:true});vOpen()} /* public aussi : micro volontaire déjà activé, repart tout seul en jeu */
 }
 /* Micro auto v17 : arrière-plan / autre onglet / sortie du navigateur = pistes
    arrêtées tout de suite, pour ne pas rester allumé hors du jeu. Retour visible :
