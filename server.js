@@ -695,6 +695,12 @@ wss.on('connection', (ws, req) => {
           if (m.all === true) allThemes().forEach(t => cfg.themes.add(t));
           else if (m.none === true) cfg.themes.clear();
           else if (allThemes().includes(id)) { if (!cfg.themes.has(id)) cfg.themes.add(id); else if (cfg.themes.size > 1) cfg.themes.delete(id); }
+        } else if (m.games === 'all' || m.games === 'none') {
+          cfg.rounds.clear();
+          if (m.games === 'all') {
+            Object.keys(RDEF).filter(id => id !== 'voice').forEach(id => cfg.rounds.add(id));
+            const av = roundAvail(), sup = supSets(); cfg.rounds.forEach(id => { if (!av[id] && sup[id]) allThemes().forEach(t => { if (sup[id].has(t)) cfg.themes.add(t); }); });
+          }
         } else if (m.round !== undefined) {
           const id = String(m.round);
           if (id in RDEF) {
@@ -1876,7 +1882,7 @@ async function roundGrim(n) {
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
 const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
-const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : Object.keys(PUB_GAMES), parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
+const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
 function pubThemeNa(r, id) { // grisé : aucun jeu coché du salon n'utilise ce thème
   return !r.cfg.games.some(g => {
@@ -1906,7 +1912,7 @@ function pubProfile(m) {
   return { name, avatar, photo };
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
-const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · '), phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', cfg: pubCfgPub(r), games: PUB_GAMES });
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', cfg: pubCfgPub(r), games: PUB_GAMES });
 const pubListMsg = () => ({ t: 'pubList', rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) });
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
@@ -2084,6 +2090,7 @@ function pubHandle(ws, c, m) {
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
       if (m.game && Object.prototype.hasOwnProperty.call(PUB_GAMES, m.game)) { const g = r.cfg.games; if (g.includes(m.game)) r.cfg.games = g.filter(x => x !== m.game); else g.push(m.game); }
       if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES);
+      if (m.noGames) r.cfg.games = [];
       if (!r.cfg.themes) r.cfg.themes = new Set(BASE_THEMES);
       if (m.theme && BASE_THEMES.includes(m.theme)) { if (r.cfg.themes.has(m.theme)) { if (r.cfg.themes.size > 1) r.cfg.themes.delete(m.theme); } else r.cfg.themes.add(m.theme); }
       if (m.allThemes) r.cfg.themes = new Set(BASE_THEMES);
@@ -2091,7 +2098,7 @@ function pubHandle(ws, c, m) {
       if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
       if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
       if (m.level !== undefined) r.cfg.level = Math.max(0, Math.min(4, m.level | 0));
-      if (m.bot === 'add' && r.players.length < 8) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
+      if (m.bot === 'add' && r.players.length < 8) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: 'pubbot' + r.id + Math.random().toString(36).slice(2, 6), name: 'Robot ' + [1, 2, 3, 4, 5, 6, 7, 8].find(n => !r.players.some(p => p.bot && p.name === 'Robot ' + n)), avatar: '🤖', photo: '', bot: true, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
       if (m.bot === 'del') { const bi = r.players.map((p, i) => i).reverse().find(i => r.players[i].bot); if (bi >= 0) r.players.splice(bi, 1); }
       pubSyncRoom(r); break;
     }
@@ -2511,6 +2518,7 @@ function famCtx(n) {
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
+    champ: async (w, l, title) => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); },
     duel: async (a, b, title) => { bc({ t: 'vs', title, vs: [a, b].map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: 3000 }); await sleep(3300); },
     announce: (title, rule, ic) => announce(n, title, rule, ic, 2600),
     ls: (i, v) => { players[i].ls = v; }, push: () => pushLanes(),
@@ -2532,6 +2540,7 @@ function pubCtx(r, n) {
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
+    champ: async (w, l, title) => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); },
     duel: async (a, b, title) => { pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); },
     announce: (title, rule, ic) => pubAnn(r, n, title, rule, ic),
     ls: (i, v) => { r.players[i].ls = v; }, push: () => pubPushLanes(r),
@@ -2556,29 +2565,31 @@ function pubCtx(r, n) {
   };
 }
 const miniRows = (ctx, al, fmt) => `<div class="list">${al.map(i => `<div class="row" style="--c:${ctx.color(i)}"><span class="n">${esc(ctx.name(i))}</span><span class="v">${esc(fmt(i))}</span></div>`).join('')}</div>`;
-async function miniPfc(ctx) {
-  await ctx.announce('PIERRE FEUILLE CISEAUX', 'Choisis en secret. 5 manches.', '✊');
-  const al = ctx.al, tot = {}; al.forEach(i => { tot[i] = 0; ctx.ls(i, '0 pt'); });
-  const emo = ['✊', '✋', '✌️'], beats = (a, b) => (a - b + 3) % 3 === 1;
-  for (let m = 1; m <= 5; m++) {
+// Un duel : le premier à 2 points. Les autres regardent et attendent leur tour.
+async function pfcMatch(ctx, a, b, label) {
+  const emo = ['✊', '✋', '✌️'], nom = ['Pierre', 'Feuille', 'Ciseaux'], beats = (x, y) => (x - y + 3) % 3 === 1, duo = [a, b], pts = { [a]: 0, [b]: 0 };
+  const why = ['🪨 La pierre casse les ciseaux', '📄 La feuille enveloppe la pierre', '✂️ Les ciseaux coupent la feuille'];
+  const head = () => `<div class="theme">✊ ${esc(label)}</div>${vsHtml(ctx, a, b, -1, pts[a], pts[b])}`;
+  let winner = null;
+  for (let m = 1; winner == null; m++) {
     ctx.noCtl(); ctx.push();
-    ctx.stage(`<div class="theme">✊ MANCHE ${m}/5</div><div class="qtxt">Pierre, feuille ou ciseaux ?</div>`, 'PFC');
-    al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'pfc', secs: 10 }));
-    const ans = await ctx.collect(al, 10000, 2, () => ({ b: pick([0, 1, 2]), t: rnd(700, 3500) }));
-    al.forEach(i => { ans[i] = { b: ans[i] ? ans[i].b : pick([0, 1, 2]) }; });
-    al.forEach(i => { tot[i] += al.filter(j => j !== i && beats(ans[i].b, ans[j].b)).length; ctx.ls(i, tot[i] + ' pts'); });
-    ctx.noCtl(); ctx.push();
-    const rules = [[0,2,'🪨 La pierre casse les ciseaux'],[1,0,'📄 La feuille enveloppe la pierre'],[2,1,'✂️ Les ciseaux coupent la feuille']]
-      .filter(([a,b]) => al.some(i => ans[i].b === a) && al.some(i => ans[i].b === b)).map(x => x[2]);
-    const cards = al.map(i => {
-      const c = ans[i].b, won = al.some(j => j !== i && beats(c, ans[j].b)), lost = al.some(j => j !== i && beats(ans[j].b, c));
-      return `<div class="pfccard ${won && !lost ? 'win' : lost && !won ? 'lose' : ''}"><div class="pfcsign">${emo[c]}</div><b>${esc(ctx.name(i))}</b><span>${['Pierre','Feuille','Ciseaux'][c]} · ${tot[i]} pts</span></div>`;
-    }).join('<div class="pfcvs">VS</div>');
-    ctx.stage(`<i data-fx="${rules.length ? 'clash' : 'draw'}"></i><div class="theme">✊ MANCHE ${m}/5</div><div class="pfcarena">${cards}</div><div class="pfcrule">${rules.length ? rules.join('<br>') : '🤝 Égalité, personne ne casse personne'}</div>`, 'PFC');
-    await ctx.sleep(4200);
+    ctx.stage(`${head()}<div class="qtxt">Manche ${m} · le premier à 2 points gagne</div>`, 'PFC');
+    ctx.al.forEach(i => ctx.ctl(i, duo.includes(i) ? { mode: 'mini', kind: 'pfc', secs: 10, id: m } : { mode: 'mini', kind: 'watch' }));
+    const ans = await ctx.collect(duo, 10000, 2, () => ({ b: pick([0, 1, 2]), t: rnd(900, 3000) }));
+    const c = {}; duo.forEach(i => { c[i] = ans[i] ? ans[i].b : pick([0, 1, 2]); });
+    let w = beats(c[a], c[b]) ? a : beats(c[b], c[a]) ? b : null;
+    if (w == null && m >= 7) w = pts[a] > pts[b] ? a : pts[b] > pts[a] ? b : pick(duo); // égalités sans fin : on tranche
+    if (w != null) { pts[w]++; if (pts[w] >= 2) winner = w; else if (m >= 7) winner = pts[a] === pts[b] ? w : pts[a] > pts[b] ? a : b; }
+    ctx.noCtl();
+    const card = i => `<div class="pfccard ${w == null ? '' : w === i ? 'win' : 'lose'}"><div class="pfcsign">${emo[c[i]]}</div><b>${esc(ctx.name(i))}</b><span>${nom[c[i]]}</span></div>`;
+    ctx.stage(`<i data-fx="${w == null ? 'draw' : 'clash'}"></i>${head()}<div class="pfcarena">${card(a)}<div class="pfcvs">VS</div>${card(b)}</div><div class="pfcres${w == null ? '' : ' won'}" style="--c:${w == null ? '#fff' : ctx.color(w)}">${w == null ? '🤝 Égalité, on rejoue !' : '🏆 ' + esc(ctx.name(w)) + ' marque le point'}</div><div class="pfcrule">${w == null ? '' : why[c[w]]}</div>`, 'PFC');
+    await ctx.sleep(3200);
   }
-  await ctx.rank(al, i => tot[i], i => tot[i] + ' pts');
-  return tieLoser(al, i => tot[i]);
+  return { winner, loser: winner === a ? b : a };
+}
+async function miniPfc(ctx) {
+  await ctx.announce('PIERRE FEUILLE CISEAUX', 'Toujours en duel, à deux.\nLe premier à 2 points gagne.', '✊');
+  return duelTournament(ctx, pfcMatch, 'PIERRE FEUILLE CISEAUX', '✊');
 }
 async function miniReflex(ctx) {
   await ctx.announce('RÉFLEXE', 'Attends le vert, puis tape. Trop tôt = pénalité.', '⚡');
@@ -2648,7 +2659,7 @@ async function miniMemory(ctx) {
 }
 let mgSeq = 0; // identifiant unique de chaque saisie : le téléphone repart toujours d'un écran neuf
 async function miniNombre(ctx) {
-  await ctx.announce('NOMBRE MYSTÈRE', 'Un joueur cache un nombre entier de 1 à 100.\nLes autres le cherchent : on te dit « plus grand » ou « plus petit ».', '🔢');
+  await ctx.announce('NOMBRE MYSTÈRE', 'Un joueur cache un nombre de 1 à 100, les autres cherchent.\nMoins il faut d’essais, plus tu gagnes de points !', '🔢');
   const al = ctx.al, tot = {}; al.forEach(i => { tot[i] = 0; ctx.ls(i, '0 pt'); });
   const setters = shuffle(al.slice());
   const chips = hist => hist.length ? `<div class="nbh">${hist.slice(-8).map(h => `<span class="${h.d}">${h.v} ${h.d === 'up' ? '⬆️' : '⬇️'}</span>`).join('')}</div>` : '';
@@ -2679,11 +2690,10 @@ async function miniNombre(ctx) {
     }
     ctx.noCtl();
     if (found != null) {
-      const bonus = Math.min(20, tries * 2); tot[found] += 30; tot[setter] += bonus;
-      ctx.stage(`<i data-fx="win"></i><div class="theme">${head}</div><div class="bigres">🎉 ${target} !</div><div class="qtxt">${esc(ctx.name(found))} trouve en ${tries} essai${tries > 1 ? 's' : ''} : +30 pts<br>${esc(ctx.name(setter))} : +${bonus} pts</div>`, 'NOMBRE MYSTÈRE');
+      const gain = Math.max(10, 110 - tries * 10); tot[found] += gain; // moins d’essais = plus de points
+      ctx.stage(`<i data-fx="win"></i><div class="theme">${head}</div><div class="bigres">🎉 ${target} !</div><div class="pfcres won" style="--c:${ctx.color(found)}">🏆 ${esc(ctx.name(found))} a trouvé en ${tries} essai${tries > 1 ? 's' : ''} : +${gain} pts</div>`, 'NOMBRE MYSTÈRE');
     } else {
-      tot[setter] += 30;
-      ctx.stage(`<i data-fx="lose"></i><div class="theme">${head}</div><div class="bigres">🤫 ${target}</div><div class="qtxt">Personne n’a trouvé.<br>${esc(ctx.name(setter))} : +30 pts</div>`, 'NOMBRE MYSTÈRE');
+      ctx.stage(`<i data-fx="lose"></i><div class="theme">${head}</div><div class="bigres">🤫 ${target}</div><div class="qtxt">Personne n’a trouvé : 0 point.</div>`, 'NOMBRE MYSTÈRE');
     }
     al.forEach(i => ctx.ls(i, tot[i] + ' pts')); ctx.push();
     await ctx.sleep(3600);
@@ -2728,6 +2738,7 @@ async function duelTournament(ctx, match, title, icon) {
         await ctx.duel(a, b, `${phase ? 'PERDANTS' : label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`);
         const r = await match(ctx, a, b, label);
         done[k] = r.winner; next.push(keep(r));
+        await ctx.champ(r.winner, r.loser, `${phase ? 'PERDANTS' : label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`);
       }
       if (duels > 1) await board(-1, 3000);
       pool = next; round++;
@@ -2850,6 +2861,7 @@ async function batailleMatch(ctx, a, b, label) {
       const q = foeOf(p);
       ctx.ctl(p, { mode: 'mini', kind: 'bataille', view: 'play', id: ev, size: NV, fleet: NV_FLEET, turn: live && turn === p, foe: ctx.name(q),
         mine: fleets[p], inc: nvMarks(shots[q], fleets[p]), shots: nvMarks(shots[p], fleets[q]), sunk: nvSunk(shots[p], fleets[q]), lost: nvSunk(shots[q], fleets[p]),
+        hitsFoe: fleets[q].map(sh => sh.filter(x => shots[p].has(x)).length), hitsMe: fleets[p].map(sh => sh.filter(x => shots[q].has(x)).length),
         last: last && { me: last.by === p, cell: last.cell, res: last.res }, banner: banner || '', secs: live ? 25 : 0 });
     });
     watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch' }));
