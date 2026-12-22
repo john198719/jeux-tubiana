@@ -2879,6 +2879,9 @@ async function batailleMatch(ctx, a, b, label) {
     ctx.push();
     await ctx.sleep(bots ? 900 : allSunk ? 3000 : 1800);
     if (allSunk) {
+      const reveal = p => { const q = foeOf(p); return `<div class="nv-side" style="--c:${ctx.color(p)}"><b>Flotte de ${esc(ctx.name(p))}</b><div class="nv-mini">${[...Array(NV * NV).keys()].map(c => `<i class="${nvSunk(shots[q], fleets[p]).some(sh => sh.includes(c)) ? 'sunk' : fleets[p].some(sh => sh.includes(c)) ? 'hit' : shots[q].has(c) ? 'miss' : ''}"></i>`).join('')}</div><small>Coulés : ${nvSunk(shots[q], fleets[p]).length}/${NV_FLEET.length}</small></div>`; };
+      ctx.stage(`<div class="theme">🚢 POSITIONS DES BATEAUX</div>${vsHtml(ctx, a, b, -1, '🚢', '🚢')}<div class="nv-banner boom">Voici les bateaux des deux capitaines</div><div class="nv-pub">${[a, b].sort((x, y) => x - y).map(reveal).join('')}</div>`, 'BATAILLE NAVALE');
+      ctx.push(); await ctx.sleep(4500);
       show(false, '🏆 ' + ctx.name(turn) + ' gagne la bataille !', 'boom', 'win');
       await ctx.sleep(2600); ctx.noCtl(); return { winner: turn, loser: foe };
     }
