@@ -2747,7 +2747,7 @@ async function duelTournament(ctx, match, title, icon) {
   ctx.ls(pool[0], '🏆 champion'); ctx.push();
   return { champion: pool[0], out }; // out : du premier éliminé au finaliste
 }
-const morpPub = (board, line) => `<div class="mp-pub">${board.map((v, k) => `<i class="${v === '❌' ? 'mx' : v === '⭕' ? 'mo' : ''}${line && line.includes(k) ? ' win' : ''}">${v === '❌' ? '✕' : v === '⭕' ? '○' : ''}</i>`).join('')}</div>`;
+const morpPub = (board, line, cx, co) => `<div class="mp-pub" style="--cx:${cx};--co:${co}">${board.map((v, k) => `<i class="${v === '❌' ? 'mx' : v === '⭕' ? 'mo' : ''}${line && line.includes(k) ? ' win' : ''}">${v === '❌' ? '✕' : v === '⭕' ? '○' : ''}</i>`).join('')}</div>`;
 async function morpMatch(ctx, a, b, label) {
   let draws = 0, ev = 0;
   const speed = { [a]: 0, [b]: 0 };
@@ -2758,7 +2758,7 @@ async function morpMatch(ctx, a, b, label) {
       ev++;
       const duo = [a, b].map(i => ({ n: ctx.name(i), c: ctx.color(i), s: sym[i], on: !line && turn === i }));
       ctx.al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'morpion', board, win: line || null, act: !line && !note && i === turn, me: sym[i] || '', who: ctx.name(turn), duo, note: note || '', last: lastCell, id: ev, secs: 20 }));
-      ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '<i class="sym sx"></i>', '<i class="sym so"></i>')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line)}`, 'MORPION');
+      ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '<i class="sym sx"></i>', '<i class="sym so"></i>')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line, ctx.color(a), ctx.color(b))}`, 'MORPION');
     };
     while (true) {
       show();

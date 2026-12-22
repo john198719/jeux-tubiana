@@ -1192,10 +1192,11 @@ body.wiz .rolep:has(#hostck:disabled) .hint{display:block;color:#ffe600}
 /* jeux pas encore choisis : légèrement grisés ; boutons « tout » toujours visibles en bas */
 .wtile[data-wgame]:not(.sel):not(:disabled),.wtile[data-pgame]:not(.sel):not(:disabled){filter:grayscale(.75);opacity:.62}
 .wzbar.wzall{justify-content:center;flex-wrap:wrap}.wzbar.wzall .pubchip{flex:1;min-height:36px;margin:0}
-/* morpion : croix et rond dessinés à la même taille */
-.miniboard button.mx,.miniboard button.mo,.mp-pub i.mx,.mp-pub i.mo{font-size:0!important;color:transparent!important;text-shadow:none!important;background-repeat:no-repeat!important;background-position:center!important;background-size:74% 74%!important}
-.miniboard button.mx,.mp-pub i.mx{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M22 22L78 78M78 22L22 78' stroke='%23ff3b5c' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E")!important}
-.miniboard button.mo,.mp-pub i.mo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%2338bdf8' stroke-width='14'/%3E%3C/svg%3E")!important}
+/* morpion : croix et rond à la couleur de leur joueur ; le rond est agrandi pour paraître aussi gros que la croix */
+.miniboard button.mx,.miniboard button.mo,.mp-pub i.mx,.mp-pub i.mo{font-size:0!important;color:transparent!important;text-shadow:none!important}
+.miniboard button.mx::before,.miniboard button.mo::before,.mp-pub i.mx::before,.mp-pub i.mo::before{content:"";width:80%;height:80%;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.miniboard button.mx::before,.mp-pub i.mx::before{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 20L80 80M80 20L20 80' stroke='black' stroke-width='15' stroke-linecap='round'/%3E%3C/svg%3E");background:var(--cx,#ff3b5c)}
+.miniboard button.mo::before,.mp-pub i.mo::before{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='none' stroke='black' stroke-width='15'/%3E%3C/svg%3E");background:var(--co,#38bdf8)}
 /* légende du morpion : croix et rond dessinés à la même taille (les caractères ✕ et ○ ne l'étaient pas) */
 .vsline i.sym{display:inline-block;width:15px;height:15px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 i.sym.sx{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M14 14L86 86M86 14L14 86' stroke='black' stroke-width='20' stroke-linecap='round'/%3E%3C/svg%3E")}
@@ -1236,7 +1237,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v72';
+const APP_VER='Version 22/12 · v73';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2959,7 +2960,7 @@ function mgRender(c){
  else if(k==='morpion'){const b=ctl.board||Array(9).fill(''),duo=ctl.duo||[],fresh=mpSeen!==''+ctl.id;
   h='<div class="vsline">'+duo.map(d=>'<span class="'+(d.on?'on':'')+'" style="--c:'+d.c+'"><i class="sym '+(d.s==='❌'?'sx':'so')+'"></i> '+esc(d.n)+'</span>').join('<em>VS</em>')+'</div>'
    +'<div class="cmsg">'+esc(ctl.note||(ctl.act?'👉 À toi de jouer !':ctl.me?'⏳ '+(ctl.who||'…')+' réfléchit…':'👀 Au tour de '+(ctl.who||'…')))+'</div>'
-   +'<div class="miniboard">'+b.map((v,n)=>'<button data-b="'+n+'" aria-label="case '+(n+1)+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(n)?' win':'')+(fresh&&ctl.last===n?' new':'')+(ctl.act&&!v?' go':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'
+   +'<div class="miniboard" style="'+duo.map(d=>(d.s==='❌'?'--cx:':'--co:')+d.c).join(';')+'">'+b.map((v,n)=>'<button data-b="'+n+'" aria-label="case '+(n+1)+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(n)?' win':'')+(fresh&&ctl.last===n?' new':'')+(ctl.act&&!v?' go':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'
    +(ctl.act&&ctl.locked==null?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')}
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
