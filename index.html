@@ -1213,6 +1213,13 @@ i.sym.so{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' v
 .pfcres{font:400 clamp(22px,6.5vw,34px) Bangers,sans-serif;letter-spacing:1px;text-align:center;color:#fff;margin:6px auto}
 .pfcres.won{color:var(--c);text-shadow:0 0 16px var(--c)}
 .nv-dots i.h{background:#ff3b5c!important;box-shadow:0 0 6px #ff3b5c}.nv-dots span.dead i{opacity:.45}
+
+/* v74 spectateurs bataille navale + coulés lisibles */
+body.game.nv:not(.nvme) #stage{flex:1 1 auto;min-height:0}
+body.game.nv:not(.nvme) #ctl{flex:0 0 auto}
+body.game.nv:not(.nvme) .nv-pub{width:min(96vw,560px)}
+.nv-dots span.dead{outline:2px solid #ff3b5c;border-radius:3px}
+.nv-dots span.dead i{background:#ff3b5c!important;opacity:1}
 </style>
 </head>
 <body>
@@ -1237,7 +1244,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v73';
+const APP_VER='Version 22/12 · v75';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1535,7 +1542,7 @@ const BGM=new Set(['g_morpion','g_bataille','g_pfc','g_reflex','g_tapfast','g_me
 let curGame=null,bgT=null,bgOut=null,bgSrc=null;
 function bgStart(k){if(bgT||!fxCtx())return;const A=fxAC;bgOut=A.createGain();bgOut.gain.value=0;bgOut.connect(A.destination);
  const out=bgOut;bgT=setInterval(()=>{if(muted||pageAway||phase!=='game'){bedOff();return}
-  if(bgSrc)out.gain.setTargetAtTime(Date.now()<Math.max(duckUntil,imDuckUntil)?.03:.1,A.currentTime,.4)},200); /* on baisse quand ça parle */
+  if(bgSrc)out.gain.setTargetAtTime(Date.now()<Math.max(duckUntil,imDuckUntil)?.06:.2,A.currentTime,.4)},200); /* on baisse quand ça parle */
  const go=b=>{if(bgOut!==out||!bgT)return;bgSrc=A.createBufferSource();bgSrc.buffer=b;bgSrc.loop=true;bgSrc.connect(out);bgSrc.start()};
  if(bgBuf[k])go(bgBuf[k]);else fetch('/mus_'+k.slice(2)+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>A.decodeAudioData(a)).then(b=>{bgBuf[k]=b;go(b)}).catch(()=>{bgBad.add(k);if(curGame===k){bedOff();bedOn()}})}
 function bedOn(){if(phase!=='game'||muted||pageAway)return;if(BGM_OFF.has(curGame))return;if(BGM.has(curGame)&&!bgBad.has(curGame)){bgStart(curGame);return}
@@ -2908,10 +2915,10 @@ function nvTap(b){
  else if(a==='rand'){nvP.ships=nvRandom(ctl.fleet);SFX.pop()}
  else if(a==='rot'){nvRotate(nvP.sel)}
  else if(a==='pick'){nvP.sel=+b.dataset.k}
- else if(a==='ok'){nvP.sent=true;send({t:'press',b:0,ships:nvP.ships,ms:0});SFX.ok()}
+ else if(a==='ok'){if(nvP.ships.some(x=>!x)){SFX.ko();return}nvP.sent=true;send({t:'press',b:0,ships:nvP.ships,ms:0});SFX.ok()}
  else if(a==='cell'){const c=+b.dataset.c,i=nvP.ships.findIndex(s=>s&&s.includes(c));
   if(i>=0){if(i===nvP.sel)nvRotate(i);else nvP.sel=i}
-  else{const old=nvP.ships[nvP.sel],len=ctl.fleet[nvP.sel],vert=old&&old[1]-old[0]===NV;let n=nvCells(c,len,vert);if(!nvFree(n,nvP.sel))n=nvCells(c,len,!vert);if(nvFree(n,nvP.sel)){nvP.ships[nvP.sel]=n;SFX.pop()}else SFX.ko()}}
+  else{const old=nvP.ships[nvP.sel],len=ctl.fleet[nvP.sel],vert=old&&old[1]-old[0]===NV;let n=nvCells(c,len,vert);if(!nvFree(n,nvP.sel))n=nvCells(c,len,!vert);if(nvFree(n,nvP.sel)){nvP.ships[nvP.sel]=n;SFX.pop();const nxt=nvP.ships.findIndex(x=>!x);if(nxt>=0)nvP.sel=nxt}else SFX.ko()}}
  renderCtl();
 }
 /* tourne autour de la première case ; si ça gêne, cherche la place libre la plus proche */
@@ -2922,14 +2929,14 @@ const nvDots=(fleet,hits)=>'<div class="nv-dots">'+fleet.map((n,k)=>{const h=(hi
 const nvMini=(ships,marks,sunk)=>'<div class="nv-mini">'+nvAllCells(c=>'<i class="'+(marks[c]===1?(sunk.some(s=>s.includes(c))?'sunk':'hit'):marks[c]===0?'miss':ships.some(s=>s.includes(c))?'ship':'')+'"></i>')+'</div>';
 function nvHtml(){
  if(ctl.view==='watch')return '<div class="cmsg">👀 Duel en cours : suis les tirs en haut</div>';
- if(!nvP||nvP.id!==ctl.id&&ctl.view==='place')nvP={id:ctl.id,ships:nvRandom(ctl.fleet),sel:0,sent:false};
+ if(!nvP||nvP.id!==ctl.id&&ctl.view==='place')nvP={id:ctl.id,ships:ctl.fleet.map(()=>null),sel:0,sent:false};
  if(ctl.view==='place'){
   if(ctl.ready){nvP.sent=true;if(ctl.mine)nvP.ships=ctl.mine}
-  const ships=nvP.ships.map((s,i)=>nvShipDiv(s,!nvP.sent&&i===nvP.sel?'sel':'')).join('');
-  return '<div class="nv-wrap"><div class="nv-title">'+(nvP.sent?'✔ Flotte prête ! On attend '+esc(ctl.foe):'⚓ Place ta flotte contre '+esc(ctl.foe))+'</div>'
+  const ships=nvP.ships.map((s,i)=>s?nvShipDiv(s,!nvP.sent&&i===nvP.sel?'sel':''):'').join('');
+  return '<div class="nv-wrap"><div class="nv-title">'+(nvP.sent?'✔ Flotte prête ! On attend '+esc(ctl.foe):'⚓ Place tes 4 bateaux contre '+esc(ctl.foe)+' · '+nvP.ships.filter(Boolean).length+'/4')+'</div>'
    +nvBoard(ships,nvAllCells((c,n)=>'<button data-nv="cell" data-c="'+c+'" aria-label="'+n+'"'+(nvP.sent?' disabled':'')+'></button>'))
    +(nvP.sent?'':'<div class="nv-dock">'+ctl.fleet.map((n,i)=>'<button data-nv="pick" data-k="'+i+'" class="'+(i===nvP.sel?'sel':'')+'" aria-label="Bateau de '+n+' cases">'+'<i></i>'.repeat(n)+'</button>').join('')+'</div>'
-   +'<div class="nvhelp">Touche un bateau puis une case. Touche-le encore pour le tourner.</div><div class="nv-acts"><button data-nv="rot">🔄 Tourner</button><button data-nv="rand">🎲 Au hasard</button><button data-nv="ok" class="ok">✔ PRÊT !</button></div><div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>')+'</div>';
+   +'<div class="nvhelp">Choisis un bateau en bas, puis touche une case. Re-touche-le pour le tourner.</div><div class="nv-acts"><button data-nv="rot">🔄 Tourner</button><button data-nv="rand">🎲 Au hasard</button><button data-nv="ok" class="ok"'+(nvP.ships.some(x=>!x)?' disabled':'')+'>✔ PRÊT !</button></div><div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>')+'</div>';
  }
  const L=ctl.last,radar=ctl.turn||(L&&L.me&&!ctl.turn&&ctl.secs===0),showRadar=nvPeek?!radar:radar,fresh=nvSeen!==''+ctl.id;
  const isNew=(c,mine)=>fresh&&L&&ctl.secs===0&&L.cell===c&&L.me===mine?' new':'';
@@ -2939,7 +2946,7 @@ function nvHtml(){
  const res=ctl.secs===0&&L?(L.res==='miss'?'splash':'boom'):'';
  const title=ctl.banner?esc(ctl.banner):ctl.turn?'🎯 À toi ! Touche une case à viser':'⏳ '+esc(ctl.foe)+' vise ta flotte…';
  return '<div class="nv-wrap"><div class="nv-title '+(ctl.turn?'go':res)+'">'+title+'</div>'+board
-  +'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">Ennemi (rouge = touché)'+nvDots(ctl.fleet,ctl.hitsFoe)+'Ma flotte'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>'
+  +'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>'
   +(ctl.turn?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')+'</div>';
 }
 function mgRender(c){

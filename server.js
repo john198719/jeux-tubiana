@@ -2815,7 +2815,7 @@ function nvValidFleet(f) {
     if (!horiz && !vert) return null;
     s.forEach(c => used.add(c)); out.push(s);
   }
-  return out.map(s => s.length).sort().join() === NV_FLEET.slice().sort().join() ? out : null;
+  return out.map(s => s.length).sort().join() === NV_FLEET.slice().sort().join() ? out.sort((a, b) => b.length - a.length) : null;
 }
 function nvBotShot(shots, foeFleet) { // vise à côté des bateaux touchés non coulés, sinon au damier
   const free = c => c >= 0 && c < NV * NV && !shots.has(c);
