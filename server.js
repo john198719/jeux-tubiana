@@ -2871,7 +2871,7 @@ async function duelTournament(ctx, match, title, icon) {
       const [a, b] = pairs[k];
       if (b == null) { next.unshift(a); continue; } // l'exempté joue en premier au tour suivant (jamais exempté deux fois de suite)
       num++;
-      await board(k, 3200);
+      if (ctx.al.length > 2) await board(k, 3200); /* v195 : à 2 joueurs, pas d'écran FINALE en plus du VS */
       const tag = `${label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`;
       await ctx.duel(a, b, tag);
       const r = await match(ctx, a, b, label);

@@ -1143,7 +1143,7 @@ body.game #top .ib.menub{width:auto;min-width:34px;padding:0 7px;white-space:now
 #vsx .nm{color:#14041f!important;background:var(--c)!important;box-shadow:0 0 22px var(--c),0 5px 0 #0008!important;transform:skewY(-4deg)!important}
 #vsx .p::after{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 42%,transparent),transparent 55%,color-mix(in srgb,var(--c) 55%,transparent))!important}
 .vsline span,.bk-m span{background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 70%,#000))!important;color:#14041f!important;border-color:#fff8!important}
-.vsline span{opacity:.55}.vsline span.on{opacity:1;border-color:#fff!important;transform:scale(1.05)}
+.vsline span{opacity:.55}.vsline span.on{opacity:1;border-color:#fff!important} /* v195 : éclairé seulement, aucun zoom qui décale le plateau */
 .vsline span .mx,.vsline span .mo{color:#14041f!important;text-shadow:none}
 /* nombre mystère */
 .nbpad{width:min(92vw,330px);margin:0 auto;text-align:center}
@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v194';
+const APP_VER='Version 23/12 · v195';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3112,7 +3112,7 @@ function mgRender(c){
    +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
      let inner='';
-     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v194 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
+     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v195 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
      if(k==='dames'&&v)inner='<span style="position:absolute;inset:11%;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
      const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n),movable=ctl.turn&&sel==null&&moves.some(m=>m[0]===n),cap=hl&&!!v;
      const ring=isSel?'inset 0 0 0 5px #ff8a00,inset 0 0 18px #ffd400':cap?'inset 0 0 0 5px #e11d48':hl?'inset 0 0 0 4px #16a34a':'inset 0 0 0 1px #0002';
