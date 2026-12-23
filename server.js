@@ -98,10 +98,7 @@ function notifyPush(exceptPid){if(!PUSH_ENTRY)return;
 
 /* ---------- HTTP (fichiers statiques) ---------- */
 const PUB = path.join(__dirname, 'public');
-process.on('uncaughtException', e => { console.error('Exception non rattrapée (serveur maintenu) :', e && e.stack || e); }); // v209 : un bug dans une partie ne doit pas déconnecter tout le monde
-process.on('unhandledRejection', e => { console.error('Promesse rejetée non gérée :', e && e.stack || e); });
-const zlib = require('zlib'); const GZ = new Map(); // v209 : cache des réponses gzip
-const MIME = { '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 // Banque de photos intégrée (public/pool.bin + public/pool.json) : aucune connexion internet nécessaire
 let POOL = [], POOLBIN = null, POOLERR = '';
 for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche la banque dans public/ puis à la racine
@@ -222,36 +219,24 @@ const server = http.createServer((req, res) => {
   { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
   { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
-  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|webp|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
+  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
-  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|webp|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
+  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
-    const ext = path.extname(f), isHtml = ext === '.html';
+    const isHtml = path.extname(f) === '.html';
     const bn2 = path.basename(f), isSw = bn2 === 'sw.js', isIcon = /^(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(bn2);
-    const priv = FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2);
-    const versioned = !isHtml && !isSw && !priv && /[?&]v=\d+/.test(req.url); // v209 : fichier appelé avec ?v= → immuable (le numéro change avec le fichier)
-    let mt = 0; try { mt = Math.floor(fs.statSync(f).mtimeMs / 1000) * 1000; } catch (x) {}
-    // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées), manifest revalidé, icônes cachées un jour.
-    const H = { 'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': priv ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : versioned ? 'public, max-age=31536000, immutable' : isIcon ? 'public, max-age=86400' : 'no-cache',
+    // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées),
+    // manifest revalidé, icônes cachées un jour.
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
+      'Cache-Control': (FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2)) ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
       ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' } : {}),
-      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) };
-    // v209 : revalidation gratuite (304) pour images, sons et scripts, au lieu d'un re-téléchargement complet à chaque visite
-    if (mt && !isHtml && !priv) { H['Last-Modified'] = new Date(mt).toUTCString(); const ims = Date.parse(req.headers['if-modified-since'] || ''); if (ims && ims >= mt) { res.writeHead(304, H); return res.end(); } }
-    // v209 : gzip des textes (page, scripts, manifest) : ~3 fois moins d'octets sur téléphone ; compressé une fois puis gardé en mémoire
-    const txt = /^(text\/|application\/(manifest|json|javascript))/.test(H['Content-Type']);
-    if (txt) H['Vary'] = 'Accept-Encoding';
-    if (txt && d.length > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
-      const key = f + ':' + mt + ':' + d.length; let z = GZ.get(key);
-      if (!z) { z = zlib.gzipSync(d, { level: 6 }); if (GZ.size > 40) GZ.clear(); GZ.set(key, z); }
-      H['Content-Encoding'] = 'gzip'; res.writeHead(200, H); return res.end(z);
-    }
-    res.writeHead(200, H); res.end(d);
+      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) });
+    res.end(d);
   });
 });
 server.headersTimeout = 10000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000;
@@ -983,7 +968,7 @@ function pushLanes() {
   V.lanes = players.map((p, i) => ({ i, id: CH[p.k].id, color: CH[p.k].color, name: p.name, alive: p.alive, ls: p.ls, turn: !!p.turn, done: !!p.done, bot: p.bot, off: !p.bot && !on.has(p.pid) }));
   bc({ t: 'lanes', lanes: V.lanes });
 }
-function setCtl(i, st) { const p = players[i]; if (!p) return; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
+function setCtl(i, st) { const p = players[i]; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
   /* spectateur famille : il regarde la partie en cours, sans les cartes cachées des joueurs */
   if (st && st.mode === 'mini') { const w = Object.assign({}, st, { watch: true, turn: false, hole: [], moves: [], act: false });
     if (Array.isArray(st.seats)) w.seats = st.seats.map(o => Object.assign({}, o, { me: false, hole: o.hole || null }));
@@ -1899,8 +1884,8 @@ function pickGrim() {
   const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' }; // secours dessiné
 }
 async function roundGrim(n) {
-  await announce(n, 'GRIMACES', '1. Regarde le modèle.\n2. Fais la même grimace en photo.\n3. Vote la meilleure.', '🤪', GR_T.ann);
-  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
+  await announce(n, 'GRIMACES', '4 grimaces à la suite !\n3, 2, 1… grimace !\nPuis vote la meilleure série.', '🤪', GR_T.ann);
+  const al = aliveIdx(), humans = al.filter(i => !players[i].bot), ph = {}, phs = {}, votes = {}, g0 = gameId; let X = pickGrim();
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div>${big(false)}<div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
@@ -1912,18 +1897,20 @@ async function roundGrim(n) {
     iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
   });
   try {
-    // 1) la grimace à imiter + préparation de la caméra
-    stg('LA GRIMACE', '🤪 REGARDE LE MODÈLE', '');
-    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img, dur: GR_T.study }));
-    await sleep(GR_T.study);
-    // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
-    stg('PHOTO !', '📸 À TOI', '');
-    humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; (globalThis.__grimAlbum = globalThis.__grimAlbum || {})[players[i].name] = [...((globalThis.__grimAlbum || {})[players[i].name] || []), m.img]; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    for (let kk = 0; kk < 4; kk++) { /* v208 : 4 grimaces enchaînées, 3-2-1 à chaque fois */
+    if (kk) X = pickGrim();
+    stg('LA GRIMACE', '🤪 GRIMACE ' + (kk + 1) + '/4', '');
+    al.forEach(i => setCtl(i, players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X.id, l: X.l, im: X.img, dur: 3500 }));
+    await sleep(3500);
+    stg('PHOTO !', '📸 GRIMACE ' + (kk + 1) + '/4 — 3, 2, 1…', '');
+    humans.forEach(i => { players[i].done = false; setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }); });
+    const phK = {};
+    await wait(25000, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => phK[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (phK[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); phK[i] = m.img; ph[i] = m.img; (phs[i] = phs[i] || []).push(m.img); (globalThis.__grimAlbum = globalThis.__grimAlbum || {})[players[i].name] = [...((globalThis.__grimAlbum || {})[players[i].name] || []), m.img].slice(-40); players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    } /* fin des 4 grimaces */
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i] || players[i].bot); botsPhotoInit(); function botsPhotoInit(){ al.forEach(i=>{ if(players[i].bot && !ph[i]) ph[i]=portrait(i); }); }
-    const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Choisir"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
+    const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Choisir"` : ''} style="--c:${colorOf(i)}">${phs[i] && phs[i].length > 1 ? `<div class="gr4">${phs[i].map(im => `<img src="${im}" alt="">`).join('')}</div>` : ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
     setStage(`<div class="theme">🤪 LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
     await sleep(GR_T.photos);
@@ -1935,7 +1922,7 @@ async function roundGrim(n) {
     const voters = al.length === 2 && jury.length ? jury : humans.filter(i => cands.some(x => x !== i));
     if (cands.length >= 1) {
       const voted = new Set();
-      const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
+      const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i], imgs: phs[i] || [ph[i]] }));
       const leftVotes = () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid) && !voted.has(h)).length; };
       players.map((p, i) => i).filter(i => !players[i].bot).forEach(i => voters.includes(i)
         ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: GR_T.vote, nb: bots.length, c: cdata.filter(x => x.i !== i) })
@@ -2360,31 +2347,36 @@ async function pubRoundQuiz(r, n) {
   return tieLoser(al, i => tot[i]);
 }
 async function pubRoundGrim(r, n) {
-  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), ph = {}, votes = {};
+  const al = pubAlive(r), humans = al.filter(i => !r.players[i].bot), ph = {}, phs = {}, votes = {};
   const cuG = pubCu(r, 'grim').length && Math.random() < .7 ? pubPick(r, 'grimcu', pubCu(r, 'grim'), x => x.id) : null;
   const X = cuG ? [cuG.id, cuG.label] : pubPick(r, 'grim', GR_PHOTOS, x => x[0]), Ximg = cuG ? cuG.img : X[0] + '.jpg';
-  pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: '1. Regarde le modèle. 2. Fais la même grimace en photo. 3. Vote la meilleure.', ic: '🤪', dur: GR_T.ann }); await pubSleep(r, GR_T.ann); pubOv(r, null);
-  const model = `<div class="grbig"><img class="grph" src="${Ximg}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(X[1].toUpperCase())}</div>`;
-  pubStage(r, `<div class="theme">🤪 REGARDE LE MODÈLE</div>${model}`, 'LA GRIMACE');
-  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: X[0], l: X[1], im: Ximg, dur: GR_T.study }));
-  await pubSleep(r, GR_T.study);
-  pubStage(r, `<div class="theme">📸 À TOI</div>${model}`, 'PHOTO !');
-  humans.forEach(i => pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: X[0], l: X[1], im: Ximg }));
-  await pubCollect(r, GR_T.shoot, (i, m) => {
+  pubOv(r, { k: 'ann', n, title: 'GRIMACES', rule: '4 grimaces à la suite ! 3, 2, 1… grimace ! Puis vote la meilleure série.', ic: '🤪', dur: GR_T.ann }); await pubSleep(r, GR_T.ann); pubOv(r, null);
+  let Xc = X, XimgC = Ximg;
+  for (let kk = 0; kk < 4; kk++) { /* v208 : 4 grimaces enchaînées */
+  if (kk) { const cu2 = pubCu(r, 'grim').length && Math.random() < .7 ? pubPick(r, 'grimcu', pubCu(r, 'grim'), x => x.id) : null; const X2 = cu2 ? [cu2.id, cu2.label] : pubPick(r, 'grim', GR_PHOTOS, x => x[0]); Xc = X2; XimgC = cu2 ? cu2.img : X2[0] + '.jpg'; }
+  const model = `<div class="grbig"><img class="grph" src="${XimgC}" alt=""></div><div class="qtxt" style="font-size:32px">${esc(Xc[1].toUpperCase())}</div>`;
+  pubStage(r, `<div class="theme">🤪 GRIMACE ${kk + 1}/4</div>${model}`, 'LA GRIMACE');
+  al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'grim', ph: 'study', g: Xc[0], l: Xc[1], im: XimgC, dur: 3500 }));
+  await pubSleep(r, 3500);
+  pubStage(r, `<div class="theme">📸 GRIMACE ${kk + 1}/4 — 3, 2, 1…</div>${model}`, 'PHOTO !');
+  humans.forEach(i => { r.players[i].done = false; pubCtl(r, i, { mode: 'grim', ph: 'shoot', g: Xc[0], l: Xc[1], im: XimgC }); });
+  const phK = {};
+  await pubCollect(r, 25000, (i, m) => {
     if (m.t !== 'gr') return;
     const ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'grack' }, o)); };
-    if (ph[i]) return ack({ ok: true, dup: true });
+    if (phK[i]) return ack({ ok: true, dup: true });
     if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée' });
-    ph[i] = m.img; r.players[i].done = true; ack({ ok: true }); pubCtl(r, i, { mode: 'grim', ph: 'wait', g: X[0], l: X[1] }); pubPushLanes(r);
-  }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => ph[i]));
+    phK[i] = m.img; ph[i] = m.img; (phs[i] = phs[i] || []).push(m.img); r.players[i].done = true; ack({ ok: true }); pubCtl(r, i, { mode: 'grim', ph: 'wait', g: Xc[0], l: Xc[1] }); pubPushLanes(r);
+  }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => phK[i]));
+  } /* fin des 4 grimaces */
   pubNoCtl(r);
   const cands = al.filter(i => ph[i]);
-  pubStage(r, `<div class="theme">🤪 LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
+  pubStage(r, `<div class="theme">🤪 LES PHOTOS</div><div class="grgrid n${al.length}">${al.map(i => `<figure class="grt" style="--c:${PUB_CHARS[r.players[i].k % PUB_CHARS.length].color}">${phs[i] && phs[i].length > 1 ? `<div class="gr4">${phs[i].map(im => `<img src="${im}" alt="">`).join('')}</div>` : ph[i] ? `<img src="${ph[i]}" alt="">` : `<div class="grno"><span>${r.players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(r.players[i].name)}</b></figcaption></figure>`).join('')}</div>`, 'LES PHOTOS');
   await pubSleep(r, GR_T.photos);
   const jury = r.players.map((p, i) => i).filter(i => !r.players[i].bot && !r.players[i].kicked && !al.includes(i));
   const voters = al.length === 2 ? jury : humans.filter(i => cands.some(x => x !== i)), voted = new Set();
   if (cands.length) {
-    const cdata = cands.map(i => ({ i, name: r.players[i].name, color: PUB_CHARS[r.players[i].k % PUB_CHARS.length].color, img: ph[i] }));
+    const cdata = cands.map(i => ({ i, name: r.players[i].name, color: PUB_CHARS[r.players[i].k % PUB_CHARS.length].color, img: ph[i], imgs: phs[i] || [ph[i]] }));
     r.players.map((p, i) => i).filter(i => !r.players[i].bot && !r.players[i].kicked).forEach(i => pubCtl(r, i, voters.includes(i) ? { mode: 'grim', ph: 'vote', g: X[0], l: X[1], dur: GR_T.vote, nb: al.filter(x => r.players[x].bot).length, c: cdata.filter(x => x.i !== i) } : { mode: 'grim', ph: 'novote', g: X[0], l: X[1], dur: GR_T.vote, left: voters.length, msg: al.length === 2 ? '👀 Le jury éliminé vote pour départager.' : 'Ta seule photo : les autres votent.' }));
     pubStage(r, `<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div><div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
     if (voters.length) await pubCollect(r, GR_T.vote, (i, m) => {
@@ -2632,7 +2624,7 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i] ? players[i].name : '?', color: i => colorOf(i), bot: i => !!(players[i] && players[i].bot), online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] && players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
@@ -2655,7 +2647,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i] ? r.players[i].name : '?', color: i => pubColor(r, i), bot: i => !!(r.players[i] && r.players[i].bot), online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => (r.players[i] && r.players[i].pid) || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
@@ -3067,36 +3059,20 @@ async function p4Match(ctx, a, b, label, resume) {
 }
 
 /* ----- Qui est-ce ? : questions À L'ORAL au micro, aucune suggestion ----- */
-/* v208 : 22 visages 3D (qui-faces.jpg, 6×4), 15 attributs vérifiés image par image. Même ordre que QUI_A côté client.
-   Bouton b = 10+k : « a-t-il k ? » ; b = 40+k : question à la négative (« n'a PAS k ? »). */
-const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne'];
-const QUI_N=QUI_NAMES.length;
-const QUI_DEF=[
- ['chapeau','Chapeau','Ton personnage a-t-il quelque chose sur la tête ?',[12,16,17,18,19]],
- ['lunettes','Lunettes','Ton personnage porte-t-il des lunettes ?',[0,1,9,15,16,17]],
- ['barbe','Barbe','Ton personnage a-t-il une barbe ?',[3,8,10]],
- ['moustache','Moustache','Ton personnage a-t-il une moustache ?',[4,5,18,20]],
- ['blond','Blond','Ton personnage est-il blond ?',[0,2,3,16,17,20]],
- ['brun','Brun','Ton personnage a-t-il les cheveux bruns ?',[12,19]],
- ['noirs','Cheveux noirs','Ton personnage a-t-il les cheveux noirs ?',[4,8,13,21]],
- ['roux','Roux','Ton personnage est-il roux ?',[7,11]],
- ['blancs','Cheveux blancs','Ton personnage a-t-il les cheveux blancs ou gris ?',[1,6,14,18]],
- ['chauve','Chauve','Ton personnage est-il chauve ou dégarni ?',[1,5,9,10,14,15]],
- ['boucles','Cheveux bouclés','Ton personnage a-t-il les cheveux bouclés ?',[8,11]],
- ['longs','Cheveux longs','Ton personnage a-t-il les cheveux longs ?',[2,12,16]],
- ['femme','Femme','Ton personnage est-il une femme ?',[2,6,12,16,21]],
- ['age','Âgé','Ton personnage est-il âgé ?',[1,5,6,14,18]],
- ['fonce','Peau foncée','Ton personnage a-t-il la peau foncée ?',[8,13,15,21]]];
-const QUI_ATTRS=QUI_DEF.map(d=>d[3]),QUI_SHORT=QUI_DEF.map(d=>d[1]),QUI_Q=QUI_DEF.map(d=>d[2]);
+const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne','Alex','Peter'];
+const QUI_ATTRS=[ /* chapeau, lunettes, barbe/moustache, blond, femme, chauve, roux, cheveux blancs */
+ [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23]];
+const QUI_SHORT=['Chapeau','Lunettes','Barbe ou moustache','Blond','Femme','Chauve','Roux','Cheveux blancs']; /* v205 : rappel de la question posée, en texte */
+const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?'];
 async function quiMatch(ctx,a,b,label,resume){
- const secret=resume?resume.secret:{[a]:rndInt(0,QUI_N-1),[b]:rndInt(0,QUI_N-1)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%QUI_N;
- const cand=resume?resume.cand:{[a]:[...Array(QUI_N).keys()],[b]:[...Array(QUI_N).keys()]};
+ const secret=resume?resume.secret:{[a]:rndInt(0,23),[b]:rndInt(0,23)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%24;
+ const cand=resume?resume.cand:{[a]:[...Array(24).keys()],[b]:[...Array(24).keys()]};
  let turn=resume?resume.turn:a,ev=0;
  const show=(phase,extra={})=>{ev++;
   [a,b].forEach(p=>{const foe=p===a?b:a;
-   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',reveal:extra.reveal==null?-1:extra.reveal,secs:0});});
+   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',secs:0});});
   ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
-  ctx.stage(`<div class="theme">🕵️ ${esc(label)}</div>${vsHtml(ctx,a,b,turn,'🕵️','🕵️')}<div class="qtxt">${esc(extra.note||'')}</div>`,'QUI EST-CE ?');ctx.push();};
+  ctx.stage(`<div class="theme">🕵️ Au tour de ${esc(ctx.name(turn))}</div>`,'QUI EST-CE ?');ctx.push();};
  while(true){
   if(ctx.snap)ctx.snap('qui',a,b,{secret,cand,turn});
   const foe=turn===a?b:a;
@@ -3106,7 +3082,7 @@ async function quiMatch(ctx,a,b,label,resume){
    const left=cand[turn];
    if(left.length<=2){ /* le robot devine */
     const g=left[0],win=g===secret[foe];
-    show('end',{note:`🤖 Le robot devine : ${QUI_NAMES[g]} ! ${win?'✔ Trouvé !':'✗ Raté ! C\'était '+QUI_NAMES[secret[foe]]+'.'}`,reveal:secret[foe]});
+    show('end',{note:`🤖 Le robot devine : ${QUI_NAMES[g]} ! ${win?'✔ Trouvé !':'✗ Raté !'}`});
     await ctx.sleep(3400);ctx.noCtl();
     return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};
    }
@@ -3116,13 +3092,13 @@ async function quiMatch(ctx,a,b,label,resume){
    show('answer',{[turn]:'wait',[foe]:'answer',note:`🤖 Le robot demande à voix haute…`,robotQ:QUI_Q[attr]});
   }else if(ctx.bot(foe)){
    show('askrobot',{[turn]:'askrobot',[foe]:'wait',note:`🎤 Pose ta question à voix haute au robot`});
-   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>(v>=10&&v<10+QUI_ATTRS.length)||(v>=40&&v<40+QUI_ATTRS.length));
-   const bb=ans[turn]?ans[turn].b:10,neg=bb>=40;attr=neg?bb-40:bb-10;
-   const yes=QUI_ATTRS[attr].includes(secret[foe])!==neg;
-   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${neg?'PAS ':''}${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
-   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<100+QUI_N));
+   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
+   attr=ans[turn]?ans[turn].b-10:0;
+   const yes=QUI_ATTRS[attr].includes(secret[foe]);
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
-    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`,reveal:secret[foe]});
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
     await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
    turn=foe;continue;
   }else{
@@ -3139,9 +3115,9 @@ async function quiMatch(ctx,a,b,label,resume){
    await ctx.sleep(2200);
   }else{
    show('elim',{[turn]:'elim',[foe]:'wait',note:`${ctx.name(foe)} a répondu : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
-   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<100+QUI_N));
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
-    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`,reveal:secret[foe]});
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
     await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
   }
   turn=foe;
@@ -3309,10 +3285,8 @@ async function miniPoker(ctx){
           if(hi>=10||made>=1||toCall===0)return{b:1,t:rnd(900,2200)};
           return{b:0,t:rnd(900,2200)};};
         if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){folded.add(p);gone.add(p);lastAct={type:'fold',by:ctx.name(p),n:Date.now()};continue;}
-        let pkIv=null; /* v209 : la surveillance s'arrête dès que le coup est joué (avant, elle tournait 16 s et plantait le serveur si la partie finissait entre-temps) */
         const ans=await Promise.race([ctx.collect([p],15000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000)), /* 15 secondes maximum par coup */
-          new Promise(r=>{pkIv=setInterval(()=>{try{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(pkIv);gone.add(p);r({})}}catch(e){clearInterval(pkIv);r({})}},400)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
-        clearInterval(pkIv);
+          new Promise(r=>{const iv=setInterval(()=>{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
         const act=ans[p]?ans[p].b:(toCall>0?0:1); /* pas de réponse : couché si mise à suivre, sinon parole */
         lastAct={type:act===0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
         if(act===0)folded.add(p); /* se coucher, c'est se coucher, même sans mise à suivre */
@@ -3426,7 +3400,7 @@ async function startGame() {
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
   const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1 && players.length >= 3))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
-  globalThis.__grimAlbum = {}; explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
+  globalThis.__grimAlbum = globalThis.__grimAlbum || {}; explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
@@ -3474,18 +3448,18 @@ async function startGame() {
         await sleep(5000);
       } else if (schedule.length > 1) {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
-        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+        if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 60000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
+          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
         setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties, grand: true });
       } else {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
-        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+        if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 60000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
+          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
       }
