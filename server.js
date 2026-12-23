@@ -1192,7 +1192,7 @@ async function roundBlur(n) {
 
 /* ---------- GÉNÉRATION AUTOMATIQUE DE QUESTIONS (Google Gemini, clé gratuite) ---------- */
 const GKEY = process.env.GEMINI_API_KEY || '', GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
-const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-flash-latest'];
+const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.8-flash'];
 const genLog = new Map(); let genGlobal = [];
 function gPost(model, body) {
   return new Promise(res => {

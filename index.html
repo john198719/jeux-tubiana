@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v116';
+const APP_VER='Version 22/12 · v118';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3823,4 +3823,15 @@ document.addEventListener('change',e=>{
 setInterval(()=>{const big=document.querySelector('.grimbig');
  if(big&&typeof selMus!=='undefined'){if(!selMus){selMus=new Audio('/musique-selection.mp3');selMus.loop=true}
   selMus.volume=.18;if(selMus.paused&&!muted)selMus.play().catch(()=>{})}},1000);
+</script>
+
+<script>/* notification quand quelqu'un rejoint, jeu en arrière-plan */
+let lastPlayers=-1;
+setInterval(()=>{try{
+ const cards=document.querySelectorAll('#lanes .lane').length;
+ if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted')
+  new Notification('Tubiana Battle',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:'/icon-game-192.png'});
+ lastPlayers=cards;
+}catch(e){}},2000);
+document.addEventListener('pointerdown',()=>{try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}},{once:true});
 </script>
