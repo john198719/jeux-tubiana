@@ -58,6 +58,43 @@ const rndInt = (a, b) => Math.floor(rnd(a, b + 1)); // entier entre a et b inclu
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+
+/* ---------- notifications push (jeu fermé) v121 ---------- */
+const b64u=b=>Buffer.from(b).toString('base64url');
+const unb64u=x=>Buffer.from(String(x||''),'base64url');
+let vapidPub=unb64u(process.env.VAPID_PUBLIC||''), vapidPriv=null;
+try{ if(vapidPub.length===65&&process.env.VAPID_PRIVATE){const jwk={kty:'EC',crv:'P-256',x:b64u(vapidPub.subarray(1,33)),y:b64u(vapidPub.subarray(33,65)),d:String(process.env.VAPID_PRIVATE)};vapidPriv=crypto.createPrivateKey({key:jwk,format:'jwk'});} }catch(e){vapidPriv=null}
+if(!vapidPriv){const kp=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});vapidPriv=kp.privateKey;const j=kp.publicKey.export({format:'jwk'});vapidPub=Buffer.concat([Buffer.from([4]),unb64u(j.x),unb64u(j.y)]);console.log('Push : clés VAPID temporaires (abonnements renouvelés à chaque ouverture du jeu)');}
+const pushSubs=new Map(); let lastPushAt=0;
+function hkdf(salt,ikm,info,len){const prk=crypto.createHmac('sha256',salt).update(ikm).digest();let out=Buffer.alloc(0),t=Buffer.alloc(0);for(let i=1;out.length<len;i++){t=crypto.createHmac('sha256',prk).update(Buffer.concat([t,info,Buffer.from([i])])).digest();out=Buffer.concat([out,t]);}return out.subarray(0,len);}
+async function sendPush(sub,payload){
+  const endpoint=String(sub.endpoint||'');const u=new URL(endpoint);
+  if(u.protocol!=='https:'&&u.hostname!=='127.0.0.1')throw new Error('endpoint');
+  const uaPub=unb64u(sub.keys&&sub.keys.p256dh),auth=unb64u(sub.keys&&sub.keys.auth);
+  if(uaPub.length!==65||auth.length!==16)throw new Error('keys');
+  const eph=crypto.createECDH('prime256v1');const asPub=eph.generateKeys();const secret=eph.computeSecret(uaPub);
+  const ikm=hkdf(auth,secret,Buffer.concat([Buffer.from('WebPush: info\0'),uaPub,asPub]),32);
+  const salt=crypto.randomBytes(16);
+  const cek=hkdf(salt,ikm,Buffer.from('Content-Encoding: aes128gcm\0'),16);
+  const nonce=hkdf(salt,ikm,Buffer.from('Content-Encoding: nonce\0'),12);
+  const plain=Buffer.concat([Buffer.from(payload),Buffer.from([2])]);
+  const cipher=crypto.createCipheriv('aes-128-gcm',cek,nonce);const enc=Buffer.concat([cipher.update(plain),cipher.final(),cipher.getAuthTag()]);
+  const rs=Buffer.alloc(4);rs.writeUInt32BE(4096);
+  const body=Buffer.concat([salt,rs,Buffer.from([asPub.length]),asPub,enc]);
+  const aud=u.origin,exp=Math.floor(Date.now()/1000)+12*3600;
+  const head=b64u(JSON.stringify({typ:'JWT',alg:'ES256'})),claims=b64u(JSON.stringify({aud,exp,sub:'mailto:serviceclients@ilovecheck.fr'}));
+  const sig=crypto.sign('sha256',Buffer.from(head+'.'+claims),{key:vapidPriv,dsaEncoding:'ieee-p1363'});
+  const jwt=head+'.'+claims+'.'+b64u(sig);
+  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'3600',Urgency:'normal',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
+  if(r.status===404||r.status===410)pushSubs.delete(endpoint);
+  return r.status;
+}
+function notifyPush(exceptPid){
+  const now=Date.now();if(now-lastPushAt<30000)return;lastPushAt=now;
+  const payload=JSON.stringify({title:'Tubiana Battle',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
+  for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).catch(()=>{});
+}
+
 /* ---------- HTTP (fichiers statiques) ---------- */
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
@@ -76,10 +113,21 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
+
+  if (u === '/pushkey') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ key: b64u(vapidPub) })); }
+  if (u === '/pushsub') {
+    let body=''; req.on('data',c=>{body+=c;if(body.length>20000)req.destroy();});
+    req.on('end',()=>{try{const d=JSON.parse(body),sub=d.sub||{};const ep=String(sub.endpoint||'');
+      if(!/^https:\/\//.test(ep)||!sub.keys||String(sub.keys.p256dh||'').length<80||String(sub.keys.auth||'').length<20)throw 0;
+      pushSubs.set(ep,{endpoint:ep,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)},pid:String(d.pid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40)});
+      res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
+    }catch(e){res.writeHead(400);res.end('{}');}});
+    return;
+  }
   if (u === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (u === '/version') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
   if (u === '/history') {
@@ -446,7 +494,7 @@ wss.on('connection', (ws, req) => {
           send(ws, { t: 'home', familyCode: false, famErr: 'Mot de passe admin incorrect ou temporairement bloqué. Laisse le champ vide pour entrer en famille.', chars: pubChars() }); return;
         }
         adminFails.delete(c.ip);
-        pubLeave(ws, false); c.space = 'family'; issueFamToken(c);
+        const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam)notifyPush(c.pid);
         if (isAdm) { issueAdminToken(c); c.admin = true; } else revokeAdminToken(c);
         syncTo(ws); pushLobby(); pushRole();
       } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
@@ -1205,10 +1253,22 @@ function gPost(model, body) {
     } catch (e) { res({ status: 0 }); }
   });
 }
+function gErrMsg(r) { // raison exacte de Google, sans jamais exposer la clé
+  const e = (r && r.j && r.j.error) || {}, em = String(e.message || ''), det = Array.isArray(e.details) ? e.details : [];
+  const reason = det.map(d => String((d && (d.reason || d['@type'])) || '')).join(' ') + ' ' + String(e.status || '');
+  const all = reason + ' ' + em;
+  if (/FREE_TIER_VERIFICATION_REQUIRED|verification/i.test(all)) return 'Google bloque le projet : vérification requise. Dans AI Studio > Dashboard > Projects, fais la vérification du projet (ou crée la clé dans un nouveau projet vérifié), puis mets la nouvelle clé sur Render.';
+  if (/leaked/i.test(all)) return 'Google a bloqué cette clé car elle a été signalée comme divulguée. Supprime-la, crée une nouvelle clé dans un NOUVEAU projet AI Studio, mets-la sur Render, ne l\u2019écris jamais dans un chat.';
+  if (/billing|prepay|payment/i.test(all)) return 'Google bloque le projet pour facturation/prépaiement. Vérifie AI Studio > Dashboard > Billing, ou crée la clé dans un nouveau projet.';
+  if (/API_KEY_INVALID|api key not valid/i.test(all)) return 'Clé Gemini invalide : vérifie GEMINI_API_KEY sur Render (nouvelle clé AI Studio, sans espace).';
+  if (/denied access|PERMISSION_DENIED|ACCESS_DENIED|permission denied/i.test(all)) return 'Google refuse le PROJET derrière la clé (403), pas le jeu. Crée la clé dans un NOUVEAU projet AI Studio (pas le même), vérifie son statut dans Dashboard > Projects, puis remplace GEMINI_API_KEY sur Render.';
+  const clean = em.replace(/[<>]/g, '').slice(0, 160);
+  return 'Google a refusé (code ' + (r && r.status) + (clean ? ' : ' + clean : '') + '). Vérifie le statut du projet dans AI Studio > Dashboard > Projects.';
+}
 async function genQuestions(theme, n, level) {
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const prompt = `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${n} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question. Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: .7, responseMimeType: 'application/json' } };
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } } };
   let last = { status: 0 };
   for (const model of GMODELS) {
     const r = await gPost(model, body); last = r;
@@ -1218,12 +1278,12 @@ async function genQuestions(theme, n, level) {
       return { ok: false, msg: 'Réponse illisible, réessaie.' };
     }
     if (r.status === 429) return { ok: false, msg: 'Quota gratuit atteint, réessaie dans quelques minutes.' };
-    if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
+    if (r.status === 400 || r.status === 401 || r.status === 403) return { ok: false, msg: gErrMsg(r) };
   }
   return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
 async function genJson(prompt) {
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: .7, responseMimeType: 'application/json' } };
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } } };
   let last = { status: 0 };
   for (const model of GMODELS) {
     const r = await gPost(model, body); last = r;
@@ -1233,7 +1293,7 @@ async function genJson(prompt) {
       return { ok: false, msg: 'Réponse illisible, réessaie.' };
     }
     if (r.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint, réessaie plus tard (remise à zéro vers 9 h du matin).' };
-    if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
+    if (r.status === 400 || r.status === 401 || r.status === 403) return { ok: false, msg: gErrMsg(r) };
   }
   return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
