@@ -1143,7 +1143,7 @@ body.game #top .ib.menub{width:auto;min-width:34px;padding:0 7px;white-space:now
 #vsx .nm{color:#14041f!important;background:var(--c)!important;box-shadow:0 0 22px var(--c),0 5px 0 #0008!important;transform:skewY(-4deg)!important}
 #vsx .p::after{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 42%,transparent),transparent 55%,color-mix(in srgb,var(--c) 55%,transparent))!important}
 .vsline span,.bk-m span{background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 70%,#000))!important;color:#14041f!important;border-color:#fff8!important}
-.vsline span{opacity:.55}.vsline span.on{opacity:1;border-color:#fff!important} /* v195 : éclairé seulement, aucun zoom qui décale le plateau */
+.vsline span{opacity:.55}.vsline span.on{opacity:1;border-color:#fff!important} /* v197 : éclairé seulement, aucun zoom qui décale le plateau */
 .vsline span .mx,.vsline span .mo{color:#14041f!important;text-shadow:none}
 /* nombre mystère */
 .nbpad{width:min(92vw,330px);margin:0 auto;text-align:center}
@@ -1283,9 +1283,9 @@ const D=window.DATA,SC=D.SC,SH=['A','B','C','D'];let CH=D.CH.map(c=>({...c,u:'',
 const Q=new URLSearchParams(location.search);
 if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){} /* ?admin= retiré : ignoré, jamais utilisé ni mémorisé */
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
-let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
+let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v195';
+const APP_VER='Version 23/12 · v197';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1773,7 +1773,7 @@ function onMsg(m){
   case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';if(space==='home')buildHome();roleUi();break;
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;if(space==='home')buildHome();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;pubErr=m.msg;if(space==='home')buildHome();break;
-  case 'pubList':space='public';pubRooms=m.rooms||[];pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
+  case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'pubRoom':space='public';pubRoom=m;you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else pttUpdate();menuSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
@@ -1962,13 +1962,13 @@ function buildHome(){document.body.classList.remove('wiz');wzF=0;wzP=0;wzRoomId=
  menuSync();pttUpdate();
 }
 function pubProfileHtml(){
- if(pubProfile&&pubProfile.name&&!pubEdit){const pr=pubProfile;return `<div class="pubcard">${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<div style="font-size:52px">${pubEsc(pr.avatar||'🦊')}</div>`}<b>${pubEsc(pr.name)}</b><button class="publink" id="pubEditBtn">Modifier mon profil</button></div>`}
+ if(pubProfile&&pubProfile.name&&!pubEdit){const pr=pubProfile;return `<div class="pubcard pubme"><div class="help">Tu joues en tant que</div>${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<div style="font-size:52px">${pubEsc(pr.avatar||'🦊')}</div>`}<div class="pubmename">${pubEsc(pr.name)} <span class="toibadge">TOI</span></div><button class="publink" id="pubEditBtn">Modifier mon profil</button></div>`} /* v197 : on sait toujours quel nom on est */
  const pr=pubDraft;
  return `<div class="pubcard"><h2>1 · Ton profil</h2>
  <div class="pubavatars">${['🦊','🐼','🤖','🦁','🐸','🦄','🐙','🦉'].map(a=>`<button class="pubav${pr.avatar===a?' on':''}" data-av="${a}">${a}</button>`).join('')}</div>
  <input class="nin2" id="pubName" maxlength="18" placeholder="Ton pseudo" value="${pubEsc(pr.name)}" style="display:block">
  ${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:''}
- <label class="btn alt pubfile">📷 Ajouter ma photo<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
+ <label class="publink pubphoto-link">📷 Ajouter ma photo (facultatif)<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
  <div class="help">${pubPhotoPending?'Photo en cours…':pubPhotoErr?pubEsc(pubPhotoErr):'Photo facultative. Micro coupé par défaut.'}</div></div>`;
 }
 function pubReadPhoto(file){
@@ -2040,19 +2040,18 @@ function buildPublic(){document.body.classList.remove('wiz');wzP=0;wzRoomId=null
  pubRoomShownId=null;cleanGameUi(false);
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='PARTIES PUBLIQUES';
  const open=pubRooms.filter(r=>r.phase==='lobby');
- st.innerHTML=`<div class="hero"><div class="logo">PARTIES<br>PUBLIQUES</div><div class="tag">REJOINDRE OU CRÉER UN SALON</div></div>
+ st.innerHTML=`<div class="hero"><div class="logo publogo">PARTIES <span>PUBLIQUES</span></div><div class="tag">REJOINDRE OU CRÉER UN SALON</div></div>
+ ${pubOnline?`<div class="publive">● ${pubOnline} joueur${pubOnline>1?'s':''} en ligne</div>`:''}
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  ${pubProfileHtml()}
- ${open.length?`<div class="help"><b>2 · Rejoindre un salon</b></div><div class="pubrooms">${open.map(r=>`<div class="pubroom"><b>${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''} · ${pubEsc(r.modeLabel)}</span><button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button></div>`).join('')}</div>`
-  :'<div class="help"><b>2 · Aucun salon ouvert</b><br>Crée le tien :</div>'}
- <button class="btn pubbig pubplay" id="pubCreateGo">➕ CRÉER UN NOUVEAU SALON</button>
- 
- <button class="btn alt" id="pubBack">← MENU</button>
- <div class="appver">${APP_VER} · ${NAV.label}</div>`;
+ <div class="pubcard"><h2>2 · ${open.length?'Salons ouverts':'Aucun salon ouvert'}</h2>
+ ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><div class="pubroom-tx"><b>${pubEsc(r.name)}</b><span>${pubEsc(r.modeLabel)} · ${r.humans} joueur${r.humans>1?'s':''}</span></div><button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button></div>`).join('')}</div>`
+  :'<div class="help">Crée le tien :</div>'}
+ <button class="btn pubbig pubplay" id="pubCreateGo">➕ CRÉER UN NOUVEAU SALON</button></div>
+ <div class="appver">${APP_VER} · ${NAV.label}</div>`; /* v197 : maquette validée, titre une ligne, un seul MENU en haut */
  pubBindProfile();
  const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubCreate',name:'Salon de '+profile.name,mode:'mix',profile})};
  document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(profile)send({t:'pubJoin',id,profile})});
- $('#pubBack').onclick=goMenu;
  menuSync();pttUpdate();
 }
 function pubCustomHtml(){
@@ -2092,7 +2091,7 @@ function buildPublicRoom(){
  const selGameNames=(cfg.games||[]).map(g=>games[g]||g);
  const step0=`<div class="wzt">1 · ${pubEsc(r.name)}</div><div class="wzsub">Partie publique · ${pubTotal} joueur${pubTotal>1?'s':''} dans le salon.</div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
- <div class="pubplayers">${pubRoom.players.map(p=>`<div class="pubplayer">${p.photo?`<img src="${p.photo}" alt="">`:`<span class="pubface">${pubEsc(p.avatar||'🦊')}</span>`}<b>${pubEsc(p.name)}</b>${p.host?'<span class="pubtag">hôte</span>':''}${p.bot?'<span class="pubtag">robot</span>':''}
+ <div class="pubplayers">${pubRoom.players.map(p=>`<div class="pubplayer${p.me?' me':''}">${p.photo?`<img src="${p.photo}" alt="">`:`<span class="pubface">${pubEsc(p.avatar||'🦊')}</span>`}<b>${pubEsc(p.name)}</b>${p.me?'<span class="toibadge">TOI</span>':''}${p.host?'<span class="pubtag">hôte</span>':''}${p.bot?'<span class="pubtag">robot</span>':''}
  ${!p.bot&&!p.me?`<span class="pubacts"><button data-report="${p.rid}">🚨 Signaler</button>${pubRoom.hostMe?`<button data-kick="${p.rid}">✕ Exclure</button><button data-host="${p.rid}">👑 Main</button>`:''}</span>`:''}</div>`).join('')}</div>
  ${pubRoom.hostMe?`<div class="wzbar"><div style="flex:1"><b id="pubBotCount">${pubBotCount}</b><small>Exact, aucun robot fantôme</small></div><button class="wzpm" id="pubBotDel"${pubBots===0?' disabled':''}>−</button><button class="wzpm" id="pubBotAdd"${pubTotal>=8?' disabled':''}>+</button></div>
  <div class="wzbar"><div style="flex:1"><b>🎤 Chat vocal pendant le jeu</b><small>Coupé dans ce salon d’attente</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
@@ -2424,7 +2423,7 @@ function doReveal(m){
 /* ---------- colonnes (statut des joueurs) ---------- */
 function renderLanes(){
  const L=$('#lanes');L.classList.toggle('many',lanes.length>6);
- if(L.children.length!==lanes.length){L.innerHTML='';lanes.forEach(l=>{const d=el('div','lane');d.id='lane'+l.i;d.innerHTML=`<div class="lp"><img alt=""></div><div class="ln"></div><div class="ls"></div>`;d.querySelector('.lp').addEventListener('pointerdown',()=>{});L.append(d)})}
+ if(L.children.length!==lanes.length){L.innerHTML='';lanes.forEach(l=>{const d=el('div','lane');d.id='lane'+l.i;d.innerHTML=`<div class="lp"><img alt=""><span class="ltoi">TOI</span></div><div class="ln"></div><div class="ls"></div>`;d.querySelector('.lp').addEventListener('pointerdown',()=>{});L.append(d)})}
  lanes.forEach((l,k)=>{
   const d=L.children[k];d.style.setProperty('--c',l.color);
   d.className='lane'+(l.alive?'':' dead')+(l.turn?' turn':'')+(l.done&&l.alive?' done':'')+(l.off?' off':'')+(l.i===you?' me':'');
@@ -3112,7 +3111,7 @@ function mgRender(c){
    +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
      let inner='';
-     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v195 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
+     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v197 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
      if(k==='dames'&&v)inner='<span style="position:absolute;inset:11%;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
      const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n),movable=ctl.turn&&sel==null&&moves.some(m=>m[0]===n),cap=hl&&!!v;
      const ring=isSel?'inset 0 0 0 5px #ff8a00,inset 0 0 18px #ffd400':cap?'inset 0 0 0 5px #e11d48':hl?'inset 0 0 0 4px #16a34a':'inset 0 0 0 1px #0002';
@@ -4347,6 +4346,33 @@ body.pk #ctl{width:min(100%,600px)}
 .pkjoin-sub{text-align:center;color:#cfc8ff;font-size:14px;margin-top:7px}
 .pkseated{text-align:center;background:#1c1747;border:2px solid #ffd400;border-radius:18px;padding:15px;color:#fff;font-size:18px;font-weight:900}
 .pkseated span{color:#ffd400;font-size:15px}
+
+/* v197 maquette public validée */
+.logo.publogo{font-size:clamp(26px,7vw,44px);white-space:nowrap;line-height:1.15;padding-bottom:.12em}
+.logo.publogo span{background:linear-gradient(180deg,#c4b5fd,#8fd3f4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.publive{text-align:center;color:#2bff8a;font-weight:800;font-size:14px;margin:8px 0 2px}
+.pubavatars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:430px;margin:0 auto}
+.pubav{font-size:32px;padding:8px 0}
+.pubphoto-link{color:#8fd8ff;text-decoration:none;font-size:15px;cursor:pointer}
+.pubroom-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.pubroom-tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pubjoin{background:#2bff8a!important;color:#062b16!important;font-weight:900;border:0;border-radius:12px;padding:12px 16px}
+.pubcard .pubbig{width:100%}
+
+.pubme{border-color:#ffd400!important;box-shadow:0 0 0 2px #ffd40055,0 12px 32px #0008}
+.pubmename{font-size:26px;font-weight:900}
+.toibadge{background:#ffd400;color:#1a1033;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;vertical-align:middle;letter-spacing:1px}
+.pubplayer.me{border-color:#ffd400!important;background:#ffd4001c!important}
+.lane .lp{position:relative}
+.lane .ltoi{display:none;position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:#ffd400;color:#1a1033;border-radius:999px;padding:0 7px;font-size:10px;font-weight:900;letter-spacing:1px;z-index:3;white-space:nowrap}
+.lane.me .ltoi{display:block}
+.lane.me .ln{color:#ffd400;font-weight:900}
+
+/* v197 aucun zoom/dézoom sur les noms ni les avatars pendant le jeu : éclairage seulement, rien ne décale */
+#stage.sin2>*{animation:none!important}
+.vsline span{transform:none!important;transition:opacity .2s,box-shadow .2s,border-color .2s!important}
+#lanes .lane,#lanes .lane.turn,.lane.turn{transform:none!important;animation:none!important}
+#lanes .lane.turn .lp{box-shadow:0 0 0 3px #fff,0 0 22px var(--c)}
+#lanes .lane.turn .ln{color:#fff;font-weight:900;opacity:1}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */

@@ -2048,7 +2048,7 @@ function pubProfile(m) {
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
 const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', cfg: pubCfgPub(r), games: PUB_GAMES });
-const pubListMsg = () => ({ t: 'pubList', rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) });
+const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
 function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(scrubPub(m)); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid) ws.send(s); }
