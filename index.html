@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v152';
+const APP_VER='Version 23/12 · v153';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3071,7 +3071,7 @@ function mgRender(c){
   const dests=sel!=null?moves.filter(m=>m[0]===sel).map(m=>m[1]):[];
   const order=ctl.white===false?[...Array(64).keys()].reverse():[...Array(64).keys()];
   const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},ck=ctl.clock||{me:300,opp:300};
-  h=(k==='echecs'?'<div style="display:flex;justify-content:space-between;max-width:min(94vw,480px);margin:0 auto 6px;font-weight:900">':'<div style="display:none">')<span style="background:'+(ctl.turn?'#242040':'#ffd400')+';color:'+(ctl.turn?'#fff':'#17142b')+';border-radius:999px;padding:4px 14px">⏱ Adversaire '+fmt(ck.opp)+'</span><span style="background:'+(ctl.turn?'#ffd400':'#242040')+';color:'+(ctl.turn?'#17142b':'#fff')+';border-radius:999px;padding:4px 14px">⏱ Toi '+fmt(ck.me)+'</span></div>'
+  h=(k==='echecs'?'<div style="display:flex;justify-content:space-between;max-width:min(94vw,480px);margin:0 auto 6px;font-weight:900">':'<div style="display:none">')+'<span style="background:'+(ctl.turn?'#242040':'#ffd400')+';color:'+(ctl.turn?'#fff':'#17142b')+';border-radius:999px;padding:4px 14px">⏱ Adversaire '+fmt(ck.opp)+'</span><span style="background:'+(ctl.turn?'#ffd400':'#242040')+';color:'+(ctl.turn?'#17142b':'#fff')+';border-radius:999px;padding:4px 14px">⏱ Toi '+fmt(ck.me)+'</span></div>'
    +'<div class="cmsg">'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'👉 Touche la case d’arrivée':'👉 À toi : touche une pièce'):'⏳ Adversaire réfléchit…')+'</div>'
    +'<div style="background:linear-gradient(160deg,#5b3a1e,#3a2412);padding:10px;border-radius:16px;box-shadow:0 16px 40px #000c,inset 0 2px 0 #fff3;max-width:min(94vw,480px);margin:auto">'
    +'<div style="display:grid;grid-template-columns:repeat(8,1fr);border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 2px #0006">'
