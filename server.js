@@ -281,7 +281,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', p4: '🔴 PUISSANCE 4', chanson: '🎵 CHANSON FREDONNÉE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0 };
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -1903,7 +1903,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', mime: 'Mime express', quidit: 'Qui a dit ça ?', p4: 'Puissance 4', chanson: 'Chanson fredonnée' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -2976,21 +2976,22 @@ async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
   try {
-    for (let party = 1; party <= r.cfg.parties; party++) {
+    const schedule = []; for (let rr = 0; rr < r.cfg.parties; rr++) schedule.push(...shuffle(r.cfg.games.slice()));
+    for (let party = 1; party <= schedule.length; party++) {
       r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
       elim.length = 0;
       pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
       await pubSleep(r, 5400);
       let n = 0, bag = [], last = null;
-      while (pubAlive(r).length > 1) {
-        n++;
+      while (pubAlive(r).length > 1 && (schedule.length === 1 || n < 1)) {
+        n = party;
         r.players.forEach(p => { p.done = false; p.turn = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
         const alN = pubAlive(r).length, hum = pubAlive(r).filter(i => !r.players[i].bot).length;
         let pool = r.cfg.games.filter(g => (g !== 'intrus' || alN >= 3) && (g !== 'draw' || (alN >= 3 && hum >= 1)) && (g !== 'imit' || hum >= 1) && (g !== 'grim' || (alN >= 2 && hum >= 1 && r.players.filter(p => !p.kicked).length >= 3)));
         if (!pool.length) pool = ['quiz'];
         bag = bag.filter(g => pool.includes(g));
         if (!bag.length) { bag = shuffle(pool); if (bag.length > 1 && bag[bag.length - 1] === last) bag.reverse(); }
-        const kind = bag.pop(); last = kind;
+        const kind = schedule[party - 1] && PUB_RFN[schedule[party - 1]] ? schedule[party - 1] : bag.pop(); last = kind;
         if (!r.cfg.games.includes(kind)) await pubAnn(r, n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs. On départage avec des questions.', '⚖️');
         if (n > 1 && pubAlive(r).length > 1) { pubSendRoom(r, { t: 'vs', vs: pubVs(r, pubAlive(r)), ms: 3800 }); await pubSleep(r, 4100); }
         const loser = await PUB_RFN[kind](r, n);
@@ -3009,14 +3010,14 @@ async function pubGame(r) {
       const w = pubAlive(r)[0];
       if (w != null) {
         wins[w]++;
-        const ranking = [w, ...elim.slice().reverse()];
-        ranking.forEach((i, k) => points[i] += ranking.length - k);
+        const ranking = [...pubAlive(r), ...elim.slice().reverse()];
+        r.players.forEach((p,i)=>{ if (!p.kicked && !elim.includes(i)) points[i] += 10; });
         r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
-        if (party < r.cfg.parties) {
+        if (party < schedule.length) {
           const rows = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${pubColor(r, i)}"><span class="n">${esc(r.players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
-          pubStage(r, `<div class="theme">🏁 PARTIE ${party}/${r.cfg.parties} TERMINÉE</div><div class="pfcres won" style="--c:${pubColor(r, w)}">🏆 ${esc(r.players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
+          pubStage(r, `<div class="theme">🏁 JEU ${party}/${schedule.length} TERMINÉ</div><div class="pfcres won" style="--c:${pubColor(r, w)}">🏆 ${esc(r.players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
           await pubSleep(r, 5000);
-        } else if (r.cfg.parties > 1) {
+        } else if (schedule.length > 1) {
           const finalRank = r.players.map((p, i) => i).filter(i => !r.players[i].kicked).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
           const champ = finalRank[0];
           const order = finalRank.map(i => r.players[i].name + ' · ' + points[i] + ' pts');
@@ -3060,36 +3061,37 @@ async function startGame() {
     const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {}, points = {};
     multiParty = parties > 1;
     players.forEach((p, i) => { wins[i] = 0; points[i] = 0; });
-    for (let party = 1; party <= parties; party++) {
+    const schedule = []; for (let r = 0; r < parties; r++) schedule.push(...shuffle(enabled.slice()));
+    for (let party = 1; party <= schedule.length; party++) {
       players.forEach(p => { p.alive = true; p.ls = ''; p.turn = false; p.done = false; });
       elimOrder = []; roundIdx = 0; bag = []; lastR = null;
       if (party > 1) {
-        setOv({ k: 'ann', n: party, title: 'PARTIE ' + party + '/' + parties, rule: 'Tout le monde revient. Que le meilleur gagne !', ic: '🏁', dur: 3000 });
+        setOv({ k: 'ann', n: party, title: 'JEU ' + party + '/' + schedule.length, rule: 'Tout le monde revient. Que le meilleur gagne !', ic: '🏁', dur: 3000 });
         await sleep(3000); setOv(null);
       }
       pushLanes();
-      while (aliveIdx().length > 1) {
-        const n = roundIdx + 1, a = aliveIdx().length;
+      while (aliveIdx().length > 1 && (schedule.length === 1 || roundIdx < 1)) {
+        const n = party, a = aliveIdx().length;
         players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
         if (roundIdx > 0) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: vsMs }); await sleep(vsMs + 300); }
-        const rf = nextRound();
-        if (!enabled.some(r => RFN[r] === rf)) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
+        const kindS = schedule[party - 1]; const rf = RFN[kindS] || nextRound();
+        if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
         if (loser === null) { noCtl(); setStage('<div class="theme">🤝 ÉGALITÉ</div><div class="qtxt">Personne n’est éliminé.<br>Manche suivante !</div>', 'ÉGALITÉ'); await sleep(3200); }
         else if (loser.out) { loser.out.forEach(i => { players[i].alive = false; players[i].ls = 'ÉLIMINÉ'; elimOrder.push(i); }); pushLanes(); } // tournoi : un seul vainqueur
         else await eliminate(loser, n);
         roundIdx++;
       }
-      const w = aliveIdx()[0];
-      wins[w]++;
-      const ranking = [w, ...elimOrder.slice().reverse()];
-      ranking.forEach((i, k) => points[i] += players.length - k);
+      const w = aliveIdx()[0] ?? players.map((p,i)=>i).sort((a,b)=>points[b]-points[a])[0];
+      if (w != null) wins[w]++;
+      const ranking = [...aliveIdx(), ...elimOrder.slice().reverse()];
+      players.forEach((p,i)=>{ if (!elimOrder.includes(i)) points[i] += 10; });
       noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
-      if (party < parties) {
+      if (party < schedule.length) {
         const rows = players.map((p, i) => i).sort((a, b) => points[b] - points[a]).map(i => `<div class="row" style="--c:${colorOf(i)}"><span class="n">${esc(players[i].name)}</span><span class="v">${points[i]} pts</span></div>`).join('');
-        setStage(`<div class="theme">🏁 PARTIE ${party}/${parties} TERMINÉE</div><div class="pfcres won" style="--c:${colorOf(w)}">🏆 ${esc(players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
+        setStage(`<div class="theme">🏁 JEU ${party}/${schedule.length} TERMINÉ</div><div class="pfcres won" style="--c:${colorOf(w)}">🏆 ${esc(players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
         await sleep(5000);
-      } else if (parties > 1) {
+      } else if (schedule.length > 1) {
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
