@@ -17,18 +17,20 @@ const famTokens = new Map(); // jeton éphémère par connexion famille authenti
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
 const ipOf = req => { const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
 const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
+const ADMIN_LOCK = process.env.ADMIN_LOCK === '1'; // v206 : blocage temporaire après échecs seulement si ADMIN_LOCK=1 (désactivé pendant les tests, demande du 23/12)
+const lockWait = n => ADMIN_LOCK ? (n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0) : 0;
 function codeOk(code, secret, fails, ip) {
   if (!secret) return false; // fail-closed
   const f = fails.get(ip), now = Date.now();
-  if (f && f.until > now) return false;
+  if (ADMIN_LOCK && f && f.until > now) return false;
   if (safeEq(code, secret)) { fails.delete(ip); return true; }
-  if (code) { const n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1, wait = n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0; fails.set(ip, { n, at: now, until: now + wait }); }
+  if (code) { const n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1; fails.set(ip, { n, at: now, until: now + lockWait(n) }); }
   return false;
 }
 const adminOk = (code, ip) => codeOk(code, ADMIN, adminFails, ip);
 /* Champ unique famille/admin v43 : blocage progressif commun aux deux codes. */
-const codeBlocked = (fails, ip) => { const f = fails.get(ip); return !!(f && f.until > Date.now()); };
-const codeFail = (fails, ip) => { const now = Date.now(), f = fails.get(ip), n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1; fails.set(ip, { n, at: now, until: now + (n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0) }); };
+const codeBlocked = (fails, ip) => { const f = fails.get(ip); return ADMIN_LOCK && !!(f && f.until > Date.now()); };
+const codeFail = (fails, ip) => { const now = Date.now(), f = fails.get(ip), n = ((f && now - (f.at || 0) < 900000) ? f.n : 0) + 1; fails.set(ip, { n, at: now, until: now + lockWait(n) }); };
 function issueAdminToken(c) { revokeAdminToken(c); c.admTok = crypto.randomBytes(24).toString('hex'); adminTokens.set(c.admTok, { pid: c.pid, exp: Date.now() + 4 * 3600000 }); return c.admTok; }
 function revokeAdminToken(c) { if (c && c.admTok) { adminTokens.delete(c.admTok); c.admTok = ''; } if (c) c.admin = false; } // ne pas appeler après c.admin=true : issueAdminToken révoque l'ancien jeton d'abord
 function adminTokenOk(tok, pid) { const e = adminTokens.get(String(tok || '')); if (!e) return false; if (e.exp <= Date.now()) { adminTokens.delete(String(tok)); return false; } return !pid || e.pid === pid; }
