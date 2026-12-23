@@ -476,7 +476,7 @@ wss.on('connection', (ws, req) => {
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       const famAuth = space === 'family'; // v84 : famille en accès libre, mot de passe admin seulement
       if (space === 'family' && !famAuth) space = 'home';
-      const wasHere=[...conns.values()].some(x=>x.pid===pid); conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); if(!wasHere&&!adm)setTimeout(()=>{const cs=[...conns.values()].filter(x=>x.pid===pid);if(cs.length&&!cs.some(x=>x.admin))notifyPush(pid);},15000); /* v128 : notification toutes pages, sauf connexion admin (déploiements) */
+      const wasHere=[...conns.values()].some(x=>x.pid===pid); conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
       if (famAuth) issueFamToken(conns.get(ws));
       if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
       syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
