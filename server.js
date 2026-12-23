@@ -356,7 +356,7 @@ function lobbyFor(c) {
     t: 'lobby', chars: CH.map(x => charPub(x, c.famTok)),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id), na: themeNa(id), sup: themeSupport(id) })),
-      nq: cfg.nq, parties: cfg.parties || 1, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY, step: cfg.step || 0, proposals: [...proposals.values()].map(x => ({ name: x.name, games: [...x.games], themes: [...x.themes] })),
+      nq: cfg.nq, parties: cfg.parties || 1, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY, genUsed: (genLog.get(c.pid) || []).filter(x => Date.now() - x < 600000).length, genLimit: 15, step: cfg.step || 0, proposals: [...proposals.values()].map(x => ({ name: x.name, games: [...x.games], themes: [...x.themes] })),
       rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
     role: roleFor(c)
@@ -608,7 +608,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'gen2': { // génération IA dans un thème : kind q (4 réponses), l (12 coups), p (sujets de photos floues)
         if (!c.pid) return;
-        const kind = ['q', 'l', 'p', 'i', 'd'].includes(m.kind) ? m.kind : 'q', reply = o => send(ws, Object.assign({ t: 'genres', kind }, o));
+        const kind = ['q', 'l', 'p', 'i', 'd', 'm', 'c'].includes(m.kind) ? m.kind : 'q', reply = o => send(ws, Object.assign({ t: 'genres', kind }, o));
         if (!GKEY) return reply({ ok: false, msg: 'Génération non activée : la clé GEMINI_API_KEY est absente sur Render.' });
         const raw = String(m.theme || '').trim().slice(0, 60); if (!raw) return reply({ ok: false, msg: 'Thème inconnu.' });
         const theme = normTheme(raw), level = Math.max(1, Math.min(3, m.level | 0 || 2));
