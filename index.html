@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v185';
+const APP_VER='Version 23/12 · v186';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1799,6 +1799,11 @@ function onMsg(m){
   case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];stS=Array.isArray(m.ss)?m.ss:[];stM=Array.isArray(m.ms)?m.ms:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
   case 'grmres':if(m.ok){stGrm=null;stMsg(m.del?'Grimace supprimée':'✔ Grimace « '+m.label+' » ajoutée',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
+  case 'admBanner':{let o=$('#admbanner');if(o)o.remove();o=el('div');o.id='admbanner';
+   o.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:200;width:min(94vw,520px);background:linear-gradient(90deg,#ffd400,#ff9d00);color:#1a1033;border-radius:20px;padding:18px 20px;text-align:center;box-shadow:0 12px 40px #000a;animation:admIn .35s ease';
+   o.innerHTML='<div style="font-size:15px;font-weight:900;letter-spacing:1px">📣 MESSAGE DE L’ADMIN</div><div style="font-size:23px;font-weight:900;margin-top:6px;line-height:1.25">'+esc(m.text||'')+'</div>';
+   document.body.append(o);try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
+   setTimeout(()=>{o.style.transition='opacity .5s';o.style.opacity='0';setTimeout(()=>o.remove(),550)},6000);break}
   case 'pkSeated':window._pkSeated=m.name;renderCtl();break;
   /* bouton s'asseoir au poker : délégation globale */
   case 'role':applyRole(m.role);break;

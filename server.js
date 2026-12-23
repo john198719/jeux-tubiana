@@ -140,6 +140,7 @@ const server = http.createServer((req, res) => {
       const isAdm=at&&[...conns.values()].some(c=>c.admin&&c.admTok&&c.admTok===at&&c.space==='family'); /* notification à tous : admin connecté EN FAMILLE uniquement */
       if(!isAdm||!text){res.writeHead(403,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:false,error:'admin requis'}));}
       const payload=JSON.stringify({title:'Tubiana Battle',body:text,url:'/'});
+      bc({ t: 'admBanner', text }); /* affichage visuel en grand dans le jeu, pour ceux qui l'ont ouvert */
       let sent=0;const results=[];
       for(const sub of pushSubs.values()){try{const st=await sendPush(sub,payload);results.push(st);if(st===201||st===200)sent++;}catch(e){results.push(String(e&&e.message||e));}}
       console.log('Push personnalisée :',sent,'/',pushSubs.size,results.join(','));
