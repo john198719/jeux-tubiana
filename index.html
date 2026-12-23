@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v103';
+const APP_VER='Version 22/12 · v105';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3236,7 +3236,7 @@ function stRender0(){stBase();
     f=`<div class="sth">${stEdit?'✏️ MODIFIER LA PHOTO':'➕ NOUVELLE PHOTO FLOUE'}</div>${stThemeSel()}<label class="fbtn" style="position:relative;overflow:hidden">📷 ${stImg?'Changer la photo':'Choisir une photo'}<input type="file" id="pf" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><div class="prev">${stImg?`<img src="${stImg}" alt="">`:'<span>Aucune photo</span>'}</div><input id="plb" class="sin" maxlength="40" placeholder="Nom (pour toi, ex : Papi à la plage)" value="${esc(e.label)}"><div class="hint">Écris les 4 propositions et <b>coche la bonne</b> ✔</div>${[0,1,2,3].map(k=>opt(k,e.opts[k],e.ok)).join('')}`+bar('padd');
    }
   }
-  if(!stForm)f=stAiBlock()+f;
+  f=stAiBlock()+f; /* générateur IA partout, tous les jeux */
   body=top(true)+`<div class="thead"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b>${t.base?'':`<button data-a="delt" class="dl">${stArm==='delt'?'SÛR ? 🗑':'🗑'}</button>`}</div><div class="sttabs sub"${stForm?' style="display:none"':''}>${GAMES.filter(g=>g.themed).map(g=>`<button data-a="tab" data-t="${g.tab}" class="${stTab===g.tab?'on':''}">${g.tl}</button>`).join('')}</div>`+f;
  }
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
@@ -3782,5 +3782,28 @@ window.addEventListener('popstate',()=>{
  if(space==='family'&&phase==='lobby'&&wzF>0){wzNav('family','prev');return}
  if(space==='public'&&wzP>0){wzNav('public','prev');return}
  if(space!=='home'){const m=document.querySelector('[data-menu],#menuBtn,.menubtn');if(m)m.click()}
+});
+</script>
+
+<script>
+/* Sauvegarde automatique Studio : créer/modifier = enregistrer tout seul */
+let autoSaveT=null;
+document.addEventListener('input',e=>{
+ const st=document.getElementById('studio');
+ if(!st||!st.contains(e.target))return;
+ clearTimeout(autoSaveT);
+ autoSaveT=setTimeout(()=>{
+  const b=st.querySelector('[data-a="qadd"],[data-a="ladd"],[data-a="padd"],[data-a="iadd"],[data-a="gadd"]');
+  if(b){b.click();if(typeof stMsg==='function')stMsg('💾 Sauvegarde automatique faite.',1)}
+ },1500);
+});
+document.addEventListener('change',e=>{
+ const st=document.getElementById('studio');
+ if(!st||!st.contains(e.target)||e.target.type!=='checkbox')return;
+ clearTimeout(autoSaveT);
+ autoSaveT=setTimeout(()=>{
+  const b=st.querySelector('[data-a="qadd"],[data-a="ladd"],[data-a="padd"],[data-a="iadd"]');
+  if(b){b.click();if(typeof stMsg==='function')stMsg('💾 Sauvegarde automatique faite.',1)}
+ },800);
 });
 </script>
