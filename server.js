@@ -3239,10 +3239,11 @@ async function miniPoker(ctx){
         const ans=await Promise.race([ctx.collect([p],15000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000)), /* 15 secondes maximum par coup */
           new Promise(r=>{const iv=setInterval(()=>{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
         const act=ans[p]?ans[p].b:(toCall>0?0:1); /* pas de réponse : couché si mise à suivre, sinon parole */
-        lastAct={type:act===0&&toCall>0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
-        if(act===0&&toCall>0)folded.add(p);
+        lastAct={type:act===0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
+        if(act===0)folded.add(p); /* se coucher, c'est se coucher, même sans mise à suivre */
         else if(act===2||act>=1000)put(p,toCall+(act>=1000?act-1000:50));
         else put(p,toCall);
+        if(alive.filter(i=>!folded.has(i)).length<2)break; /* il n'en reste qu'un : la main est finie tout de suite */
       }
     }
     const contenders=alive.filter(i=>!folded.has(i));
