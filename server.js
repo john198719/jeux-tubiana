@@ -1868,7 +1868,7 @@ async function roundGrim(n) {
     // vote dès qu'il y a au moins une photo et quelqu'un pour voter dessus (une seule photo suffit :
     // avant, cands<2 sautait le vote en silence, donc impossible de voter à 2 si une photo manquait)
     const jury = players.map((p, i) => i).filter(i => !players[i].bot && !al.includes(i));
-    const voters = al.length === 2 ? jury : humans.filter(i => cands.some(x => x !== i));
+    const voters = al.length === 2 && jury.length ? jury : humans.filter(i => cands.some(x => x !== i));
     if (cands.length >= 1) {
       const voted = new Set();
       const cdata = cands.map(i => ({ i, name: players[i].name, color: colorOf(i), img: ph[i] }));
@@ -1877,7 +1877,7 @@ async function roundGrim(n) {
         ? setCtl(i, { mode: 'grim', ph: 'vote', g: X.id, l: X.l, dur: GR_T.vote, nb: bots.length, c: cdata.filter(x => x.i !== i) })
         : setCtl(i, { mode: 'grim', ph: 'novote', g: X.id, l: X.l, dur: GR_T.vote, left: voters.length, msg: al.length === 2 ? '👀 Le jury éliminé vote pour départager.' : 'Ta seule photo : les autres votent.' }));
       setStage(`<div class="theme">🗳️ ÉTAPE 4/4 · VOTE</div>${model}<div class="imsub">📱 Vote sur ton écran.</div>`, 'VOTE');
-      if (!voters.length) await sleep(5000); // seuls les robots votent : laisser voir l'écran de vote
+      if (!voters.length) await sleep(1200);
       else await wait(GR_T.vote, () => { const on = onlinePids(); return voters.filter(h => players[h] && on.has(players[h].pid)).every(h => voted.has(h)); }, (i, m) => { if (m.t === 'gr') { sendPid(players[i].pid, { t: 'grack', ok: false, why: 'trop tard' }); return; } if (m.t !== 'gv' || players[i].bot) return; const v = m.v | 0; const gack = o => sendPid(players[i].pid, Object.assign({ t: 'gvack' }, o)); if (voted.has(i)) return gack({ ok: true, dup: true }); if (v === i) return gack({ ok: false, why: 'ta propre photo' }); if (!cands.includes(v)) return gack({ ok: false, why: 'photo non candidate' }); voted.add(i); votes[i] = v; players[i].done = true; gack({ ok: true }); const left = leftVotes(); setCtl(i, { mode: 'grim', ph: 'voted', g: X.id, l: X.l, vn: players[v].name, left }); humans.forEach(h => { if (h !== i && !players[h].bot) sendPid(players[h].pid, { t: 'grleft', left }); }); pushLanes(); });
       bots.forEach(b => { const o = cands.filter(x => x !== b); if (o.length) votes[b] = pick(o); });
     } else {
@@ -3112,7 +3112,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
 function backToLobby() {
-  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); cfg.rounds.clear(); cfg.parties = 1; cfg.step = 0; proposals.clear(); // v86 : rien de mémorisé entre deux parties
+  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); /* on garde les jeux choisis pour rejouer */ cfg.step = 0; proposals.clear(); // v86 : rien de mémorisé entre deux parties
   gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
