@@ -476,7 +476,7 @@ wss.on('connection', (ws, req) => {
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       const famAuth = space === 'family'; // v84 : famille en accès libre, mot de passe admin seulement
       if (space === 'family' && !famAuth) space = 'home';
-      conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' });
+      const wasHere=[...conns.values()].some(x=>x.pid===pid); conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); if(!wasHere&&!adm)setTimeout(()=>{const cs=[...conns.values()].filter(x=>x.pid===pid);if(cs.length&&!cs.some(x=>x.admin))notifyPush(pid);},15000); /* v128 : notification toutes pages, sauf connexion admin (déploiements) */
       if (famAuth) issueFamToken(conns.get(ws));
       if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
       syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
@@ -512,7 +512,7 @@ wss.on('connection', (ws, req) => {
           send(ws, { t: 'home', familyCode: false, famErr: 'Mot de passe admin incorrect ou temporairement bloqué. Laisse le champ vide pour entrer en famille.', chars: pubChars() }); return;
         }
         adminFails.delete(c.ip);
-        const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam)notifyPush(c.pid);
+        const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam&&!isAdm)notifyPush(c.pid);
         if (isAdm) { issueAdminToken(c); c.admin = true; } else revokeAdminToken(c);
         syncTo(ws); pushLobby(); pushRole();
       } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
