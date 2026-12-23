@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v136';
+const APP_VER='Version 23/12 · v137';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3875,6 +3875,13 @@ function pkSound(act){if(act===0)pkNoise(.28,900);else if(act===1&&window._pkCal
 document.addEventListener('pointerdown',e=>{try{const AC=window.AudioContext||window.webkitAudioContext;window._pkAC=window._pkAC||new AC();if(window._pkAC.state==='suspended')window._pkAC.resume();}catch(err){}const b=e.target.closest&&e.target.closest('button[data-b]');
  if(b&&typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='poker'){window._pkCall=ctl.call||0;pkSound(+b.dataset.b);}},true);
 </script>
+
+<style>/* v137 : Suivant toujours visible en bas, webcam ne cache plus le titre */
+body.wiz .wzfoot{position:fixed!important;left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:80;background:#17142bf2;border-radius:16px;padding:8px;box-shadow:0 -6px 24px #000a}
+body.wiz #stage{padding-bottom:96px}
+#cambtn{top:auto!important;bottom:calc(92px + env(safe-area-inset-bottom));left:8px}
+@media (min-width:900px){body.wiz .wzfoot{left:50%;right:auto;transform:translateX(-50%);width:min(94vw,980px)}#cambtn{bottom:14px;left:14px}}
+</style>
 </body>
 </html>
 
