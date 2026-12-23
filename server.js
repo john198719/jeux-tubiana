@@ -363,7 +363,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0 };
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -542,6 +542,27 @@ wss.on('connection', (ws, req) => {
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
     if (!famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: false, familyLocked: false, chars: pubChars() }); return; }
     switch (m.t) {
+
+      case 'famResume': { /* v203 reprise partie famille après déploiement */
+        const snap=m.snap;
+        if(phase==='game'||!snapOk(snap))break;
+        claims.forEach((x,k)=>claims[k]=null);
+        snap.players.forEach(x=>{ if(CH[x.k])claims[x.k]={pid:x.pid,name:String(x.name||CH[x.k].nick).slice(0,24),bot:!!x.bot}; });
+        players=snap.players.map(x=>({k:x.k,pid:x.pid,name:String(x.name||'Joueur').slice(0,24),bot:!!x.bot,alive:x.alive!==false,ls:x.ls||'',turn:false,done:false,ctl:{mode:'none'}}));
+        cfg.rounds=new Set((snap.games||[]).filter(g=>RDEF[g]));cfg.voice=!!snap.voice;
+        phase='game';gameId++;V.ov=null;
+        pushLanes();syncAll();pushLobby();pushRole();
+        (async()=>{ try{
+          const ctx=famCtx(1);
+          ctx.stage('<div class="theme">🔄 PARTIE REPRISE</div><div class="qtxt">Mise à jour terminée, on continue exactement où on en était !</div>','REPRISE');
+          await sleep(1800);
+          const res=await RESUME_FN[snap.kind](ctx,snap.a,snap.b,snap.state);
+          await ctx.champ(res.winner,res.loser,'FINALE');
+          setStage('<div class="theme">🏆 '+esc(players[res.winner].name)+' GAGNE</div>','FIN');
+          await sleep(3000);
+        }catch(e){ if(!(e instanceof Abort))console.error('reprise famille',e); }
+        backToLobby(); })();
+        break; }
       case 'pick': {
         if (phase !== 'lobby') return;
         const k = m.k | 0; if (k < 0 || k >= CH.length) return;
@@ -2015,7 +2036,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -2188,6 +2209,20 @@ function pubSetProfile(ws, c, rawProfile) {
   if (r) { const p = r.players.find(x => x.pid === c.pid); if (p) Object.assign(p, pr); }
   return true;
 }
+
+/* v203 reprise d'une partie en cours après déploiement : l'état voyage chez les joueurs */
+const RESUME_FN={bataille:(ctx,a,b,st)=>batailleMatch(ctx,a,b,'FINALE',st),qui:(ctx,a,b,st)=>quiMatch(ctx,a,b,'FINALE',st),p4:(ctx,a,b,st)=>p4Match(ctx,a,b,'FINALE',st),morpion:(ctx,a,b,st)=>morpMatch(ctx,a,b,'FINALE',st),dames:(ctx,a,b,st)=>boardMatch(ctx,a,b,'dames',st),echecs:(ctx,a,b,st)=>boardMatch(ctx,a,b,'echecs',st)};
+const snapOk=snap=>snap&&RESUME_FN[snap.kind]&&Array.isArray(snap.players)&&snap.players.length>=2&&snap.players.length<=10&&snap.state&&typeof snap.state==='object';
+async function pubResumeGame(r,snap){
+ try{
+  const ctx=pubCtx(r,1);
+  ctx.stage('<div class="theme">🔄 PARTIE REPRISE</div><div class="qtxt">Mise à jour terminée, on continue exactement où on en était !</div>','REPRISE');
+  pubPushLanes(r);await pubSleep(r,1800);
+  const res=await RESUME_FN[snap.kind](ctx,snap.a,snap.b,snap.state);
+  await ctx.champ(res.winner,res.loser,'FINALE');
+ }catch(e){ if(!(e instanceof Abort))console.error('reprise public',e); }
+ if(pubRooms.get(r.id)===r){r.phase='lobby';r.players.forEach(x=>{x.alive=true;x.ls='';x.done=false;x.ctl={mode:'none'};});pubSyncRoom(r);pubPushLanes(r);}
+}
 function pubHandle(ws, c, m) {
   const r = pubRoomOf(c);
   switch (m.t) {
@@ -2215,6 +2250,27 @@ function pubHandle(ws, c, m) {
       if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });
       break;
     }
+    case 'pubResume': { /* v202 : après un déploiement, retour automatique dans son salon */
+      if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
+      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
+      let room = [...pubRooms.values()].find(x => x.name === name);
+      if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
+      if (!room && snapOk(m.snap)) { /* partie en cours restaurée telle quelle */
+        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+        if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
+        room.cfg.voice = !!m.voice;
+        pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
+        pubResumeGame(room, m.snap);
+        break;
+      }
+      room = room && room.phase === 'lobby' ? room : null;
+      if (!room) { room = pubCreate(ws, c, { name, mode: 'mix' });
+        if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
+        if (m.voice !== undefined) room.cfg.voice = !!m.voice;
+        pubSyncRoom(room);
+      } else pubJoin(ws, c, room);
+      break; }
     case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
     case 'pubMic': c.pubMic = !!m.on && !!r && r.phase === 'playing' && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
     case 'pubCfg': {
@@ -2653,6 +2709,7 @@ function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
     name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
@@ -2675,6 +2732,7 @@ function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
     name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
@@ -2886,12 +2944,12 @@ async function duelTournament(ctx, match, title, icon) {
   return { champion: pool[0], out }; // out : du premier éliminé au finaliste
 }
 const morpPub = (board, line, cx, co) => `<div class="mp-pub" style="--cx:${cx};--co:${co}">${board.map((v, k) => `<i class="${v === '❌' ? 'mx' : v === '⭕' ? 'mo' : ''}${line && line.includes(k) ? ' win' : ''}">${v === '❌' ? '✕' : v === '⭕' ? '○' : ''}</i>`).join('')}</div>`;
-async function morpMatch(ctx, a, b, label) {
-  let draws = 0, ev = 0;
-  const speed = { [a]: 0, [b]: 0 };
+async function morpMatch(ctx, a, b, label, resume) {
+  let draws = resume?resume.draws:0, ev = 0;
+  const speed = resume?resume.speed:{ [a]: 0, [b]: 0 };
   while (true) {
-    const board = Array(9).fill(''), sym = { [a]: '❌', [b]: '⭕' };
-    let turn = draws % 2 ? b : a, lastCell = -1;
+    const board = resume&&draws===(resume.draws||0)?resume.board.slice():Array(9).fill(''), sym = resume?resume.sym:{ [a]: '❌', [b]: '⭕' };
+    let turn = resume&&board.some(Boolean)?resume.turn:(draws % 2 ? b : a), lastCell = -1;
     const show = (line, note) => {
       ev++;
       const duo = [a, b].sort((x, y) => x - y).map(i => ({ n: ctx.name(i), c: ctx.color(i), s: sym[i], on: !line && turn === i }));
@@ -2899,6 +2957,7 @@ async function morpMatch(ctx, a, b, label) {
       ctx.stage(`<i data-fx="${line ? 'win' : note ? 'draw' : lastCell >= 0 ? 'mark' : 'turn'}"></i><div class="theme">⭕ ${esc(label)}</div>${vsHtml(ctx, a, b, line || note ? -1 : turn, '<i class="sym sx"></i>', '<i class="sym so"></i>')}<div class="mp-note">${esc(note || 'À ' + ctx.name(turn) + ' de jouer')}</div>${morpPub(board, line, ctx.color(a), ctx.color(b))}`, 'MORPION');
     };
     while (true) {
+      if(ctx.snap)ctx.snap('morpion',a,b,{board:board.slice(),turn,sym,draws,speed});
       show();
       const ans = await ctx.collect([turn], 20000, 8, () => ({ b: morpBotMove(board, sym[turn]), t: rnd(700, 2200) }), (i, cell) => !board[cell]);
       const cell = ans[turn] && !board[ans[turn].b] ? ans[turn].b : pick(board.map((v, k) => v ? -1 : k).filter(k => k >= 0));
@@ -2966,11 +3025,11 @@ function nvBotShot(shots, foeFleet) { // vise à côté des bateaux touchés non
 const nvMarks = (shots, fleet) => { const o = {}; shots.forEach(c => { o[c] = fleet.some(s => s.includes(c)) ? 1 : 0; }); return o; };
 const nvSunk = (shots, fleet) => fleet.filter(s => s.every(c => shots.has(c)));
 const nvSea = (marks, sunk) => `<div class="nv-mini">${[...Array(NV * NV).keys()].map(c => `<i class="${marks[c] === 1 ? (sunk.some(s => s.includes(c)) ? 'sunk' : 'hit') : marks[c] === 0 ? 'miss' : ''}"></i>`).join('')}</div>`;
-async function batailleMatch(ctx, a, b, label) {
-  const duo = [a, b], foeOf = p => p === a ? b : a, fleets = {}, shots = { [a]: new Set(), [b]: new Set() };
+async function batailleMatch(ctx, a, b, label, resume) {
+  const duo = [a, b], foeOf = p => p === a ? b : a, fleets = resume?resume.fleets:{}, shots = { [a]: new Set(resume?resume.shots[a]:[]), [b]: new Set(resume?resume.shots[b]:[]) };
   const watchers = () => ctx.al.filter(i => !duo.includes(i));
   let ev = 0;
-  /* 1) placement, les deux en même temps */
+  if(!resume){ /* 1) placement, les deux en même temps */
   ctx.noCtl();
   ctx.stage(`<div class="theme">🚢 ${esc(label)}</div>${vsHtml(ctx, a, b, -1, '⚓', '⚓')}<div class="nv-wait">Les capitaines placent leurs bateaux…</div><div class="bar" data-dur="60000"><i></i></div>`, 'BATAILLE NAVALE');
   const placeId = 'pl' + (++mgSeq);
@@ -2982,9 +3041,9 @@ async function batailleMatch(ctx, a, b, label) {
     const f = m ? nvValidFleet(m.ships) : null;
     if (f) { fleets[i] = f; place(i); }
   }, (i, emit) => emit(0, 900), () => duo.every(p => fleets[p]));
-  duo.forEach(p => { if (!fleets[p]) fleets[p] = fleetLayout(); });
+  duo.forEach(p => { if (!fleets[p]) fleets[p] = fleetLayout(); }); }
   /* 2) les tirs */
-  let turn = Math.random() < .5 ? a : b, last = null;
+  let turn = resume?resume.turn:(Math.random() < .5 ? a : b), last = resume?resume.last:null;
   const show = (live, banner, cls, fx) => {
     ev++;
     duo.forEach(p => {
@@ -3000,6 +3059,7 @@ async function batailleMatch(ctx, a, b, label) {
   };
   while (true) {
     const foe = foeOf(turn);
+    if(ctx.snap)ctx.snap('bataille',a,b,{fleets,shots:{[a]:[...shots[a]],[b]:[...shots[b]]},turn,last});
     show(true, last && last.res !== 'miss' ? '🔁 ' + ctx.name(turn) + ' rejoue !' : '');
     ctx.push();
     const bots = ctx.bot(a) && ctx.bot(b);
@@ -3060,11 +3120,12 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
 const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Active ta webcam, mime ton mot secret sans parler.\\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
 const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
 const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Un joueur dit la phrase, les autres devinent qui parle.\\nTourne-toi ou cache ton écran !', [], '🤫 Dis à voix haute : ');
-async function p4Match(ctx, a, b, label) {
-  const cols = 7, rows = 6, board = Array(cols * rows).fill(0); let turn = a;
+async function p4Match(ctx, a, b, label, resume) {
+  const cols = 7, rows = 6, board = resume?resume.board.slice():Array(cols * rows).fill(0); let turn = resume?resume.turn:a;
   const win = () => { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const v = board[y * cols + x]; if (!v) continue;
     for (const [dx, dy] of [[1,0],[0,1],[1,1],[1,-1]]) { let ok = true; for (let k = 1; k < 4; k++) { const nx = x + dx*k, ny = y + dy*k; if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || board[ny*cols+nx] !== v) { ok = false; break; } } if (ok) return v; } } return 0; };
   while (true) {
+    if(ctx.snap)ctx.snap('p4',a,b,{board:board.slice(),turn});
     ctx.stage(`<div class="theme">🔴 ${esc(label)}</div>${vsHtml(ctx, a, b, turn, '🔴', '🟡')}<div class="qtxt">👉 À ${esc(ctx.name(turn))} de jouer</div>`, 'PUISSANCE 4');
     [a, b].forEach(p => ctx.ctl(p, { mode: 'mini', kind: 'p4', board, turn: turn === p, secs: 25 }));
     ctx.al.filter(i => i !== a && i !== b).forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'watch' }));
@@ -3080,6 +3141,73 @@ async function p4Match(ctx, a, b, label) {
     turn = turn === a ? b : a;
   }
 }
+
+/* ----- Qui est-ce ? : questions À L'ORAL au micro, aucune suggestion ----- */
+const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne','Alex','Peter'];
+const QUI_ATTRS=[ /* chapeau, lunettes, barbe/moustache, blond, femme, chauve, roux, cheveux blancs */
+ [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23]];
+const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?'];
+async function quiMatch(ctx,a,b,label,resume){
+ const secret=resume?resume.secret:{[a]:rndInt(0,23),[b]:rndInt(0,23)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%24;
+ const cand=resume?resume.cand:{[a]:[...Array(24).keys()],[b]:[...Array(24).keys()]};
+ let turn=resume?resume.turn:a,ev=0;
+ const show=(phase,extra={})=>{ev++;
+  [a,b].forEach(p=>{const foe=p===a?b:a;
+   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',secs:0});});
+  ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
+  ctx.stage(`<div class="theme">🕵️ ${esc(label)}</div>${vsHtml(ctx,a,b,turn,'🕵️','🕵️')}<div class="qtxt">${esc(extra.note||'')}</div>`,'QUI EST-CE ?');ctx.push();};
+ while(true){
+  if(ctx.snap)ctx.snap('qui',a,b,{secret,cand,turn});
+  const foe=turn===a?b:a;
+  /* 1. poser la question, à l'oral */
+  let attr=-1;
+  if(ctx.bot(turn)){
+   const left=cand[turn];
+   if(left.length<=2){ /* le robot devine */
+    const g=left[0],win=g===secret[foe];
+    show('end',{note:`🤖 Le robot devine : ${QUI_NAMES[g]} ! ${win?'✔ Trouvé !':'✗ Raté !'}`});
+    await ctx.sleep(3400);ctx.noCtl();
+    return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};
+   }
+   let best=0,bestScore=1e9;
+   QUI_ATTRS.forEach((set,k)=>{const n=left.filter(x=>set.includes(x)).length;const sc=Math.abs(n-left.length/2);if(n&&n<left.length&&sc<bestScore){bestScore=sc;best=k;}});
+   attr=best;
+   show('answer',{[turn]:'wait',[foe]:'answer',note:`🤖 Le robot demande à voix haute…`,robotQ:QUI_Q[attr]});
+  }else if(ctx.bot(foe)){
+   show('askrobot',{[turn]:'askrobot',[foe]:'wait',note:`🎤 Pose ta question à voix haute au robot`});
+   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
+   attr=ans[turn]?ans[turn].b-10:0;
+   const yes=QUI_ATTRS[attr].includes(secret[foe]);
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 Réponse : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
+   if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
+    await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
+   turn=foe;continue;
+  }else{
+   show('ask',{[turn]:'ask',[foe]:'waitq',note:`🎤 ${ctx.name(turn)} pose sa question à voix haute`});
+   await ctx.collect([turn],300000,3,()=>({b:0,t:1000}),(i,v)=>v===0);
+   show('answer',{[turn]:'wait',[foe]:'answer',note:`🗣️ ${ctx.name(foe)}, réponds à voix haute, puis touche OUI ou NON`});
+  }
+  /* 2. réponse oui/non */
+  const ans=await ctx.collect([foe],300000,3,()=>({b:1,t:1500}),(i,v)=>v===1||v===2);
+  const yes=ans[foe]?ans[foe].b===1:Math.random()<.5;
+  if(ctx.bot(turn)){ /* le robot élimine ses candidats */
+   cand[turn]=cand[turn].filter(x=>QUI_ATTRS[attr].includes(x)===yes);
+   show('wait',{[turn]:'wait',[foe]:'wait',note:`${yes?'✔ OUI':'✗ NON'} — il reste ${cand[turn].length} visages possibles au robot`});
+   await ctx.sleep(2200);
+  }else{
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`${ctx.name(foe)} a répondu : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
+   if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
+    await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
+  }
+  turn=foe;
+ }
+}
+async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Élimine les visages en les touchant. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'TOURNOI QUI EST-CE ?','🕵️');}
+
 async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'TOURNOI PUISSANCE 4', '🔴'); }
 
 
@@ -3141,13 +3269,14 @@ function chessBot(st,white,moves){let best=moves[0],bs=-1e9;
     for(const r of replies){const c2=ns.board[r[1]];if(c2)worst=Math.max(worst,CHESS_VAL[c2.toLowerCase()]);}
     sc-=worst*6;if(sc>bs){bs=sc;best=m;}}
   return best;}
-async function boardMatch(ctx,a,b,kind){
+async function boardMatch(ctx,a,b,kind,resume){
   const isChess=kind==='echecs';
-  let st=isChess?chessInit():null, db=isChess?null:damesInit();
-  let turn=a,last=null,chain=null,plies=0;
-  const lvl=(ctx.level!=null?ctx.level:cfg.level)||0, clockTotal=[300,600,300,180,300][lvl]||300, clocks={[a]:clockTotal,[b]:clockTotal};
+  let st=resume?resume.st:(isChess?chessInit():null), db=resume?resume.db:(isChess?null:damesInit());
+  let turn=resume?resume.turn:a,last=resume?resume.last:null,chain=resume?resume.chain:null,plies=resume?resume.plies:0;
+  const lvl=(ctx.level!=null?ctx.level:cfg.level)||0, clockTotal=[300,600,300,180,300][lvl]||300, clocks=resume?resume.clocks:{[a]:clockTotal,[b]:clockTotal};
   const legal=()=>isChess?chessLegal(st,turn===a):damesMoves(db,turn===a,chain);
   while(true){
+    if(ctx.snap)ctx.snap(kind,a,b,{st,db,turn,last,chain,plies,clocks});
     const moves=legal();
     if(!moves.length||plies>400){
       let winner;
@@ -3270,10 +3399,10 @@ async function miniPoker(ctx){
   return{champion:sorted[0],out:sorted.slice(1).reverse()};
 }
 
-const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille, mime: miniMime, quidit: miniQuidit, p4: miniP4, chanson: miniChanson, dames: miniDames, echecs: miniEchecs, poker: miniPoker };
+const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille, mime: miniMime, quidit: miniQuidit, p4: miniP4, chanson: miniChanson, dames: miniDames, echecs: miniEchecs, poker: miniPoker, qui: miniQui };
 
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
-const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)) };
+const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
@@ -3338,7 +3467,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)) };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
