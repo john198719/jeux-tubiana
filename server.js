@@ -368,10 +368,11 @@ const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
-let players = [];
+let players = []; Object.defineProperty(globalThis,'__pl',{get:()=>players});
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
-const drawState = { active: false, drawer: -1, strokes: [], hint: '' }; let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
+const drawState = { active: false, drawer: -1, strokes: [], hint: '' };
+let pkPending = []; /* spectateurs qui s'assoient au poker : ils entrent à la prochaine main */ let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
 const conns = new Map(); // ws -> {pid,admin,last,space,roomId,profile,pubMic,ip}
 const pubRooms = new Map(); const pubReports = [];
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
@@ -810,6 +811,15 @@ wss.on('connection', (ws, req) => {
         }
         pushLobby(); break;
       }
+      case 'pkJoin': { /* s'asseoir au poker en cours : entrée à la prochaine main, 1 000 € */
+        if (phase !== 'game' || !c.pid || c.space !== 'family') break;
+        if (players.some(pl => pl.pid === c.pid) || pkPending.some(j => j.pid === c.pid)) break;
+        if (players.length + pkPending.length >= 10) { send(ws, { t: 'pubErr', msg: 'Table pleine : 10 joueurs maximum.' }); break; }
+        let k = (m.k | 0); if (!(k >= 0 && k < CH.length) || players.some(pl => pl.k === k) || pkPending.some(j => j.k === k)) k = CH.findIndex((x, kk) => !players.some(pl => pl.k === kk) && !pkPending.some(j => j.k === kk));
+        if (k < 0) break;
+        pkPending.push({ pid: c.pid, k });
+        send(ws, { t: 'pkSeated', name: CH[k].nick });
+        break; }
       case 'start': {
         if (!isMgr(c)) { send(ws, { t: 'pubErr', msg: 'Seul le chef ou l’admin peut lancer.' }); break; }
         if (phase !== 'lobby') backToLobby(); /* le chef/admin qui lance remplace toujours l’ancienne partie, même si des connexions fantômes traînent */
@@ -3194,7 +3204,8 @@ async function miniPoker(ctx){
   await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
   const players=ctx.al.slice(), chips={};players.forEach(i=>chips[i]=1000);
   let dealer=0,hand=0;
-  while(players.filter(i=>chips[i]>0).length>=2){hand++;
+  while(players.filter(i=>chips[i]>0).length>=2||pkPending.length){hand++;
+    while(pkPending.length&&players.length<10){const j=pkPending.shift();if(players.some(i=>globalThis.__pl[i]&&globalThis.__pl[i].pid===j.pid))continue;const idx=globalThis.__pl.push({k:j.k,pid:j.pid,name:CH[j.k].nick,bot:false,alive:true,ls:'',turn:false,done:false,ctl:{mode:'none'}})-1;claims[j.k]={pid:j.pid,name:CH[j.k].nick};players.push(idx);chips[idx]=1000;pushLanes();syncAll();}
     const alive=players.filter(i=>chips[i]>0);
     if(alive.length<2)break;
     const deck=pokerDeck(), hole={}, folded=new Set();
@@ -3395,7 +3406,7 @@ async function startGame() {
 }
 function backToLobby() {
   claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); /* on garde les jeux choisis pour rejouer */ cfg.step = 0; proposals.clear(); // v86 : rien de mémorisé entre deux parties
-  gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
+  gameId++; pkPending = []; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }

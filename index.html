@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v178';
+const APP_VER='Version 23/12 · v180';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1799,6 +1799,8 @@ function onMsg(m){
   case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];stS=Array.isArray(m.ss)?m.ss:[];stM=Array.isArray(m.ms)?m.ms:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
   case 'grmres':if(m.ok){stGrm=null;stMsg(m.del?'Grimace supprimée':'✔ Grimace « '+m.label+' » ajoutée',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
+  case 'pkSeated':window._pkSeated=m.name;renderCtl();break;
+  /* bouton s'asseoir au poker : délégation globale */
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
   case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}if(m.cfg&&m.cfg.step!==undefined&&!isMgr)wzF=m.cfg.step;setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
@@ -1916,8 +1918,10 @@ function goMenu(){if(phase==='game'&&!confirm('Quitter la partie et revenir au m
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;pubRoomEdit=false;pubCustomOpen=false;famTok='';famCodePending='';
  space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;
  cleanGameUi(true);buildHome(); /* menu propre tout de suite, sans attendre le serveur */
- send({t:'choose',space:'home'})}
+ send({t:'choose',space:'home'});
+ setTimeout(()=>{const st=$('#stage');if(space==='home'&&st&&!st.innerText.trim())buildHome()},600)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='menub')goMenu()});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='pkjoin')send({t:'pkJoin',k:mk})});
 window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr='';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;famTok='';space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}); /* retour navigateur (bfcache) : menu propre, code famille redemandé */
 function pubEsc(s){return esc(String(s||''))}
 function buildHome(){document.body.classList.remove('wiz');wzF=0;wzP=0;wzRoomId=null;selMusicSync();
@@ -3168,7 +3172,7 @@ function mgRender(c){
      +'<div class="pkme-cards">'+(ctl.hole||[]).map(c=>card(c,true)).join('')+'</div></div>':'')
    +'</div>'
    +(ctl.turn&&!ctl.folded?'<div class="pkraisebox"><div class="pkraisehead"><span>Relance</span><span id="pkraiseval">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div class="pkactions"><button data-b="0" class="pkfold">✕ Se coucher</button><button data-b="1" class="pkcall">'+(ctl.call>0?'💶 Suivre '+ctl.call+' €':'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" class="pkraise">⬆ Relancer +50 €</button></div>'
-     :'<div class="cmsg pkwait">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>')+'</div>';
+     :'<div class="cmsg pkwait">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>')+(ctl.watch?(window._pkSeated?'<div class="pkseated">🪑 Tu es assis à la table<br><span>⏳ Tu entres à la prochaine main avec 1 000 €</span></div>':'<button id="pkjoin">🪑 M’ASSEOIR À LA TABLE · 1 000 €</button><div class="pkjoin-sub">Tu entreras à la prochaine main</div>'):'')+'</div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -3934,12 +3938,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 
 <style>/* v126b desktop centré */
 @media (min-width:900px){
- .wz{height:auto;max-height:100%;justify-content:center;flex:none}
- .wzscr{flex:0 1 auto}
+ .wz{height:100%;max-height:100%;flex:none}
+ .wzscr{flex:1 1 auto}
  #cambtn{top:auto!important;bottom:14px;left:14px}
  body.wiz #lanes{display:none}
- #wzfam .wzscr,#wzpub .wzscr{flex:0 1 auto}
+ #wzfam .wzscr,#wzpub .wzscr{flex:1 1 auto}
  .wzteam{margin-top:14px}
+ .wzscr[data-wzscr="0"]{justify-content:flex-start;overflow-y:auto}
+ body.wiz .caro .cards{width:min(300px,34dvh)}
+ .wzfoot{flex:none}
 }
 </style>
 
@@ -4134,7 +4141,7 @@ body.wiz #stage{overflow:hidden;padding:2px 10px 8px;justify-content:flex-start}
 .wzsub{font-size:12.5px;line-height:1.25}
 .wzchef{padding:6px 8px;font-size:12.5px}
 .wzchef button{padding:8px 10px;white-space:nowrap}
-.wzgames{flex:1 1 auto!important;min-height:0;display:flex!important;flex-direction:column;overflow:hidden!important;padding:0!important}
+.wzscr>.wzgames{flex:1 1 auto!important;min-height:0;display:flex!important;flex-direction:column;overflow:hidden!important;padding:0!important}
 .wzgrp{flex:none;margin:5px 2px 3px;font-size:11.5px;line-height:1.1}
 .wzgames .wtiles,.wzscr>.wtiles{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:6px;align-content:stretch}
 .wzscr>.wtiles.th{grid-auto-rows:1fr}
@@ -4320,6 +4327,10 @@ body.pk #ctl{width:min(100%,600px)}
 .bd-piece.mini{font-size:19px;display:inline-block}
 .pkseat.elim{opacity:.55;filter:grayscale(1)}
 .pkelim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff3b5c;font-size:64px;font-weight:900;text-shadow:0 2px 10px #000;pointer-events:none}
+#pkjoin{width:100%;padding:18px 10px;border:0;border-radius:18px;background:linear-gradient(90deg,#ffd400,#ff9d00);color:#1a1033;font-size:clamp(17px,5vw,21px);font-weight:900;box-shadow:0 6px 24px #ffd40055;cursor:pointer}
+.pkjoin-sub{text-align:center;color:#cfc8ff;font-size:14px;margin-top:7px}
+.pkseated{text-align:center;background:#1c1747;border:2px solid #ffd400;border-radius:18px;padding:15px;color:#fff;font-size:18px;font-weight:900}
+.pkseated span{color:#ffd400;font-size:15px}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
