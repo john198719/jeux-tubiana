@@ -1858,7 +1858,7 @@ async function roundGrim(n) {
     await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; (globalThis.__grimAlbum = globalThis.__grimAlbum || {})[players[i].name] = [...((globalThis.__grimAlbum || {})[players[i].name] || []), m.img]; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
-    const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
+    const order = shuffle(al.slice()), cands = order.filter(i => ph[i] || players[i].bot); botsPhotoInit(); function botsPhotoInit(){ al.forEach(i=>{ if(players[i].bot && !ph[i]) ph[i]=portrait(i); }); }
     const tile = (i, extra) => `<figure class="grt${extra && extra.win ? ' win' : ''}"${extra && extra.vote ? ` data-grv="${i}" title="Choisir"` : ''} style="--c:${colorOf(i)}">${ph[i] ? `<img src="${ph[i]}" alt="Photo de ${esc(players[i].name)}" onerror="this.outerHTML='<div class=grpherr>📷<br>illisible</div>'">` : `<div class="grno"><img src="${portrait(i)}" alt=""><span>${players[i].bot ? '🤖' : '📵'}</span></div>`}<figcaption><b>${esc(players[i].name)}</b>${extra && extra.v != null ? `<span class="grv">${extra.v} vote${extra.v > 1 ? 's' : ''}</span>` : ''}</figcaption></figure>`;
     const model = `<div class="grmini">${big(true)}<div class="grml">LE MODÈLE<br><b>${esc(X.l.toUpperCase())}</b></div></div>`;
     setStage(`<div class="theme">🤪 LES PHOTOS</div>${model}<div class="grgrid n${order.length}">${order.map(i => tile(i)).join('')}</div><div class="imsub">👀 Regarde les photos. Vote ensuite.</div>`, 'LES PHOTOS');
@@ -1888,8 +1888,8 @@ async function roundGrim(n) {
     const tally = {}; al.forEach(i => { tally[i] = 0; }); Object.values(votes).forEach(v => { if (tally[v] != null) tally[v]++; });
     const sc = i => (ph[i] ? tally[i] : -1); // sans photo = dernier
     const ranked = al.slice().sort((a, b) => sc(b) - sc(a) || Math.random() - .5);
-    const low = Math.min(...al.map(sc)), lows = al.filter(i => sc(i) === low), loser = lows.length > 1 ? null : lows[0], top = Math.max(...al.map(sc)), tops = al.filter(i => sc(i) === top);
-    const botNote = bots.length && cands.length ? ' 🤖 Robots : voté aussi.' : ''; const note0 = cands.length === 0 ? 'Aucune photo.' : cands.length === 1 ? 'Une seule photo.' : lows.length > 1 ? '🤝 ÉGALITÉ' : ''; const note = note0 + botNote;
+    const low = Math.min(...al.map(sc)), lows = al.filter(i => sc(i) === low), loser = lows.length > 1 ? pick(lows) : lows[0], top = Math.max(...al.map(sc)), tops = al.filter(i => sc(i) === top);
+    const botNote = bots.length && cands.length ? ' 🤖 Robots : voté aussi.' : ''; const note0 = cands.length === 0 ? 'Aucune photo.' : cands.length === 1 ? 'Une seule photo.' : lows.length > 1 ? '⚖️ Égalité départagée : ' + esc(players[loser].name) + ' éliminé' : ''; const note = note0 + botNote;
     ranked.forEach(i => { players[i].ls = ph[i] ? tally[i] + ' vote' + (tally[i] > 1 ? 's' : '') : 'sans photo'; }); pushLanes();
     setStage(`<div class="theme">🏁 CLASSEMENT</div>${model}<div class="grgrid n${order.length}">${ranked.map(i => tile(i, { v: ph[i] ? tally[i] : 0, win: ph[i] && tops.includes(i) && top > 0 })).join('')}</div><div class="imsub">${note || (top > 0 ? '👑 ' + esc(tops.map(i => players[i].name).join(' et ')) : '')}</div>`, 'CLASSEMENT');
     await sleep(GR_T.results);
