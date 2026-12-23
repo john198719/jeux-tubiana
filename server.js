@@ -811,7 +811,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'start': {
         if (!isMgr(c)) { send(ws, { t: 'pubErr', msg: 'Seul le chef ou l’admin peut lancer.' }); break; }
-        if (phase !== 'lobby') { if (onlinePids().size <= 1) backToLobby(); else { send(ws, { t: 'pubErr', msg: 'Une partie est déjà en cours avec d’autres joueurs.' }); break; } }
+        if (phase !== 'lobby') backToLobby(); /* le chef/admin qui lance remplace toujours l’ancienne partie, même si des connexions fantômes traînent */
         const av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu (et un thème compatible).' }); break; }
         claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v79 : robots automatiques seulement, juste avant le VS
