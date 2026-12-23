@@ -92,7 +92,7 @@ async function sendPush(sub,payload){
 function notifyPush(exceptPid){
   const now=Date.now();if(now-lastPushAt<30000)return;lastPushAt=now;
   const payload=JSON.stringify({title:'Tubiana Battle',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
-  for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).catch(()=>{});
+  for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).then(st=>console.log('Push envoyé :',st)).catch(e=>console.log('Push échec :',String(e&&e.message||e)));
 }
 
 /* ---------- HTTP (fichiers statiques) ---------- */
@@ -113,11 +113,29 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
 
+
+  if (u === '/pushtest') {
+    let body=''; req.on('data',c=>{body+=c;if(body.length>5000)req.destroy();});
+    req.on('end',async()=>{let pid='';try{pid=String(JSON.parse(body).pid||'')}catch(e){}
+      const subs=[...pushSubs.values()].filter(x=>x.pid===pid);
+      const payload=JSON.stringify({title:'Tubiana Battle',body:'Test : les notifications fonctionnent !',url:'/'});
+      const results=[];
+      for(const sub of subs){try{results.push(await sendPush(sub,payload))}catch(e){results.push(String(e&&e.message||e))}}
+      console.log('Push test :',subs.length,'abonnement(s)',results.join(','));
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({subs:subs.length,results}));
+    });
+    return;
+  }
+
+  if (u === '/appver') {
+    let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
+  }
   if (u === '/pushkey') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ key: b64u(vapidPub) })); }
   if (u === '/pushsub') {
     let body=''; req.on('data',c=>{body+=c;if(body.length>20000)req.destroy();});

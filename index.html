@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v123';
+const APP_VER='Version 23/12 · v125';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1446,7 +1446,8 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e
 window.addEventListener('appinstalled',()=>{pwaInstalled=true;pwaPrompt=null;pwaForce=false;pwaSync()});
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
- window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{})});
+ window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;reg.update().catch(()=>{})}).catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window._swReg)window._swReg.update().catch(()=>{})});
 }
 setTimeout(pwaSync,900);
 
@@ -1737,7 +1738,7 @@ const send=m=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(m));return true}
 function connect(){
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
  ws=new WebSocket(url);
- ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,at:ADMIN_TOK,space:'home'})};
+ ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home')})}; /* v125 : reconnexion = retour direct dans la partie famille en cours, pas menu principal */
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}onMsg(m)};
  ws.onclose=()=>{$('#conn').classList.add('on');setTimeout(connect,1200)};
  ws.onerror=()=>{try{ws.close()}catch(e){}};
@@ -3742,6 +3743,22 @@ requestAnimationFrame(fitAll);
 
 connect();
 
+</script>
+
+<script>/* mise à jour automatique v124 : nouvelle version détectée = rechargement tout seul, jamais en pleine partie */
+async function checkUpdate(){try{
+ const r=await (await fetch('/appver',{cache:'no-store'})).json();
+ if(r.ver&&r.ver!==APP_VER){
+  if(typeof phase!=='undefined'&&phase==='game')return; /* on attend la fin de la partie */
+  const last=+sessionStorage.getItem('tb_upd')||0;
+  if(Date.now()-last<60000)return;
+  sessionStorage.setItem('tb_upd',String(Date.now()));
+  if(window._swReg)await window._swReg.update().catch(()=>{});
+  location.reload();
+ }
+}catch(e){}}
+setTimeout(checkUpdate,4000);setInterval(checkUpdate,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script>
 </body>
 </html>
