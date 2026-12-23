@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v125';
+const APP_VER='Version 23/12 · v126';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3760,6 +3760,33 @@ async function checkUpdate(){try{
 setTimeout(checkUpdate,4000);setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script>
+
+<style>/* v126 desktop : même jeu, mise en page PC propre, mobile inchangé */
+@media (min-width:900px){
+ .wz{width:min(94vw,980px)}
+ #stage{padding:10px 24px 18px}
+ body:not(.game) #stage{justify-content:center}
+ .hero .logo{font-size:76px}
+ .homebtns,.pubwrap{width:min(94vw,720px)!important;max-width:720px!important}
+ .wzbig img,.bighead img{max-height:42dvh}
+ .wzfoot{padding-bottom:6px}
+ #lanes{max-width:980px;margin:0 auto;width:100%}
+ .answers,.ansgrid{max-width:900px;width:100%}
+ #ctl{max-width:900px;margin:0 auto;width:100%}
+ .miniboard{width:min(520px,60dvh)!important}
+}
+</style>
+
+<style>/* v126b desktop centré */
+@media (min-width:900px){
+ .wz{height:auto;max-height:100%;justify-content:center;flex:none}
+ .wzscr{flex:0 1 auto}
+ #cambtn{top:auto!important;bottom:14px;left:14px}
+ body.wiz #lanes{display:none}
+ #wzfam .wzscr,#wzpub .wzscr{flex:0 1 auto}
+ .wzteam{margin-top:14px}
+}
+</style>
 </body>
 </html>
 
