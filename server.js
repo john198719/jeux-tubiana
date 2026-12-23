@@ -113,7 +113,7 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -132,6 +132,20 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+
+  if (u === '/pushcustom') {
+    let body=''; req.on('data',c=>{body+=c;if(body.length>5000)req.destroy();});
+    req.on('end',async()=>{let at='',text='';try{const d=JSON.parse(body);at=String(d.at||'');text=String(d.text||'').trim().slice(0,180);}catch(e){}
+      const isAdm=at&&[...conns.values()].some(c=>c.admin&&c.admTok&&c.admTok===at);
+      if(!isAdm||!text){res.writeHead(403,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:false,error:'admin requis'}));}
+      const payload=JSON.stringify({title:'Tubiana Battle',body:text,url:'/'});
+      let sent=0;const results=[];
+      for(const sub of pushSubs.values()){try{const st=await sendPush(sub,payload);results.push(st);if(st===201||st===200)sent++;}catch(e){results.push(String(e&&e.message||e));}}
+      console.log('Push personnalisée :',sent,'/',pushSubs.size,results.join(','));
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:true,sent,total:pushSubs.size,results}));
+    });
+    return;
+  }
   if (u === '/appver') {
     let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
@@ -347,7 +361,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0 };
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -1981,7 +1995,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -2618,7 +2632,7 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot,
+    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
@@ -2640,7 +2654,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
@@ -3046,10 +3060,183 @@ async function p4Match(ctx, a, b, label) {
 }
 async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'TOURNOI PUISSANCE 4', '🔴'); }
 
-const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille, mime: miniMime, quidit: miniQuidit, p4: miniP4, chanson: miniChanson };
+
+/* ----- Dames et Échecs : 2 joueurs seulement, plateau 8x8 ----- */
+const xy=i=>[i%8,(i/8)|0], idx=(x,y)=>y*8+x, inside=(x,y)=>x>=0&&x<8&&y>=0&&y<8;
+/* Dames : 1/2 blancs (pion/dame), 3/4 noirs. Prise obligatoire, rafle enchaînée. */
+function damesInit(){const b=Array(64).fill(0);for(let y=0;y<8;y++)for(let x=0;x<8;x++){if((x+y)%2===1){if(y<3)b[idx(x,y)]=3;if(y>4)b[idx(x,y)]=1;}}return b;}
+function damesMoves(b,white,onlyFrom){
+  const mine=v=>white?(v===1||v===2):(v===3||v===4), foe=v=>white?(v===3||v===4):(v===1||v===2);
+  const caps=[],quiet=[];
+  for(let i=0;i<64;i++){if(onlyFrom!=null&&i!==onlyFrom)continue;const v=b[i];if(!mine(v))continue;const[x,y]=xy(i),king=v===2||v===4;
+    for(const[dx,dy]of[[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const mx=x+dx,my=y+dy,lx=x+2*dx,ly=y+2*dy;
+      if(inside(lx,ly)&&foe(b[idx(mx,my)])&&!b[idx(lx,ly)])caps.push([i,idx(lx,ly),idx(mx,my)]);
+      if((king||dy===(white?-1:1))&&inside(mx,my)&&!b[idx(mx,my)])quiet.push([i,idx(mx,my),-1]);
+    }}
+  return caps.length?caps:quiet;
+}
+function damesApply(b,m,white){const[from,to,cap]=m;b[to]=b[from];b[from]=0;if(cap>=0)b[cap]=0;const y=xy(to)[1];
+  if(b[to]===1&&y===0)b[to]=2;if(b[to]===3&&y===7)b[to]=4;
+  return cap>=0?damesMoves(b,white,to).filter(x=>x[2]>=0):[];}
+/* Échecs : pièces PNBRQK blanches majuscules, noires minuscules. Roque, prise en passant, promotion dame. */
+function chessInit(){return{board:'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'.split('').map(c=>c==='.'?'':c),castle:'KQkq',ep:-1,half:0};}
+const isW=p=>p&&p===p.toUpperCase(), isB=p=>p&&p===p.toLowerCase();
+function chessAttacked(b,sq,byWhite){const[x,y]=xy(sq);
+  const pd=byWhite?1:-1;for(const dx of[-1,1]){const px=x+dx,py=y+pd;if(inside(px,py)&&b[idx(px,py)]===(byWhite?'P':'p'))return true;}
+  for(const[dx,dy]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]){const px=x+dx,py=y+dy;if(inside(px,py)&&b[idx(px,py)]===(byWhite?'N':'n'))return true;}
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){let px=x+dx,py=y+dy;while(inside(px,py)){const p=b[idx(px,py)];if(p){const diag=dx&&dy;if((byWhite?isW(p):isB(p))&&(p.toLowerCase()==='q'||p.toLowerCase()===(diag?'b':'r')||(Math.abs(px-x)===1&&Math.abs(py-y)===1&&p.toLowerCase()==='k')))return true;break;}px+=dx;py+=dy;}}
+  return false;}
+function chessPseudo(st,white){const b=st.board,moves=[];
+  for(let i=0;i<64;i++){const p=b[i];if(!p||(white?!isW(p):!isB(p)))continue;const[x,y]=xy(i),t=p.toLowerCase();
+    const add=(tx,ty)=>{if(!inside(tx,ty))return false;const q=b[idx(tx,ty)];if(q&&(white?isW(q):isB(q)))return false;moves.push([i,idx(tx,ty)]);return!q;};
+    if(t==='p'){const d=white?-1:1,start=white?6:1;
+      if(inside(x,y+d)&&!b[idx(x,y+d)]){moves.push([i,idx(x,y+d)]);if(y===start&&!b[idx(x,y+2*d)])moves.push([i,idx(x,y+2*d)]);}
+      for(const dx of[-1,1]){const tx=x+dx,ty=y+d;if(!inside(tx,ty))continue;const q=b[idx(tx,ty)];if(q&&(white?isB(q):isW(q)))moves.push([i,idx(tx,ty)]);else if(idx(tx,ty)===st.ep)moves.push([i,idx(tx,ty)]);}}
+    else if(t==='n'){for(const[dx,dy]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]])add(x+dx,y+dy);}
+    else if(t==='k'){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]])add(x+dx,y+dy);
+      const home=white?60:4,enemy=!white;
+      if(i===home&&!chessAttacked(b,home,enemy)){
+        if(st.castle.includes(white?'K':'k')&&!b[home+1]&&!b[home+2]&&b[home+3]===(white?'R':'r')&&!chessAttacked(b,home+1,enemy)&&!chessAttacked(b,home+2,enemy))moves.push([i,home+2]);
+        if(st.castle.includes(white?'Q':'q')&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===(white?'R':'r')&&!chessAttacked(b,home-1,enemy)&&!chessAttacked(b,home-2,enemy))moves.push([i,home-2]);}}
+    else{const dirs=t==='r'?[[1,0],[-1,0],[0,1],[0,-1]]:t==='b'?[[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+      for(const[dx,dy]of dirs){let tx=x+dx,ty=y+dy;while(add(tx,ty)){tx+=dx;ty+=dy;}}}}
+  return moves;}
+function chessApply(st,m){const b=st.board.slice();let castle=st.castle,ep=-1;const[from,to]=m,p=b[from],cap=b[to];
+  if(p.toLowerCase()==='p'&&to===st.ep&&!cap)b[to+(isW(p)?8:-8)]='';
+  b[to]=p;b[from]='';
+  if(p==='P'&&xy(to)[1]===0)b[to]='Q';if(p==='p'&&xy(to)[1]===7)b[to]='q';
+  if(p.toLowerCase()==='k'&&Math.abs(to-from)===2){const rFrom=to>from?from+3:from-4,rTo=to>from?from+1:from-1;b[rTo]=b[rFrom];b[rFrom]='';}
+  if(p.toLowerCase()==='p'&&Math.abs(to-from)===16)ep=(from+to)/2;
+  if(p==='K')castle=castle.replace('K','').replace('Q','');if(p==='k')castle=castle.replace('k','').replace('q','');
+  const rookSq={63:'K',56:'Q',7:'k',0:'q'};if(rookSq[from])castle=castle.replace(rookSq[from],'');if(rookSq[to])castle=castle.replace(rookSq[to],'');
+  return{board:b,castle,ep,half:(p.toLowerCase()==='p'||cap)?0:st.half+1};}
+function chessLegal(st,white){return chessPseudo(st,white).filter(m=>{const nb=chessApply(st,m).board;const k=nb.indexOf(white?'K':'k');return!chessAttacked(nb,k,!white);});}
+const CHESS_VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+function chessBot(st,white,moves){let best=moves[0],bs=-1e9;
+  for(const m of moves){const cap=st.board[m[1]];let sc=(cap?CHESS_VAL[cap.toLowerCase()]*10:0)+Math.random()*2;
+    const ns=chessApply(st,m);const replies=chessLegal(ns,!white);let worst=0;
+    for(const r of replies){const c2=ns.board[r[1]];if(c2)worst=Math.max(worst,CHESS_VAL[c2.toLowerCase()]);}
+    sc-=worst*6;if(sc>bs){bs=sc;best=m;}}
+  return best;}
+async function boardMatch(ctx,a,b,kind){
+  const isChess=kind==='echecs';
+  let st=isChess?chessInit():null, db=isChess?null:damesInit();
+  let turn=a,last=null,chain=null,plies=0;
+  const legal=()=>isChess?chessLegal(st,turn===a):damesMoves(db,turn===a,chain);
+  while(true){
+    const moves=legal();
+    if(!moves.length||plies>400){
+      let winner;
+      if(!moves.length)winner=turn===a?b:a;
+      else if(isChess){const mat=w=>st.board.reduce((s,p)=>s+(p&&(w?isW(p):isB(p))?CHESS_VAL[p.toLowerCase()]:0),0);winner=mat(true)>=mat(false)?a:b;}
+      else winner=db.filter(v=>v===1||v===2).length>=db.filter(v=>v===3||v===4).length?a:b;
+      ctx.stage(`<div class="theme">${isChess?'♞ ÉCHECS':'⚫ DAMES'}</div><div class="qtxt">🏆 ${esc(ctx.name(winner))} gagne !</div>`,isChess?'ÉCHECS':'DAMES');
+      ctx.noCtl();ctx.push();await ctx.sleep(3000);
+      return{winner,loser:winner===a?b:a};
+    }
+    const check=isChess&&chessAttacked(st.board,st.board.indexOf(turn===a?'K':'k'),turn!==a);
+    ctx.stage(`<div class="theme">${isChess?'♞ ÉCHECS':'⚫ JEU DE DAMES'}</div>${vsHtml(ctx,a,b,turn,'⚪','⚫')}<div class="qtxt">${check?'⚠️ Échec ! ':''}👉 À ${esc(ctx.name(turn))} de jouer</div>`,isChess?'ÉCHECS':'DAMES');
+    [a,b].forEach(p=>ctx.ctl(p,{mode:'mini',kind,board:isChess?st.board:db,moves:p===turn?moves.map(m=>[m[0],m[1]]):[],turn:p===turn,white:p===a,last,check:check&&p===turn,secs:60}));
+    ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
+    ctx.push();
+    const botMove=()=>{const m=isChess?chessBot(st,turn===a,moves):pick(moves);return{b:m[0]*64+m[1],t:rnd(900,2400)};};
+    const ans=await ctx.collect([turn],60000,6,botMove,(i,v)=>moves.some(m=>m[0]*64+m[1]===v));
+    const chosen=ans[turn]?moves.find(m=>m[0]*64+m[1]===ans[turn].b):null;
+    const m=chosen||(isChess?chessBot(st,turn===a,moves):pick(moves));
+    last=[m[0],m[1]];plies++;
+    if(isChess){st=chessApply(st,m);turn=turn===a?b:a;}
+    else{const more=damesApply(db,m,turn===a);if(more.length){chain=m[1];}else{chain=null;turn=turn===a?b:a;}}
+  }
+}
+async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Deux joueurs. Prise obligatoire, rafle enchaînée.','⚫');const[a,b]=ctx.al;return boardMatch(ctx,a,b,'dames');}
+async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Deux joueurs. Échec et mat !','♞');const[a,b]=ctx.al;return boardMatch(ctx,a,b,'echecs');}
+
+
+/* ----- Poker Texas Hold'em simplifié : jetons, mises, 5 mains ----- */
+const SUITS=['♠','♥','♦','♣'], RANKS=['2','3','4','5','6','7','8','9','10','V','D','R','A'];
+function pokerDeck(){const d=[];for(let su=0;su<4;su++)for(let r=2;r<=14;r++)d.push({r,su});return shuffle(d);}
+function pokerEval(cards){
+  const byRank={};cards.forEach(c=>byRank[c.r]=(byRank[c.r]||0)+1);
+  const counts=Object.entries(byRank).map(([r,n])=>[+r,n]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
+  const flushSuit=[0,1,2,3].find(su=>cards.filter(c=>c.su===su).length>=5);
+  const ranks=[...new Set(cards.map(c=>c.r))].sort((a,b)=>b-a);if(ranks.includes(14))ranks.push(1);
+  let straight=0;for(let i=0;i+4<ranks.length;i++)if(ranks[i]-ranks[i+4]===4){straight=ranks[i];break;}
+  const flushRanks=flushSuit!=null?cards.filter(c=>c.su===flushSuit).map(c=>c.r).sort((a,b)=>b-a):[];
+  let sf=0;if(flushSuit!=null){const fr=[...new Set(flushRanks)];if(fr.includes(14))fr.push(1);for(let i=0;i+4<fr.length;i++)if(fr[i]-fr[i+4]===4){sf=fr[i];break;}}
+  if(sf)return[8,sf];
+  if(counts[0][1]===4)return[7,counts[0][0],counts[1][0]];
+  if(counts[0][1]===3&&counts[1][1]>=2)return[6,counts[0][0],counts[1][0]];
+  if(flushSuit!=null)return[5,...flushRanks.slice(0,5)];
+  if(straight)return[4,straight];
+  if(counts[0][1]===3)return[3,counts[0][0],...counts.slice(1).map(c=>c[0])];
+  if(counts[0][1]===2&&counts[1][1]===2)return[2,counts[0][0],counts[1][0],counts[2][0]];
+  if(counts[0][1]===2)return[1,counts[0][0],...counts.slice(1).map(c=>c[0])];
+  return[0,...ranks.slice(0,5)];
+}
+const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
+async function miniPoker(ctx){
+  await ctx.announce('POKER TEXAS','1 000 jetons chacun. 5 mains.\nLe plus riche gagne !','🃏');
+  const players=ctx.al.slice(), chips={};players.forEach(i=>chips[i]=1000);
+  let dealer=0;
+  for(let hand=1;hand<=5;hand++){
+    const alive=players.filter(i=>chips[i]>0);
+    if(alive.length<2)break;
+    const deck=pokerDeck(), hole={}, folded=new Set();
+    alive.forEach(i=>hole[i]=[deck.pop(),deck.pop()]);
+    let pot=0,lastAct=null;const bet={};alive.forEach(i=>bet[i]=0);
+    const put=(i,n)=>{n=Math.min(n,chips[i]);chips[i]-=n;bet[i]+=n;pot+=n;};
+    put(alive[dealer%alive.length],10);put(alive[(dealer+1)%alive.length],20);
+    const community=[];
+    const show=(note,turnP,reveal)=>{
+      ctx.stage(`<div class="theme">🃏 POKER · MAIN ${hand}/5</div><div class="qtxt">💰 Pot : ${pot} jetons</div><div class="qtxt">${esc(note)}</div>`,'POKER');
+      players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
+        seats:alive.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i],folded:folded.has(i),turn:i===turnP,me:i===p,hole:reveal&&i!==p?hole[i]:null})),
+        turn:p===turnP,lastAct,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
+      ctx.push();};
+    for(const stageCards of [0,3,1,1]){
+      for(let k=0;k<stageCards;k++)community.push(deck.pop());
+      if(alive.filter(i=>!folded.has(i)).length<2)break;
+      for(const p of alive){
+        if(folded.has(p)||chips[p]<=0)continue;
+        if(alive.filter(i=>!folded.has(i)).length<2)break;
+        const toCall=Math.max(...alive.map(i=>bet[i]))-bet[p];
+        show(toCall>0?`À ${ctx.name(p)} : suivre ${toCall}, relancer ou se coucher`:`À ${ctx.name(p)} de parler`,p,false);
+        const strength=()=>{const h=hole[p];const pair=h[0].r===h[1].r,hi=Math.max(h[0].r,h[1].r);
+          const made=community.length>=3?pokerEval([...h,...community])[0]:0;
+          if(pair||hi>=13||made>=2)return{b:2,t:rnd(900,2200)};
+          if(hi>=10||made>=1||toCall===0)return{b:1,t:rnd(900,2200)};
+          return{b:0,t:rnd(900,2200)};};
+        const ans=await ctx.collect([p],30000,6,strength,(i,v)=>[0,1,2].includes(v));
+        const act=ans[p]?ans[p].b:1;
+        lastAct={type:act===0&&toCall>0?'fold':act===2?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
+        if(act===0&&toCall>0)folded.add(p);
+        else if(act===2)put(p,toCall+50);
+        else put(p,toCall);
+      }
+    }
+    const contenders=alive.filter(i=>!folded.has(i));
+    let winner=contenders[0],best=null,bestName='';
+    if(contenders.length>1){
+      while(community.length<5)community.push(deck.pop());
+      for(const p of contenders){const ev=pokerEval([...hole[p],...community]);
+        if(!best||ev.join(',')>best.join(',')){best=ev;winner=p;bestName=POKER_NAMES[ev[0]];}}
+    }
+    chips[winner]+=pot;
+    show(`🏆 ${ctx.name(winner)} remporte ${pot} jetons${bestName?' avec '+bestName:''} !`,-1,true);
+    await ctx.sleep(4500);
+    dealer++;
+  }
+  const sorted=players.slice().sort((a,b)=>chips[b]-chips[a]);
+  ctx.stage(`<div class="theme">🃏 POKER</div><div class="qtxt">🏆 ${esc(ctx.name(sorted[0]))} : ${chips[sorted[0]]} jetons</div>`,'POKER');
+  ctx.noCtl();ctx.push();await ctx.sleep(3000);
+  return{champion:sorted[0],out:sorted.slice(1).reverse()};
+}
+
+const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille, mime: miniMime, quidit: miniQuidit, p4: miniP4, chanson: miniChanson, dames: miniDames, echecs: miniEchecs, poker: miniPoker };
 
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
-const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)) };
+const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
@@ -3114,7 +3301,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)) };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
