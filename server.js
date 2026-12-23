@@ -372,7 +372,7 @@ let players = []; Object.defineProperty(globalThis,'__pl',{get:()=>players});
 const V = { title: 'SALON', stage: '', ov: null, lanes: [] };
 let laneH = null, elimOrder = [], roundIdx = 0, gameId = 0;
 const drawState = { active: false, drawer: -1, strokes: [], hint: '' };
-let pkPending = []; /* spectateurs qui s'assoient au poker : ils entrent à la prochaine main */ let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
+let pkPending = []; const pkGone = new Set(); /* partis du poker : couchés et retirés tout de suite */ /* spectateurs qui s'assoient au poker : ils entrent à la prochaine main */ let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
 const conns = new Map(); // ws -> {pid,admin,last,space,roomId,profile,pubMic,ip}
 const pubRooms = new Map(); const pubReports = [];
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
@@ -811,6 +811,7 @@ wss.on('connection', (ws, req) => {
         }
         pushLobby(); break;
       }
+      case 'pkLeave': if (c.pid) pkGone.add(c.pid); break; /* quitte le poker : couché, retiré, on n'attend pas */
       case 'pkJoin': { /* s'asseoir au poker en cours : entrée à la prochaine main, 1 000 € */
         if (phase !== 'game' || !c.pid || c.space !== 'family') break;
         if (players.some(pl => pl.pid === c.pid) || pkPending.some(j => j.pid === c.pid)) break;
@@ -2649,7 +2650,7 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
@@ -2671,7 +2672,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || !!(r.players[i].ws && r.players[i].ws.readyState === 1), pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
@@ -3202,11 +3203,12 @@ function pokerEval(cards){
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
 async function miniPoker(ctx){
   await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
-  const players=ctx.al.slice(), chips={};players.forEach(i=>chips[i]=1000);
+  const players=ctx.al.slice(), chips={}, gone=new Set();players.forEach(i=>chips[i]=1000);
   let dealer=0,hand=0;
-  while(players.filter(i=>chips[i]>0).length>=2||pkPending.length){hand++;
+  while(players.filter(i=>chips[i]>0&&!gone.has(i)).length>=2||pkPending.length){hand++;
     while(pkPending.length&&players.length<10){const j=pkPending.shift();if(players.some(i=>globalThis.__pl[i]&&globalThis.__pl[i].pid===j.pid))continue;const idx=globalThis.__pl.push({k:j.k,pid:j.pid,name:CH[j.k].nick,bot:false,alive:true,ls:'',turn:false,done:false,ctl:{mode:'none'}})-1;claims[j.k]={pid:j.pid,name:CH[j.k].nick};players.push(idx);chips[idx]=1000;pushLanes();syncAll();}
-    const alive=players.filter(i=>chips[i]>0);
+    players.forEach(i=>{if(!ctx.bot(i)&&((ctx.online&&!ctx.online(i))||(ctx.pid&&pkGone.has(ctx.pid(i)))))gone.add(i)}); /* parti = retiré de la table, on ne l'attend pas */
+    const alive=players.filter(i=>chips[i]>0&&!gone.has(i));
     if(alive.length<2)break;
     const deck=pokerDeck(), hole={}, folded=new Set();
     alive.forEach(i=>hole[i]=[deck.pop(),deck.pop()]);
@@ -3218,7 +3220,7 @@ async function miniPoker(ctx){
       ctx.stage('<div class="theme">🃏 POKER</div>','POKER');
       players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
         seats:players.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i]||0,folded:folded.has(i)||chips[i]<=0,elim:chips[i]<=0,turn:i===turnP,me:i===p,hole:reveal&&i!==p&&hole[i]?hole[i]:null})),
-        turn:p===turnP,lastAct,win:win||null,blind:sb,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
+        turn:p===turnP,secs:15,lastAct,win:win||null,blind:sb,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
       ctx.push();};
     for(const stageCards of [0,3,1,1]){
       for(let k=0;k<stageCards;k++)community.push(deck.pop());
@@ -3233,8 +3235,10 @@ async function miniPoker(ctx){
           if(pair||hi>=13||made>=2)return{b:2,t:rnd(900,2200)};
           if(hi>=10||made>=1||toCall===0)return{b:1,t:rnd(900,2200)};
           return{b:0,t:rnd(900,2200)};};
-        const ans=await ctx.collect([p],30000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000));
-        const act=ans[p]?ans[p].b:1;
+        if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){folded.add(p);gone.add(p);lastAct={type:'fold',by:ctx.name(p),n:Date.now()};continue;}
+        const ans=await Promise.race([ctx.collect([p],15000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000)), /* 15 secondes maximum par coup */
+          new Promise(r=>{const iv=setInterval(()=>{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
+        const act=ans[p]?ans[p].b:(toCall>0?0:1); /* pas de réponse : couché si mise à suivre, sinon parole */
         lastAct={type:act===0&&toCall>0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
         if(act===0&&toCall>0)folded.add(p);
         else if(act===2||act>=1000)put(p,toCall+(act>=1000?act-1000:50));
@@ -3251,7 +3255,7 @@ async function miniPoker(ctx){
     chips[winner]+=pot;
     const elim=alive.filter(i=>chips[i]<=0).map(i=>ctx.name(i));
     show(`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true,
-      {n:ctx.name(winner),u:ctx.face?ctx.face(winner).u:'',avatar:ctx.face?ctx.face(winner).avatar:'',pot,handName:bestName,cards:hole[winner],community,elim,left:players.filter(i=>chips[i]>0).length});
+      {n:ctx.name(winner),u:ctx.face?ctx.face(winner).u:'',avatar:ctx.face?ctx.face(winner).avatar:'',pot,handName:bestName,cards:hole[winner],community,elim,left:players.filter(i=>chips[i]>0&&!gone.has(i)).length});
     await ctx.sleep(2800);
     dealer++;
   }
@@ -3406,7 +3410,7 @@ async function startGame() {
 }
 function backToLobby() {
   claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); /* on garde les jeux choisis pour rejouer */ cfg.step = 0; proposals.clear(); // v86 : rien de mémorisé entre deux parties
-  gameId++; pkPending = []; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
+  gameId++; pkPending = []; pkGone.clear(); laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();
 }

@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v182';
+const APP_VER='Version 23/12 · v183';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1923,6 +1923,7 @@ function showWatchChoice(){if(phase!=='game'||you>=0)return;let o=$('#watchchoic
  o.querySelector('#wcsee').onclick=()=>o.remove();
  o.querySelector('#wcmenu').onclick=()=>{o.remove();window._watchChoice=0;space='home';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}
 function goMenu(){if(phase==='game'&&!confirm(isMgr?'Tu es le chef : quitter arrête la partie pour tout le monde. Continuer ?':'Quitter la partie et revenir au menu ?'))return;
+ if(phase==='game'&&ctl.kind==='poker')send({t:'pkLeave'}); /* poker : couché et retiré tout de suite */
  if(phase==='game'&&isMgr)send({t:'reset'}); /* le chef qui part arrête toute la partie */
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;pubRoomEdit=false;pubCustomOpen=false;famTok='';famCodePending='';
  space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;
@@ -3171,7 +3172,7 @@ function mgRender(c){
    +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+(ctl.blind?' · BLINDES '+ctl.blind+'/'+(ctl.blind*2)+' €':'')+'</div>'
    +'<div class="pkpot">💰 POT '+ctl.pot+' €</div>'
    +'<div class="pkcomm">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
-   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler · 20 s max':(ctl.note||''))+'</div>'+(ctl.turn?'<div class="mgbar pkbar"><i style="animation-duration:20s"></i></div>':'')+'</div>'
+   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler · 15 s max':(ctl.note||''))+'</div>'+(ctl.turn?'<div class="mgbar pkbar"><i style="animation-duration:15s"></i></div>':'')+'</div>'
     +others.map((o,i)=>seat(o,spots[i%spots.length],spotXY[i%spotXY.length])).join('')
    +(me?'<div class="pkme'+(me.turn?' turn':'')+'">'
      +(me.bet?'<div class="pkbet mebet">'+jetons(me.bet)+'</div>':'')
