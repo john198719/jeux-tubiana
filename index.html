@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v191';
+const APP_VER='Version 23/12 · v192';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3112,8 +3112,8 @@ function mgRender(c){
    +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
      let inner='';
-     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v191 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
-     if(k==='dames'&&v)inner='<span style="display:block;width:78%;height:78%;margin:auto;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
+     if(k==='echecs'&&v){const L={k:'R',q:'D',r:'T',b:'F',n:'C',p:'P'}[v.toLowerCase()];inner='<span class="bd-disc '+(v===v.toUpperCase()?'w':'b')+'"><i>'+glyph[v.toLowerCase()]+'</i><b>'+L+'</b></span>';} /* v192 : disque + lettre, visible même si la police ne connaît pas les glyphes d'échecs */
+     if(k==='dames'&&v)inner='<span style="position:absolute;inset:11%;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
      const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n),movable=ctl.turn&&sel==null&&moves.some(m=>m[0]===n),cap=hl&&!!v;
      const ring=isSel?'inset 0 0 0 5px #ff8a00,inset 0 0 18px #ffd400':cap?'inset 0 0 0 5px #e11d48':hl?'inset 0 0 0 4px #16a34a':'inset 0 0 0 1px #0002';
      return '<button data-cell="'+n+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border:0;padding:0;cursor:pointer;position:relative;background:'+(isSel?'#ffd400':hl?'#86efac':last?'#e8c96a':dark?'linear-gradient(145deg,#b07a45,#96622f)':'linear-gradient(145deg,#f0d9b5,#e3c491)')+';box-shadow:'+ring+'">'
