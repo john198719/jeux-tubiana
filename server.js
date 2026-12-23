@@ -485,7 +485,7 @@ wss.on('connection', (ws, req) => {
       || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
     if (raw.length > 8192 && !bigOk) return; // aucune exception admin : taille bornée par type de message
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
-    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !/^[a-zA-Z]{2,24}$/.test(m.t)) return;
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{1,23}$/.test(m.t) /* v187 : gen2 contient un chiffre, l'ancien filtre le jetait en silence */) return;
     let c = conns.get(ws);
     if (m.t === 'hello') {
       const pid = String(m.pid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
@@ -1300,7 +1300,7 @@ function gPost(model, body) {
       const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
         let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 400000) rq.destroy(); }); r.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { } res({ status: r.statusCode, j }); });
       });
-      rq.setTimeout(30000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
+      const killer=setTimeout(()=>{rq.destroy();res({status:0});},20000); rq.on('error', () => { clearTimeout(killer); res({ status: 0 }); }); rq.on('close',()=>clearTimeout(killer)); rq.end(data);
     } catch (e) { res({ status: 0 }); }
   });
 }
@@ -1319,7 +1319,7 @@ function gErrMsg(r) { // raison exacte de Google, sans jamais exposer la clé
 async function genQuestions(theme, n, level) {
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const prompt = `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${n} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question. Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } } };
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
   let last = { status: 0 };
   for (const model of GMODELS) {
     const r = await gPost(model, body); last = r;
@@ -1329,12 +1329,12 @@ async function genQuestions(theme, n, level) {
       return { ok: false, msg: 'Réponse illisible, réessaie.' };
     }
     if (r.status === 429) return { ok: false, msg: 'Quota gratuit atteint, réessaie dans quelques minutes.' };
-    if (r.status === 400 || r.status === 401 || r.status === 403) return { ok: false, msg: gErrMsg(r) };
+    if (r.status) return { ok: false, msg: gErrMsg(r) };
   }
-  return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
+  return { ok: false, msg: 'IA sans réponse après 20 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
 async function genJson(prompt) {
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } } };
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
   let last = { status: 0 };
   for (const model of GMODELS) {
     const r = await gPost(model, body); last = r;
@@ -1344,9 +1344,9 @@ async function genJson(prompt) {
       return { ok: false, msg: 'Réponse illisible, réessaie.' };
     }
     if (r.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint, réessaie plus tard (remise à zéro vers 9 h du matin).' };
-    if (r.status === 400 || r.status === 401 || r.status === 403) return { ok: false, msg: gErrMsg(r) };
+    if (r.status) return { ok: false, msg: gErrMsg(r) };
   }
-  return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
+  return { ok: false, msg: 'IA sans réponse après 20 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
 const cl2 = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(Boolean))].slice(0, 4);
 const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50, m: 50, c: 50 }; // éléments demandés par appel à l'IA
