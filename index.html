@@ -1267,7 +1267,7 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
   <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
-  <main id="stage"></main>
+  <main id="stage"><div class="cmsg" style="margin-top:38dvh">⏳ Connexion au serveur…<br><small>Si ça dure, le serveur se réveille, attends quelques secondes.</small></div></main>
   <footer id="lanes"></footer>
   <div id="emo"></div>
   <div id="ptt"></div>
@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v163';
+const APP_VER='Version 23/12 · v166';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3047,7 +3047,7 @@ function nvHtml(){
 }
 function mgRender(c){
  let h='';const k=ctl.kind;
- const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'');
+ const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'')+((k==='dames'||k==='echecs')?'|sel'+window._bsel:'');
  if(c.dataset.mg===key&&c.firstChild)return; /* rien n'a changé : on ne reconstruit pas (saisie et animations conservées) */
  if(k==='bataille'){
   if(ctl.view==='play'){if(!nvP)nvP={id:'',ships:[],sel:0,sent:true};if(nvSeen!==''+ctl.id){nvPeek=0;}}
@@ -3081,15 +3081,21 @@ function mgRender(c){
   const _meL=lanes.find(l=>l.i===you),_opL=lanes.find(l=>l.i!==you&&l.alive)||lanes.find(l=>l.i!==you),_curL=ctl.turn?_meL:_opL;
   const _avBig=l=>!l?'<div class="bd-av emoji">🦊</div>':(l.photo?'<img class="bd-av" src="'+l.photo+'">':space==='family'&&l.id?'<img class="bd-av" src="'+src(l.id)+'">':'<div class="bd-av emoji">'+(l.avatar||'🦊')+'</div>');
   h='<div class="bd-wrap">'
-   +'<div class="bd-turn'+(ctl.turn?' mine':'')+'">'+_avBig(_curL)+'<div class="bd-turn-tx"><b>'+(ctl.turn?'À TOI DE JOUER':esc((_curL&&_curL.name)||'Adversaire')+' réfléchit…')+'</b><span>'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'Touche la case d’arrivée':'Touche une pièce'):'À toi juste après')+'</span></div></div>'
-   +(k==='echecs'?'<div class="bd-clocks"><span class="'+(ctl.turn?'':'on')+'">⏱ Adversaire '+fmt(ck.opp)+'</span><span class="'+(ctl.turn?'on':'')+'">⏱ Toi '+fmt(ck.me)+'</span></div>':'')
+   +'<div class="bd-turn'+(ctl.turn?' mine':'')+'">'+_avBig(_curL)+'<div class="bd-turn-tx"><b>'+(ctl.turn?'À TOI DE JOUER':esc((_curL&&_curL.name)||'Adversaire')+' réfléchit…')+'</b><span>'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'✅ Pièce choisie : touche une case VERTE':'👆 Touche une de tes pièces'):'À toi juste après')+'</span></div></div>'
+   +(k==='echecs'?'<div class="bd-clocks"><span data-clock="opp" class="'+(ctl.turn?'':'on')+'">⏱ Adversaire '+fmt(ck.opp)+'</span><span data-clock="me" class="'+(ctl.turn?'on':'')+'">⏱ Toi '+fmt(ck.me)+'</span></div>':'')
    +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
      let inner='';
      if(k==='echecs'&&v)inner='<span class="bd-piece '+(v===v.toUpperCase()?'w':'b')+'">'+glyph[v.toLowerCase()]+'</span>';
      if(k==='dames'&&v)inner='<span style="display:block;width:78%;height:78%;margin:auto;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
-     const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n);
-     return '<button data-cell="'+n+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border:0;padding:0;cursor:pointer;position:relative;background:'+(isSel?'#ffd400':hl?'#7CFC9A':last?'#e8c96a':dark?'linear-gradient(145deg,#b07a45,#96622f)':'linear-gradient(145deg,#f0d9b5,#e3c491)')+';box-shadow:inset 0 0 0 1px #0002">'+inner+(hl?'<i style="position:absolute;inset:38%;border-radius:50%;background:#14532dcc"></i>':'')+'</button>';}).join('')
+     const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n),movable=ctl.turn&&sel==null&&moves.some(m=>m[0]===n),cap=hl&&!!v;
+     const ring=isSel?'inset 0 0 0 5px #ff8a00,inset 0 0 18px #ffd400':cap?'inset 0 0 0 5px #e11d48':hl?'inset 0 0 0 4px #16a34a':'inset 0 0 0 1px #0002';
+     return '<button data-cell="'+n+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border:0;padding:0;cursor:pointer;position:relative;background:'+(isSel?'#ffd400':hl?'#86efac':last?'#e8c96a':dark?'linear-gradient(145deg,#b07a45,#96622f)':'linear-gradient(145deg,#f0d9b5,#e3c491)')+';box-shadow:'+ring+'">'
+      +'<span style="display:block;pointer-events:none;transform:'+(isSel?'scale(1.28)':'none')+';filter:'+(isSel?'drop-shadow(0 4px 4px #0009)':'none')+'">'+inner+'</span>'
+      +(hl&&!cap?'<i style="pointer-events:none;position:absolute;inset:29%;border-radius:50%;background:#14532d;box-shadow:0 0 0 3px #fff"></i>':'')
+      +(cap?'<i style="pointer-events:none;position:absolute;top:1px;right:3px;font-style:normal;font-size:15px">⚔️</i>':'')
+      +(movable?'<i style="pointer-events:none;position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;background:#ffd400;box-shadow:0 0 0 2px #7c2d12"></i>':'')
+      +'</button>';}).join('')
    +'</div></div></div>';
  }
 
@@ -3979,8 +3985,11 @@ async function camToggle(){if(camStream){camStop();return}
    cx.drawImage(camVid,0,0,w,h);send({t:'cam',img:cv.toDataURL('image/jpeg',.55)})}};
  shot();clearInterval(camTimer);camTimer=setInterval(shot,500);camUi()}
 function camShow(m){const box=document.getElementById('cambox');if(!box)return;let d=camSeen[m.pid];
- if(!d){d=document.createElement('div');d.innerHTML='<img alt=""><br><span></span>';box.append(d);camSeen[m.pid]=d}
- d.querySelector('img').src=m.img;d.querySelector('span').textContent=m.name;
+ if(!d){d=document.createElement('div');d.className='cam-tile';d.title='Touche pour masquer / rouvrir';
+  d.innerHTML='<img alt=""><span></span>';
+  d.onclick=()=>{d.classList.toggle('mini')};
+  box.append(d);camSeen[m.pid]=d}
+ d.querySelector('img').src=m.img;d.querySelector('span').textContent=(d.classList.contains('mini')?'📷 ':'')+m.name;
  clearTimeout(d._t);d._t=setTimeout(()=>{d.remove();delete camSeen[m.pid]},3000)}
 function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}clearInterval(camTimer);camTimer=null;
  if(camVid)camVid.srcObject=null;
@@ -4258,4 +4267,31 @@ body.pk #ctl{width:min(100%,600px)}
 .pkbet b{font-size:13px;padding:2px 9px}
 .pkbet.mebet{top:-40px;transform:translateX(-50%)}
 @media (max-height:520px){.bd-av{width:46px;height:46px}.bd-turn-tx b{font-size:15px}}
+
 </style>
+<style>/* ===== v164 : webcams repliables d'un toucher ===== */
+#cambox{top:calc(88px + env(safe-area-inset-top));max-height:calc(100dvh - 190px);overflow-y:auto;scrollbar-width:none}
+#cambox::-webkit-scrollbar{display:none}
+.cam-tile{cursor:pointer;text-align:right;-webkit-tap-highlight-color:transparent}
+.cam-tile span{display:inline-block;margin-top:2px}
+#cambox .cam-tile.mini img{display:none}
+.cam-tile.mini span{background:#242040;border:2px solid #b7a6f5;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;box-shadow:0 4px 12px #000a}
+
+</style>
+<script>/* v165 : pendules échecs qui défilent vraiment */
+/* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
+setInterval(()=>{try{const st=document.querySelector('#stage');if(!st||st.innerText.trim())return;
+ if(typeof phase==='undefined'||phase!=='lobby')return;
+ if(space==='family'&&typeof lobby!=='undefined'&&lobby){buildLobby();updateLobby()}
+ else if(space==='public'){pubRoom?buildPublicRoom():buildPublic()}
+ else if(space==='home'){buildHome()}
+ else if(space==='family'){send({t:'hello',pid:PID,at:ADMIN_TOK,space:'family'})}
+}catch(e){}},1500);
+setInterval(()=>{try{if(typeof ctl==='undefined'||ctl.kind!=='echecs'||!ctl.clock)return;
+ const ck=ctl.clock,el=Math.max(0,(Date.now()-(ck.at||Date.now()))/1000);
+ const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+ const me=document.querySelector('[data-clock="me"]'),op=document.querySelector('[data-clock="opp"]');
+ if(me)me.textContent='⏱ Toi '+fmt(ck.me-(ctl.turn?el:0));
+ if(op)op.textContent='⏱ Adversaire '+fmt(ck.opp-(ctl.turn?0:el));
+}catch(e){}},250);
+</script>
