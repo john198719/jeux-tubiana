@@ -89,7 +89,8 @@ async function sendPush(sub,payload){
   if(r.status===404||r.status===410)pushSubs.delete(endpoint);
   return r.status;
 }
-function notifyPush(exceptPid){
+const PUSH_ENTRY=false; /* notifications d'entrée mises de côté pendant les tests (2026-12-23), à réactiver : passer à true. L'envoi admin depuis les Paramètres reste actif. */
+function notifyPush(exceptPid){if(!PUSH_ENTRY)return;
   const now=Date.now();if(now-lastPushAt<30000)return;lastPushAt=now;
   const payload=JSON.stringify({title:'Tubiana Battle',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
   for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).then(st=>console.log('Push envoyé :',st)).catch(e=>console.log('Push échec :',String(e&&e.message||e)));
