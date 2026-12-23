@@ -136,7 +136,7 @@ const server = http.createServer((req, res) => {
   if (u === '/pushcustom') {
     let body=''; req.on('data',c=>{body+=c;if(body.length>5000)req.destroy();});
     req.on('end',async()=>{let at='',text='';try{const d=JSON.parse(body);at=String(d.at||'');text=String(d.text||'').trim().slice(0,180);}catch(e){}
-      const isAdm=at&&[...conns.values()].some(c=>c.admin&&c.admTok&&c.admTok===at);
+      const isAdm=at&&[...conns.values()].some(c=>c.admin&&c.admTok&&c.admTok===at&&c.space==='family'); /* notification à tous : admin connecté EN FAMILLE uniquement */
       if(!isAdm||!text){res.writeHead(403,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:false,error:'admin requis'}));}
       const payload=JSON.stringify({title:'Tubiana Battle',body:text,url:'/'});
       let sent=0;const results=[];
@@ -3161,7 +3161,7 @@ async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Deux joueurs. P
 async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Deux joueurs. Échec et mat !','♞');const[a,b]=ctx.al;return boardMatch(ctx,a,b,'echecs');}
 
 
-/* ----- Poker Texas Hold'em simplifié : jetons, mises, 5 mains ----- */
+/* ----- Poker Texas Hold'em : jusqu'à élimination à 0 €, blindes qui montent ----- */
 const SUITS=['♠','♥','♦','♣'], RANKS=['2','3','4','5','6','7','8','9','10','V','D','R','A'];
 function pokerDeck(){const d=[];for(let su=0;su<4;su++)for(let r=2;r<=14;r++)d.push({r,su});return shuffle(d);}
 function pokerEval(cards){
@@ -3184,23 +3184,23 @@ function pokerEval(cards){
 }
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
 async function miniPoker(ctx){
-  await ctx.announce('POKER TEXAS','1 000 € chacun. 5 mains.\nLe plus riche gagne !','🃏');
+  await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
   const players=ctx.al.slice(), chips={};players.forEach(i=>chips[i]=1000);
-  let dealer=0;
-  for(let hand=1;hand<=5;hand++){
+  let dealer=0,hand=0;
+  while(players.filter(i=>chips[i]>0).length>=2){hand++;
     const alive=players.filter(i=>chips[i]>0);
     if(alive.length<2)break;
     const deck=pokerDeck(), hole={}, folded=new Set();
     alive.forEach(i=>hole[i]=[deck.pop(),deck.pop()]);
     let pot=0,lastAct=null;const bet={};alive.forEach(i=>bet[i]=0);
     const put=(i,n)=>{n=Math.min(n,chips[i]);chips[i]-=n;bet[i]+=n;pot+=n;};
-    put(alive[dealer%alive.length],10);put(alive[(dealer+1)%alive.length],20);
+    const sb=Math.min(160,10*Math.pow(2,Math.floor((hand-1)/10)));put(alive[dealer%alive.length],sb);put(alive[(dealer+1)%alive.length],sb*2);
     const community=[];
-    const show=(note,turnP,reveal)=>{
+    const show=(note,turnP,reveal,win)=>{
       ctx.stage('<div class="theme">🃏 POKER</div>','POKER');
       players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
-        seats:alive.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i],folded:folded.has(i),turn:i===turnP,me:i===p,hole:reveal&&i!==p?hole[i]:null})),
-        turn:p===turnP,lastAct,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
+        seats:players.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i]||0,folded:folded.has(i)||chips[i]<=0,elim:chips[i]<=0,turn:i===turnP,me:i===p,hole:reveal&&i!==p&&hole[i]?hole[i]:null})),
+        turn:p===turnP,lastAct,win:win||null,blind:sb,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
       ctx.push();};
     for(const stageCards of [0,3,1,1]){
       for(let k=0;k<stageCards;k++)community.push(deck.pop());
@@ -3231,8 +3231,10 @@ async function miniPoker(ctx){
         if(!best||ev.join(',')>best.join(',')){best=ev;winner=p;bestName=POKER_NAMES[ev[0]];}}
     }
     chips[winner]+=pot;
-    show(`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true);
-    await ctx.sleep(4500);
+    const elim=alive.filter(i=>chips[i]<=0).map(i=>ctx.name(i));
+    show(`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true,
+      {n:ctx.name(winner),u:ctx.face?ctx.face(winner).u:'',avatar:ctx.face?ctx.face(winner).avatar:'',pot,handName:bestName,cards:hole[winner],community,elim,left:players.filter(i=>chips[i]>0).length});
+    await ctx.sleep(2800);
     dealer++;
   }
   const sorted=players.slice().sort((a,b)=>chips[b]-chips[a]);

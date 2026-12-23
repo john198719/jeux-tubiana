@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v169';
+const APP_VER='Version 23/12 · v172';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3122,14 +3122,18 @@ function mgRender(c){
   }
   
   
-  const card=(c,big)=>c?'<span class="pkcard'+(big?' big':'')+'" style="background-image:url(/cartes.png);background-size:1300% 400%;background-position:'+((c.r===14?0:c.r-1)/12*100)+'% '+(c.su/3*100)+'%" title="'+c.r+'"></span>':'<span class="pkcard back">♠</span>';
+  if(window._cartesOk===undefined){window._cartesOk=null;const im=new Image();im.onload=()=>{window._cartesOk=true;try{renderCtl()}catch(e){}};im.onerror=()=>{window._cartesOk=false;try{renderCtl()}catch(e){}};im.src='/cartes.png';}
+  const card=(c,big)=>{if(!c)return '<span class="pkcard back">♠</span>';
+   if(window._cartesOk===false)return cardFace(c.r,c.su,big);
+   return '<span class="pkcard'+(big?' big':'')+'" style="background-color:#fff;background-image:url(/cartes.png);background-size:1300% 400%;background-position:'+((c.r===14?0:c.r-1)/12*100)+'% '+(c.su/3*100)+'%"></span>';};
   const seats=ctl.seats||[];
   if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);}
   const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){if(typeof pkPlay==='function')pkPlay('pk-carte.mp3');}window._pkComm=_nc;
   const jetons=b=>'<span class="pkstack"><span class="pkjeton"></span><span class="pkjeton bleu"></span><span class="pkjeton noir"></span></span><b>'+b+' €</b>';
   const seat=(o,pos,xy)=>{const dx=50-xy[0],dy=47-xy[1],d=Math.hypot(dx,dy)||1,_f=innerHeight>700?84:66,bx=Math.round(dx/d*_f),by=Math.round(dy/d*_f)+(xy[1]>55?-66:0);
-   return '<div class="pkseat'+(o.folded?' folded':'')+(o.turn?' turn':'')+'" style="'+pos+'">'
+   return '<div class="pkseat'+(o.folded?' folded':'')+(o.turn?' turn':'')+(o.elim?' elim':'')+'" style="'+pos+'">'
    +(o.u?'<img src="'+o.u+'" class="pkav'+(o.turn?' turn':'')+'">':'<div class="pkav emoji'+(o.turn?' turn':'')+'">'+(o.avatar||'🦊')+'</div>')
+   +(o.elim?'<div class="pkelim">✕</div>':'')
    +(o.dealer?'<div class="pkdealer">D</div>':'')
    +'<div class="pkname">'+esc(o.n)+'</div>'
    +'<div class="pkchips">💶 '+o.chips+' €</div>'
@@ -3138,6 +3142,9 @@ function mgRender(c){
   const others=seats.filter(o=>!o.me),me=seats.find(o=>o.me);
   const SPOTS={1:[[50,9]],2:[[28,9],[72,9]],3:[[50,8],[14,42],[86,42]],4:[[28,8],[72,8],[13,46],[87,46]],5:[[50,7],[17,15],[83,15],[11,70],[89,70]],6:[[32,7],[68,7],[11,30],[89,30],[12,70],[88,70]],7:[[50,6],[20,12],[80,12],[10,38],[90,38],[13,72],[87,72]],8:[[30,6],[70,6],[11,24],[89,24],[10,52],[90,52],[16,80],[84,80]],9:[[50,5],[22,9],[78,9],[10,30],[90,30],[10,58],[90,58],[20,82],[80,82]]};
   const spotXY=SPOTS[Math.min(9,others.length)]||SPOTS[9],spots=spotXY.map(p=>'left:'+p[0]+'%;top:'+p[1]+'%');
+  if(!ctl.win&&ctl.note&&ctl.note.indexOf('🏆')===0){const m=ctl.note.match(/^🏆 (.+) remporte (\d+) €(?: avec (.+))? !$/);
+   if(m){const seat=(ctl.seats||[]).find(o=>o.n===m[1]);
+    ctl.win={n:m[1],u:seat?seat.u:'',avatar:seat?seat.avatar:'',pot:+m[2],handName:m[3]||'',cards:seat&&seat.hole?seat.hole:(seat&&seat.me?ctl.hole:[]),elim:[],left:(ctl.seats||[]).filter(o=>o.chips>0).length};}}
   const winOv=ctl.win?'<div class="pk-win"><div class="pk-win-card">'
     +(ctl.win.u?'<img src="'+ctl.win.u+'" class="pk-win-av">':'<div class="pk-win-av emoji">'+(ctl.win.avatar||'🦊')+'</div>')
     +'<div class="pk-win-name">🏆 '+esc(ctl.win.n)+'</div>'
@@ -4310,11 +4317,13 @@ body.pk #ctl{width:min(100%,600px)}
 .bd-cap-lb b{color:#7CFC9A}
 .bd-cap-none{color:#8b84b8;font-weight:800}
 .bd-piece.mini{font-size:19px;display:inline-block}
+.pkseat.elim{opacity:.55;filter:grayscale(1)}
+.pkelim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff3b5c;font-size:64px;font-weight:900;text-shadow:0 2px 10px #000;pointer-events:none}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
 setInterval(()=>{try{const st=document.querySelector('#stage');if(!st||st.innerText.trim())return;
- if(typeof phase==='undefined'||phase!=='lobby')return;
+ if(typeof phase==='undefined')return;if(phase!=='lobby'&&!(typeof ctl!=='undefined'&&ctl.mode==='none'))return;
  if(space==='family'&&typeof lobby!=='undefined'&&lobby){buildLobby();updateLobby()}
  else if(space==='public'){pubRoom?buildPublicRoom():buildPublic()}
  else if(space==='home'){buildHome()}
