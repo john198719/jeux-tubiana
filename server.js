@@ -281,8 +281,9 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150 };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', p4: '🔴 PUISSANCE 4', chanson: '🎵 CHANSON FREDONNÉE' };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0 };
+const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
 syncThemes();
@@ -355,7 +356,7 @@ function lobbyFor(c) {
     t: 'lobby', chars: CH.map(x => charPub(x, c.famTok)),
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id), na: themeNa(id), sup: themeSupport(id) })),
-      nq: cfg.nq, parties: cfg.parties || 1, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY,
+      nq: cfg.nq, parties: cfg.parties || 1, level: cfg.level, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY, step: cfg.step || 0, proposals: [...proposals.values()].map(x => ({ name: x.name, games: [...x.games], themes: [...x.themes] })),
       rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
     role: roleFor(c)
@@ -395,7 +396,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
     if (!Buffer.isBuffer(raw)) raw = Buffer.from(String(raw));
     const head = raw.slice(0, 24).toString();
-    const bigOk = (raw.length < 320000 && head.startsWith('{"t":"pubCustom"')) || (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"'].some(p => head.startsWith(p)))
+    const bigOk = (raw.length < 320000 && head.startsWith('{"t":"pubCustom"')) || (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"', '{"t":"cam"'].some(p => head.startsWith(p)))
       || (raw.length < 450000 && head.startsWith('{"t":"sput"')) || (raw.length < 320000 && head.startsWith('{"t":"saddsnd"'))
       || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
     if (raw.length > 8192 && !bigOk) return; // aucune exception admin : taille bornée par type de message
@@ -417,7 +418,7 @@ wss.on('connection', (ws, req) => {
     if (!c) return;
     { if (m.t !== 'va') { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } } // plafond global ; va a sa propre limite 60/s
     if (m.t === 'press') { const now = Date.now(); c.prate = (c.prate || []).filter(x => now - x < 10000); if (c.prate.length >= 200) return; c.prate.push(now); } // touches de jeu : limite à part (Tap rapide)
-    else if (!['va', 'dr', 'gr', 'imr', 'start', 'cfg', 'reset', 'pick', 'host'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
+    else if (!['va', 'dr', 'gr', 'imr', 'start', 'cfg', 'reset', 'pick', 'host', 'propose', 'cam'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
     if (m.t === 'adminLogin') {
       if (c.space !== 'home') { send(ws, { t: 'adminerr', msg: 'Admin : depuis l’accueil seulement.' }); return; }
       if (!adminOk(typeof m.code === 'string' ? m.code.slice(0, 200) : '', c.ip)) { send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' }); return; }
@@ -621,7 +622,7 @@ wss.on('connection', (ws, req) => {
         c.genBusy = true; const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine);
         (async () => {
           const have = new Set(), items = [], avoid = [];
-          const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'i' ? [...studioG.values()].filter(x => x.kind === 'i' && x.theme === theme).map(x => x.a + ' / ' + x.b) : kind === 'd' ? [...studioG.values()].filter(x => x.kind === 'd' && x.theme === theme).map(x => x.w) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
+          const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'i' ? [...studioG.values()].filter(x => x.kind === 'i' && x.theme === theme).map(x => x.a + ' / ' + x.b) : ['d','m','c'].includes(kind) ? [...studioG.values()].filter(x => x.kind === kind && x.theme === theme).map(x => x.w) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
           old.forEach(x => have.add(normT(x))); avoid.push(...old.slice(-30));
           let stop = '', tries = 0;
           while (items.length < n && tries < nCalls + 2) {
@@ -645,9 +646,9 @@ wss.on('connection', (ws, req) => {
                 const wa = cl(it && it.wa, 12, 30).filter(x => !nb.has(normT(x))), sh = cl(it && it.sh, 9, 70), ao = cl(it && it.ao, 6, 70), bo = cl(it && it.bo, 6, 70), key = normT(a + ' ' + b);
                 if (!a || !b || normT(a) === normT(b) || wa.length < 7 || wb.length < 3 || sh.length < 5 || ao.length < 2 || bo.length < 2 || have.has(key) || /\b(elle|elles)\b/i.test(sh.join(' '))) continue;
                 have.add(key); avoid.push(a + ' / ' + b); items.push({ a, b, wa, wb, sh, ao, bo }); add++;
-              } else if (kind === 'd') {
-                const w = String(it && it.w || '').replace(/[<>&"`]/g, '').trim().slice(0, 30), alt = cl2(it && it.alt);
-                if (!w || w.length < 2 || have.has(normT(w)) || DRAW_WORDS.some(x => normT(x.w) === normT(w))) continue;
+              } else if (['d','m','c'].includes(kind)) {
+                const w = String(it && it.w || '').replace(/[<>&"`]/g, '').trim().slice(0, 80), alt = cl2(it && it.alt);
+                if (!w || w.length < 2 || have.has(normT(w)) || (kind === 'd' && DRAW_WORDS.some(x => normT(x.w) === normT(w)))) continue;
                 have.add(normT(w)); avoid.push(w); items.push({ w, alt }); add++;
               } else {
                 const label = String(it && it.label || '').trim().slice(0, 40), wiki = String(it && it.wiki || label).trim().slice(0, 80);
@@ -662,7 +663,7 @@ wss.on('connection', (ws, req) => {
           if (kind === 'p') return reply({ ok: true, theme, subjects: items, msg: stop ? 'arrêté : ' + stop : '' });
           for (const it of items) {
             if (kind === 'i') { const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'i', theme, a: it.a, b: it.b, wa: it.wa, wb: it.wb, sh: it.sh, ao: it.ao, bo: it.bo, owner: c.pid }); continue; }
-            if (kind === 'd') { const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind: 'd', theme, w: it.w, alt: it.alt, owner: c.pid }); continue; }
+            if (['d','m','c'].includes(kind)) { const id = 'g' + Math.random().toString(36).slice(2, 10); studioG.set(id, { id, kind, theme, w: it.w, alt: it.alt, owner: c.pid }); continue; }
             if (kind === 'q') {
               const o = shuffle([it.good, ...it.bad].map((t, k) => ({ t, ok: k === 0 }))), id = 'g' + Math.random().toString(36).slice(2, 10);
               studioQ.set(id, { id, theme, q: it.q, opts: o.map(x => x.t), ok: o.findIndex(x => x.ok), owner: c.pid });
@@ -681,7 +682,23 @@ wss.on('connection', (ws, req) => {
         if (!c.pid) return; const mine = x => c.admin || x.owner === c.pid;
         send(ws, { t: 'sdata', themes: [...studioT.values()].filter(t => mine(t) || [studioQ, studioP, studioL, studioG].some(mp => [...mp.values()].some(x => x.theme === t.name && mine(x)))), qs: [...studioQ.values()].filter(mine), pics: [...studioP.values()].filter(mine), ls: [...studioL.values()].filter(mine), gs: [...studioG.values()].filter(mine), ms: [...studioM.values()].map(x => ({ id: x.id, label: x.label, img: x.img, mine: mine(x) })), ss: [...studioS.values()].map(x => ({ id: x.id, label: x.label, emoji: x.emoji, mine: mine(x) })) }); break;
       }
+      case 'propose': {
+        if (phase !== 'lobby' || !c.pid) break;
+        const mine = claims.find(x => x && x.pid === c.pid);
+        let pr = proposals.get(c.pid); if (!pr) { pr = { name: mine ? mine.name : 'Joueur', games: new Set(), themes: new Set() }; proposals.set(c.pid, pr); }
+        if (mine) pr.name = mine.name;
+        if (m.game && m.game in RDEF) pr.games.has(m.game) ? pr.games.delete(m.game) : pr.games.add(m.game);
+        if (m.theme && allThemes().includes(String(m.theme))) { const id = String(m.theme); pr.themes.has(id) ? pr.themes.delete(id) : pr.themes.add(id); }
+        pushLobby(); break;
+      }
+      case 'cam': { // webcam : chacun n'envoie que la sienne, les autres la voient en petit
+        if (!c.pid || typeof m.img !== 'string' || m.img.length > 60000 || !m.img.startsWith('data:image/jpeg')) break;
+        const mine = claims.find(x => x && x.pid === c.pid);
+        for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
+        break;
+      }
       case 'cfg': {
+        if (m.step !== undefined) { if (isMgr(c) && phase === 'lobby') { cfg.step = Math.max(0, Math.min(3, m.step | 0)); pushLobby(); } break; }
         if (!isMgr(c)) return;
         if (m.round === 'voice') { cfg.voice = !cfg.voice; bc({ t: 'voice', on: cfg.voice }); pushLobby(); break; } // admin/chef seulement, coupable même en partie
         if (phase !== 'lobby') return;
@@ -1221,9 +1238,11 @@ async function genJson(prompt) {
   return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
 }
 const cl2 = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(Boolean))].slice(0, 4);
-const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50 }; // éléments demandés par appel à l'IA
+const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50, m: 50, c: 50 }; // éléments demandés par appel à l'IA
 function genPrompt(kind, theme, k, level, avoid) {
   if (kind === 'i') return `Tu prépares le jeu « Qui est l'intrus ? » en français, en famille. Thème général : « ${theme} ». Donne exactement ${k} jeux de mots DIFFÉRENTS. Chaque jeu = deux familles de mots VOISINES mais distinctes (par exemple « Fruits » et « Légumes »), liées au thème. Champs JSON : "a" = nom de la famille commune, "b" = nom de la famille de l'intrus, "wa" = 9 mots de la famille a, "wb" = 4 mots de la famille b (aucun mot en commun avec wa), "sh" = 7 indices VAGUES qui sont VRAIS pour TOUS les mots de wa ET de wb (ils servent à tromper : ne mentionne jamais la famille), "ao" = 4 indices vrais pour tous les mots de wa mais pas pour ceux de wb, "bo" = 4 indices vrais pour tous les mots de wb mais pas pour ceux de wa. Chaque indice est une courte phrase commençant par « Il » ou « On » (jamais « Elle »), sans nom de mot du jeu. Vérifie que chaque indice est vrai pour CHAQUE mot concerné ; sinon supprime-le. Réponds uniquement par un tableau JSON : [{"a":"","b":"","wa":[],"wb":[],"sh":[],"ao":[],"bo":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '');
+  if (kind === 'm') return `Tu prépares le jeu « Mime express » en français : un joueur mime un mot en webcam, les autres devinent. Thème : « ${theme} ». Donne exactement ${k} mots ou actions DIFFÉRENTS faciles et drôles à mimer. Champs JSON : "w" = le mot ou l'action, "alt" = []. Réponds uniquement par un tableau JSON : [{"w":"","alt":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.join(' ; ') + '.' : '');
+  if (kind === 'c') return `Tu prépares le jeu « Chanson fredonnée » : un joueur fredonne un titre connu sans paroles. Thème : « ${theme} ». Donne exactement ${k} titres de chansons très connues, françaises et américaines, DIFFÉRENTS, au format "Titre — Artiste". Champs JSON : "w" = titre et artiste, "alt" = []. Réponds uniquement par un tableau JSON : [{"w":"","alt":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.join(' ; ') + '.' : '');
   if (kind === 'd') return `Tu prépares le jeu « Dessine-moi » en français : un joueur dessine un mot, les autres le devinent. Thème : « ${theme} ». Donne exactement ${k} mots DIFFÉRENTS faciles à dessiner (objets, animaux, lieux, personnages, actions simples) en lien avec le thème ; pas de noms de personnes réelles, pas de mots abstraits. Champs JSON : "w" = le mot (1 à 3 mots, au singulier), "alt" = 0 à 3 synonymes acceptés. Réponds uniquement par un tableau JSON : [{"w":"","alt":[]}].` + (avoid.length ? ' Ne répète pas : ' + avoid.map(x => '« ' + String(x).slice(0, 40) + ' »').join(' ; ') + '.' : '');
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const av = avoid.length ? ' Ne répète pas ce qui existe déjà : ' + avoid.map(x => '« ' + String(x).slice(0, 70) + ' »').join(' ; ') + '.' : '';
@@ -1884,7 +1903,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', mime: 'Mime express', quidit: 'Qui a dit ça ?', p4: 'Puissance 4', chanson: 'Chanson fredonnée' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -1996,7 +2015,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -2025,6 +2044,10 @@ function pubCustomAdd(r, c, m) {
     const w = pubTxt(m.w, 30);
     if (w.length < 2) return 'Donne un mot à dessiner.';
     it = Object.assign(base, { w, alt: pubArr(m.alt, 4, 30), label: w });
+  } else if (kind === 'mime' || kind === 'chanson') {
+    const w = pubTxt(m.w, 80);
+    if (w.length < 2) return kind === 'mime' ? 'Donne un mot à mimer.' : 'Donne un titre de chanson.';
+    it = Object.assign(base, { w, label: w });
   } else if (kind === 'intrus') {
     const a = pubTxt(m.a, 50), b = pubTxt(m.b, 50), wa = pubArr(m.wa, 10, 35), wb = pubArr(m.wb, 6, 35);
     if (a.length < 2 || b.length < 2 || wa.length < 4 || wb.length < 3) return 'Intrus incomplet : 2 familles, 4 mots communs et 3 mots intrus.';
@@ -2539,7 +2562,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot,
+    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
@@ -2894,10 +2917,61 @@ async function miniBataille(ctx) {
   await ctx.announce('BATAILLE NAVALE', 'Duels à deux. Place tes 4 bateaux puis tire.\nTouché : tu rejoues. Coule toute la flotte adverse !', '🚢');
   return duelTournament(ctx, batailleMatch, 'TOURNOI BATAILLE NAVALE', '🚢');
 }
-const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille };
+
+const MIME_WORDS=['Un kangourou','Un pingouin','Un singe','Un robot','Un bébé','Un crabe','Un danseur','Un boxeur','Un chat','Un cheval','Un pompier','Un magicien'];
+const SONG_TITLES=['Formidable — Stromae','La Bohème — Charles Aznavour','Je te promets — Johnny Hallyday','Désenchantée — Mylène Farmer','Alors on danse — Stromae','La Vie en rose — Édith Piaf','Shape of You — Ed Sheeran','Billie Jean — Michael Jackson','Imagine — John Lennon','Happy — Pharrell Williams','Thriller — Michael Jackson','All Star — Smash Mouth','Papaoutai — Stromae','Mistral gagnant — Renaud','Le Sud — Nino Ferrer','Uptown Funk — Bruno Mars'];
+async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
+  await ctx.announce(title, rule, kind === 'mime' ? '🎭' : kind === 'chanson' ? '🎵' : '🗣️');
+  const al = ctx.al, score = {}; al.forEach(i => score[i] = 0);
+  for (const performer of al) {
+    const others = al.filter(i => i !== performer);
+    let secret, options, answer;
+    if (kind === 'quidit') { secret = '« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
+    else { const bag = shuffle(pool.slice()); secret = bag[0]; options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
+    ctx.stage(`<div class="theme">${title}</div><div class="qtxt">👀 ${esc(ctx.name(performer))} joue, les autres devinent !</div>`, title);
+    ctx.ctl(performer, { mode: 'mini', kind, secret: secretLabel + secret, options: [], secs: 30 });
+    others.forEach(i => ctx.ctl(i, { mode: 'mini', kind, secret: '', options: kind === 'quidit' ? options.map(x => ctx.name(x)) : options, secs: 30 }));
+    ctx.push();
+    const ans = await ctx.collect(others, 30000, 3, () => ({ b: Math.random() < .45 ? answer : rndInt(0, options.length - 1), t: rnd(3000, 9000) }));
+    let found = 0;
+    others.forEach(i => { if (ans[i] && ans[i].b === answer) { score[i] += 30; found++; } });
+    if (found) score[performer] += 20;
+    ctx.stage(`<div class="theme">${title}</div><div class="qtxt">✔ C’était : ${esc(kind === 'quidit' ? ctx.name(performer) : secret)}<br>${found} joueur(s) ont trouvé</div>`, title);
+    ctx.noCtl(); ctx.push(); await ctx.sleep(3200);
+  }
+  const sorted = al.slice().sort((a, b) => score[a] - score[b]);
+  await ctx.rank(al, i => score[i], i => score[i] + ' pts');
+  return score[sorted[0]] === score[sorted[1]] ? null : sorted[0];
+}
+const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Active ta webcam, mime ton mot secret sans parler.\\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
+const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
+const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Un joueur dit la phrase, les autres devinent qui parle.\\nTourne-toi ou cache ton écran !', [], '🤫 Dis à voix haute : ');
+async function p4Match(ctx, a, b, label) {
+  const cols = 7, rows = 6, board = Array(cols * rows).fill(0); let turn = a;
+  const win = () => { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const v = board[y * cols + x]; if (!v) continue;
+    for (const [dx, dy] of [[1,0],[0,1],[1,1],[1,-1]]) { let ok = true; for (let k = 1; k < 4; k++) { const nx = x + dx*k, ny = y + dy*k; if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || board[ny*cols+nx] !== v) { ok = false; break; } } if (ok) return v; } } return 0; };
+  while (true) {
+    ctx.stage(`<div class="theme">🔴 ${esc(label)}</div>${vsHtml(ctx, a, b, turn, '🔴', '🟡')}<div class="qtxt">👉 À ${esc(ctx.name(turn))} de jouer</div>`, 'PUISSANCE 4');
+    [a, b].forEach(p => ctx.ctl(p, { mode: 'mini', kind: 'p4', board, turn: turn === p, secs: 25 }));
+    ctx.al.filter(i => i !== a && i !== b).forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'watch' }));
+    ctx.push();
+    const free = [...Array(cols).keys()].filter(x => !board[x]);
+    if (!free.length) return { winner: Math.random() < .5 ? a : b, loser: Math.random() < .5 ? b : a };
+    const ans = await ctx.collect([turn], 25000, 6, () => ({ b: pick(free), t: rnd(800, 2200) }), (i, v) => free.includes(v));
+    const col = ans[turn] && free.includes(ans[turn].b) ? ans[turn].b : pick(free);
+    let y = rows - 1; while (board[y * cols + col]) y--;
+    board[y * cols + col] = turn === a ? 1 : 2;
+    const w = win();
+    if (w) { const winner = w === 1 ? a : b; ctx.stage(`<div class="theme">🔴 PUISSANCE 4</div><div class="qtxt">🏆 ${esc(ctx.name(winner))} aligne 4 pions !</div>`, 'PUISSANCE 4'); ctx.noCtl(); ctx.push(); await ctx.sleep(2600); return { winner, loser: winner === a ? b : a }; }
+    turn = turn === a ? b : a;
+  }
+}
+async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'TOURNOI PUISSANCE 4', '🔴'); }
+
+const MINI_FN = { morpion: miniMorpion, pfc: miniPfc, reflex: miniReflex, tapfast: miniTapFast, memory: miniMemory, nombre: miniNombre, bataille: miniBataille, mime: miniMime, quidit: miniQuidit, p4: miniP4, chanson: miniChanson };
 
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
-const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)) };
+const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
@@ -2961,7 +3035,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)) };
+const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
@@ -3028,7 +3102,7 @@ async function startGame() {
   } catch (e) { if (!(e instanceof Abort)) console.error('erreur partie famille'); }
 }
 function backToLobby() {
-  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); cfg.rounds.clear(); cfg.parties = 1; // v86 : rien de mémorisé entre deux parties
+  claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); cfg.rounds.clear(); cfg.parties = 1; cfg.step = 0; proposals.clear(); // v86 : rien de mémorisé entre deux parties
   gameId++; laneH = null; dgH = null; guessH = null; judgeH = null; imH = null; grH = null; drawState.active = false; drawState.strokes = []; players = []; phase = 'lobby';
   V.ov = null; V.stage = ''; V.title = 'SALON'; V.lanes = [];
   syncAll();

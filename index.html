@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v93';
+const APP_VER='Version 22/12 · v97';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1598,9 +1598,9 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2};
-const WZ_NO_THEME=new Set(['imit','grim','morpion','pfc','reflex','tapfast','memory','nombre','bataille']);
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵'};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2};
+const WZ_NO_THEME=new Set(['imit','grim','morpion','pfc','reflex','tapfast','memory','nombre','bataille','mime','quidit','p4','chanson']);
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -1622,8 +1622,8 @@ function wzBindFoot(root,spaceName){root.querySelectorAll('[data-wz]').forEach(b
 function wzNav(spaceName,dir){
  if(spaceName==='family'){
   const skip=()=>wzF===2&&!wzNeedThemes(lobby&&lobby.cfg&&lobby.cfg.themes);
-  if(dir==='prev'&&wzF>0){wzF--;if(skip())wzF--;menuSnd('retour');wzSyncFam()}
-  else if(dir==='next'){if(wzF<3){if(!wzValidFam(wzF))return;wzF++;if(skip())wzF++;menuSnd('suivant');wzSyncFam()}else if(isMgr){menuSnd('lancer');const g=$('#go');if(g)g.click()}}
+  if(dir==='prev'&&wzF>0){wzF--;if(skip())wzF--;menuSnd('retour');wzSyncFam();if(isMgr)send({t:'cfg',step:wzF})}
+  else if(dir==='next'){if(wzF<3){if(!wzValidFam(wzF))return;wzF++;if(skip())wzF++;menuSnd('suivant');wzSyncFam();if(isMgr)send({t:'cfg',step:wzF})}else if(isMgr){menuSnd('lancer');const g=$('#go');if(g)g.click()}}
  }else{
   const skip=()=>wzP===2&&!wzNeedThemes(pubRoom&&pubRoom.cfg&&pubRoom.cfg.themes);
   if(dir==='prev'&&wzP>0){wzP--;if(skip())wzP--;menuSnd('retour');buildPublicRoom()}
@@ -1652,11 +1652,11 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  const selGames=games.filter(r=>r.on);
  const chef=isMgr?'':'<div class="wzchef">'+(role&&role.host?'<span>👑 '+esc(role.host)+' choisit les jeux et lance la partie.</span>':role&&role.hold?'<span>👑 L’administrateur choisit les jeux.</span>':'<span>Personne ne choisit encore les jeux.</span><button data-wchef="1">👑 C’est moi</button>')+'</div>';
  const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=false,ok=!few&&!(r.na&&!isMgr);
-  tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few&&!r.on,few?min+' joueurs min':'','data-wgame="'+r.id+'"').replace('class="wtile','class="wtile'+(isMgr?'':' ro'))});
+  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few&&!r.on,prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"').replace('class="wtile','class="wtile'+(isMgr?'':' ro'))});
  const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}}; /* redessiner pendant qu'on touche faisait « perdre » le toucher */
  if(s2){const old=s2.querySelector('.wzgames'),sc=old?old.scrollTop:0;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.querySelector('.wzgames').scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
-  +cfg.themes.map(t=>wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,!isMgr||t.na,'','data-wtheme="'+t.id+'"')).join('')+'</div>'
+  +cfg.themes.map(t=>{const prop=(cfg.proposals||[]).filter(x=>x.themes.includes(t.id)).map(x=>x.name);return wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,t.na,prop.length?'💡 '+esc(prop.join(', ')):'','data-wtheme="'+t.id+'"')}).join('')+'</div>'
   +(isMgr?'<div class="wzbar"><button class="pubchip" data-wzall="1">TOUT ACTIVER</button><button class="pubchip" data-wzall="0">TOUT DÉSACTIVER</button></div>':''));
  wz.querySelectorAll('[data-wchef]').forEach(b=>b.onclick=()=>send({t:'host',on:true}));
  const lvn=['🎲 Mélange','🟢 Facile','🟠 Moyen','🔴 Difficile','📈 Progressif'];
@@ -1666,8 +1666,8 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
   +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b>'+(wzNeedThemes(cfg.themes)?'<br>🏷️ '+esc(cfg.themes.filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):'')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b></div>'
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>');
  wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',games:b.dataset.wzg})});
- wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr)return;b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',round:b.dataset.wgame})});
- wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr)return;b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',theme:b.dataset.wtheme})});
+ wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',round:b.dataset.wgame})});
+ wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',theme:b.dataset.wtheme})});
  wz.querySelectorAll('[data-wzall]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',theme:'x',all:b.dataset.wzall==='1',none:b.dataset.wzall!=='1'})});
  wz.querySelectorAll('[data-wparties]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',parties:+b.dataset.wparties})});
  wz.querySelectorAll('[data-wlv]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',level:+b.dataset.wlv})});
@@ -1751,6 +1751,7 @@ function onMsg(m){
   case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
   case 'hi':space=m.space||'family';famTok=m.ft||'';if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'cam':camShow(m);break;
   case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
@@ -1768,7 +1769,7 @@ function onMsg(m){
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
-  case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
+  case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}if(m.cfg&&m.cfg.step!==undefined&&!isMgr)wzF=m.cfg.step;setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'grack':grAck(m);break;
@@ -2004,7 +2005,7 @@ function buildPublic(){document.body.classList.remove('wiz');wzP=0;wzRoomId=null
  menuSync();pttUpdate();
 }
 function pubCustomHtml(){
- const kinds={q:['❓','4 RÉPONSES','question A B C D'],l:['🎯','12 COUPS','1 question, 10 propositions'],photo:['🖼️','IMAGE FLOUE / CACHÉE','photo + réponses'],intrus:['🕵️','L’INTRUS','2 familles de mots'],draw:['🎨','DESSINE-MOI','mots à dessiner'],sound:['🎤','IMITE LE SON','ton propre son'],grim:['🤪','GRIMACES','ta photo de grimace']};
+ const kinds={q:['❓','4 RÉPONSES','question A B C D'],l:['🎯','12 COUPS','1 question, 10 propositions'],photo:['🖼️','IMAGE FLOUE / CACHÉE','photo + réponses'],intrus:['🕵️','L’INTRUS','2 familles de mots'],draw:['🎨','DESSINE-MOI','mots à dessiner'],sound:['🎤','IMITE LE SON','ton propre son'],grim:['🤪','GRIMACES','ta photo de grimace'],mime:['🎭','MIME EXPRESS','ton mot à mimer'],chanson:['🎵','CHANSON FREDONNÉE','ton titre à fredonner']};
  const fields={
   q:`<input class="nin2" id="pcQ" maxlength="140" placeholder="Ta question"><input class="nin2" id="pcGood" maxlength="60" placeholder="Bonne réponse"><textarea class="nin2" id="pcBad" placeholder="3 pièges, un par ligne"></textarea>`,
   l:`<input class="nin2" id="pcQ" maxlength="120" placeholder="Question 12 coups"><textarea class="nin2" id="pcGood" placeholder="9 bonnes réponses, une par ligne"></textarea><input class="nin2" id="pcBad" maxlength="50" placeholder="Le piège">`,
@@ -2012,6 +2013,8 @@ function pubCustomHtml(){
   draw:`<input class="nin2" id="pcW" maxlength="30" placeholder="Mot à dessiner"><input class="nin2" id="pcAlt" maxlength="80" placeholder="Synonymes, séparés par des virgules">`,
   intrus:`<input class="nin2" id="pcA" maxlength="50" placeholder="Famille commune"><textarea class="nin2" id="pcWa" placeholder="4 mots communs, un par ligne"></textarea><input class="nin2" id="pcB" maxlength="50" placeholder="Famille de l’intrus"><textarea class="nin2" id="pcWb" placeholder="3 mots intrus, un par ligne"></textarea>`,
   photo:`<input class="nin2" id="pcLabel" maxlength="50" placeholder="Ce qu’il faut trouver"><textarea class="nin2" id="pcBad" placeholder="3 mauvaises réponses, une par ligne"></textarea>${pubCustomPhoto?`<img class="pubphoto" src="${pubCustomPhoto}" alt="">`:''}<label class="btn alt pubfile">📷 Photo<input type="file" id="pcPhoto" accept="image/*" style="display:none"></label>`,
+  mime:`<input class="nin2" id="pcW" maxlength="80" placeholder="Mot ou action à mimer">`,
+  chanson:`<input class="nin2" id="pcW" maxlength="80" placeholder="Titre de chanson à fredonner">`,
   sound:`<input class="nin2" id="pcLabel" maxlength="40" placeholder="Nom du son"><input class="nin2" id="pcEmoji" maxlength="8" placeholder="Emoji (🎤)"><div class="help" id="snp">Aucun son : enregistre ta voix ou choisis un fichier.</div><button class="btn alt" id="sndrecb">🎙 ENREGISTRER (5 s max)</button><label class="btn alt pubfile">📁 Fichier son<input type="file" id="pcSndFile" accept="audio/*" style="display:none"></label>`
  };
  return `<div class="pubcard pubcustom"><h3>🎨 Studio du salon</h3>
@@ -2097,7 +2100,7 @@ function buildPublicRoom(){
   if(pubCustomKind==='q')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
   else if(pubCustomKind==='l')m={...m,q:v('pcQ'),good:v('pcGood'),bad:v('pcBad')};
   else if(pubCustomKind==='grim')m={...m,label:v('pcLabel'),img:pubCustomPhoto};
-  else if(pubCustomKind==='draw')m={...m,w:v('pcW'),alt:v('pcAlt')};
+  else if(pubCustomKind==='draw'||pubCustomKind==='mime'||pubCustomKind==='chanson')m={...m,w:v('pcW'),alt:v('pcAlt')};
   else if(pubCustomKind==='intrus')m={...m,a:v('pcA'),wa:v('pcWa'),b:v('pcB'),wb:v('pcWb')};
   else if(pubCustomKind==='photo')m={...m,label:v('pcLabel'),bad:v('pcBad'),img:pubCustomPhoto};
   else if(pubCustomKind==='sound'){if(!stSnd){pubErr='Enregistre ou choisis d’abord un son.';buildPublicRoom();return}m={...m,label:v('pcLabel'),emoji:v('pcEmoji')||'🎤',wav:stSnd.b64}}
@@ -3012,6 +3015,8 @@ function mgRender(c){
    +'<div class="cmsg">'+esc(ctl.note||(ctl.act?'👉 À toi de jouer !':ctl.me?'⏳ '+(ctl.who||'…')+' réfléchit…':'👀 Au tour de '+(ctl.who||'…')))+'</div>'
    +'<div class="miniboard" style="'+duo.map(d=>(d.s==='❌'?'--cx:':'--co:')+d.c).join(';')+'">'+b.map((v,n)=>'<button data-b="'+n+'" aria-label="case '+(n+1)+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(n)?' win':'')+(fresh&&ctl.last===n?' new':'')+(ctl.act&&!v?' go':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'
    +(ctl.act&&ctl.locked==null?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')}
+ else if(k==='mime'||k==='quidit'||k==='chanson')h='<div class="cmsg">'+esc(ctl.secret||'👀 Devine !')+'</div>'+(ctl.options&&ctl.options.length?'<div class="minichoice">'+ctl.options.map((x,n)=>'<button data-b="'+n+'">'+esc(x)+'</button>').join('')+'</div>':'<div class="cmsg">🎭 À toi de jouer, les autres devinent…</div>');
+ else if(k==='p4')h='<div class="cmsg">'+(ctl.turn?'👉 À toi : touche une colonne':'⏳ Adversaire joue…')+'</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:420px;margin:auto">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;background:'+(v===1?'#ff3b5c':v===2?'#ffd400':'#17142b')+'"></button>').join('')+'</div>';
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
  c.innerHTML=h;c.dataset.mg=key;
@@ -3258,7 +3263,7 @@ function stGView(t){
 }
 function stAiBlock(){
  const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':k==='i'?'jeux':k==='d'?'mots':'questions';
- return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+ return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option><option value="m"${k==='m'?' selected':''}>🎭 Mime express (mots à mimer)</option><option value="c"${k==='c'?' selected':''}>🎵 Chanson fredonnée (titres connus)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
 }
 function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':k==='i'?' · l’IA invente des familles de mots : relis-les et supprime les jeux douteux':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
 async function stWikiThumbs(subs){
@@ -3734,3 +3739,29 @@ connect();
 <style>/* v89 : sélection sans décalage */#lanes .lane.turn{transform:none!important}#lanes.on{padding-bottom:4px!important}</style>
 
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
+
+<style>#cambox{position:fixed;top:52px;right:6px;z-index:60;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+#cambox img{width:72px;height:54px;object-fit:cover;border-radius:10px;border:2px solid #b7a6f5;background:#000}
+#cambox span{font-size:10px;background:#000a;padding:1px 5px;border-radius:6px}
+#cambtn{position:fixed;top:52px;left:6px;z-index:61;border:2px solid #b7a6f5;background:#242040;color:#fff;border-radius:999px;padding:6px 10px;font-weight:800}</style>
+<script>
+let camStream=null,camTimer=null;const camSeen={};
+function camUi(){let b=document.getElementById('cambtn');if(!b){b=document.createElement('button');b.id='cambtn';b.onclick=camToggle;document.body.append(b);
+ const box=document.createElement('div');box.id='cambox';document.body.append(box)}
+ b.textContent=camStream?'📷 Ma webcam : OUI':'📷 Ma webcam : NON';b.style.display=(space==='family')?'':'none'}
+async function camToggle(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;clearInterval(camTimer);camUi();return}
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:160,height:120,facingMode:'user'},audio:false})}catch(e){alert('Webcam refusée ou absente.');return}
+ const v=document.createElement('video');v.srcObject=camStream;v.muted=true;v.playsInline=true;await v.play();
+ const cv=document.createElement('canvas');cv.width=160;cv.height=120;const cx=cv.getContext('2d');
+ const shot=()=>{if(!camStream)return;cx.drawImage(v,0,0,160,120);send({t:'cam',img:cv.toDataURL('image/jpeg',.55)})};
+ shot();camTimer=setInterval(shot,600);camUi()}
+function camShow(m){const box=document.getElementById('cambox');if(!box)return;let d=camSeen[m.pid];
+ if(!d){d=document.createElement('div');d.innerHTML='<img alt=""><br><span></span>';box.append(d);camSeen[m.pid]=d}
+ d.querySelector('img').src=m.img;d.querySelector('span').textContent=m.name;
+ clearTimeout(d._t);d._t=setTimeout(()=>{d.remove();delete camSeen[m.pid]},3000)}
+function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}clearInterval(camTimer);camTimer=null;
+ const box=document.getElementById('cambox');if(box)box.innerHTML='';for(const k in camSeen)delete camSeen[k];camUi()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)camStop()});
+window.addEventListener('pagehide',camStop);window.addEventListener('beforeunload',camStop);
+setInterval(()=>{if(space!=='family'&&camStream)camStop();camUi()},1000);
+</script>
