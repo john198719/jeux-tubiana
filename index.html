@@ -398,7 +398,7 @@ body.game #stopg{right:88px;top:calc(4px + env(safe-area-inset-top))}
 .stbar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#07020f00,#07020f 28%);z-index:3;margin-top:10px}
 .stbar .btn{flex:1;font-size:18px;padding:12px 8px;min-height:50px}
 .sit{flex-wrap:wrap}.sit .rb{display:flex;gap:8px;width:100%}.sit .rb .tx{flex:1;height:44px;border-radius:10px;border:1.5px solid #5a3f86;background:#2a1346;color:#fff;font:700 15px 'Rajdhani',sans-serif;flex-basis:auto}.sit .rb .tx.dl{border-color:#ff3b5c}
-#sttoast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-30px);z-index:90;max-width:92vw;padding:12px 16px;border-radius:14px;border:2px solid #fff;background:#c4223f;color:#fff;font:700 clamp(15px,4vw,19px)/1.2 'Rajdhani',sans-serif;text-align:center;box-shadow:0 8px 30px #000a;opacity:0;pointer-events:none;transition:.25s}
+#sttoast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-30px);z-index:90;max-width:92vw;padding:11px 12px;border-radius:14px;border:2px solid #fff;background:#c4223f;color:#fff;font:700 clamp(15px,4vw,19px)/1.2 'Rajdhani',sans-serif;text-align:center;box-shadow:0 8px 30px #000a;opacity:0;pointer-events:none;transition:.25s}
 #sttoast.on{opacity:1;transform:translate(-50%,0)}#sttoast.ok{background:#12b45f;color:#04140a}
 .ar.miss b,.sin.miss,.an.miss{animation:shk .4s}
 @keyframes shk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
@@ -589,7 +589,7 @@ body.grvote #stage{flex:0 1 auto}
 #pwab .pt{flex:1;min-width:0;text-align:left}
 #pwab .pt b{display:block;font:400 18px/1.1 'Bangers',sans-serif;letter-spacing:1px;color:#fff}
 #pwab .pt span{display:block;font:700 14px/1.25 'Rajdhani',sans-serif;color:#fff}
-#pwago{flex:0 0 auto;border:0;border-radius:12px;padding:12px 16px;font:400 17px/1 'Bangers',sans-serif;letter-spacing:1px;color:#14041f;background:linear-gradient(180deg,#fff27a,#ffb300);box-shadow:0 0 14px #ffe60088}
+#pwago{flex:0 0 auto;border:0;border-radius:12px;padding:11px 12px;font:400 17px/1 'Bangers',sans-serif;letter-spacing:1px;color:#14041f;background:linear-gradient(180deg,#fff27a,#ffb300);box-shadow:0 0 14px #ffe60088}
 #pwax{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff55;background:#0006;color:#fff;font-size:15px}
 #pwag{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px 18px calc(74px + env(safe-area-inset-bottom));background:#07020ff2;text-align:center}
 #pwag.on{display:flex}
@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v155';
+const APP_VER='Version 23/12 · v163';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1394,7 +1394,7 @@ function pwaPhase(){try{return phase}catch(e){return'lobby'}}
 function pwaCurMode(){return pwaMode({standalone:pwaStandalone()||pwaInstalled,off:false,phase:'lobby',ios:PWA_IOS,iosdev:PWA_IOSDEV,nav:NAV.id,prompt:!!pwaPrompt,force:true})}
 function pwaEl(){let b=$('#pwab');if(b)return b;
  b=el('div');b.id='pwab';
- b.innerHTML='<img src="/icon-game-192.png" alt=""><div class="pt"><b>📲 Installer l’app</b><span id="pwasub"></span></div>'
+ b.innerHTML='<img src="/icon-game-192.png" alt=""><div class="pt"><b>Installer l’app</b><span id="pwasub"></span></div>'
   +'<button id="pwago">INSTALLER</button><button id="pwax" aria-label="Plus tard">✕</button>';
  document.body.append(b);
  b.querySelector('#pwax').onclick=()=>pwaClose();
@@ -1611,7 +1611,7 @@ function selMusicSync(){const want=audioUnlocked&&!muted&&!pageAway&&phase==='lo
 document.addEventListener('pointerdown',()=>{audioUnlocked=true;selMusicSync()},{passive:true});
 const WZ_GROUPS=[['🧠 Culture & images','avec thèmes',['quiz','liste','blur','cases']],['🎉 Ambiance','',['intrus','draw','imit','grim']],['⚔️ Duels & réflexes','sans thème',['morpion','bataille','pfc','reflex','tapfast','memory','nombre']]];
 function wzGamesHtml(tiles){const known=WZ_GROUPS.flatMap(g=>g[2]),rest=Object.keys(tiles).filter(k=>!known.includes(k));
- return '<div class="wzgames">'+WZ_GROUPS.concat(rest.length?[['🎮 Autres','',rest]]:[]).map(g=>'<div class="wzgrp">'+g[0]+'<small>'+g[1]+'</small></div><div class="wtiles">'+g[2].map(id=>tiles[id]||'').join('')+'</div>').join('')+'</div>'}
+ return '<div class="wzgames">'+WZ_GROUPS.concat(rest.length?[['🎮 Autres','',rest]]:[]).map(g=>'<div class="wzgrp">'+g[0]+'<small>'+g[1]+'</small></div><div class="wtiles" style="flex:'+Math.ceil(g[2].length/4)+' 1 0">'+g[2].map(id=>tiles[id]||'').join('')+'</div>').join('')+'</div>'}
 const wzAllBar='<div class="wzbar wzall"><button class="pubchip" data-wzg="all">✔ Tout sélectionner</button><button class="pubchip" data-wzg="none">✖ Tout désélectionner</button></div>';
 /* L'écran des thèmes n'a de sens que si un jeu choisi en utilise : sinon on le saute. */
 function wzNeedThemes(list){return (list||[]).some(t=>!t.na)}
@@ -1716,6 +1716,8 @@ function wzTeamSync(){const t=document.getElementById('wzteam');if(!t||!lobby)re
  t.innerHTML='<b class="wzteam-t">Dans la partie : '+L.length+'</b><div class="wzteam-l">'+(L.length?L.map(({c,k})=>'<span class="wztm'+(c.mine?' me':'')+(!c.bot&&!c.mine&&!c.online?' off':'')+'" style="--c:'+esc(CH[k].color)+'"><i><img src="'+src(CH[k].id)+'" alt="">'+(c.bot?'<em>🤖</em>':c.mine?'<em>✔</em>':'')+'</i><small>'+esc(c.name||CH[k].nick)+'</small></span>').join(''):'<small class="wzteam-v">Touche une photo pour entrer.</small>')+'</div>';
  const me=t.querySelector('.wztm.me')||t.querySelector('.wztm:last-child');if(me)me.scrollIntoView&&(me.parentNode.scrollLeft=Math.max(0,me.offsetLeft-me.parentNode.clientWidth/2))}
 function wzMiniSync(){wzTeamSync();const m=document.getElementById('wzminis');if(!m)return;[...m.children].forEach((b,k)=>{const c=lobby&&lobby.cards[k];b.classList.toggle('cur',k===caroK);b.classList.toggle('me',!!(c&&c.mine));b.classList.toggle('taken',!!c&&!c.mine);let bd=b.querySelector('.wzmb');if(c&&(c.bot||c.mine)){if(!bd){bd=el('span','wzmb');b.append(bd)}bd.textContent=c.bot?'🤖':'✔'}else if(bd)bd.remove()})}
+function admPushSync(){const ok=isAdmin&&space==='family';['wzsheetadm','admpush2','admpush3'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none'})}
+setInterval(()=>{try{admPushSync()}catch(e){}},1000);
 function wzGear(){let sheet=$('#wzsheet');
  if(!sheet){sheet=el('div');sheet.id='wzsheet';sheet.innerHTML='<div class="wzt">⚙️ Paramètres</div><div class="wzsub">'+APP_VER+' · '+NAV.label+'</div><button class="btn alt" id="wzsheetmute" style="width:100%">🔊 Son : '+(muted?'coupé':'activé')+'</button>';document.body.append(sheet);
   sheet.querySelector('#wzsheetmute').onclick=()=>{const m=$('#mute');if(m)m.click();sheet.classList.remove('on')};
@@ -1739,7 +1741,7 @@ function wzGear(){let sheet=$('#wzsheet');
     btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
    }catch(err){btn.textContent='📣 Échec : '+err.message}};}
  if(!sheet.querySelector('#wzsheetclose')){const x=el('button','btn alt','✕ FERMER');x.id='wzsheetclose';x.style.cssText='position:sticky;top:0;z-index:2;width:100%;margin-bottom:8px';x.onclick=()=>sheet.classList.remove('on');sheet.prepend(x)}if(!sheet.querySelector('#pushtext2')&&!sheet.querySelector('#pushtext')){
-  const b2=el('div');b2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
+  const b2=el('div');b2.id='admpush3';b2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
    +'<textarea id="pushtext2" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
    +'<button class="btn alt" id="pushsend2" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
   sheet.append(b2);
@@ -1748,7 +1750,7 @@ function wzGear(){let sheet=$('#wzsheet');
    try{const r=await (await fetch('/pushcustom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({at:ADMIN_TOK,text})})).json();
     btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
    }catch(err){btn.textContent='📣 Échec : '+err.message}};}
- sheet.classList.toggle('on')}
+ admPushSync();sheet.classList.toggle('on')}
 
 /* ---------- état ---------- */
 let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
@@ -2180,10 +2182,15 @@ function buildLobby(){
  {const sb=el('button','pubchip','🎨 Studio');sb.id='stbtn';sb.style.margin='8px auto';sb.onclick=openStudio;st.append(sb)}
  const w2=el('div','wait','⏳ Attends le chef…');w2.id='wt';w2.style.display=isMgr?'none':'';st.append(w2);
  const pm=el('details','params');pm.innerHTML='<summary>⚙️ PARAMÈTRES</summary><div class="help">Tests caméra, son et micro · voix · app · version</div>';
- const camB=el('button','btn alt','📷 MA WEBCAM : NON');camB.style.cssText='display:block;width:100%;margin-top:8px';
- camB.onclick=()=>{const c=document.getElementById('cambtn');if(c)c.click();setTimeout(()=>{camB.textContent='📷 MA WEBCAM : '+((document.getElementById('cambtn')||{}).textContent||'').includes('OUI')?'OUI':'NON'},600)};
- pm.append(camB);
- const admBox2=el('div');admBox2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
+ const camBox=el('div');camBox.style.cssText='margin-top:10px;border:2px solid #b7a6f5;border-radius:16px;padding:12px;background:#17142b';
+ camBox.innerHTML='<div style="font-weight:900;font-size:16px">📷 Ma webcam</div>'
+  +'<div id="camstate" style="margin:6px 0;font-weight:800;color:#cfc8ff">État : COUPÉE — personne ne te voit.</div>'
+  +'<video id="camprev" muted playsinline style="display:none;width:min(72vw,260px);height:auto;max-height:260px;object-fit:cover;border-radius:12px;border:3px solid #2bff8a;margin:6px auto"></video>'
+  +'<button class="btn alt" id="camtoggle2" style="display:block;width:100%;margin-top:6px">📷 ACTIVER MA WEBCAM</button>'
+  +'<div class="hint" style="margin-top:6px">Quand elle est activée, les autres joueurs te voient en direct, en petit en haut de leur écran. Touche le bouton pour la couper quand tu veux.</div>';
+ pm.append(camBox);
+ camBox.querySelector('#camtoggle2').onclick=()=>{if(typeof camToggle==='function')camToggle()};
+ const admBox2=el('div');admBox2.id='admpush2';admBox2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
   +'<textarea id="pushtext2" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés : dames, échecs et poker !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
   +'<button class="btn alt" id="pushsend2" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
  pm.append(admBox2);
@@ -2204,7 +2211,7 @@ function buildLobby(){
  const tst=el('div','share');
  tst.innerHTML='<div class="cfgt">TESTS</div>'
   +'<button class="btn alt" id="tstcam" style="display:block;width:100%;margin-top:8px">📷 TEST CAMÉRA</button>'
-  +'<div id="tstprev" style="display:none;width:min(52vw,180px);aspect-ratio:1;margin:8px auto;border-radius:14px;overflow:hidden;border:3px solid #0ff;background:#000"></div>'
+  +'<div id="tstprev" style="display:none;width:min(64vw,220px);aspect-ratio:16/10;margin:8px auto;border-radius:14px;overflow:hidden;border:3px solid #0ff;background:#000"></div>'
   +'<button class="btn alt" id="tstsnd" style="display:block;width:100%;margin-top:8px">🔊 TEST SON</button>'
   +'<button class="btn alt" id="tstmic" style="display:block;width:100%;margin-top:8px">🎤 TEST MICRO</button>'
   +'<div id="tstbarw" style="display:none;height:14px;border-radius:8px;background:#222;margin:8px 0;overflow:hidden"><div id="tstbar" style="height:100%;width:0;background:#2bff8a"></div></div>'
@@ -3060,7 +3067,7 @@ function mgRender(c){
    +(ctl.act&&ctl.locked==null?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')}
  else if(k==='next')h='<button data-b="0" style="width:min(92vw,420px);padding:16px;border:0;border-radius:14px;background:#b7a6f5;color:#17142b;font-size:20px;font-weight:900">SUIVANT ➜</button>';
  else if(k==='mime'||k==='quidit'||k==='chanson')h='<div class="cmsg">'+esc(ctl.secret||'👀 Devine !')+'</div>'+(ctl.options&&ctl.options.length?'<div class="minichoice">'+ctl.options.map((x,n)=>'<button data-b="'+n+'">'+esc(x)+'</button>').join('')+'</div>':'<div class="cmsg">🎭 À toi de jouer, les autres devinent…</div>');
- else if(k==='p4')h='<div class="cmsg">'+(ctl.turn?'👉 À toi : touche une colonne':'⏳ Adversaire joue…')+'</div><div style="background:linear-gradient(160deg,#2563eb,#1e3a8a);border:4px solid #93c5fd;border-radius:20px;padding:12px;box-shadow:0 14px 34px #0009,inset 0 2px 0 #fff6;max-width:440px;margin:auto"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
+ else if(k==='p4')h='<div class="cmsg">'+(ctl.turn?'👉 À toi : touche une colonne':'⏳ Adversaire joue…')+'</div><div class="p4board"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
 
  else if(k==='dames'||k==='echecs'){
   const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -3071,17 +3078,19 @@ function mgRender(c){
   const dests=sel!=null?moves.filter(m=>m[0]===sel).map(m=>m[1]):[];
   const order=ctl.white===false?[...Array(64).keys()].reverse():[...Array(64).keys()];
   const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},ck=ctl.clock||{me:300,opp:300};
-  h=(k==='echecs'?'<div style="display:flex;justify-content:space-between;max-width:min(94vw,480px);margin:0 auto 6px;font-weight:900">':'<div style="display:none">')+'<span style="background:'+(ctl.turn?'#242040':'#ffd400')+';color:'+(ctl.turn?'#fff':'#17142b')+';border-radius:999px;padding:4px 14px">⏱ Adversaire '+fmt(ck.opp)+'</span><span style="background:'+(ctl.turn?'#ffd400':'#242040')+';color:'+(ctl.turn?'#17142b':'#fff')+';border-radius:999px;padding:4px 14px">⏱ Toi '+fmt(ck.me)+'</span></div>'
-   +'<div class="cmsg">'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'👉 Touche la case d’arrivée':'👉 À toi : touche une pièce'):'⏳ Adversaire réfléchit…')+'</div>'
-   +'<div style="background:linear-gradient(160deg,#5b3a1e,#3a2412);padding:10px;border-radius:16px;box-shadow:0 16px 40px #000c,inset 0 2px 0 #fff3;max-width:min(94vw,480px);margin:auto">'
-   +'<div style="display:grid;grid-template-columns:repeat(8,1fr);border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 2px #0006">'
+  const _meL=lanes.find(l=>l.i===you),_opL=lanes.find(l=>l.i!==you&&l.alive)||lanes.find(l=>l.i!==you),_curL=ctl.turn?_meL:_opL;
+  const _avBig=l=>!l?'<div class="bd-av emoji">🦊</div>':(l.photo?'<img class="bd-av" src="'+l.photo+'">':space==='family'&&l.id?'<img class="bd-av" src="'+src(l.id)+'">':'<div class="bd-av emoji">'+(l.avatar||'🦊')+'</div>');
+  h='<div class="bd-wrap">'
+   +'<div class="bd-turn'+(ctl.turn?' mine':'')+'">'+_avBig(_curL)+'<div class="bd-turn-tx"><b>'+(ctl.turn?'À TOI DE JOUER':esc((_curL&&_curL.name)||'Adversaire')+' réfléchit…')+'</b><span>'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'Touche la case d’arrivée':'Touche une pièce'):'À toi juste après')+'</span></div></div>'
+   +(k==='echecs'?'<div class="bd-clocks"><span class="'+(ctl.turn?'':'on')+'">⏱ Adversaire '+fmt(ck.opp)+'</span><span class="'+(ctl.turn?'on':'')+'">⏱ Toi '+fmt(ck.me)+'</span></div>':'')
+   +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
      let inner='';
-     if(k==='echecs'&&v)inner='<span style="font-size:clamp(22px,7vw,40px);line-height:1;color:'+(v===v.toUpperCase()?'#fff8ec':'#1a120b')+';text-shadow:0 2px 3px #0009,0 0 2px #000">'+glyph[v]+'</span>';
+     if(k==='echecs'&&v)inner='<span class="bd-piece '+(v===v.toUpperCase()?'w':'b')+'">'+glyph[v.toLowerCase()]+'</span>';
      if(k==='dames'&&v)inner='<span style="display:block;width:78%;height:78%;margin:auto;border-radius:50%;background:'+(v<=2?'radial-gradient(circle at 35% 30%,#fff,#e8e0d0 55%,#b8a888)':'radial-gradient(circle at 35% 30%,#6b5a4a,#2a1c12 55%,#000)')+';box-shadow:0 3px 6px #000a,inset 0 -3px 6px #0006,inset 0 2px 3px #fff8;color:'+(v<=2?'#8a6d2f':'#ffd400')+';font-size:clamp(13px,4vw,20px);display:flex;align-items:center;justify-content:center">'+((v===2||v===4)?'♛':'')+'</span>';
      const hl=dests.includes(n),isSel=sel===n,last=(ctl.last||[]).includes(n);
      return '<button data-cell="'+n+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border:0;padding:0;cursor:pointer;position:relative;background:'+(isSel?'#ffd400':hl?'#7CFC9A':last?'#e8c96a':dark?'linear-gradient(145deg,#b07a45,#96622f)':'linear-gradient(145deg,#f0d9b5,#e3c491)')+';box-shadow:inset 0 0 0 1px #0002">'+inner+(hl?'<i style="position:absolute;inset:38%;border-radius:50%;background:#14532dcc"></i>':'')+'</button>';}).join('')
-   +'</div></div>';
+   +'</div></div></div>';
  }
 
  else if(k==='poker'){
@@ -3090,40 +3099,47 @@ function mgRender(c){
    const R=['','','2','3','4','5','6','7','8','9','10','V','D','R','A'],SU=['♠','♥','♦','♣'];
    const red=su===1||su===2,col=red?'#c8102e':'#171717';
    let center='';
-   if(r===14)center='<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:'+(big?54:42)+'px">'+SU[su]+'</span>';
-   else if(r>=11)center='<span style="position:absolute;inset:12% 18%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#fdf6d8,#f3d27a);border:2px solid #d4a017;border-radius:8px;font-size:'+(big?40:30)+'px;line-height:1">'+R[r]+'<small style="font-size:'+(big?26:20)+'px">'+SU[su]+'</small></span>';
-   else center=PIPS[r].map(p=>'<span style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;transform:translate(-50%,-50%)'+(p[1]>55?';rotate:180deg':'')+';font-size:'+(big?19:15)+'px;line-height:1">'+SU[su]+'</span>').join('');
-   return '<span style="position:relative;display:inline-block;width:'+(big?64:52)+'px;height:'+(big?92:74)+'px;background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;overflow:hidden;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;color:'+col+';font-weight:900">'
-   +'<span style="position:absolute;top:3px;left:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span>'
+   if(r===14)center='<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.55em">'+SU[su]+'</span>';
+   else if(r>=11)center='<span style="position:absolute;inset:12% 18%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#fdf6d8,#f3d27a);border:2px solid #d4a017;border-radius:8px;font-size:1.15em;line-height:1">'+R[r]+'<small style="font-size:.72em">'+SU[su]+'</small></span>';
+   else center=PIPS[r].map(p=>'<span style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;transform:translate(-50%,-50%)'+(p[1]>55?';rotate:180deg':'')+';font-size:.58em;line-height:1">'+SU[su]+'</span>').join('');
+   return '<span class="pkcard'+(big?' big':'')+'" style="color:'+col+'">'
+   +'<span style="position:absolute;top:3px;left:5px;text-align:center;line-height:.95;font-size:.58em;z-index:2">'+R[r]+'<small style="display:block;font-size:.74em">'+SU[su]+'</small></span>'
    +center
-   +'<span style="position:absolute;bottom:3px;right:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;transform:rotate(180deg);z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span></span>';
+   +'<span style="position:absolute;bottom:3px;right:5px;text-align:center;line-height:.95;font-size:.58em;transform:rotate(180deg);z-index:2">'+R[r]+'<small style="display:block;font-size:.74em">'+SU[su]+'</small></span></span>';
   }
   
   
-  const card=(c,big)=>c?cardFace(c.r,c.su,big):'<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:74px;background:repeating-linear-gradient(45deg,#8f1226 0 7px,#c01f3d 7px 14px);border:4px solid #fff;border-radius:9px;box-shadow:0 8px 18px #000b;color:#ffd400;font-size:24px;box-sizing:border-box">♠</span>';
+  const card=(c,big)=>c?cardFace(c.r,c.su,big):'<span class="pkcard back">♠</span>';
   const seats=ctl.seats||[];
   if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);}
   const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){if(typeof pkPlay==='function')pkPlay('pk-carte.mp3');}window._pkComm=_nc;
-  const seat=(o,pos)=>'<div style="position:absolute;'+pos+';transform:translate(-50%,-50%);text-align:center;z-index:3;'+(o.folded?'opacity:.45;filter:grayscale(1)':'')+'">'
-   +(o.u?'<img src="'+o.u+'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid '+(o.turn?'#ffd400':'#fff')+';box-shadow:0 6px 16px #000c'+(o.turn?';outline:4px solid #ffd40055':'')+'">':'<div style="width:58px;height:58px;border-radius:50%;background:linear-gradient(160deg,#3a3266,#1d1838);border:3px solid '+(o.turn?'#ffd400':'#fff')+';display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 6px 16px #000c;margin:auto">'+(o.avatar||'🦊')+'</div>')
-   +'<div style="background:#000d;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-top:3px;white-space:nowrap">'+esc(o.n)+'</div>'
-   +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;display:inline-block;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+o.chips+' €</div>'+(o.dealer?'<div style="position:absolute;top:-6px;right:-14px;width:24px;height:24px;border-radius:50%;background:#fff;color:#17142b;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #000a;border:2px solid #d4a017">D</div>':'')+(o.bet?'<div style="margin-top:4px"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#fff 0 38%,#c8102e 40% 62%,#fff 64%);border:2px dashed #fff;vertical-align:-5px;box-shadow:0 3px 7px #000a"></span> <b style="background:#000c;color:#ffd400;border-radius:999px;padding:2px 9px;font-size:13px">'+o.bet+' €</b></div>':'')+(o.hole?'<div style="margin-top:4px;display:flex;gap:3px;justify-content:center">'+o.hole.map(c=>card(c)).join('')+'</div>':'')+'</div>';
+  const jetons=b=>'<span class="pkstack"><span class="pkjeton"></span><span class="pkjeton bleu"></span><span class="pkjeton noir"></span></span><b>'+b+' €</b>';
+  const seat=(o,pos,xy)=>{const dx=50-xy[0],dy=47-xy[1],d=Math.hypot(dx,dy)||1,_f=innerHeight>700?84:66,bx=Math.round(dx/d*_f),by=Math.round(dy/d*_f)+(xy[1]>55?-66:0);
+   return '<div class="pkseat'+(o.folded?' folded':'')+(o.turn?' turn':'')+'" style="'+pos+'">'
+   +(o.u?'<img src="'+o.u+'" class="pkav'+(o.turn?' turn':'')+'">':'<div class="pkav emoji'+(o.turn?' turn':'')+'">'+(o.avatar||'🦊')+'</div>')
+   +(o.dealer?'<div class="pkdealer">D</div>':'')
+   +'<div class="pkname">'+esc(o.n)+'</div>'
+   +'<div class="pkchips">💶 '+o.chips+' €</div>'
+   +(o.bet?'<div class="pkbet" style="transform:translate(calc(-50% + '+bx+'px),'+by+'px)">'+jetons(o.bet)+'</div>':'')
+   +(o.hole?'<div class="pkshow">'+o.hole.map(c=>card(c)).join('')+'</div>':'')+'</div>';};
   const others=seats.filter(o=>!o.me),me=seats.find(o=>o.me);
-  const spots=['left:50%;top:-2%','left:6%;top:32%','left:94%;top:32%','left:10%;top:78%','left:90%;top:78%','left:26%;top:2%','left:74%;top:2%'];
-  h='<div style="position:relative;max-width:min(97vw,560px);margin:30px auto 0">'
-   +others.map((o,i)=>seat(o,spots[i%spots.length])).join('')
-   +'<div style="position:relative;background:radial-gradient(ellipse at 50% 36%,#2fae62,#177245 55%,#0b4d2c 82%);border:14px solid #3d2110;outline:4px solid #9a652f;border-radius:50%/44%;padding:34px 12px 26px;box-shadow:0 26px 60px #000d,inset 0 0 70px #0009,inset 0 3px 0 #fff5;text-align:center">'
-   +'<div style="color:#ffd400;font-weight:900;letter-spacing:3px;text-shadow:0 2px 5px #000">POKER · MAIN '+(ctl.hand||1)+'/5</div>'
-   +'<div style="display:inline-flex;align-items:center;gap:8px;background:#000b;color:#ffd400;border:2px solid #ffd400;border-radius:999px;padding:5px 18px;font-weight:900;margin:10px 0 14px;box-shadow:0 6px 16px #000a">💰 POT '+ctl.pot+'</div>'
-   +'<div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
-   +'<div style="color:#fff;font-weight:800;margin-top:14px;text-shadow:0 1px 4px #000">'+esc(ctl.turn?'👉 À toi de parler':(ctl.note||''))+'</div></div>'
-   +(me?'<div style="display:flex;align-items:flex-end;justify-content:center;gap:16px;margin-top:-30px;position:relative;z-index:4">'
-     +'<div style="text-align:center">'+(me.u?'<img src="'+me.u+'" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:3px solid '+(me.turn?'#ffd400':'#fff')+';box-shadow:0 6px 16px #000c">':'<div style="width:62px;height:62px;border-radius:50%;background:linear-gradient(160deg,#3a3266,#1d1838);border:3px solid '+(me.turn?'#ffd400':'#fff')+';display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 6px 16px #000c">'+(me.avatar||'🦊')+'</div>')
-     +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+me.chips+' €'+'</div></div>'
-     +'<div style="display:flex;gap:8px;transform:rotate(-2deg)">'+(ctl.hole||[]).map(c=>card(c,true)).join('')+'</div></div>':'')
+  const SPOTS={1:[[50,9]],2:[[28,9],[72,9]],3:[[50,8],[14,42],[86,42]],4:[[28,8],[72,8],[13,46],[87,46]],5:[[50,7],[17,15],[83,15],[11,70],[89,70]],6:[[32,7],[68,7],[11,30],[89,30],[12,70],[88,70]],7:[[50,6],[20,12],[80,12],[10,38],[90,38],[13,72],[87,72]],8:[[30,6],[70,6],[11,24],[89,24],[10,52],[90,52],[16,80],[84,80]],9:[[50,5],[22,9],[78,9],[10,30],[90,30],[10,58],[90,58],[20,82],[80,82]]};
+  const spotXY=SPOTS[Math.min(9,others.length)]||SPOTS[9],spots=spotXY.map(p=>'left:'+p[0]+'%;top:'+p[1]+'%');
+  h='<div class="pk-wrap"><div class="pk-tablewrap">'
+   +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+'/5</div>'
+   +'<div class="pkpot">💰 POT '+ctl.pot+' €</div>'
+   +'<div class="pkcomm">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
+   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler':(ctl.note||''))+'</div></div>'
+    +others.map((o,i)=>seat(o,spots[i%spots.length],spotXY[i%spotXY.length])).join('')
+   +(me?'<div class="pkme'+(me.turn?' turn':'')+'">'
+     +(me.bet?'<div class="pkbet mebet">'+jetons(me.bet)+'</div>':'')
+     +'<div class="pkme-id">'
+     +(me.u?'<img src="'+me.u+'" class="pkav big'+(me.turn?' turn':'')+'">':'<div class="pkav emoji big'+(me.turn?' turn':'')+'">'+(me.avatar||'🦊')+'</div>')
+     +'<div class="pkchips">💶 '+me.chips+' €</div></div>'
+     +'<div class="pkme-cards">'+(ctl.hole||[]).map(c=>card(c,true)).join('')+'</div></div>':'')
    +'</div>'
-   +(ctl.turn&&!ctl.folded?'<div style="max-width:min(94vw,480px);margin:16px auto 0;background:#0008;border:2px solid #ffd40066;border-radius:16px;padding:10px 14px"><div style="display:flex;justify-content:space-between;color:#fff;font-weight:900"><span>Relance</span><span id="pkraiseval" style="color:#ffd400">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" style="width:100%;accent-color:#ffd400;height:34px" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px"><button data-b="0" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#e02444,#8f0a24);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">✕ Se coucher</button><button data-b="1" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#4a90ff,#1d4ed8);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">'+(ctl.call>0?'💶 Suivre '+ctl.call:'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffe066,#f0a500);color:#17142b;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">⬆ Relancer +50 €</button></div>'
-     :'<div class="cmsg" style="margin-top:14px">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>');
+   +(ctl.turn&&!ctl.folded?'<div class="pkraisebox"><div class="pkraisehead"><span>Relance</span><span id="pkraiseval">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div class="pkactions"><button data-b="0" class="pkfold">✕ Se coucher</button><button data-b="1" class="pkcall">'+(ctl.call>0?'💶 Suivre '+ctl.call+' €':'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" class="pkraise">⬆ Relancer +50 €</button></div>'
+     :'<div class="cmsg pkwait">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>')+'</div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -3132,7 +3148,7 @@ function mgRender(c){
   const R={dames:'⚫ DAMES — Touche un pion, puis la case verte. Prise obligatoire : saute par-dessus un pion adverse. Si une autre prise est possible, la rafle continue. Arrivé au bout, ton pion devient dame ♛ et recule aussi. Tu gagnes quand l’adversaire n’a plus de pion ou ne peut plus bouger.',
    echecs:'♞ ÉCHECS — Touche une pièce, puis la case verte. Le roi ne peut pas rester en échec. Roque : touche le roi puis deux cases vers la tour. Un pion arrivé au bout devient dame. Échec et mat = partie gagnée.',
    poker:'🃏 POKER — 2 cartes pour toi, 5 communes (3, puis 1, puis 1). Parole, suivre, relancer +50 ou se coucher. 5 mains, le plus de jetons gagne.<br><b>Combinaisons, de la plus forte :</b><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>1. Quinte flush</b><br><small style="color:#cfc8ff">5 qui se suivent, même couleur</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">A♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">R♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">D♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">V♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">10♠</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>2. Carré</b><br><small style="color:#cfc8ff">4 pareilles</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">9♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">9♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">9♦</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">9♣</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>3. Full</b><br><small style="color:#cfc8ff">3 pareilles + 2 pareilles</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">9♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">9♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">9♦</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">4♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">4♥</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>4. Couleur</b><br><small style="color:#cfc8ff">5 même couleur</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">A♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">D♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">8♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">5♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">2♥</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>5. Suite</b><br><small style="color:#cfc8ff">5 qui se suivent</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">9♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">8♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">7♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">6♦</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">5♠</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>6. Brelan</b><br><small style="color:#cfc8ff">3 pareilles</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">7♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">7♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">7♦</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>7. Double paire</b><br><small style="color:#cfc8ff">2 paires</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">R♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">R♥</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">5♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">5♦</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>8. Paire</b><br><small style="color:#cfc8ff">2 pareilles</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">A♠</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#c8102e;font-weight:900;font-size:12px;margin-right:2px">A♥</span></span></span><br><span style="display:flex;align-items:center;gap:7px;margin:5px 0"><span style="min-width:128px"><b>9. Carte haute</b><br><small style="color:#cfc8ff">la plus forte seule</small></span><span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:34px;background:linear-gradient(160deg,#fff,#efe9dc);border-radius:4px;box-shadow:0 2px 5px #0008;color:#161616;font-weight:900;font-size:12px;margin-right:2px">A♠</span></span></span>'};
-  h='<button onclick="var e=document.getElementById(\'rulesbox\');e.style.display=e.style.display===\'block\'?\'none\':\'block\'" style="padding:5px 11px;border:2px solid #b7a6f5;border-radius:999px;background:#242040;color:#fff;font-weight:800;font-size:12px;margin-bottom:6px">ⓘ Règles</button>'
+  h='<button class="rulesbtn" onclick="var e=document.getElementById(\'rulesbox\');e.style.display=e.style.display===\'block\'?\'none\':\'block\'">ⓘ Règles</button>'
    + '<div id="rulesbox" style="display:none;position:fixed;inset:0;z-index:200;background:#000a;padding:18px;box-sizing:border-box" onclick="if(event.target===this)this.style.display=\'none\'"><div style="max-width:min(94vw,480px);max-height:84dvh;overflow-y:auto;margin:6dvh auto;background:#242040;border:2px solid #b7a6f5;border-radius:16px;padding:14px;color:#fff;text-align:left;line-height:1.45;box-shadow:0 22px 60px #000"><button onclick="document.getElementById(\'rulesbox\').style.display=\'none\'" style="float:right;padding:8px 13px;border:0;border-radius:999px;background:#c8102e;color:#fff;font-weight:900">✕ Fermer</button>'+R[k]+'</div></div>'+h;
  }
  c.innerHTML=h;c.dataset.mg=key;
@@ -3914,29 +3930,8 @@ document.addEventListener('pointerdown',e=>{try{const AC=window.AudioContext||wi
  if(b&&typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='poker'){window._pkCall=ctl.call||0;pkSound(+b.dataset.b);if(+b.dataset.b===2){const r=document.getElementById('pkraise');if(r)b.dataset.b=String(1000+(+r.value));}}},true);
 </script>
 
-<style>/* v137 : Suivant toujours visible en bas, webcam ne cache plus le titre */
-body.wiz .wzfoot{position:fixed!important;left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:80;background:#17142bf2;border-radius:16px;padding:8px;box-shadow:0 -6px 24px #000a}
-body.wiz #stage{padding-bottom:96px}
-#cambtn{top:auto!important;bottom:calc(92px + env(safe-area-inset-bottom));left:8px}
-@media (min-width:900px){body.wiz .wzfoot{left:50%;right:auto;transform:translateX(-50%);width:min(94vw,980px)}#cambtn{bottom:14px;left:14px}}
-</style>
 
-<style>/* v138 : rien caché derrière le pied fixe, tous écrans assistant */
-body.wiz .wzscr{padding-bottom:190px!important}
-body.wiz .wzgames{padding-bottom:190px!important}
-body.wiz #stage{padding-bottom:190px!important}
-</style>
 
-<style>/* v142 : étape jeux sans scroll, tuiles adaptées à la hauteur d'écran */
-body.wiz .wzscr{padding-bottom:150px!important}
-body.wiz .wzgames{overflow:hidden!important;padding-bottom:0!important;display:flex;flex-direction:column}
-body.wiz .wzgames .wtiles{flex:1;min-height:0;grid-auto-rows:minmax(46px,1fr)}
-body.wiz .wzgrp{margin:5px 2px 3px;font-size:12px}
-body.wiz .wtile .av{font-size:20px;line-height:1}
-body.wiz .wtile .nm{font-size:11px;line-height:1.05}
-body.wiz #stage{padding-bottom:150px!important}
-@media (max-height:700px){body.wiz .wtile .av{font-size:16px}body.wiz .wtile .nm{font-size:10px}body.wiz .wzgrp{margin:3px 2px 2px}}
-</style>
 
 <style>/* v143 : poker compact, tout sur une page, pas de doublons */
 body.game #cambtn{display:none!important}
@@ -3948,17 +3943,7 @@ body.pk #stage{padding:2px 6px!important}
 #cambtn{display:none!important}
 </style>
 
-<style>/* v154 : mobile first, aucun chevauchement, tout tient sur l'écran */
-body.wiz .wzscr{padding-bottom:96px!important}
-body.wiz .wzgames{overflow:visible!important;display:block}
-body.wiz .wzgames .wtiles{grid-auto-rows:minmax(52px,9.5dvh);flex:none}
-body.wiz .wzgrp{margin:7px 2px 4px}
-body.pk #stage{display:none!important}
-@media (max-height:760px){
- body.wiz .wzgames .wtiles{grid-auto-rows:minmax(44px,8.6dvh)}
- body.wiz .wtile .av{font-size:15px}body.wiz .wtile .nm{font-size:9.5px}
-}
-</style>
+
 </body>
 </html>
 
@@ -3967,25 +3952,38 @@ body.pk #stage{display:none!important}
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
 <style>#cambox{position:fixed;top:52px;right:6px;z-index:60;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
-#cambox img{width:72px;height:54px;object-fit:cover;border-radius:10px;border:2px solid #b7a6f5;background:#000}
+#cambox img{width:96px;height:auto;max-height:120px;object-fit:cover;display:block;border-radius:10px;border:2px solid #b7a6f5;background:#000}
 #cambox span{font-size:10px;background:#000a;padding:1px 5px;border-radius:6px}
 #cambtn{position:fixed;top:52px;left:6px;z-index:61;border:2px solid #b7a6f5;background:#242040;color:#fff;border-radius:999px;padding:6px 10px;font-weight:800}</style>
 <script>
-let camStream=null,camTimer=null;const camSeen={};
+let camStream=null,camTimer=null,camVid=null;const camSeen={};
 function camUi(){let b=document.getElementById('cambtn');if(!b){b=document.createElement('button');b.id='cambtn';b.onclick=camToggle;document.body.append(b);
  const box=document.createElement('div');box.id='cambox';document.body.append(box)}
- b.textContent=camStream?'📷 Ma webcam : OUI':'📷 Ma webcam : NON';b.style.display=(space==='family')?'':'none'}
-async function camToggle(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;clearInterval(camTimer);camUi();return}
- try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:160,height:120,facingMode:'user'},audio:false})}catch(e){alert('Webcam refusée ou absente.');return}
- const v=document.createElement('video');v.srcObject=camStream;v.muted=true;v.playsInline=true;await v.play();
- const cv=document.createElement('canvas');cv.width=160;cv.height=120;const cx=cv.getContext('2d');
- const shot=()=>{if(!camStream)return;cx.drawImage(v,0,0,160,120);send({t:'cam',img:cv.toDataURL('image/jpeg',.55)})};
- shot();camTimer=setInterval(shot,600);camUi()}
+ b.textContent=camStream?'📷 Ma webcam : OUI':'📷 Ma webcam : NON';b.style.display=(space==='family')?'':'none';
+ const st=document.getElementById('camstate'),tg=document.getElementById('camtoggle2'),pv=document.getElementById('camprev');
+ if(st)st.innerHTML=camStream?'État : <span style="color:#2bff8a">EN DIRECT</span> — les autres joueurs te voient.':'État : COUPÉE — personne ne te voit.';
+ if(tg)tg.textContent=camStream?'⏹ COUPER MA WEBCAM':'📷 ACTIVER MA WEBCAM';
+ if(pv){if(camStream){if(pv.srcObject!==camStream)pv.srcObject=camStream;pv.style.display='block';pv.play().catch(()=>{})}else{pv.style.display='none';pv.srcObject=null}}}
+async function camToggle(){if(camStream){camStop();return}
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})}
+ catch(e){const st=document.getElementById('camstate');if(st)st.textContent='État : REFUSÉE — autorise la caméra dans ton navigateur, puis réessaie.';return}
+ /* La vidéo doit vivre DANS la page, sinon certains téléphones figent l'image envoyée. */
+ if(!camVid){camVid=document.createElement('video');camVid.id='camvid';camVid.muted=true;camVid.playsInline=true;camVid.setAttribute('playsinline','');
+  camVid.style.cssText='position:fixed;left:0;bottom:0;width:4px;height:3px;opacity:.01;pointer-events:none;z-index:1';document.body.append(camVid)}
+ camVid.srcObject=camStream;try{await camVid.play()}catch(e){}
+ const cv=document.createElement('canvas');cv.width=256;cv.height=192;const cx=cv.getContext('2d');let lastT=-1,frozen=0;
+ const shot=()=>{if(!camStream)return;
+  if(camVid.currentTime===lastT){if(++frozen>=2){frozen=0;camVid.play().catch(()=>{})}}else{frozen=0;lastT=camVid.currentTime}
+  if(camVid.readyState>=2&&camVid.videoWidth){const vw=camVid.videoWidth,vh=camVid.videoHeight,w=256,h=Math.max(96,Math.min(320,Math.round(w*vh/vw)));
+   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+   cx.drawImage(camVid,0,0,w,h);send({t:'cam',img:cv.toDataURL('image/jpeg',.55)})}};
+ shot();clearInterval(camTimer);camTimer=setInterval(shot,500);camUi()}
 function camShow(m){const box=document.getElementById('cambox');if(!box)return;let d=camSeen[m.pid];
  if(!d){d=document.createElement('div');d.innerHTML='<img alt=""><br><span></span>';box.append(d);camSeen[m.pid]=d}
  d.querySelector('img').src=m.img;d.querySelector('span').textContent=m.name;
  clearTimeout(d._t);d._t=setTimeout(()=>{d.remove();delete camSeen[m.pid]},3000)}
 function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}clearInterval(camTimer);camTimer=null;
+ if(camVid)camVid.srcObject=null;
  const box=document.getElementById('cambox');if(box)box.innerHTML='';for(const k in camSeen)delete camSeen[k];camUi()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)camStop()});
 window.addEventListener('pagehide',camStop);window.addEventListener('beforeunload',camStop);
@@ -4070,3 +4068,194 @@ async function pushSubscribe(){try{
 if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
 document.addEventListener('pointerdown',()=>{try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission().then(p=>{if(p==='granted')pushSubscribe()});else pushSubscribe()}catch(e){}},{once:true});
 </script>
+
+<style>/* ===== v159 : mobile first, tout tient sur l'écran, aucun chevauchement =====
+   Règle unique : chaque écran est une colonne flex de la hauteur de l'écran.
+   Le pied (Précédent/Suivant, actions poker) est DANS le flux, jamais fixe par-dessus.
+   Les zones de jeu prennent la place restante (flex:1, min-height:0) et leurs
+   éléments sont bornés en largeur ET en hauteur (vw + dvh). */
+#top{flex:none;min-height:44px;padding:5px 8px}
+#ttl{font-size:clamp(15px,4.5vw,20px)}
+#stage{flex:1 1 auto;min-height:0}
+#lanes,#ptt{flex:none}
+body:not(.wiz):not(.game) #stage{overflow-y:auto;padding-bottom:88px}
+
+/* bandeau installer : compact, jamais sur le menu de choix ni en partie */
+#pwab{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:8px 10px;gap:8px}
+#pwab img{width:36px;height:36px;flex-basis:36px}
+#pwab .pt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pwab .pt span{display:none}
+#pwago{padding:9px 10px;font-size:14px;white-space:nowrap}
+#pwax{width:30px;height:30px;flex-basis:30px}
+body.wiz #pwab,body.game #pwab{display:none!important}
+
+/* ----- assistant 4 étapes (famille + public) ----- */
+body.wiz #stage{overflow:hidden;padding:2px 10px 8px;justify-content:flex-start}
+.wz{width:min(100%,560px);height:100%;max-height:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0}
+#wzfam,#wzpub{display:flex;flex-direction:column;height:100%;min-height:0}
+.wzsteps{flex:none;margin:2px 0 4px}
+.wzscr{display:none;flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden;gap:4px;padding:0!important}
+.wzscr.on{display:flex}
+.wzscr>*{flex:none;min-height:0}
+.wzt{font-size:clamp(17px,5vw,22px);line-height:1.1}
+.wzsub{font-size:12.5px;line-height:1.25}
+.wzchef{padding:6px 8px;font-size:12.5px}
+.wzchef button{padding:8px 10px;white-space:nowrap}
+.wzgames{flex:1 1 auto!important;min-height:0;display:flex!important;flex-direction:column;overflow:hidden!important;padding:0!important}
+.wzgrp{flex:none;margin:5px 2px 3px;font-size:11.5px;line-height:1.1}
+.wzgames .wtiles,.wzscr>.wtiles{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:6px;align-content:stretch}
+.wzscr>.wtiles.th{grid-auto-rows:1fr}
+.wtile{min-height:0;min-width:0;padding:2px;border-radius:12px;overflow:hidden;gap:1px}
+.wtile .av{font-size:min(28px,3.6dvh);line-height:1.05}
+.wtiles.th .wtile .av{font-size:min(24px,3.2dvh)}
+.wtile .nm{font-size:clamp(9px,2.7vw,11.5px);line-height:1.05;max-height:2.15em;overflow:hidden}
+.wtiles.th .wtile .nm{font-size:clamp(8.5px,2.5vw,10.5px)}
+.wtile .why{font-size:8.5px;line-height:1.05;max-height:2.1em;overflow:hidden}
+.wzbar{flex:none;padding:6px 8px;margin:4px 0}
+.wzbar.wzall{margin-top:6px}
+.wzbar.wzall .pubchip{min-height:34px;padding:6px 8px;font-size:13.5px}
+.wzteam{flex:none;margin-top:5px;padding:4px 8px}
+.wztm i{width:32px;height:32px}
+.wzfoot{position:static!important;flex:none;width:auto!important;left:auto;right:auto;bottom:auto;transform:none;display:flex;gap:8px;padding:7px 0 0;margin-top:5px;background:none;box-shadow:none;border-radius:0;z-index:auto}
+.wzfoot .btn{flex:1 1 0;min-width:0;min-height:48px;padding:10px 6px;font-size:clamp(14px,4.2vw,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wzfoot .wzprev{flex:.78 1 0}
+body.wiz .caro .cards{width:min(42vw,180px,20dvh)}
+body.wiz .caro .arr{flex-basis:38px;height:60px}
+.wzminis{flex:none}
+.wzmini{width:clamp(30px,9vw,40px);height:clamp(30px,9vw,40px)}
+.wzseg{grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.wzseg button{padding:9px 1px;min-width:0;font-size:clamp(11px,3.4vw,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wzseg.df button{font-size:clamp(10.5px,3.2vw,12.5px);padding:9px 0}
+.wzscr[data-wzscr="0"]{justify-content:space-evenly}
+@media (max-width:420px){#fs{display:none}}
+@media (max-width:359px){.pkactions button{font-size:11.5px}}
+#ttl{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:379px){#pwab img{display:none}#pwab .pt b{font-size:13px}}
+body.game #volf{left:auto;right:6px;top:calc(50px + env(safe-area-inset-top));bottom:auto}
+body.game #volp{bottom:auto;top:38px;left:auto;right:0}
+.wzrecap{flex:1 1 auto;min-height:0;overflow-y:auto;font-size:14px;line-height:1.45}
+.pubplayers{flex:1 1 auto;min-height:0;overflow-y:auto}
+
+/* ----- mini-jeux en général ----- */
+body.mg #stage{flex:0 1 auto;min-height:0}
+body.game.mg #ctl,body.mg #ctl{flex:1 1 auto;min-height:0;max-height:none;overflow:hidden;display:flex;flex-direction:column;justify-content:center;width:min(100%,560px);margin:0 auto;padding:2px 8px calc(8px + env(safe-area-inset-bottom))}
+body.mg #lanes .lane,body.mg #lanes.many .lane{width:clamp(34px,10.5vw,50px)}
+body.game #lanes:has(>.lane:nth-child(2):last-child){gap:34px}
+body.game #lanes:has(>.lane:nth-child(2):last-child) .lane{width:clamp(48px,15vw,68px)}
+body.game #lanes:has(>.lane:nth-child(2):last-child) .ln{font-size:12.5px}
+.vsline{width:min(94vw,520px)}
+.miniboard,.mp-pub{width:min(88vw,360px,44dvh)}
+.minichoice{width:min(94vw,430px)}
+.minichoice button{min-height:clamp(84px,16dvh,130px);font-size:clamp(34px,10vw,52px)}
+.minipads{width:min(84vw,340px,38dvh)}
+.nbkeys button{height:clamp(40px,6.4dvh,56px)}
+.tf-btn{width:min(62vw,250px,32dvh)}
+.p4board{width:min(94vw,440px,58dvh);margin:0 auto;background:linear-gradient(160deg,#2563eb,#1e3a8a);border:4px solid #93c5fd;border-radius:20px;padding:10px;box-shadow:0 14px 34px #0009,inset 0 2px 0 #fff6}
+.p4board>div:first-child{display:grid;grid-template-columns:repeat(7,1fr);gap:min(7px,1.8vw)}
+.p4board button{min-width:0;min-height:0;padding:0}
+
+/* ----- dames / échecs / poker : plein écran de jeu ----- */
+body.pk #stage,body.pk #lanes{display:none!important}
+body.pk #ctl{width:min(100%,600px)}
+.rulesbtn{align-self:flex-start;flex:none;padding:5px 11px;border:2px solid #b7a6f5;border-radius:999px;background:#242040;color:#fff;font-weight:800;font-size:12.5px;margin:2px 0 4px}
+.bd-wrap{--bw:min(94vw,55dvh,480px);flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%}
+.bd-clocks{width:var(--bw);display:flex;justify-content:space-between;gap:8px;font-weight:900}
+.bd-clocks span{background:#242040;color:#fff;border-radius:999px;padding:4px 12px;font-size:clamp(12px,3.6vw,15px);white-space:nowrap}
+.bd-clocks span.on{background:#ffd400;color:#17142b}
+.bd-frame{width:var(--bw);background:linear-gradient(160deg,#5b3a1e,#3a2412);padding:8px;border-radius:16px;box-shadow:0 16px 40px #000c,inset 0 2px 0 #fff3}
+.bd-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 2px #0006}
+.bd-grid button{min-width:0;min-height:0}
+.bd-piece{font-size:calc(var(--bw)/11);line-height:1;display:block}
+.bd-piece.w{color:#fff8ec;text-shadow:0 1px 2px #000,0 0 3px #000,-1px 0 0 #3a2412,1px 0 0 #3a2412,0 -1px 0 #3a2412,0 1px 0 #3a2412}
+.bd-piece.b{color:#1a120b;text-shadow:0 1px 2px #fff6}
+
+/* poker */
+.pk-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;width:100%}
+.pk-tablewrap{position:relative;flex:1 1 auto;min-height:0}
+.pktable{position:absolute;left:2%;right:2%;top:14%;bottom:17%;background:radial-gradient(ellipse at 50% 36%,#2fae62,#177245 55%,#0b4d2c 82%);border:11px solid #3d2110;outline:3px solid #9a652f;border-radius:50%/46%;box-shadow:0 22px 50px #000d,inset 0 0 60px #0009,inset 0 3px 0 #fff5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5%;padding:3% 7%;text-align:center}
+.pkhand{color:#ffd400;font-weight:900;letter-spacing:2px;font-size:clamp(12px,3.8vw,16px);text-shadow:0 2px 5px #000;white-space:nowrap}
+.pkpot{display:inline-flex;align-items:center;gap:6px;background:#000b;color:#ffd400;border:2px solid #ffd400;border-radius:999px;padding:3px 14px;font-weight:900;font-size:clamp(13px,4vw,17px);box-shadow:0 6px 16px #000a;white-space:nowrap}
+.pkcomm{display:flex;gap:6px;justify-content:center;flex-wrap:nowrap;max-width:100%}
+.pknote{color:#fff;font-weight:800;font-size:clamp(12.5px,3.9vw,16px);text-shadow:0 1px 4px #000;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkcard{--cw:min(13vw,6.6dvh,54px);position:relative;display:inline-block;flex:none;width:var(--cw);height:calc(var(--cw)*1.42);font-size:calc(var(--cw)*.5);background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;overflow:hidden;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;font-weight:900}
+.pkcard.big{--cw:min(16vw,8.8dvh,66px)}
+.pkcard.back{display:inline-flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#8f1226 0 7px,#c01f3d 7px 14px);border:4px solid #fff;color:#ffd400;font-size:calc(var(--cw)*.45);box-sizing:border-box}
+.pkseat{position:absolute;transform:translate(-50%,-50%);z-index:3;text-align:center;width:max-content;max-width:24vw}
+.pkseat.folded{opacity:.45;filter:grayscale(1)}
+.pkav{width:clamp(34px,6dvh,50px);height:clamp(34px,6dvh,50px);border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 6px 16px #000c;display:block;margin:0 auto;box-sizing:border-box}
+.pkav.emoji{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#3a3266,#1d1838);font-size:clamp(19px,3.4dvh,29px)}
+.pkav.turn{border-color:#ffd400;outline:4px solid #ffd40055}
+.pkav.big{width:clamp(44px,7.4dvh,62px);height:clamp(44px,7.4dvh,62px)}
+.pkdealer{position:absolute;top:-4px;right:-9px;width:22px;height:22px;border-radius:50%;background:#fff;color:#17142b;font-weight:900;font-size:12.5px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #000a;border:2px solid #d4a017;z-index:4}
+.pkname{background:#000d;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22vw}
+.pkchips{background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900;display:inline-block;margin-top:2px;box-shadow:0 4px 10px #0008;white-space:nowrap}
+.pkbet{margin-top:2px;white-space:nowrap}
+.pkjeton{display:inline-block;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle,#fff 0 38%,#c8102e 40% 62%,#fff 64%);border:2px dashed #fff;vertical-align:-4px;box-shadow:0 3px 7px #000a}
+.pkbet b{background:#000c;color:#ffd400;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:3px}
+.pkshow{display:flex;gap:3px;justify-content:center;margin-top:3px}
+.pkshow .pkcard{--cw:min(10vw,5dvh,42px)}
+.pkme{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:4;display:flex;align-items:flex-end;gap:12px}
+.pkme-id{text-align:center}
+.pkme-cards{display:flex;gap:7px;transform:rotate(-2deg)}
+.pkraisebox{flex:none;width:min(100%,480px);margin:0 auto;background:#0008;border:2px solid #ffd40066;border-radius:14px;padding:5px 12px 1px}
+.pkraisehead{display:flex;justify-content:space-between;color:#fff;font-weight:900;font-size:14.5px;line-height:1.2}
+#pkraiseval{color:#ffd400}
+#pkraise{width:100%;accent-color:#ffd400;height:24px;margin:0}
+.pkactions{flex:none;display:flex;gap:8px;width:min(100%,520px);margin:0 auto}
+.pkactions button{flex:1 1 0;min-width:0;padding:12px 2px;border:0;border-radius:999px;font-weight:900;font-size:clamp(12px,3.5vw,15.5px);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7}
+.pkfold{background:linear-gradient(180deg,#e02444,#8f0a24);color:#fff}
+.pkcall{background:linear-gradient(180deg,#4a90ff,#1d4ed8);color:#fff}
+.pkraise{background:linear-gradient(180deg,#ffe066,#f0a500);color:#17142b}
+.pkwait{flex:none;margin:2px 0}
+
+/* écrans courts */
+@media (max-height:700px){
+ .wzsub{display:none}
+ body.wiz .caro .cards{width:min(38vw,150px,17dvh)}
+ .wzbar{padding:4px 8px}
+ .wzfoot .btn{min-height:44px}
+}
+@media (max-height:520px){
+ #top{min-height:38px}
+ .wzgrp{margin:2px;font-size:10.5px}
+ .wtile .av{font-size:14px}
+ .pkav{width:30px;height:30px}
+ .pktable{top:16%;bottom:20%}
+}
+
+/* grand écran */
+@media (min-width:900px){
+ .wz{width:min(92vw,860px)}
+ body.pk #ctl{width:min(100%,680px)}
+ .bd-wrap{--bw:min(60dvh,520px)}
+}
+
+</style>
+<style>/* ===== v160 : tour de jeu visible, jetons sur la table ===== */
+.bd-wrap{--bw:min(94vw,49dvh,480px)}
+.bd-turn{display:flex;align-items:center;gap:12px;background:#0009;border:2px solid #ffffff2e;border-radius:999px;padding:5px 18px 5px 5px;max-width:96vw}
+.bd-turn.mine{border-color:#ffd400;box-shadow:0 0 0 3px #ffd40044,0 10px 26px #000a}
+.bd-av{width:clamp(58px,10.5dvh,84px);height:clamp(58px,10.5dvh,84px);border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 20px #000c;flex:none;box-sizing:border-box}
+.bd-av.emoji{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#3a3266,#1d1838);font-size:clamp(32px,6dvh,48px)}
+.bd-turn.mine .bd-av{border-color:#ffd400;animation:bdpulse 1.1s ease-in-out infinite}
+@keyframes bdpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.bd-turn-tx{text-align:left;min-width:0}
+.bd-turn-tx b{display:block;color:#fff;font-size:clamp(16px,4.8vw,21px);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-turn.mine .bd-turn-tx b{color:#ffd400}
+.bd-turn-tx span{display:block;color:#cfc8ff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkav{transition:transform .25s ease}
+.pkseat.turn{z-index:6}
+.pkseat.turn .pkav{transform:scale(1.34);border-color:#ffd400;outline:4px solid #ffd40055}
+.pkseat.turn .pkname{margin-top:11px;background:#ffd400;color:#17142b}
+.pkme.turn .pkav{transform:scale(1.24);border-color:#ffd400;outline:4px solid #ffd40055}
+.pkme.turn .pkchips{margin-top:10px}
+.pkbet{position:absolute;left:50%;top:calc(100% + 2px);z-index:5;display:flex;align-items:center;gap:3px;white-space:nowrap;filter:drop-shadow(0 5px 8px #000a)}
+.pkstack{display:inline-flex}
+.pkstack .pkjeton{width:19px;height:19px;margin-left:-8px}
+.pkstack .pkjeton:first-child{margin-left:0}
+.pkjeton.bleu{background:radial-gradient(circle,#fff 0 38%,#1d4ed8 40% 62%,#fff 64%)}
+.pkjeton.noir{background:radial-gradient(circle,#fff 0 38%,#17142b 40% 62%,#fff 64%)}
+.pkbet b{font-size:13px;padding:2px 9px}
+.pkbet.mebet{top:-40px;transform:translateX(-50%)}
+@media (max-height:520px){.bd-av{width:46px;height:46px}.bd-turn-tx b{font-size:15px}}
+</style>

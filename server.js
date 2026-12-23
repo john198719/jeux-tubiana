@@ -106,7 +106,7 @@ for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche
 }
 console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
-const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'X-Robots-Tag': 'noindex' };
+const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'X-Robots-Tag': 'noindex' };
 const server = http.createServer((req, res) => {
   for (const [k, v] of Object.entries(SEC_H)) res.setHeader(k, v);
   if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -3199,8 +3199,8 @@ async function miniPoker(ctx){
     const show=(note,turnP,reveal)=>{
       ctx.stage('<div class="theme">🃏 POKER</div>','POKER');
       players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
-        seats:alive.map((i,idx)=>({dealer:idx===dealer%alive.length,sb:idx===(dealer)%alive.length,bb:idx===(dealer+1)%alive.length,n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i],folded:folded.has(i),turn:i===turnP,me:i===p,hole:reveal&&i!==p?hole[i]:null})),
-        turn:p===turnP,lastAct,minRaise:20,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
+        seats:alive.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i],folded:folded.has(i),turn:i===turnP,me:i===p,hole:reveal&&i!==p?hole[i]:null})),
+        turn:p===turnP,lastAct,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
       ctx.push();};
     for(const stageCards of [0,3,1,1]){
       for(let k=0;k<stageCards;k++)community.push(deck.pop());
@@ -3219,7 +3219,7 @@ async function miniPoker(ctx){
         const act=ans[p]?ans[p].b:1;
         lastAct={type:act===0&&toCall>0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
         if(act===0&&toCall>0)folded.add(p);
-        else if(act===2||act>=1000)put(p,toCall+Math.max(20,act>=1000?act-1000:50));
+        else if(act===2||act>=1000)put(p,toCall+(act>=1000?act-1000:50));
         else put(p,toCall);
       }
     }
