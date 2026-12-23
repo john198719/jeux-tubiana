@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v206';
+const APP_VER='Version 23/12 · v207';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1683,7 +1683,7 @@ function wzTeamSync(){const t=document.getElementById('wzteam');if(!t||!lobby)re
  t.innerHTML='<b class="wzteam-t">Dans la partie : '+L.length+'</b><div class="wzteam-l">'+(L.length?L.map(({c,k})=>'<span class="wztm'+(c.mine?' me':'')+(!c.bot&&!c.mine&&!c.online?' off':'')+'" style="--c:'+esc(CH[k].color)+'"><i><img src="'+src(CH[k].id)+'" alt="">'+(c.bot?'<em>🤖</em>':c.mine?'<em>✔</em>':'')+'</i><small>'+esc(c.name||CH[k].nick)+'</small></span>').join(''):'<small class="wzteam-v">Touche une photo pour entrer.</small>')+'</div>';
  const me=t.querySelector('.wztm.me')||t.querySelector('.wztm:last-child');if(me)me.scrollIntoView&&(me.parentNode.scrollLeft=Math.max(0,me.offsetLeft-me.parentNode.clientWidth/2))}
 function wzMiniSync(){wzTeamSync();const m=document.getElementById('wzminis');if(!m)return;[...m.children].forEach((b,k)=>{const c=lobby&&lobby.cards[k];b.classList.toggle('cur',k===caroK);b.classList.toggle('me',!!(c&&c.mine));b.classList.toggle('taken',!!c&&!c.mine);let bd=b.querySelector('.wzmb');if(c&&(c.bot||c.mine)){if(!bd){bd=el('span','wzmb');b.append(bd)}bd.textContent=c.bot?'🤖':'✔'}else if(bd)bd.remove()})}
-function admPushSync(){const ok=isAdmin&&space==='family';['wzsheetadm'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none'})}
+function admPushSync(){const ok=isAdmin&&space==='family';['wzsheetadm','admpush2'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none'})}
 setInterval(()=>{try{admPushSync()}catch(e){}},1000);
 function wzGear(){let sheet=$('#wzsheet');
  if(!sheet){sheet=el('div');sheet.id='wzsheet';sheet.innerHTML='<div class="wzt">⚙️ Paramètres</div><div class="wzsub">'+APP_VER+' · '+NAV.label+'</div><button class="btn alt" id="wzsheetmute" style="width:100%">🔊 Son : '+(muted?'coupé':'activé')+'</button>';document.body.append(sheet);
@@ -2165,6 +2165,17 @@ function buildLobby(){
   +'<div class="hint" style="margin-top:6px">Quand elle est activée, les autres joueurs te voient en direct, en petit en haut de leur écran. Touche le bouton pour la couper quand tu veux.</div>';
  pm.append(camBox);
  camBox.querySelector('#camtoggle2').onclick=()=>{if(typeof camToggle==='function')camToggle()};
+ /* v207 : bloc admin « notification à tout le monde » dans les PARAMÈTRES famille, retiré par erreur en v204 */
+ const admBox2=el('div');admBox2.id='admpush2';admBox2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
+  +'<textarea id="pushtext2" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés : dames, échecs et poker !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
+  +'<button class="btn alt" id="pushsend2" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
+ pm.append(admBox2);
+ admBox2.querySelector('#pushsend2').onclick=async e=>{const btn=e.currentTarget,text=admBox2.querySelector('#pushtext2').value.trim();
+  if(!text){btn.textContent='📣 Écris ton texte d’abord';return}
+  btn.textContent='📣 Envoi…';
+  try{const r=await (await fetch('/pushcustom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({at:ADMIN_TOK,text})})).json();
+   btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
+  }catch(err){btn.textContent='📣 Échec : '+err.message}};
  const sh=el('div','share'),url=location.origin+location.pathname,txt='🎮 Viens jouer au Tubiana Battle avec nous ! '+url;
  const wa=el('button','btn wa','📲 INVITER SUR WHATSAPP');wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');sh.append(wa);
  const cp2=el('button','btn alt','🔗 COPIER LE LIEN');cp2.onclick=async()=>{try{await navigator.clipboard.writeText(url);cp2.textContent='✔ LIEN COPIÉ'}catch(e){window.prompt('Copie ce lien :',url)}setTimeout(()=>cp2.textContent='🔗 COPIER LE LIEN',2200)};sh.append(cp2);
