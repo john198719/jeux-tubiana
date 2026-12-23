@@ -2674,7 +2674,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || !!(r.players[i].ws && r.players[i].ws.readyState === 1), pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
@@ -3018,7 +3018,9 @@ async function batailleMatch(ctx, a, b, label) {
       duo.forEach(p => { const q = foeOf(p); ctx.ctl(p, { mode: 'mini', kind: 'bataille', view: 'play', reveal: true, id: ++ev, size: NV, fleet: NV_FLEET, turn: false, foe: ctx.name(p), foeName: ctx.name(q), mine: fleets[q], inc: nvMarks(shots[p], fleets[q]), shots: nvMarks(shots[q], fleets[p]), sunk: nvSunk(shots[p], fleets[q]), lost: nvSunk(shots[q], fleets[p]), hitsFoe: fleets[q].map(sh => sh.filter(x => shots[p].has(x)).length), hitsMe: fleets[p].map(sh => sh.filter(x => shots[q].has(x)).length), banner: '👀 Voici l’écran de ' + ctx.name(q), secs: 0 }); });
       watchers().forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'bataille', view: 'watch', sides: [a, b].sort((x, y) => x - y).map(p => { const q = foeOf(p); return { name: ctx.name(p), fleet: fleets[p], inc: nvMarks(shots[q], fleets[p]), lost: nvSunk(shots[q], fleets[p]) }; }) }));
       ctx.push();
-      await ctx.collect(duo, 30000, 0, () => ({ b: 0, t: 60000 }));
+      const humans = duo.filter(p => !ctx.bot(p)); let clicked = false;
+      if (humans.length) await ctx.collectMulti(humans, 30000, () => { clicked = true; }, null, () => clicked); /* v194 : un clic SUIVANT suffit, le robot ne bloque plus 30 s */
+      else await ctx.sleep(1500);
       show(false, '🏆 ' + ctx.name(turn) + ' gagne la bataille !', 'boom', 'win');
       ctx.push(); await ctx.sleep(2600); ctx.noCtl(); return { winner: turn, loser: foe };
     }
@@ -3177,8 +3179,8 @@ async function boardMatch(ctx,a,b,kind){
     else{const more=damesApply(db,m,turn===a);if(more.length){chain=m[1];}else{chain=null;turn=turn===a?b:a;}}
   }
 }
-async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Deux joueurs. Prise obligatoire, rafle enchaînée.','⚫');const[a,b]=ctx.al;return boardMatch(ctx,a,b,'dames');}
-async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Deux joueurs. Échec et mat !','♞');const[a,b]=ctx.al;return boardMatch(ctx,a,b,'echecs');}
+async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Deux joueurs. Prise obligatoire, rafle enchaînée.','⚫');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'dames')).loser; /* v193 : la boucle attend l'indice du perdant, pas {winner,loser} */}
+async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Deux joueurs. Échec et mat !','♞');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'echecs')).loser;}
 
 
 /* ----- Poker Texas Hold'em : jusqu'à élimination à 0 €, blindes qui montent ----- */
@@ -3205,7 +3207,7 @@ function pokerEval(cards){
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
 async function miniPoker(ctx){
   await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
-  const players=ctx.al.slice(), chips={}, gone=new Set();players.forEach(i=>chips[i]=1000);
+  const players=ctx.al.slice(), chips={}, gone=new Set();players.forEach(i=>{chips[i]=1000;if(ctx.pid)pkGone.delete(ctx.pid(i));}); /* v190 : nouvelle partie, personne n'est « parti » d'avance */
   let dealer=0,hand=0;
   while(players.filter(i=>chips[i]>0&&!gone.has(i)).length>=2||pkPending.length){hand++;
     while(pkPending.length&&players.length<10){const j=pkPending.shift();if(players.some(i=>globalThis.__pl[i]&&globalThis.__pl[i].pid===j.pid))continue;const idx=globalThis.__pl.push({k:j.k,pid:j.pid,name:CH[j.k].nick,bot:false,alive:true,ls:'',turn:false,done:false,ctl:{mode:'none'}})-1;claims[j.k]={pid:j.pid,name:CH[j.k].nick};players.push(idx);chips[idx]=1000;pushLanes();syncAll();}
