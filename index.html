@@ -1835,7 +1835,7 @@ const GAME_ONLY_MSGS=new Set(['stage','lanes','ctl','reveal','ov','vs','duelwin'
 function isLateGameMsg(t,ph){return ph!=='game'&&GAME_ONLY_MSGS.has(t)}
 function cleanGameUi(cutMedia){
  phase='lobby';lanes=[];ctl={mode:'none'};rev=null;optTxt=[];dstrokes=[];dDraw=false;clearTimeout(dTm);dTm=0;
- document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme');nvP=null;nvSeen='';
+ document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme');nvP=null;nvSeen='';
  const app=$('#app');if(app)app.classList.remove('gray');
  const st=$('#stage');if(st){st.classList.remove('rv','sin2');st.style.justifyContent='flex-start';st.scrollTop=0}
  const L=$('#lanes');if(L){L.classList.remove('on','many');L.innerHTML=''}
@@ -3144,7 +3144,7 @@ function mgRender(c){
   else if(ctl.phase==='answer')act='<div class="cmsg">🗣️ Réponds à voix haute, puis touche :</div><div class="quiyn"><button data-b="1" class="oui">✔ OUI</button><button data-b="2" class="non">✖ NON</button></div>';
   else if(ctl.phase==='elim')act='<div class="cmsg">'+esc(ctl.note||'')+'</div><div class="quiyn"><button id="quiguess" class="quibtn2">'+(Q.guess?'👆 Touche le visage que tu devines !':'🎯 DEVINER')+'</button><button data-b="3" class="quibtn2">✔ FINI, AU SUIVANT</button></div>';
   else act='<div class="cmsg">'+esc(ctl.note||'⏳ En attente…')+'</div>';
-  h='<div class="quiwrap"><div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div>'+act
+  h='<div class="quiwrap"><div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div><div class="quiact">'+act+'</div>'
    +'<div class="quigrid">'+Array.from({length:24},(_,n)=>'<button data-qui="'+n+'" class="'+(Q.elim[n]?'elim':'')+(Q.guess&&ctl.phase==='elim'?' guess':'')+'">'+face(n)+'</button>').join('')+'</div></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
@@ -3157,7 +3157,7 @@ function mgRender(c){
   h='<button class="rulesbtn" onclick="var e=document.getElementById(\'rulesbox\');e.style.display=e.style.display===\'block\'?\'none\':\'block\'">ⓘ Règles</button>'
    + '<div id="rulesbox" style="display:none;position:fixed;inset:0;z-index:200;background:#000a;padding:18px;box-sizing:border-box" onclick="if(event.target===this)this.style.display=\'none\'"><div style="max-width:min(94vw,480px);max-height:84dvh;overflow-y:auto;margin:6dvh auto;background:#242040;border:2px solid #b7a6f5;border-radius:16px;padding:14px;color:#fff;text-align:left;line-height:1.45;box-shadow:0 22px 60px #000"><button onclick="document.getElementById(\'rulesbox\').style.display=\'none\'" style="float:right;padding:8px 13px;border:0;border-radius:999px;background:#c8102e;color:#fff;font-weight:900">✕ Fermer</button>'+R[k]+'</div></div>'+h;
  }
- c.innerHTML=h;c.dataset.mg=key;
+ c.innerHTML=h;c.dataset.mg=key;c.dataset.fk=k+'/'+(ctl.view||'');
  if(k==='bataille'&&ctl.view==='play')nvSeen=''+ctl.id;if(k==='morpion')mpSeen=''+ctl.id;
 }
 
@@ -3189,7 +3189,7 @@ function renderCtl(){
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
-  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
+  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('qme',mini&&ctl.kind==='qui');B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
   if(!mini)delete c.dataset.mg}
  if(phase==='lobby'||(you<0&&!ctl.watch)){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
@@ -3866,7 +3866,7 @@ function fitZoom(elm,availH,availW){
  let r=Math.min(1,availH/h,availW&&w?availW/w:1);
  if(r<0.999)elm.style.zoom=Math.max(.42,r).toFixed(3);
 }
-let fitBusy=false,fitQueued=false;
+let fitBusy=false,fitQueued=false,fitMgKey='';
 function fitAll(){
  if(fitBusy){fitQueued=true;return}fitBusy=true;
  try{
@@ -3893,8 +3893,13 @@ function fitAll(){
    const total=kids.reduce((a,e)=>a+e.offsetHeight,0)+Math.max(0,kids.length-1)*6+12;
    const ctl=$('#ctl'),lanes=$('#lanes'),ptt=$('#ptt');
    const avail=st.clientHeight;
-   if(total>avail&&avail>0){const r=Math.max(.45,avail/total);kids.forEach(e=>e.style.zoom=r.toFixed(3))}
-   if(ctl&&ctl.classList.contains('on')){if(document.body.classList.contains('mg'))ctl.style.zoom='';else fitZoom(ctl,Math.max(120,H*.42),W)}
+   const mg=document.body.classList.contains('mg');
+   if(total>avail&&avail>0&&!mg){const r=Math.max(.45,avail/total);kids.forEach(e=>e.style.zoom=r.toFixed(3))}
+   if(ctl&&ctl.classList.contains('on')){
+    if(mg){ /* v205 : les commandes se réduisent pour tenir, une seule fois par jeu (clé fk) ; le facteur ne remonte jamais en cours de partie : aucun saut */
+     const k=ctl.dataset.fk||'';if(fitMgKey!==k){fitMgKey=k;ctl.style.zoom=''}
+     if(ctl.scrollHeight>ctl.clientHeight+1&&ctl.clientHeight>0){const z=(parseFloat(ctl.style.zoom)||1)*ctl.clientHeight/ctl.scrollHeight;ctl.style.zoom=Math.max(.42,z).toFixed(3)}
+    }else fitZoom(ctl,Math.max(120,H*.42),W)}
   }
   /* Studio, paramètres, studio public, modales */
   /* Studio : scroll naturel, aucun zoom qui écrase les cartes */
@@ -3904,8 +3909,8 @@ function fitAll(){
  }catch(e){}
  fitBusy=false;if(fitQueued){fitQueued=false;requestAnimationFrame(fitAll)}
 }
-addEventListener('resize',()=>requestAnimationFrame(fitAll));
-addEventListener('orientationchange',()=>setTimeout(fitAll,80));
+addEventListener('resize',()=>{fitMgKey='';requestAnimationFrame(fitAll)});
+addEventListener('orientationchange',()=>{fitMgKey='';setTimeout(fitAll,80)});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>requestAnimationFrame(fitAll));
 let fitSched=false;new MutationObserver(()=>{if(fitSched)return;fitSched=true;requestAnimationFrame(()=>{fitSched=false;fitAll()})}).observe(document.body,{childList:true,subtree:true});
 requestAnimationFrame(fitAll);
@@ -3980,6 +3985,17 @@ body.pk #stage{padding:2px 6px!important}
 
 
 
+<style>/* v205 : plus aucun saut vertical dans les mini-jeux (bandeau fixe, hauteurs réservées) */
+body.mg #stage{flex:0 0 auto}
+body.mg #stage .qtxt{min-height:2.2em;display:flex;align-items:center;justify-content:center}
+body.mg #ctl .cmsg{min-height:2.4em;display:flex;flex-direction:column;align-items:center;justify-content:center}
+/* Qui est-ce ? : la consigne est dans les commandes, les portraits sont dans le bandeau VS */
+body.qme #stage .qtxt,body.qme #lanes{display:none!important}
+.quisecret{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 8px;margin-bottom:6px}
+.quisecret .quiface{width:44px;height:70px;margin:0;flex:0 0 auto}
+.quiact{min-height:132px;display:flex;flex-direction:column;justify-content:center;gap:4px;margin-bottom:4px}
+.quiact .cmsg{margin:0}
+</style>
 </body>
 </html>
 
