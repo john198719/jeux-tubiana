@@ -538,7 +538,7 @@ wss.on('connection', (ws, req) => {
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
         if (ownerCount(c.pid) >= ownMax(c)) return reply({ ok: false, msg: 'Limite atteinte (150 créations).' });
         if (!studioT.has(theme) && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
-        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 70000); mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
+        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 45000); mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
         genQuestions(String(m.theme).trim().slice(0, 60), n, level).then(r => {
           c.genBusy = false;
           if (!r.ok) return reply({ ok: false, msg: r.msg });
@@ -619,7 +619,7 @@ wss.on('connection', (ws, req) => {
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
         if (kind !== 'p') { const room = Math.min(ownMax(c) - ownerCount(c.pid), kind === 'q' ? 1500 - studioQ.size : kind === 'l' ? 600 - studioL.size : 1500 - studioG.size); if (room <= 0) return reply({ ok: false, msg: 'Limite de créations atteinte.' }); n = Math.min(n, room); }
         if (!studioT.has(theme) && !BASE_BY_LABEL[theme] && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
-        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 70000); const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine); pushLobby(); send(ws, { t: 'genprog', done: 0, total: n });
+        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 45000); const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine); pushLobby(); send(ws, { t: 'genprog', done: 0, total: n });
         (async () => {
           const have = new Set(), items = [], avoid = [];
           const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'i' ? [...studioG.values()].filter(x => x.kind === 'i' && x.theme === theme).map(x => x.a + ' / ' + x.b) : ['d','m','c'].includes(kind) ? [...studioG.values()].filter(x => x.kind === kind && x.theme === theme).map(x => x.w) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
@@ -1192,7 +1192,7 @@ async function roundBlur(n) {
 
 /* ---------- GÉNÉRATION AUTOMATIQUE DE QUESTIONS (Google Gemini, clé gratuite) ---------- */
 const GKEY = process.env.GEMINI_API_KEY || '', GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
-const GMODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']);
+const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-flash-latest'];
 const genLog = new Map(); let genGlobal = [];
 function gPost(model, body) {
   return new Promise(res => {
@@ -1201,7 +1201,7 @@ function gPost(model, body) {
       const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
         let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 400000) rq.destroy(); }); r.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { } res({ status: r.statusCode, j }); });
       });
-      rq.setTimeout(25000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
+      rq.setTimeout(30000, () => { rq.destroy(); res({ status: 0 }); }); rq.on('error', () => res({ status: 0 })); rq.end(data);
     } catch (e) { res({ status: 0 }); }
   });
 }
@@ -1220,7 +1220,7 @@ async function genQuestions(theme, n, level) {
     if (r.status === 429) return { ok: false, msg: 'Quota gratuit atteint, réessaie dans quelques minutes.' };
     if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
   }
-  return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
+  return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
 async function genJson(prompt) {
   const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: .7, responseMimeType: 'application/json' } };
@@ -1235,7 +1235,7 @@ async function genJson(prompt) {
     if (r.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint, réessaie plus tard (remise à zéro vers 9 h du matin).' };
     if (r.status === 400 || r.status === 401 || r.status === 403) { const em = r.j && r.j.error && r.j.error.message || ''; if (/api key|API_KEY|permission/i.test(em)) return { ok: false, msg: 'Clé Gemini refusée : vérifie GEMINI_API_KEY sur Render.' }; }
   }
-  return { ok: false, msg: 'Le service de génération ne répond pas (code ' + last.status + ').' };
+  return { ok: false, msg: 'IA sans réponse après 30 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
 }
 const cl2 = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(Boolean))].slice(0, 4);
 const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50, m: 50, c: 50 }; // éléments demandés par appel à l'IA
@@ -3095,7 +3095,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
         if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
+          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 60000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
@@ -3104,7 +3104,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
         if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
+          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 60000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
       }

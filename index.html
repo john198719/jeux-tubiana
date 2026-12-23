@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v111';
+const APP_VER='Version 22/12 · v113';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3343,7 +3343,7 @@ function stClick(e){
  if(a==='open'){stTheme=b.dataset.n;stFth='';stForm=false;stView='theme';stTab='q';stEdit=null;stImg='';stRender();$('#studio').scrollTop=0;return}
 if(a==='gdel'){const gid=b.dataset.id;if(stArm!=='d'+gid){stArm='d'+gid;stRender();setTimeout(()=>{if(stArm==='d'+gid){stArm='';if(stView==='theme')stRender()}},3000);return}stArm='';stG=stG.filter(x=>x.id!==gid);send({t:'sdel',id:gid});stRender();return}
  if(a==='gadd'){const w=($('#gwd')||{}).value||'';if(!w.trim()){stMsg('Écris au moins un mot.');return}send({t:'gadd',theme:stTheme,words:w});return}
-if(a==='gen2'){if(stAiBusy){stMsg('Une génération est déjà en cours.');return}const k=$('#aik').value,n=+$('#ain').value,lv=+$('#ailv').value;stAiK=k;stAiN=n;stAiLv=lv;stAiBusy=true;stMsg('Génération en cours… '+(n>=50?'(1 à 2 minutes)':'(10 à 40 secondes)'),1);send({t:'gen2',kind:k,theme:stTheme,n,level:lv});setTimeout(()=>{if(stAiBusy){stAiBusy=false;stMsg('⚠ Génération trop longue, arrêtée. Réessaie.')}},70000);return}
+if(a==='gen2'){if(stAiBusy){stMsg('Une génération est déjà en cours.');return}const k=$('#aik').value,n=+$('#ain').value,lv=+$('#ailv').value;stAiK=k;stAiN=n;stAiLv=lv;stAiBusy=true;stMsg('Génération en cours… '+(n>=50?'(1 à 2 minutes)':'(10 à 40 secondes)'),1);send({t:'gen2',kind:k,theme:stTheme,n,level:lv});setTimeout(()=>{if(stAiBusy){stAiBusy=false;stMsg('⚠ Génération trop longue, arrêtée. Réessaie.')}},45000);return}
  if(a==='gen'){const th=($('#gth').value||'').trim();if(!th){stMsg('Écris le titre du thème.');return}stMsg('Génération en cours… (10 à 30 secondes)',1);send({t:'gen',theme:th,n:+$('#gn').value,level:+$('#glv').value});return}
  if(a==='mkt'){const n=($('#tnm').value||'').trim().toUpperCase().slice(0,24);if(!n){stMsg('Écris le nom du thème.');return}
   if(studio.themes.some(t=>t.name===n)){stMsg('Ce thème existe déjà.');return}
