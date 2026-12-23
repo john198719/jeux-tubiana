@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v180';
+const APP_VER='Version 23/12 · v182';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1782,7 +1782,7 @@ function onMsg(m){
   case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
   case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
-  case 'hi':space=m.space||'family';famTok=m.ft||'';if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'hi':space=m.space||'family';if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'cam':camShow(m);break;
   case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
@@ -1867,7 +1867,7 @@ const GAME_ONLY_MSGS=new Set(['stage','lanes','ctl','reveal','ov','vs','duelwin'
 function isLateGameMsg(t,ph){return ph!=='game'&&GAME_ONLY_MSGS.has(t)}
 function cleanGameUi(cutMedia){
  phase='lobby';lanes=[];ctl={mode:'none'};rev=null;optTxt=[];dstrokes=[];dDraw=false;clearTimeout(dTm);dTm=0;
- document.body.classList.remove('game','grvote','imit','mg','nv','nvme','mpme');nvP=null;nvSeen='';
+ document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme');nvP=null;nvSeen='';
  const app=$('#app');if(app)app.classList.remove('gray');
  const st=$('#stage');if(st){st.classList.remove('rv','sin2');st.style.justifyContent='flex-start';st.scrollTop=0}
  const L=$('#lanes');if(L){L.classList.remove('on','many');L.innerHTML=''}
@@ -1914,7 +1914,16 @@ function setPhase(p){
 
 /* ---------- accueil + mode public ---------- */
 function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none';const v=$('#pubvoiceb');if(v){const host=phase==='game'&&((space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr));const on=space==='public'?!!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice):!!voiceOn;v.style.display=host?'':'none';v.textContent='🎤 MICRO : '+(on?'ACTIVÉ':'COUPÉ');v.classList.toggle('on',on);v.style.opacity='1'}}
-function goMenu(){if(phase==='game'&&!confirm('Quitter la partie et revenir au menu ?'))return;
+function showWatchChoice(){if(phase!=='game'||you>=0)return;let o=$('#watchchoice');if(o)return;o=el('div');o.id='watchchoice';
+ o.style.cssText='position:fixed;inset:0;background:#0d0a26ee;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:22px;text-align:center';
+ o.innerHTML='<div style="font-size:52px">🎮</div><div style="color:#fff;font-size:25px;font-weight:900">Un jeu est en cours</div><div style="color:#cfc8ff;font-size:16px">Voulez-vous rejoindre la partie ?</div>'
+ +'<button id="wcsee" style="width:min(92vw,420px);padding:18px;border:0;border-radius:18px;background:linear-gradient(90deg,#ffd400,#ff9d00);color:#1a1033;font-size:20px;font-weight:900">👀 REJOINDRE LA PARTIE</button>'
+ +'<button id="wcmenu" style="width:min(92vw,420px);padding:16px;border:2px solid #6b63b8;border-radius:18px;background:#1c1747;color:#fff;font-size:18px;font-weight:800">🏠 ALLER AU MENU</button>';
+ document.body.append(o);
+ o.querySelector('#wcsee').onclick=()=>o.remove();
+ o.querySelector('#wcmenu').onclick=()=>{o.remove();window._watchChoice=0;space='home';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}
+function goMenu(){if(phase==='game'&&!confirm(isMgr?'Tu es le chef : quitter arrête la partie pour tout le monde. Continuer ?':'Quitter la partie et revenir au menu ?'))return;
+ if(phase==='game'&&isMgr)send({t:'reset'}); /* le chef qui part arrête toute la partie */
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;pubRoomEdit=false;pubCustomOpen=false;famTok='';famCodePending='';
  space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;
  cleanGameUi(true);buildHome(); /* menu propre tout de suite, sans attendre le serveur */
@@ -3162,7 +3171,7 @@ function mgRender(c){
    +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+(ctl.blind?' · BLINDES '+ctl.blind+'/'+(ctl.blind*2)+' €':'')+'</div>'
    +'<div class="pkpot">💰 POT '+ctl.pot+' €</div>'
    +'<div class="pkcomm">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
-   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler':(ctl.note||''))+'</div></div>'
+   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler · 20 s max':(ctl.note||''))+'</div>'+(ctl.turn?'<div class="mgbar pkbar"><i style="animation-duration:20s"></i></div>':'')+'</div>'
     +others.map((o,i)=>seat(o,spots[i%spots.length],spotXY[i%spotXY.length])).join('')
    +(me?'<div class="pkme'+(me.turn?' turn':'')+'">'
      +(me.bet?'<div class="pkbet mebet">'+jetons(me.bet)+'</div>':'')
