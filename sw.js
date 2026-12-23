@@ -3,7 +3,7 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'tubiana-pwa-v121';
+const CACHE = 'tubiana-pwa-v123';
 const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
 
 self.addEventListener('install', e => {
@@ -56,7 +56,7 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) {}
   e.waitUntil(self.registration.showNotification(d.title || 'Tubiana Battle', {
     body: d.body || 'Quelqu’un vient de se connecter, tu n’es pas seul !',
-    icon: '/icon-game-192.png', badge: '/icon-game-192.png', data: { url: d.url || '/' }
+    icon: '/icon-game-512.png?v=123', data: { url: d.url || '/' }
   }));
 });
 self.addEventListener('notificationclick', e => {

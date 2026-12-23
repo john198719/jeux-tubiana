@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v121';
+const APP_VER='Version 23/12 · v123';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1717,7 +1717,15 @@ function wzTeamSync(){const t=document.getElementById('wzteam');if(!t||!lobby)re
 function wzMiniSync(){wzTeamSync();const m=document.getElementById('wzminis');if(!m)return;[...m.children].forEach((b,k)=>{const c=lobby&&lobby.cards[k];b.classList.toggle('cur',k===caroK);b.classList.toggle('me',!!(c&&c.mine));b.classList.toggle('taken',!!c&&!c.mine);let bd=b.querySelector('.wzmb');if(c&&(c.bot||c.mine)){if(!bd){bd=el('span','wzmb');b.append(bd)}bd.textContent=c.bot?'🤖':'✔'}else if(bd)bd.remove()})}
 function wzGear(){let sheet=$('#wzsheet');
  if(!sheet){sheet=el('div');sheet.id='wzsheet';sheet.innerHTML='<div class="wzt">⚙️ Paramètres</div><div class="wzsub">'+APP_VER+' · '+NAV.label+'</div><button class="btn alt" id="wzsheetmute" style="width:100%">🔊 Son : '+(muted?'coupé':'activé')+'</button>';document.body.append(sheet);
-  sheet.querySelector('#wzsheetmute').onclick=()=>{const m=$('#mute');if(m)m.click();sheet.classList.remove('on')}}
+  sheet.querySelector('#wzsheetmute').onclick=()=>{const m=$('#mute');if(m)m.click();sheet.classList.remove('on')};
+  const pb=el('button','btn alt','🔔 Tester la notification');pb.style.cssText='width:100%;margin-top:8px';
+  pb.onclick=async()=>{pb.textContent='🔔 Test en cours…';try{
+    if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();
+    if(typeof pushSubscribe==='function')await pushSubscribe();
+    const r=await (await fetch('/pushtest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid:PID})})).json();
+    pb.textContent=r.subs?('🔔 Envoyée ('+r.results.join(',')+')'):'🔔 Aucun abonnement sur ce téléphone';
+  }catch(e){pb.textContent='🔔 Échec : '+e.message}};
+  sheet.append(pb)}
  if(!sheet.querySelector('#wzsheetclose')){const x=el('button','btn alt','✕ FERMER');x.id='wzsheetclose';x.style.cssText='position:sticky;top:0;z-index:2;width:100%;margin-bottom:8px';x.onclick=()=>sheet.classList.remove('on');sheet.prepend(x)}sheet.classList.toggle('on')}
 
 /* ---------- état ---------- */
@@ -3830,7 +3838,7 @@ let lastPlayers=-1;
 setInterval(()=>{try{
  const cards=document.querySelectorAll('#lanes .lane').length;
  if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted')
-  new Notification('Tubiana Battle',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:'/icon-game-192.png'});
+  new Notification('Tubiana Battle',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:'/icon-game-512.png?v=123'});
  lastPlayers=cards;
 }catch(e){}},2000);
 async function pushSubscribe(){try{
