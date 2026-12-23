@@ -538,7 +538,7 @@ wss.on('connection', (ws, req) => {
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
         if (ownerCount(c.pid) >= ownMax(c)) return reply({ ok: false, msg: 'Limite atteinte (150 créations).' });
         if (!studioT.has(theme) && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
-        c.genBusy = true; mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
+        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 70000); mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now);
         genQuestions(String(m.theme).trim().slice(0, 60), n, level).then(r => {
           c.genBusy = false;
           if (!r.ok) return reply({ ok: false, msg: r.msg });
@@ -619,7 +619,7 @@ wss.on('connection', (ws, req) => {
         if (c.genBusy) return reply({ ok: false, msg: 'Une génération est déjà en cours.' });
         if (kind !== 'p') { const room = Math.min(ownMax(c) - ownerCount(c.pid), kind === 'q' ? 1500 - studioQ.size : kind === 'l' ? 600 - studioL.size : 1500 - studioG.size); if (room <= 0) return reply({ ok: false, msg: 'Limite de créations atteinte.' }); n = Math.min(n, room); }
         if (!studioT.has(theme) && !BASE_BY_LABEL[theme] && studioT.size >= 40) return reply({ ok: false, msg: 'Trop de thèmes (40 maximum).' });
-        c.genBusy = true; const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine); pushLobby(); send(ws, { t: 'genprog', done: 0, total: n });
+        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 70000); const nCalls = Math.ceil(n / per); for (let i = 0; i < nCalls; i++) { mine.push(now); genGlobal.push(now); } genLog.set(c.pid, mine); pushLobby(); send(ws, { t: 'genprog', done: 0, total: n });
         (async () => {
           const have = new Set(), items = [], avoid = [];
           const old = kind === 'q' ? [...studioQ.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'l' ? [...studioL.values()].filter(x => x.theme === theme).map(x => x.q) : kind === 'i' ? [...studioG.values()].filter(x => x.kind === 'i' && x.theme === theme).map(x => x.a + ' / ' + x.b) : ['d','m','c'].includes(kind) ? [...studioG.values()].filter(x => x.kind === kind && x.theme === theme).map(x => x.w) : [...studioP.values()].filter(x => x.theme === theme).map(x => x.label || x.name);
@@ -890,7 +890,7 @@ function recap(list, title, tie) {
   setStage(`<div class="qtxt">${esc(title)}</div><div class="list">${rows}</div>`);
   return sleep(3800);
 }
-let explained = new Set();
+globalThis.__grimAlbum = {}; explained = new Set();
 function announce(n, title, rule, ic, durMs) {
   if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(2600).then(() => setOv(null)); }
   explained.add(title);
@@ -1855,7 +1855,7 @@ async function roundGrim(n) {
     // 2) chacun prend sa photo (compte à rebours sur son téléphone, temps réel)
     stg('PHOTO !', '📸 À TOI', '');
     humans.forEach(i => setCtl(i, { mode: 'grim', ph: 'shoot', g: X.id, l: X.l, im: X.img }));
-    await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
+    await wait(GR_T.shoot, () => { const on = onlinePids(); return humans.filter(h => players[h] && on.has(players[h].pid)).every(h => ph[h]); }, (i, m) => { if (m.t !== 'gr') return; const ack = o => sendPid(players[i].pid, Object.assign({ t: 'grack' }, o)); if (players[i].bot) return ack({ ok: false, why: 'robot' }); if (ph[i]) return ack({ ok: true, dup: true }); if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée (format/taille ' + String(m.img || '').length + ', max 90000)' }); ph[i] = m.img; (globalThis.__grimAlbum = globalThis.__grimAlbum || {})[players[i].name] = [...((globalThis.__grimAlbum || {})[players[i].name] || []), m.img]; players[i].done = true; ack({ ok: true }); setCtl(i, { mode: 'grim', ph: 'wait', g: X.id, l: X.l }); pushLanes(); });
     noCtl();
     // 3) les photos côte à côte
     const order = shuffle(al.slice()), cands = order.filter(i => ph[i]);
@@ -3050,7 +3050,7 @@ async function startGame() {
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
   const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1 && players.length >= 3))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
-  explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
+  globalThis.__grimAlbum = {}; explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
@@ -3092,11 +3092,19 @@ async function startGame() {
         setStage(`<div class="theme">🏁 JEU ${party}/${schedule.length} TERMINÉ</div><div class="pfcres won" style="--c:${colorOf(w)}">🏆 ${esc(players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
         await sleep(5000);
       } else if (schedule.length > 1) {
+        const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}"><figcaption>${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'mime', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
+          await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
         setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties, grand: true });
       } else {
+        const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}"><figcaption>${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'mime', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
+          await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
       }
