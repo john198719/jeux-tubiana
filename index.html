@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v141';
+const APP_VER='Version 23/12 · v152';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1652,8 +1652,8 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  const games=cfg.rounds.filter(r=>r.id!=='voice');
  const selGames=games.filter(r=>r.on);
  const chef=isMgr?'':'<div class="wzchef">'+(role&&role.host?'<span>👑 '+esc(role.host)+' choisit les jeux et lance la partie.</span>':role&&role.hold?'<span>👑 L’administrateur choisit les jeux.</span>':'<span>Personne ne choisit encore les jeux.</span><button data-wchef="1">👑 C’est moi</button>')+'</div>';
- const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=(r.id==='dames'||r.id==='echecs')&&tot>2,ok=!few&&!(r.na&&!isMgr);
-  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?'2 joueurs max':prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"').replace('class="wtile','class="wtile'+(isMgr?'':' ro'))});
+ const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=((r.id==='dames'||r.id==='echecs')&&tot>2)||(r.id==='poker'&&tot>10),ok=!few&&!(r.na&&!isMgr);
+  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?(r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"').replace('class="wtile','class="wtile'+(isMgr?'':' ro'))});
  const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}}; /* redessiner pendant qu'on touche faisait « perdre » le toucher */
  if(s2){const old=s2.querySelector('.wzgames'),sc=old?old.scrollTop:0;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.querySelector('.wzgames').scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
@@ -1663,7 +1663,7 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  const lvn=['🎲 Mélange','🟢 Facile','🟠 Moyen','🔴 Difficile','📈 Progressif'];
  if(s4)put(s4,'<div class="wzt">4 · La partie</div><div class="wzsub">Dernier réglage, puis on joue.</div>'+chef
   +'<div class="wzlab">Nombre de parties</div><div class="wzseg">'+[1,2,3,4,5].map(n=>'<button data-wparties="'+n+'" class="'+((cfg.parties||1)===n?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+n+'</button>').join('')+'</div>'
-  +(selGames.some(r=>r.id==='quiz')?'<div class="wzlab">Difficulté des questions</div><div class="wzseg df">'+lvn.map((t,k)=>'<button data-wlv="'+k+'" class="'+((cfg.level||0)===k?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+t+'</button>').join('')+'</div>':'')
+  +(selGames.some(r=>['quiz','dames','echecs','poker'].includes(r.id))?'<div class="wzlab">Difficulté</div><div class="wzseg df">'+lvn.map((t,k)=>'<button data-wlv="'+k+'" class="'+((cfg.level||0)===k?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+t+'</button>').join('')+'</div>':'')
   +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b>'+(wzNeedThemes(cfg.themes)?'<br>🏷️ '+esc(cfg.themes.filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):'')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b></div>'
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>');
  wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',games:b.dataset.wzg})});
@@ -2080,15 +2080,15 @@ function buildPublicRoom(){
  :`<div class="wzbar"><b id="pubBotCount">${pubBotCount}</b></div><div class="wait">⏳ L’hôte prépare la partie…</div>`}
  ${made}
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
- const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=(id==='dames'||id==='echecs')&&pubTotal>2,on=(cfg.games||[]).includes(id);
-  ptiles[id]=wzTile(WZ_ICON[id]||'🎮',pubEsc(l),on,few,few?'2 joueurs max':'','data-pgame="'+id+'"').replace('class="wtile','class="wtile'+(pubRoom.hostMe?'':' ro'))});
+ const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=((id==='dames'||id==='echecs')&&pubTotal>2)||(id==='poker'&&pubTotal>10),on=(cfg.games||[]).includes(id);
+  ptiles[id]=wzTile(WZ_ICON[id]||'🎮',pubEsc(l),on,few,few?(r.id==='poker'?'10 joueurs max':'2 joueurs max'):'','data-pgame="'+id+'"').replace('class="wtile','class="wtile'+(pubRoom.hostMe?'':' ro'))});
  const step1=`<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">${pubTotal} joueurs · ${pubRoom.hostMe?(cfg.games||[]).length+' jeu(x) choisi(s)':'l’hôte choisit les jeux'}</div>`+wzGamesHtml(ptiles)+(pubRoom.hostMe?wzAllBar:'');
  const step2=`<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div><div class="wtiles th" style="grid-template-columns:repeat(${wzCols((cfg.themes||[]).length,true)},1fr)">`
   +(cfg.themes||[]).map(t=>wzTile(t.e||'🏷️',pubEsc(t.l),t.on&&!t.na,!pubRoom.hostMe||t.na,'','data-ptheme="'+t.id+'"')).join('')+'</div>'
   +(pubRoom.hostMe?'<div class="wzbar"><button class="pubchip" id="pubAllThemes">TOUT ACTIVER</button><button class="pubchip" id="pubNoneThemes">TOUT DÉSACTIVER</button></div>':'');
  const step3=`<div class="wzt">4 · La partie</div><div class="wzsub">Dernier réglage, puis on joue.</div>
  <div class="wzlab">Nombre de parties</div><div class="wzseg">${[1,2,3,4,5].map(n=>`<button data-pparties="${n}" class="${cfg.parties===n?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${n}</button>`).join('')}</div>
- ${(cfg.games||[]).includes('quiz')?`<div class="wzlab">Difficulté des questions</div><div class="wzseg df">${lvnP.map((t,k)=>`<button data-plevel="${k}" class="${(cfg.level||0)===k?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${t}</button>`).join('')}</div>`:''}
+ ${(cfg.games||[]).some(g=>['quiz','dames','echecs','poker'].includes(g))?`<div class="wzlab">Difficulté</div><div class="wzseg df">${lvnP.map((t,k)=>`<button data-plevel="${k}" class="${(cfg.level||0)===k?'sel':''}"${pubRoom.hostMe?'':' disabled'}>${t}</button>`).join('')}</div>`:''}
  <div class="wzrecap">👥 <b>${pubTotal} joueurs</b> · 🤖 ${pubBots} robots<br>🎮 <b>${pubEsc(selGameNames.join(', ')||'—')}</b>${wzNeedThemes(cfg.themes)?'<br>🏷️ '+pubEsc((cfg.themes||[]).filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):''}<br>🏁 <b>${cfg.parties} partie${cfg.parties>1?'s':''}</b> · ${lvnP[cfg.level||0]}</div>
  ${pubRoom.hostMe?'<button class="btn pubbig pubplay" id="pubStart" style="display:none">▶ LANCER LA PARTIE</button>':'<div class="wait">⏳ L’hôte lance la partie…</div>'}`;
  st.innerHTML='<div class="wz" id="wzpub">'+wzStepsHtml(wzP)
@@ -2180,6 +2180,9 @@ function buildLobby(){
  {const sb=el('button','pubchip','🎨 Studio');sb.id='stbtn';sb.style.margin='8px auto';sb.onclick=openStudio;st.append(sb)}
  const w2=el('div','wait','⏳ Attends le chef…');w2.id='wt';w2.style.display=isMgr?'none':'';st.append(w2);
  const pm=el('details','params');pm.innerHTML='<summary>⚙️ PARAMÈTRES</summary><div class="help">Tests caméra, son et micro · voix · app · version</div>';
+ const camB=el('button','btn alt','📷 MA WEBCAM : NON');camB.style.cssText='display:block;width:100%;margin-top:8px';
+ camB.onclick=()=>{const c=document.getElementById('cambtn');if(c)c.click();setTimeout(()=>{camB.textContent='📷 MA WEBCAM : '+((document.getElementById('cambtn')||{}).textContent||'').includes('OUI')?'OUI':'NON'},600)};
+ pm.append(camB);
  const admBox2=el('div');admBox2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
   +'<textarea id="pushtext2" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés : dames, échecs et poker !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
   +'<button class="btn alt" id="pushsend2" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
@@ -3061,10 +3064,15 @@ function mgRender(c){
 
  else if(k==='dames'||k==='echecs'){
   const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+  {const cnt=(ctl.board||[]).filter(Boolean).length,lk=JSON.stringify(ctl.last||[]);
+   if(window._blast&&window._blast!==lk&&typeof pkPlay==='function')pkPlay(cnt<(window._bcount||99)?'ech-prise.mp3':(k==='echecs'?'ech-coup.mp3':'dam-coup.mp3'));
+   window._blast=lk;window._bcount=cnt;}
   const moves=ctl.moves||[],sel=(window._bsel!=null&&moves.some(m=>m[0]===window._bsel))?window._bsel:null;
   const dests=sel!=null?moves.filter(m=>m[0]===sel).map(m=>m[1]):[];
   const order=ctl.white===false?[...Array(64).keys()].reverse():[...Array(64).keys()];
-  h='<div class="cmsg">'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'👉 Touche la case d’arrivée':'👉 À toi : touche une pièce'):'⏳ Adversaire réfléchit…')+'</div>'
+  const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},ck=ctl.clock||{me:300,opp:300};
+  h=(k==='echecs'?'<div style="display:flex;justify-content:space-between;max-width:min(94vw,480px);margin:0 auto 6px;font-weight:900">':'<div style="display:none">')<span style="background:'+(ctl.turn?'#242040':'#ffd400')+';color:'+(ctl.turn?'#fff':'#17142b')+';border-radius:999px;padding:4px 14px">⏱ Adversaire '+fmt(ck.opp)+'</span><span style="background:'+(ctl.turn?'#ffd400':'#242040')+';color:'+(ctl.turn?'#17142b':'#fff')+';border-radius:999px;padding:4px 14px">⏱ Toi '+fmt(ck.me)+'</span></div>'
+   +'<div class="cmsg">'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'👉 Touche la case d’arrivée':'👉 À toi : touche une pièce'):'⏳ Adversaire réfléchit…')+'</div>'
    +'<div style="background:linear-gradient(160deg,#5b3a1e,#3a2412);padding:10px;border-radius:16px;box-shadow:0 16px 40px #000c,inset 0 2px 0 #fff3;max-width:min(94vw,480px);margin:auto">'
    +'<div style="display:grid;grid-template-columns:repeat(8,1fr);border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 2px #0006">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
@@ -3077,35 +3085,44 @@ function mgRender(c){
  }
 
  else if(k==='poker'){
-  const R=['','','2','3','4','5','6','7','8','9','10','V','D','R','A'],SU=['♠','♥','♦','♣'];
-  const card=(c,big)=>c?'<span style="position:relative;display:inline-block;width:'+(big?70:56)+'px;height:'+(big?100:80)+'px;background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;color:'+((c.su===1||c.su===2)?'#c8102e':'#171717')+';font-weight:900">'
-   +'<span style="position:absolute;top:4px;left:6px;text-align:center;line-height:.95;font-size:'+(big?20:17)+'px">'+R[c.r]+'<small style="display:block;font-size:14px">'+SU[c.su]+'</small></span>'
-   +(c.r>=11?'<span style="position:absolute;top:2px;right:6px;color:#d4a017;font-size:15px">♛</span>':'')
-   +'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:'+(big?42:34)+'px;text-shadow:0 2px 3px #0003">'+SU[c.su]+'</span>'
-   +'<span style="position:absolute;bottom:4px;right:6px;text-align:center;line-height:.95;font-size:'+(big?20:17)+'px;transform:rotate(180deg)">'+R[c.r]+'<small style="display:block;font-size:14px">'+SU[c.su]+'</small></span></span>'
-   :'<span style="display:inline-flex;align-items:center;justify-content:center;width:56px;height:80px;background:repeating-linear-gradient(45deg,#8f1226 0 7px,#c01f3d 7px 14px);border:4px solid #fff;border-radius:9px;box-shadow:0 8px 18px #000b;color:#ffd400;font-size:24px;box-sizing:border-box">♠</span>';
+  const PIPS={2:[[50,18],[50,82]],3:[[50,18],[50,50],[50,82]],4:[[28,20],[72,20],[28,80],[72,80]],5:[[28,20],[72,20],[50,50],[28,80],[72,80]],6:[[28,18],[72,18],[28,50],[72,50],[28,82],[72,82]],7:[[28,16],[72,16],[50,33],[28,50],[72,50],[28,84],[72,84]],8:[[28,16],[72,16],[50,33],[28,50],[72,50],[50,67],[28,84],[72,84]],9:[[28,14],[72,14],[28,38],[72,38],[50,50],[28,62],[72,62],[28,86],[72,86]],10:[[28,14],[72,14],[50,26],[28,38],[72,38],[28,62],[72,62],[50,74],[28,86],[72,86]]};
+  function cardFace(r,su,big){
+   const R=['','','2','3','4','5','6','7','8','9','10','V','D','R','A'],SU=['♠','♥','♦','♣'];
+   const red=su===1||su===2,col=red?'#c8102e':'#171717';
+   let center='';
+   if(r===14)center='<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:'+(big?54:42)+'px">'+SU[su]+'</span>';
+   else if(r>=11)center='<span style="position:absolute;inset:12% 18%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#fdf6d8,#f3d27a);border:2px solid #d4a017;border-radius:8px;font-size:'+(big?40:30)+'px;line-height:1">'+R[r]+'<small style="font-size:'+(big?26:20)+'px">'+SU[su]+'</small></span>';
+   else center=PIPS[r].map(p=>'<span style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;transform:translate(-50%,-50%)'+(p[1]>55?';rotate:180deg':'')+';font-size:'+(big?21:16)+'px;line-height:1">'+SU[su]+'</span>').join('');
+   return '<span style="position:relative;display:inline-block;width:'+(big?64:52)+'px;height:'+(big?92:74)+'px;background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;color:'+col+';font-weight:900">'
+   +'<span style="position:absolute;top:3px;left:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span>'
+   +center
+   +'<span style="position:absolute;bottom:3px;right:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;transform:rotate(180deg);z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span></span>';
+  }
+  
+  
+  const card=(c,big)=>c?cardFace(c.r,c.su,big):'<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:74px;background:repeating-linear-gradient(45deg,#8f1226 0 7px,#c01f3d 7px 14px);border:4px solid #fff;border-radius:9px;box-shadow:0 8px 18px #000b;color:#ffd400;font-size:24px;box-sizing:border-box">♠</span>';
   const seats=ctl.seats||[];
-  if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);if(ctl.lastAct.type==='check'&&typeof pkKnock==='function')pkKnock();}
-  const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){pkNoise(.25,1400);setTimeout(()=>pkNoise(.25,1100),140);}window._pkComm=_nc;
+  if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);}
+  const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){if(typeof pkPlay==='function')pkPlay('pk-carte.mp3');}window._pkComm=_nc;
   const seat=(o,pos)=>'<div style="position:absolute;'+pos+';transform:translate(-50%,-50%);text-align:center;z-index:3;'+(o.folded?'opacity:.45;filter:grayscale(1)':'')+'">'
    +(o.u?'<img src="'+o.u+'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid '+(o.turn?'#ffd400':'#fff')+';box-shadow:0 6px 16px #000c'+(o.turn?';outline:4px solid #ffd40055':'')+'">':'<div style="width:58px;height:58px;border-radius:50%;background:linear-gradient(160deg,#3a3266,#1d1838);border:3px solid '+(o.turn?'#ffd400':'#fff')+';display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 6px 16px #000c;margin:auto">'+(o.avatar||'🦊')+'</div>')
    +'<div style="background:#000d;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-top:3px;white-space:nowrap">'+esc(o.n)+'</div>'
-   +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;display:inline-block;margin-top:3px;box-shadow:0 4px 10px #0008">🪙 '+o.chips+(o.bet?' · mise '+o.bet:'')+'</div></div>';
+   +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;display:inline-block;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+o.chips+' €'+(o.bet?' · mise '+o.bet:'')+'</div></div>';
   const others=seats.filter(o=>!o.me),me=seats.find(o=>o.me);
   const spots=['left:50%;top:-2%','left:6%;top:32%','left:94%;top:32%','left:10%;top:78%','left:90%;top:78%','left:26%;top:2%','left:74%;top:2%'];
-  h='<div style="position:relative;max-width:min(97vw,560px);margin:38px auto 0">'
+  h='<div style="position:relative;max-width:min(97vw,560px);margin:30px auto 0">'
    +others.map((o,i)=>seat(o,spots[i%spots.length])).join('')
-   +'<div style="position:relative;background:radial-gradient(ellipse at 50% 36%,#2fae62,#177245 55%,#0b4d2c 82%);border:14px solid #3d2110;outline:4px solid #9a652f;border-radius:50%/44%;padding:52px 18px 40px;box-shadow:0 26px 60px #000d,inset 0 0 70px #0009,inset 0 3px 0 #fff5;text-align:center">'
+   +'<div style="position:relative;background:radial-gradient(ellipse at 50% 36%,#2fae62,#177245 55%,#0b4d2c 82%);border:14px solid #3d2110;outline:4px solid #9a652f;border-radius:50%/44%;padding:34px 12px 26px;box-shadow:0 26px 60px #000d,inset 0 0 70px #0009,inset 0 3px 0 #fff5;text-align:center">'
    +'<div style="color:#ffd400;font-weight:900;letter-spacing:3px;text-shadow:0 2px 5px #000">POKER · MAIN '+(ctl.hand||1)+'/5</div>'
    +'<div style="display:inline-flex;align-items:center;gap:8px;background:#000b;color:#ffd400;border:2px solid #ffd400;border-radius:999px;padding:5px 18px;font-weight:900;margin:10px 0 14px;box-shadow:0 6px 16px #000a">💰 POT '+ctl.pot+'</div>'
    +'<div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
-   +'<div style="color:#fff;font-weight:800;margin-top:14px;text-shadow:0 1px 4px #000">'+esc(ctl.note||'')+'</div></div>'
+   +'<div style="color:#fff;font-weight:800;margin-top:14px;text-shadow:0 1px 4px #000">'+esc(ctl.turn?'👉 À toi de parler':(ctl.note||''))+'</div></div>'
    +(me?'<div style="display:flex;align-items:flex-end;justify-content:center;gap:16px;margin-top:-30px;position:relative;z-index:4">'
      +'<div style="text-align:center">'+(me.u?'<img src="'+me.u+'" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:3px solid '+(me.turn?'#ffd400':'#fff')+';box-shadow:0 6px 16px #000c">':'<div style="width:62px;height:62px;border-radius:50%;background:linear-gradient(160deg,#3a3266,#1d1838);border:3px solid '+(me.turn?'#ffd400':'#fff')+';display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 6px 16px #000c">'+(me.avatar||'🦊')+'</div>')
-     +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;margin-top:3px;box-shadow:0 4px 10px #0008">🪙 '+me.chips+'</div></div>'
+     +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+me.chips+' €'+'</div></div>'
      +'<div style="display:flex;gap:8px;transform:rotate(-2deg)">'+(ctl.hole||[]).map(c=>card(c,true)).join('')+'</div></div>':'')
    +'</div>'
-   +(ctl.turn&&!ctl.folded?'<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px"><button data-b="0" style="padding:15px 22px;border:0;border-radius:999px;background:linear-gradient(180deg,#e02444,#8f0a24);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">✕ Se coucher</button><button data-b="1" style="padding:15px 22px;border:0;border-radius:999px;background:linear-gradient(180deg,#4a90ff,#1d4ed8);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">'+(ctl.call>0?'🪙 Suivre '+ctl.call:'✔ Parole')+'</button><button data-b="2" style="padding:15px 22px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffe066,#f0a500);color:#17142b;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">⬆ Relancer +50</button></div>'
+   +(ctl.turn&&!ctl.folded?'<div style="max-width:min(94vw,480px);margin:16px auto 0;background:#0008;border:2px solid #ffd40066;border-radius:16px;padding:10px 14px"><div style="display:flex;justify-content:space-between;color:#fff;font-weight:900"><span>Relance</span><span id="pkraiseval" style="color:#ffd400">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" style="width:100%;accent-color:#ffd400;height:34px" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px"><button data-b="0" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#e02444,#8f0a24);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">✕ Se coucher</button><button data-b="1" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#4a90ff,#1d4ed8);color:#fff;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">'+(ctl.call>0?'💶 Suivre '+ctl.call:'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" style="padding:12px 16px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffe066,#f0a500);color:#17142b;font-weight:900;font-size:16px;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff7">⬆ Relancer +50 €</button></div>'
      :'<div class="cmsg" style="margin-top:14px">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>');
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
@@ -3126,7 +3143,7 @@ function renderCtl(){
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&you>=0&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
-  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');
+  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
   if(!mini)delete c.dataset.mg}
  if(phase==='lobby'||you<0){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
@@ -3189,7 +3206,7 @@ $('#ctl').addEventListener('pointerdown',e=>{
   renderCtl();return}
   if(ctl.mode==='mini'&&(ctl.kind==='dames'||ctl.kind==='echecs')&&b.dataset.cell!==undefined){e.preventDefault();const cell=+b.dataset.cell,moves=ctl.moves||[];
    if(window._bsel!=null&&moves.some(m=>m[0]===window._bsel&&m[1]===cell)){const from=window._bsel;window._bsel=null;send({t:'press',b:from*64+cell,ms:performance.now()-stageT0});SFX.tick();return}
-   window._bsel=moves.some(m=>m[0]===cell)?cell:null;renderMini();return}
+   window._bsel=moves.some(m=>m[0]===cell)?cell:null;renderCtl();return}
   if(ctl.mode==='mini'&&ctl.kind==='memory'&&b.dataset.b!==undefined){e.preventDefault();FX('s'+b.dataset.b);send({t:'press',b:+b.dataset.b,ms:performance.now()-stageT0});return}
  if(b.classList.contains('tapbig')){
   if(ctl.mode==='mini'&&ctl.kind==='tapfast'){send({t:'press',b:1,ms:performance.now()-stageT0});ctl.n=(ctl.n||0)+1;FX('tap');const n=b.querySelector('b');if(n)n.textContent=ctl.n;return}
@@ -3891,9 +3908,10 @@ function pkKnock(){try{const AC=window.AudioContext||window.webkitAudioContext;w
  g.gain.setValueAtTime(.9,ac.currentTime+off);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+off+.12);
  o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+off);o.stop(ac.currentTime+off+.14);});}catch(e){}}
 function pkChips(){[0,.07,.14].forEach((off,i)=>setTimeout(()=>pkNoise(.05,5200+i*700,'highpass'),off*1000));}
-function pkSound(act){if(act===0)pkNoise(.28,900);else if(act===1&&window._pkCall>0)pkChips();else if(act===1)pkKnock();else if(act===2){pkChips();pkNoise(.2,1600);}}
+function pkPlay(f){try{const a=new Audio('/'+f);a.volume=.9;a.play().catch(()=>{})}catch(e){}}
+function pkSound(act){if(act===0)pkPlay('pk-retourne.mp3');else if(act===1&&window._pkCall>0)pkPlay('pk-jetons.mp3');else if(act===1)pkPlay('pk-toque.mp3');else if(act===2||act>=1000)pkPlay('pk-jetons.mp3');}
 document.addEventListener('pointerdown',e=>{try{const AC=window.AudioContext||window.webkitAudioContext;window._pkAC=window._pkAC||new AC();if(window._pkAC.state==='suspended')window._pkAC.resume();}catch(err){}const b=e.target.closest&&e.target.closest('button[data-b]');
- if(b&&typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='poker'){window._pkCall=ctl.call||0;pkSound(+b.dataset.b);}},true);
+ if(b&&typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='poker'){window._pkCall=ctl.call||0;pkSound(+b.dataset.b);if(+b.dataset.b===2){const r=document.getElementById('pkraise');if(r)b.dataset.b=String(1000+(+r.value));}}},true);
 </script>
 
 <style>/* v137 : Suivant toujours visible en bas, webcam ne cache plus le titre */
@@ -3907,6 +3925,27 @@ body.wiz #stage{padding-bottom:96px}
 body.wiz .wzscr{padding-bottom:190px!important}
 body.wiz .wzgames{padding-bottom:190px!important}
 body.wiz #stage{padding-bottom:190px!important}
+</style>
+
+<style>/* v142 : étape jeux sans scroll, tuiles adaptées à la hauteur d'écran */
+body.wiz .wzscr{padding-bottom:150px!important}
+body.wiz .wzgames{overflow:hidden!important;padding-bottom:0!important;display:flex;flex-direction:column}
+body.wiz .wzgames .wtiles{flex:1;min-height:0;grid-auto-rows:minmax(46px,1fr)}
+body.wiz .wzgrp{margin:5px 2px 3px;font-size:12px}
+body.wiz .wtile .av{font-size:20px;line-height:1}
+body.wiz .wtile .nm{font-size:11px;line-height:1.05}
+body.wiz #stage{padding-bottom:150px!important}
+@media (max-height:700px){body.wiz .wtile .av{font-size:16px}body.wiz .wtile .nm{font-size:10px}body.wiz .wzgrp{margin:3px 2px 2px}}
+</style>
+
+<style>/* v143 : poker compact, tout sur une page, pas de doublons */
+body.game #cambtn{display:none!important}
+body.pk #lanes{display:none!important}
+body.pk #stage{padding:2px 6px!important}
+</style>
+
+<style>/* v147 : webcam dans les Paramètres, plus jamais sur le jeu */
+#cambtn{display:none!important}
 </style>
 </body>
 </html>

@@ -426,7 +426,7 @@ function scrubPub(m) {
 }
 const send = (ws, m) => { if (ws.readyState !== 1) return; const c = conns.get(ws); ws.send(JSON.stringify(c && c.space === 'family' && famTokenOk(c.famTok) ? m : scrubPub(m))); };
 const bc = m => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok)) ws.send(s0.split('__FAMTOK__').join(c.famTok)); }; // famille authentifiée seulement, jeton propre à chaque connexion
-const sendPid = (pid, m) => { for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok)) send(ws, m); };
+const sendPid = (pid, m) => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok) && ws.readyState === 1) ws.send(s0.split('__FAMTOK__').join(c.famTok)); };
 const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family' && famTokenOk(c.famTok)) s.add(c.pid); return s; };
 const cleanName = (s, k) => (String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12).toUpperCase()) || CH[k].nick;
 
@@ -3123,6 +3123,7 @@ async function boardMatch(ctx,a,b,kind){
   const isChess=kind==='echecs';
   let st=isChess?chessInit():null, db=isChess?null:damesInit();
   let turn=a,last=null,chain=null,plies=0;
+  const lvl=(ctx.level!=null?ctx.level:cfg.level)||0, clockTotal=[300,600,300,180,300][lvl]||300, clocks={[a]:clockTotal,[b]:clockTotal};
   const legal=()=>isChess?chessLegal(st,turn===a):damesMoves(db,turn===a,chain);
   while(true){
     const moves=legal();
@@ -3136,12 +3137,19 @@ async function boardMatch(ctx,a,b,kind){
       return{winner,loser:winner===a?b:a};
     }
     const check=isChess&&chessAttacked(st.board,st.board.indexOf(turn===a?'K':'k'),turn!==a);
-    ctx.stage(`<div class="theme">${isChess?'♞ ÉCHECS':'⚫ JEU DE DAMES'}</div>${vsHtml(ctx,a,b,turn,'⚪','⚫')}<div class="qtxt">${check?'⚠️ Échec ! ':''}👉 À ${esc(ctx.name(turn))} de jouer</div>`,isChess?'ÉCHECS':'DAMES');
-    [a,b].forEach(p=>ctx.ctl(p,{mode:'mini',kind,board:isChess?st.board:db,moves:p===turn?moves.map(m=>[m[0],m[1]]):[],turn:p===turn,white:p===a,last,check:check&&p===turn,secs:60}));
+    ctx.stage(`<div class="theme">${isChess?'♞ ÉCHECS':'⚫ JEU DE DAMES'}</div>`,isChess?'ÉCHECS':'DAMES');
+    [a,b].forEach(p=>ctx.ctl(p,{mode:'mini',kind,board:isChess?st.board:db,moves:p===turn?moves.map(m=>[m[0],m[1]]):[],turn:p===turn,white:p===a,last,check:check&&p===turn,clock:{me:clocks[p],opp:clocks[p===a?b:a],turn:p===turn,at:Date.now()},level:lvl}));
     ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
     ctx.push();
-    const botMove=()=>{const m=isChess?chessBot(st,turn===a,moves):pick(moves);return{b:m[0]*64+m[1],t:rnd(900,2400)};};
-    const ans=await ctx.collect([turn],60000,6,botMove,(i,v)=>moves.some(m=>m[0]*64+m[1]===v));
+    const botMove=()=>{let m;if(lvl===1&&Math.random()<0.7)m=pick(moves);else m=isChess?chessBot(st,turn===a,moves):pick(moves);let t=rnd(300,700);
+      if(isChess){const pieces=st.board.filter(Boolean).length,phase=plies<20?'open':pieces<=12?'end':'mid';
+        const base={open:[900,1400,700],mid:[1600,2600,3400],end:[900,1500,2200]}[phase][lvl===3?2:lvl===2?1:0];
+        t=base*rnd(60,150)/100;
+        if(Math.random()<0.08)t*=2.2; /* longue réflexion occasionnelle, comme un humain */
+        t=Math.min(t,Math.max(400,clocks[turn]*1000/8));}
+      return{b:m[0]*64+m[1],t:Math.round(t)};};
+    const t0=Date.now();const ans=await ctx.collect([turn],isChess?Math.max(1000,clocks[turn]*1000):120000,10000,botMove,(i,v)=>moves.some(m=>m[0]*64+m[1]===v));clocks[turn]-=(Date.now()-t0)/1000;
+    if(isChess&&clocks[turn]<=0){const winner=turn===a?b:a;ctx.stage(`<div class="theme">⏰ TEMPS ÉCOULÉ</div><div class="qtxt">🏆 ${esc(ctx.name(winner))} gagne au temps !</div>`,isChess?'ÉCHECS':'DAMES');ctx.noCtl();ctx.push();await ctx.sleep(3000);return{winner,loser:turn};}
     const chosen=ans[turn]?moves.find(m=>m[0]*64+m[1]===ans[turn].b):null;
     const m=chosen||(isChess?chessBot(st,turn===a,moves):pick(moves));
     last=[m[0],m[1]];plies++;
@@ -3176,7 +3184,7 @@ function pokerEval(cards){
 }
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
 async function miniPoker(ctx){
-  await ctx.announce('POKER TEXAS','1 000 jetons chacun. 5 mains.\nLe plus riche gagne !','🃏');
+  await ctx.announce('POKER TEXAS','1 000 € chacun. 5 mains.\nLe plus riche gagne !','🃏');
   const players=ctx.al.slice(), chips={};players.forEach(i=>chips[i]=1000);
   let dealer=0;
   for(let hand=1;hand<=5;hand++){
@@ -3189,7 +3197,7 @@ async function miniPoker(ctx){
     put(alive[dealer%alive.length],10);put(alive[(dealer+1)%alive.length],20);
     const community=[];
     const show=(note,turnP,reveal)=>{
-      ctx.stage(`<div class="theme">🃏 POKER · MAIN ${hand}/5</div><div class="qtxt">💰 Pot : ${pot} jetons</div><div class="qtxt">${esc(note)}</div>`,'POKER');
+      ctx.stage('<div class="theme">🃏 POKER</div>','POKER');
       players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
         seats:alive.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i],folded:folded.has(i),turn:i===turnP,me:i===p,hole:reveal&&i!==p?hole[i]:null})),
         turn:p===turnP,lastAct,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
@@ -3207,11 +3215,11 @@ async function miniPoker(ctx){
           if(pair||hi>=13||made>=2)return{b:2,t:rnd(900,2200)};
           if(hi>=10||made>=1||toCall===0)return{b:1,t:rnd(900,2200)};
           return{b:0,t:rnd(900,2200)};};
-        const ans=await ctx.collect([p],30000,6,strength,(i,v)=>[0,1,2].includes(v));
+        const ans=await ctx.collect([p],30000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000));
         const act=ans[p]?ans[p].b:1;
-        lastAct={type:act===0&&toCall>0?'fold':act===2?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
+        lastAct={type:act===0&&toCall>0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
         if(act===0&&toCall>0)folded.add(p);
-        else if(act===2)put(p,toCall+50);
+        else if(act===2||act>=1000)put(p,toCall+(act>=1000?act-1000:50));
         else put(p,toCall);
       }
     }
@@ -3223,12 +3231,12 @@ async function miniPoker(ctx){
         if(!best||ev.join(',')>best.join(',')){best=ev;winner=p;bestName=POKER_NAMES[ev[0]];}}
     }
     chips[winner]+=pot;
-    show(`🏆 ${ctx.name(winner)} remporte ${pot} jetons${bestName?' avec '+bestName:''} !`,-1,true);
+    show(`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true);
     await ctx.sleep(4500);
     dealer++;
   }
   const sorted=players.slice().sort((a,b)=>chips[b]-chips[a]);
-  ctx.stage(`<div class="theme">🃏 POKER</div><div class="qtxt">🏆 ${esc(ctx.name(sorted[0]))} : ${chips[sorted[0]]} jetons</div>`,'POKER');
+  ctx.stage(`<div class="theme">🃏 POKER</div><div class="qtxt">🏆 ${esc(ctx.name(sorted[0]))} : ${chips[sorted[0]]} €</div>`,'POKER');
   ctx.noCtl();ctx.push();await ctx.sleep(3000);
   return{champion:sorted[0],out:sorted.slice(1).reverse()};
 }
