@@ -711,7 +711,7 @@ wss.on('connection', (ws, req) => {
           let stop = '', tries = 0;
           while (items.length < n && tries < nCalls + 2) {
             tries++; send(ws, { t: 'genprog', done: items.length, total: n });
-            const k = Math.min(per, n - items.length), r = await genJson(genPrompt(kind, raw, k, level, avoid.slice(-40)));
+            const k = Math.min(per, n - items.length), r = await genJson(genPrompt(kind, raw, k, level, avoid.slice(-40)), kind === 'q' || kind === 'l');
             if (!r.ok) { stop = r.msg; break; }
             let add = 0;
             for (const it of r.items) {
@@ -1291,7 +1291,7 @@ async function roundBlur(n) {
 
 /* ---------- GÉNÉRATION AUTOMATIQUE DE QUESTIONS (Google Gemini, clé gratuite) ---------- */
 const GKEY = process.env.GEMINI_API_KEY || '', GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
-const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.8-flash'];
+const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']; // v189 : Flash-Lite d'abord (quota gratuit ~500 req/jour contre ~20 pour Flash), repli automatique si saturé
 const genLog = new Map(); let genGlobal = [];
 function gPost(model, body) {
   return new Promise(res => {
@@ -1319,21 +1319,9 @@ function gErrMsg(r) { // raison exacte de Google, sans jamais exposer la clé
 async function genQuestions(theme, n, level) {
   const lv = ['', 'faciles (grand public)', 'de difficulté moyenne', 'difficiles (pour les connaisseurs)'][level] || 'de difficulté moyenne';
   const prompt = `Tu écris des questions de quiz en français pour un jeu familial. Thème : « ${theme} ». Écris exactement ${n} questions ${lv}, toutes différentes. Chaque question a UNE seule bonne réponse, exacte et facilement vérifiable, et 3 mauvaises réponses plausibles mais clairement fausses. N'invente rien : si tu n'es pas sûr d'un fait, ne pose pas la question. Réponds uniquement avec un tableau JSON de la forme [{"q":"question ?","good":"bonne réponse","bad":["fausse 1","fausse 2","fausse 3"]}]. Réponses courtes (moins de 50 caractères).`;
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-  let last = { status: 0 };
-  for (const model of GMODELS) {
-    const r = await gPost(model, body); last = r;
-    if (r.status === 200) {
-      const t = r.j && r.j.candidates && r.j.candidates[0] && r.j.candidates[0].content && r.j.candidates[0].content.parts && r.j.candidates[0].content.parts.map(p => p.text || '').join('') || '';
-      try { const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) return { ok: true, items: a }; } catch (e) { }
-      return { ok: false, msg: 'Réponse illisible, réessaie.' };
-    }
-    if (r.status === 429) return { ok: false, msg: 'Quota gratuit atteint, réessaie dans quelques minutes.' };
-    if (r.status) return { ok: false, msg: gErrMsg(r) };
-  }
-  return { ok: false, msg: 'IA sans réponse après 20 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
+  return genJson(prompt, true);
 }
-async function genJson(prompt) {
+async function genJsonRaw(prompt) {
   const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
   let last = { status: 0 };
   for (const model of GMODELS) {
@@ -1343,10 +1331,23 @@ async function genJson(prompt) {
       try { const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) return { ok: true, items: a }; } catch (e) { }
       return { ok: false, msg: 'Réponse illisible, réessaie.' };
     }
-    if (r.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint, réessaie plus tard (remise à zéro vers 9 h du matin).' };
+    if (r.status === 429 || r.status === 500 || r.status === 503) continue; // modèle saturé ou quota du modèle : on essaie le suivant
     if (r.status) return { ok: false, msg: gErrMsg(r) };
   }
-  return { ok: false, msg: 'IA sans réponse après 20 s (code ' + last.status + ', modèle ' + GMODELS[0] + '). Vérifie la clé GEMINI_API_KEY et le quota sur Render/Google.' };
+  if (last.status === 429) return { ok: false, quota: true, msg: 'Quota gratuit atteint sur tous les modèles, réessaie plus tard (remise à zéro vers 9 h du matin).' };
+  if (last.status) return { ok: false, msg: gErrMsg(last) };
+  return { ok: false, msg: 'IA sans réponse après 20 s (modèle ' + GMODELS[0] + '). Réessaie dans une minute.' };
+}
+async function genJson(prompt, verify) {
+  const r = await genJsonRaw(prompt);
+  if (!r.ok || !verify || !r.items.length) return r;
+  // v189 : passe de vérification factuelle, on ne garde que les questions certaines
+  const list = r.items.map((it, i) => i + '. ' + JSON.stringify(it)).join('\n').slice(0, 12000);
+  const v = await genJsonRaw(`VÉRIFIE ces questions de quiz numérotées. Garde uniquement celles dont tu es CERTAIN à 100 % : la bonne réponse est exacte, chaque mauvaise réponse est clairement fausse, aucune ambiguïté, aucun fait inventé ou daté. Au moindre doute, rejette. Réponds uniquement par un tableau JSON des numéros gardés, par exemple [0,2,5].\n` + list);
+  if (!v.ok || !v.items.length) return r; // vérification indisponible : on garde la génération plutôt que rien
+  const keep = new Set(v.items.map(x => x | 0));
+  const items = r.items.filter((_, i) => keep.has(i));
+  return items.length ? { ok: true, items } : r;
 }
 const cl2 = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x || '').replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(Boolean))].slice(0, 4);
 const GEN_PER = { q: 25, l: 8, p: 40, i: 5, d: 50, m: 50, c: 50 }; // éléments demandés par appel à l'IA
