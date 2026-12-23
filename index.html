@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v204';
+const APP_VER='Version 23/12 · v205';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2044,6 +2044,7 @@ function buildPublicRoom(){
  const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:false},games=pubRoom.games||{};
  lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
  const made=(pubRoom.custom||[]).length?`<div class="pubcard pubmade"><h3>🎲 Créations du salon</h3>${pubRoom.custom.map(x=>`<div><span>${pubEsc(x.label)}</span><small>par ${pubEsc(x.by||'')}</small>${pubRoom.hostMe?`<button data-pcdel="${x.kind}|${x.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
+ const pubBots=pubRoom.players.filter(p=>p.bot).length,pubTotal=pubRoom.players.length; /* v205 : lignes retirées par erreur en v204 (salon public cassé : pubTotal is not defined) */
  if(wzRoomId!==r.id){wzRoomId=r.id;wzP=0}
  document.body.classList.add('wiz');
  const lvnP=['🎲 Mélange','🟢 Facile','🟠 Moyen','🔴 Difficile','📈 Progressif'];
@@ -3006,7 +3007,7 @@ function nvHtml(){
  const title=ctl.banner?esc(ctl.banner):ctl.turn?'🎯 À toi ! Touche une case à viser':'⏳ '+esc(ctl.foe)+' vise ta flotte…';
  return '<div class="nv-wrap"><div class="nv-title '+(ctl.turn?'go':res)+'">'+title+'</div>'+board
   +(ctl.reveal?'':'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>')
-  +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':ctl.turn?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')+'</div>';
+  +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':'<div class="mgbar'+(ctl.turn?'':' off')+'">'+(ctl.turn?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>')+'</div>';
 }
 function mgRender(c){
  let h='';const k=ctl.kind;
@@ -3015,19 +3016,19 @@ function mgRender(c){
  if(k==='bataille'){
   if(ctl.view==='play'){if(!nvP)nvP={id:'',ships:[],sel:0,sent:true};if(nvSeen!==''+ctl.id){nvPeek=0;}}
   h=nvHtml();
- }else if(k==='pfc')h='<div class="cmsg">'+(ctl.locked!=null?'✔ Choix secret envoyé':'Choisis en secret !')+'</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,n)=>'<button data-b="'+n+'" class="'+(ctl.locked===n?'sel':'')+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+(ctl.locked==null&&ctl.secs?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'');
+ }else if(k==='pfc')h='<div class="cmsg">'+(ctl.locked!=null?'✔ Choix secret envoyé':'Choisis en secret !')+'</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,n)=>'<button data-b="'+n+'" class="'+(ctl.locked===n?'sel':'')+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+'<div class="mgbar'+((ctl.locked==null&&ctl.secs)?'':' off')+'">'+((ctl.locked==null&&ctl.secs)?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>';
  else if(k==='nombre'){const lo=ctl.lo||1,hi=ctl.hi||100;if(nbSt.id!==ctl.id)nbSt={id:ctl.id,v:'',sent:false,t0:Date.now()};
   const n=+nbSt.v,ok=nbSt.v!==''&&n>=lo&&n<=hi;
   h='<div class="cmsg">'+esc(ctl.msg||'Choisis un nombre')+'</div>'+(nbSt.sent?'<div class="nbpad"><b class="nbval">'+n+'</b><div class="cmsg">✔ Envoyé</div></div>'
    :'<div class="nbpad"><b class="nbval'+(nbSt.v!==''&&!ok?' bad':'')+'">'+(nbSt.v===''?'?':nbSt.v)+'</b><div class="nbwhy">'+(nbSt.v===''||ok?'&nbsp;':'Il faut un nombre entre '+lo+' et '+hi)+'</div><div class="nbkeys">'+[1,2,3,4,5,6,7,8,9,'⌫',0,'✔'].map(x=>'<button data-nb="'+x+'"'+(x==='✔'?' class="ok"'+(ok?'':' disabled'):'')+' aria-label="'+(x==='⌫'?'effacer':x==='✔'?'valider':x)+'">'+x+'</button>').join('')+'</div></div>')
-  +(!nbSt.sent&&ctl.secs?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s;animation-delay:-'+((Date.now()-nbSt.t0)/1000).toFixed(1)+'s"></i></div>':'')}
+  +'<div class="mgbar'+((!nbSt.sent&&ctl.secs)?'':' off')+'">'+((!nbSt.sent&&ctl.secs)?'<i style="animation-duration:'+ctl.secs+'s;animation-delay:-'+((Date.now()-nbSt.t0)/1000).toFixed(1)+'s"></i>':'')+'</div>'}
  else if(k==='memory'){h='<div class="cmsg">'+(ctl.watch?'👀 Regarde bien les couleurs':ctl.feedback?'<b style="color:'+(ctl.feedback.startsWith('✗')?'#ff3b5c':'#2bff8a')+'">'+esc(ctl.feedback)+'</b>':'🧠 Répète la suite')+' · '+(ctl.prog||0)+'/'+(ctl.total||0)+'</div>'
    +(ctl.watch?'':'<div class="minipads">'+['🔴','🟢','🔵','🟡'].map((e,n)=>'<button class="s'+n+'" data-b="'+n+'"'+(ctl.done?' disabled':'')+'>'+e+'</button>').join('')+'</div>')}
  else if(k==='morpion'){const b=ctl.board||Array(9).fill(''),duo=ctl.duo||[],fresh=mpSeen!==''+ctl.id;
   h='<div class="vsline">'+duo.map(d=>'<span class="'+(d.on?'on':'')+'" style="--c:'+d.c+'"><i class="sym '+(d.s==='❌'?'sx':'so')+'"></i> '+esc(d.n)+'</span>').join('<em>VS</em>')+'</div>'
    +'<div class="cmsg">'+esc(ctl.note||(ctl.act?'👉 À toi de jouer !':ctl.me?'⏳ '+(ctl.who||'…')+' réfléchit…':'👀 Au tour de '+(ctl.who||'…')))+'</div>'
    +'<div class="miniboard" style="'+duo.map(d=>(d.s==='❌'?'--cx:':'--co:')+d.c).join(';')+'">'+b.map((v,n)=>'<button data-b="'+n+'" aria-label="case '+(n+1)+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(n)?' win':'')+(fresh&&ctl.last===n?' new':'')+(ctl.act&&!v?' go':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'
-   +(ctl.act&&ctl.locked==null?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')}
+   +'<div class="mgbar'+((ctl.act&&ctl.locked==null)?'':' off')+'">'+((ctl.act&&ctl.locked==null)?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>'}
  else if(k==='next')h='<button data-b="0" style="width:min(92vw,420px);padding:16px;border:0;border-radius:14px;background:#b7a6f5;color:#17142b;font-size:20px;font-weight:900">SUIVANT ➜</button>';
  else if(k==='mime'||k==='quidit'||k==='chanson')h='<div class="cmsg">'+esc(ctl.secret||'👀 Devine !')+'</div>'+(ctl.options&&ctl.options.length?'<div class="minichoice">'+ctl.options.map((x,n)=>'<button data-b="'+n+'">'+esc(x)+'</button>').join('')+'</div>':'<div class="cmsg">🎭 À toi de jouer, les autres devinent…</div>');
  else if(k==='p4')h='<div class="cmsg">'+(ctl.turn?'👉 À toi : touche une colonne':'⏳ Adversaire joue…')+'</div><div class="p4board"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
@@ -3121,7 +3122,7 @@ function mgRender(c){
    +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+(ctl.blind?' · BLINDES '+ctl.blind+'/'+(ctl.blind*2)+' €':'')+'</div>'
    +'<div class="pkpot">💰 POT '+ctl.pot+' €</div>'
    +'<div class="pkcomm">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
-   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler · 15 s max':(ctl.note||''))+'</div>'+(ctl.turn?'<div class="mgbar pkbar"><i style="animation-duration:15s"></i></div>':'')+'</div>'
+   +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler · 15 s max':(ctl.note||''))+'</div>'+'<div class="mgbar pkbar'+(ctl.turn?'':' off')+'">'+(ctl.turn?'<i style="animation-duration:15s"></i>':'')+'</div>'+'</div>'
     +others.map((o,i)=>seat(o,spots[i%spots.length],spotXY[i%spotXY.length])).join('')
    +(me?'<div class="pkme'+(me.turn?' turn':'')+'">'
      +(me.bet?'<div class="pkbet mebet">'+jetons(me.bet)+'</div>':'')
@@ -3130,8 +3131,8 @@ function mgRender(c){
      +'<div class="pkchips">💶 '+me.chips+' €</div></div>'
      +'<div class="pkme-cards">'+(ctl.hole||[]).map(c=>card(c,true)).join('')+'</div></div>':'')
    +'</div>'
-   +(ctl.turn&&!ctl.folded?'<div class="pkraisebox"><div class="pkraisehead"><span>Relance</span><span id="pkraiseval">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div class="pkactions"><button data-b="0" class="pkfold">✕ Se coucher</button><button data-b="1" class="pkcall">'+(ctl.call>0?'💶 Suivre '+ctl.call+' €':'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" class="pkraise">⬆ Relancer +50 €</button></div>'
-     :'<div class="cmsg pkwait">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>')+(ctl.watch?(window._pkSeated?'<div class="pkseated">🪑 Tu es assis à la table<br><span>⏳ Tu entres à la prochaine main avec 1 000 €</span></div>':'<button id="pkjoin">🪑 M’ASSEOIR À LA TABLE · 1 000 €</button><div class="pkjoin-sub">Tu entreras à la prochaine main</div>'):'')+'</div>';
+   +'<div class="pkbottom">'+(ctl.turn&&!ctl.folded?'<div class="pkraisebox"><div class="pkraisehead"><span>Relance</span><span id="pkraiseval">+50 €</span></div><input id="pkraise" type="range" min="10" max="'+Math.max(10,(me?me.chips:1000)-(ctl.call||0))+'" step="10" value="50" oninput="document.getElementById(\'pkraiseval\').textContent=\'+\'+this.value+\' €\';var b=document.getElementById(\'pkraisebtn\');if(b)b.textContent=\'⬆ Relancer +\'+this.value+\' €\'"></div><div class="pkactions"><button data-b="0" class="pkfold">✕ Se coucher</button><button data-b="1" class="pkcall">'+(ctl.call>0?'💶 Suivre '+ctl.call+' €':'✔ Parole')+'</button><button id="pkraisebtn" data-b="2" class="pkraise">⬆ Relancer +50 €</button></div>'
+     :'<div class="cmsg pkwait">'+(ctl.folded?'Tu t’es couché, regarde la suite…':'⏳ En attente…')+'</div>')+'</div>'+(ctl.watch?(window._pkSeated?'<div class="pkseated">🪑 Tu es assis à la table<br><span>⏳ Tu entres à la prochaine main avec 1 000 €</span></div>':'<button id="pkjoin">🪑 M’ASSEOIR À LA TABLE · 1 000 €</button><div class="pkjoin-sub">Tu entreras à la prochaine main</div>'):'')+'</div>';
  }
 
  else if(k==='qui'){
@@ -3641,15 +3642,16 @@ function say(t,d=0,pt=.75,fb){if(muted)return;const gen=sqId;if(eng()==='robot')
   if(n<2)setTimeout(()=>{if(!st&&!muted){try{S.cancel()}catch(e){}go(n+1)}},1400);else setTimeout(()=>{if(!st&&!muted&&fb)fb()},1500)};
  go(0)}catch(e){}},d)}
 /* ---------- chat vocal en direct (joueurs seulement, pendant la partie) ---------- */
-let vLastHeard=-1e9,vPre=[],voiceOn=false,vTx=0,vRx=0,vLevel=0,vLastTx=0,vLastRx=0,vMicSince=0,vBarAt=0,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false;
+let vLastHeard=-1e9,vPre=[],voiceOn=false,vTx=0,vRx=0,vLevel=0,vLastTx=0,vLastRx=0,vMicSince=0,vBarAt=0,vStream=null,vProc=null,vSrc=null,vChain=null,vGain=null,vOutG=null,vMic=true,vSpk=true,vHang=0,vBuf=[],vSpeaking=false,vTried=false,vErr='',vOpening=false,vEnc={pred:0,idx:0};
+const VR=24000; /* v205 : chat vocal 24 kHz (voix nette, moitié moins de données qu'à 48 kHz) */
 const vNext={},vHeard={};
 function mlE(s){s=Math.max(-1,Math.min(1,s));let v=Math.round(s*32767);const sg=v<0?0x80:0;if(v<0)v=-v;v+=132;if(v>32767)v=32767;let e=7;for(let m=0x4000;(v&m)===0&&e>0;m>>=1)e--;return (~(sg|(e<<4)|((v>>(e+3))&15)))&255}
 function mlD(u){u=(~u)&255;const sg=u&128,e=(u>>4)&7;let v=((((u&15)<<3)+132)<<e)-132;return (sg?-v:v)/32768}
 
 const IMA_ST=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
 const IMA_IX=[-1,-1,-1,-1,2,4,6,8];
-function imaEnc(samples){
- let pred=0,idx=0;const out=[0,0,0];
+function imaEnc(samples,st){ /* v205 : l'état (pred, idx) continue d'un bloc à l'autre ; l'en-tête h donne l'état de départ du bloc pour le décodeur */
+ st=st||{pred:0,idx:0};let pred=st.pred,idx=st.idx;const h=[pred&255,(pred>>8)&255,idx],out=[];
  for(let k=0;k<samples.length;k+=2){let byte=0;
   for(let h=0;h<2&&k+h<samples.length;h++){const target=Math.max(-32768,Math.min(32767,Math.round(samples[k+h]*32767)));
    const step=IMA_ST[idx];let diff=target-pred,code=0;
@@ -3662,9 +3664,9 @@ function imaEnc(samples){
    idx=Math.max(0,Math.min(88,idx+IMA_IX[code&7]));
    byte|=h?code<<4:code;}
   out.push(byte);}
- return out;}
+ st.pred=pred;st.idx=idx;return {h,c:out};}
 function imaDec(bytes){
- const out=new Float32Array((bytes.length-3)*2);let pred=0,idx=0,o=0;
+ const out=new Float32Array(Math.max(0,bytes.length-3)*2);let pred=bytes[0]|(bytes[1]<<8),idx=Math.min(88,bytes[2]||0),o=0;if(pred&0x8000)pred-=65536; /* anciens paquets : en-tête 0,0,0 = état initial */
  for(let k=3;k<bytes.length;k++){for(let h=0;h<2;h++){const code=h?bytes[k]>>4:bytes[k]&15;
    const step=IMA_ST[idx];let dq=step>>3;
    if(code&4)dq+=step;if(code&2)dq+=step>>1;if(code&1)dq+=step>>2;
@@ -3700,15 +3702,16 @@ async function vOpen(){
   micRemember();vMic=true;imS=st;imOwn=false;vMicSince=Date.now();
   const c=vCtx();try{if(c&&c.state!=='running')await c.resume()}catch(e){}
   try{const tr=st.getAudioTracks&&st.getAudioTracks()[0];if(tr){tr.onended=()=>{if(micWant&&!micManualOff&&mediaMicAllowed()){vClose(true);setTimeout(()=>vOpen(),300)}};tr.onmute=()=>{vErr='🎤 Micro muet côté navigateur : vérifie l’autorisation';vBar()};tr.onunmute=()=>{vErr='';vBar()}}}catch(e){}if(!c){if(!shared)st.getTracks().forEach(t=>t.stop());return}
-  vStream=st;vErr='';vChain=micChain(c,st);vSrc=vChain.out;vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;
+  vStream=st;vErr='';vChain=micChain(c,st);vSrc=vChain.out;vProc=c.createScriptProcessor(2048,1,1);vGain=c.createGain();vGain.gain.value=0;vEnc={pred:0,idx:0};vBuf=[];vPre=[];
   vProc.onaudioprocess=ev=>{
-   if(!vMic||micManualOff||!vStream||ctl.mode==='imit'||(typeof stSndRec!=='undefined'&&stSndRec))return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/48000,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
+   if(!vMic||micManualOff||!vStream||ctl.mode==='imit'||(typeof stSndRec!=='undefined'&&stSndRec))return;const d=ev.inputBuffer.getChannelData(0),r=c.sampleRate/VR,n=Math.floor(d.length/r);let sum=0;for(let k=0;k<d.length;k++)sum+=d[k]*d[k];
    vLevel=Math.sqrt(sum/d.length);if(vLevel>.0022)vHang=20; /* v44 : seuil sensible PC/smartphone, voix faible transmise */
-   const smp=new Float32Array(n);for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.floor((k+1)*r);for(let q=f;q<t&&q<d.length;q++)a+=d[q];smp[k]=softLimit(1.5*a/Math.max(1,t-f));}const enc=imaEnc(smp); /* v203 ADPCM 48 kHz */
-   if(vHang>0){if(!vBuf.length&&vPre.length)vPre.forEach(f=>vBuf.push(...f));vHang--;vBuf.push(...enc);vPre=[]}
+   const smp=new Float32Array(n);for(let k=0;k<n;k++){let a=0,f=Math.floor(k*r),t=Math.max(f+1,Math.floor((k+1)*r)),m=0;for(let q=f;q<t&&q<d.length;q++){a+=d[q];m++}smp[k]=softLimit(1.5*a/Math.max(1,m));}const enc=imaEnc(smp,vEnc); /* v205 : moyenne d'au moins 1 échantillon (plus de zéros insérés à 44,1 kHz) */
+   const vPush=e=>{if(!vBuf.length)vBuf.push(...e.h);vBuf.push(...e.c)}; /* en-tête d'état seulement en tête de paquet */
+   if(vHang>0){if(!vBuf.length&&vPre.length)vPre.forEach(vPush);vHang--;vPush(enc);vPre=[]}
    else{vPre.push(enc);if(vPre.length>2)vPre.shift()} /* ~85 ms de pré-buffer : début de phrase non mangé */
    const sp=vHang>0;if(sp!==vSpeaking){vSpeaking=sp;vBar()}else if(Date.now()-vBarAt>700){vBarAt=Date.now();vBar()}
-   if(vBuf.length>=1920||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));if(send({t:'va',d:btoa(b)})){vTx++;vLastTx=Date.now()}vBuf=[]} /* paquets 40 ms au lieu de 100 */
+   if(vBuf.length>=960||(!sp&&vBuf.length)){let b='';for(let k=0;k<vBuf.length;k+=4096)b+=String.fromCharCode.apply(null,vBuf.slice(k,k+4096));if(send({t:'va',d:btoa(b)})){vTx++;vLastTx=Date.now()}vBuf=[]} /* paquets 40 ms au lieu de 100 */
   };
   vSrc.connect(vProc);vProc.connect(vGain);vGain.connect(c.destination);vBar();imMicStatus();
  }catch(e){if(gen!==micGen)return;micAutoFailed=true;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){micWant=false;micGrantedOnce=false}
@@ -3769,9 +3772,9 @@ window.addEventListener('pageshow',()=>{if(!document.hidden)pageBackRestore()});
 function vPlay(id,b64){
  if(pageAway)return;
  vRx++;vLastRx=Date.now();if(!vSpk){vBar();return}const c=vCtx();if(!c)return;try{if(c.state==='suspended')c.resume()}catch(e){}
- try{const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k);const dec=imaDec(bytes),n=dec.length,buf=c.createBuffer(1,n,48000),ch=buf.getChannelData(0);ch.set(dec);
-  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.12);if(t-now>.65)t=now+.12;
-  const fl=Math.min(n,Math.floor(.005*48000));for(let k=0;k<fl;k++)ch[n-1-k]*=k/fl; /* fondu de sortie : moins de clics entre paquets */
+ try{const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k);const dec=imaDec(bytes),n=dec.length;if(!n)return;const buf=c.createBuffer(1,n,VR),ch=buf.getChannelData(0);ch.set(dec);
+  const s=c.createBufferSource();s.buffer=buf;s.connect(vOut());const now=c.currentTime;let t=Math.max(vNext[id]||0,now+.16);if(t-now>.9)t=now+.16; /* v205 : tampon 160 ms, rattrapage au-delà de 900 ms de retard */
+  const fl=Math.min(n,Math.floor(.0015*VR));for(let k=0;k<fl;k++)ch[n-1-k]*=k/fl; /* v205 : fondu 1,5 ms (l'état ADPCM est continu entre paquets, plus de dip audible) */
   if(!vNext[id]||vNext[id]<now)for(let k=0;k<fl;k++)ch[k]*=k/fl;
   s.start(t);vNext[id]=t+buf.duration;vHeard[id]=vLastHeard=performance.now();vBar()}catch(e){vErr='⚠ Voix reçue mais lecture bloquée : touche l’écran';vBar()}
 }
@@ -3995,6 +3998,9 @@ body.qme #stage .qtxt,body.qme #lanes{display:none!important}
 .quisecret .quiface{width:44px;height:70px;margin:0;flex:0 0 auto}
 .quiact{min-height:132px;display:flex;flex-direction:column;justify-content:center;gap:4px;margin-bottom:4px}
 .quiact .cmsg{margin:0}
+.nbpad{min-height:330px;display:flex;flex-direction:column;justify-content:center} /* Nombre mystère : même hauteur avant et après l’envoi */
+.pkbottom{min-height:134px;display:flex;flex-direction:column;justify-content:center;gap:6px} /* poker : même hauteur avec ou sans les boutons d’action, la table ne bouge pas */
+.mgbar.off{visibility:hidden} /* la place de la barre de temps est toujours réservée : rien ne bouge au changement de tour */
 </style>
 </body>
 </html>
