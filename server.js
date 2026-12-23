@@ -3052,18 +3052,34 @@ async function p4Match(ctx, a, b, label, resume) {
 }
 
 /* ----- Qui est-ce ? : questions À L'ORAL au micro, aucune suggestion ----- */
-const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne','Alex','Peter'];
-const QUI_ATTRS=[ /* chapeau, lunettes, barbe/moustache, blond, femme, chauve, roux, cheveux blancs */
- [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23]];
-const QUI_SHORT=['Chapeau','Lunettes','Barbe ou moustache','Blond','Femme','Chauve','Roux','Cheveux blancs']; /* v205 : rappel de la question posée, en texte */
-const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?'];
+/* v208 : 22 visages 3D (qui-faces.jpg, 6×4), 15 attributs vérifiés image par image. Même ordre que QUI_A côté client.
+   Bouton b = 10+k : « a-t-il k ? » ; b = 40+k : question à la négative (« n'a PAS k ? »). */
+const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne'];
+const QUI_N=QUI_NAMES.length;
+const QUI_DEF=[
+ ['chapeau','Chapeau','Ton personnage a-t-il quelque chose sur la tête ?',[12,16,17,18,19]],
+ ['lunettes','Lunettes','Ton personnage porte-t-il des lunettes ?',[0,1,9,15,16,17]],
+ ['barbe','Barbe','Ton personnage a-t-il une barbe ?',[3,8,10]],
+ ['moustache','Moustache','Ton personnage a-t-il une moustache ?',[4,5,18,20]],
+ ['blond','Blond','Ton personnage est-il blond ?',[0,2,3,16,17,20]],
+ ['brun','Brun','Ton personnage a-t-il les cheveux bruns ?',[12,19]],
+ ['noirs','Cheveux noirs','Ton personnage a-t-il les cheveux noirs ?',[4,8,13,21]],
+ ['roux','Roux','Ton personnage est-il roux ?',[7,11]],
+ ['blancs','Cheveux blancs','Ton personnage a-t-il les cheveux blancs ou gris ?',[1,6,14,18]],
+ ['chauve','Chauve','Ton personnage est-il chauve ou dégarni ?',[1,5,9,10,14,15]],
+ ['boucles','Cheveux bouclés','Ton personnage a-t-il les cheveux bouclés ?',[8,11]],
+ ['longs','Cheveux longs','Ton personnage a-t-il les cheveux longs ?',[2,12,16]],
+ ['femme','Femme','Ton personnage est-il une femme ?',[2,6,12,16,21]],
+ ['age','Âgé','Ton personnage est-il âgé ?',[1,5,6,14,18]],
+ ['fonce','Peau foncée','Ton personnage a-t-il la peau foncée ?',[8,13,15,21]]];
+const QUI_ATTRS=QUI_DEF.map(d=>d[3]),QUI_SHORT=QUI_DEF.map(d=>d[1]),QUI_Q=QUI_DEF.map(d=>d[2]);
 async function quiMatch(ctx,a,b,label,resume){
- const secret=resume?resume.secret:{[a]:rndInt(0,23),[b]:rndInt(0,23)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%24;
- const cand=resume?resume.cand:{[a]:[...Array(24).keys()],[b]:[...Array(24).keys()]};
+ const secret=resume?resume.secret:{[a]:rndInt(0,QUI_N-1),[b]:rndInt(0,QUI_N-1)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%QUI_N;
+ const cand=resume?resume.cand:{[a]:[...Array(QUI_N).keys()],[b]:[...Array(QUI_N).keys()]};
  let turn=resume?resume.turn:a,ev=0;
  const show=(phase,extra={})=>{ev++;
   [a,b].forEach(p=>{const foe=p===a?b:a;
-   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',secs:0});});
+   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',reveal:extra.reveal==null?-1:extra.reveal,secs:0});});
   ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
   ctx.stage(`<div class="theme">🕵️ ${esc(label)}</div>${vsHtml(ctx,a,b,turn,'🕵️','🕵️')}<div class="qtxt">${esc(extra.note||'')}</div>`,'QUI EST-CE ?');ctx.push();};
  while(true){
@@ -3075,7 +3091,7 @@ async function quiMatch(ctx,a,b,label,resume){
    const left=cand[turn];
    if(left.length<=2){ /* le robot devine */
     const g=left[0],win=g===secret[foe];
-    show('end',{note:`🤖 Le robot devine : ${QUI_NAMES[g]} ! ${win?'✔ Trouvé !':'✗ Raté !'}`});
+    show('end',{note:`🤖 Le robot devine : ${QUI_NAMES[g]} ! ${win?'✔ Trouvé !':'✗ Raté ! C\'était '+QUI_NAMES[secret[foe]]+'.'}`,reveal:secret[foe]});
     await ctx.sleep(3400);ctx.noCtl();
     return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};
    }
@@ -3085,13 +3101,13 @@ async function quiMatch(ctx,a,b,label,resume){
    show('answer',{[turn]:'wait',[foe]:'answer',note:`🤖 Le robot demande à voix haute…`,robotQ:QUI_Q[attr]});
   }else if(ctx.bot(foe)){
    show('askrobot',{[turn]:'askrobot',[foe]:'wait',note:`🎤 Pose ta question à voix haute au robot`});
-   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
-   attr=ans[turn]?ans[turn].b-10:0;
-   const yes=QUI_ATTRS[attr].includes(secret[foe]);
-   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
-   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
+   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>(v>=10&&v<10+QUI_ATTRS.length)||(v>=40&&v<40+QUI_ATTRS.length));
+   const bb=ans[turn]?ans[turn].b:10,neg=bb>=40;attr=neg?bb-40:bb-10;
+   const yes=QUI_ATTRS[attr].includes(secret[foe])!==neg;
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${neg?'PAS ':''}${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<100+QUI_N));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
-    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`,reveal:secret[foe]});
     await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
    turn=foe;continue;
   }else{
@@ -3108,9 +3124,9 @@ async function quiMatch(ctx,a,b,label,resume){
    await ctx.sleep(2200);
   }else{
    show('elim',{[turn]:'elim',[foe]:'wait',note:`${ctx.name(foe)} a répondu : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
-   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
+   const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<100+QUI_N));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
-    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
+    show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`,reveal:secret[foe]});
     await ctx.sleep(3400);ctx.noCtl();return win?{winner:turn,loser:foe}:{winner:foe,loser:turn};}
   }
   turn=foe;

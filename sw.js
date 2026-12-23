@@ -3,8 +3,8 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'tubiana-pwa-v127';
-const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
+const CACHE = 'tubiana-pwa-v128';
+const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/qui-faces.jpg?v=1'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
