@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v208';
+const APP_VER='Version 24/12 · v209';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3097,10 +3097,10 @@ function mgRender(c){
   }
   
   
-  if(window._cartesOk===undefined){window._cartesOk=null;const im=new Image();im.onload=()=>{window._cartesOk=true;try{renderCtl()}catch(e){}};im.onerror=()=>{window._cartesOk=false;try{renderCtl()}catch(e){}};im.src='/cartes.png';}
+  if(window._cartesOk===undefined){window._cartesOk=null;const im=new Image();im.onload=()=>{window._cartesOk=true;try{renderCtl()}catch(e){}};im.onerror=()=>{window._cartesOk=false;try{renderCtl()}catch(e){}};im.src='/cartes.webp?v=1';}
   const card=(c,big)=>{if(!c)return '<span class="pkcard back">♠</span>';
    if(window._cartesOk===false)return cardFace(c.r,c.su,big);
-   return '<span class="pkcard'+(big?' big':'')+'" style="background-color:#fff;background-image:url(/cartes.png);background-size:1300% 400%;background-position:'+((c.r===14?0:c.r-1)/12*100)+'% '+(c.su/3*100)+'%"></span>';};
+   return '<span class="pkcard'+(big?' big':'')+'" style="background-color:#fff;background-image:url(/cartes.webp?v=1);background-size:1300% 400%;background-position:'+((c.r===14?0:c.r-1)/12*100)+'% '+(c.su/3*100)+'%"></span>';};
   const seats=ctl.seats||[];
   if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);}
   const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){if(typeof pkPlay==='function')pkPlay('pk-carte.mp3');}window._pkComm=_nc;

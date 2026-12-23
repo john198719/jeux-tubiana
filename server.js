@@ -98,7 +98,10 @@ function notifyPush(exceptPid){if(!PUSH_ENTRY)return;
 
 /* ---------- HTTP (fichiers statiques) ---------- */
 const PUB = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+process.on('uncaughtException', e => { console.error('Exception non rattrapée (serveur maintenu) :', e && e.stack || e); }); // v209 : un bug dans une partie ne doit pas déconnecter tout le monde
+process.on('unhandledRejection', e => { console.error('Promesse rejetée non gérée :', e && e.stack || e); });
+const zlib = require('zlib'); const GZ = new Map(); // v209 : cache des réponses gzip
+const MIME = { '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 // Banque de photos intégrée (public/pool.bin + public/pool.json) : aucune connexion internet nécessaire
 let POOL = [], POOLBIN = null, POOLERR = '';
 for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche la banque dans public/ puis à la racine
@@ -219,24 +222,36 @@ const server = http.createServer((req, res) => {
   { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
   { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
-  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
+  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|webp|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
-  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
+  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|webp|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Introuvable'); }
-    const isHtml = path.extname(f) === '.html';
+    const ext = path.extname(f), isHtml = ext === '.html';
     const bn2 = path.basename(f), isSw = bn2 === 'sw.js', isIcon = /^(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(bn2);
-    // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées),
-    // manifest revalidé, icônes cachées un jour.
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
-      'Cache-Control': (FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2)) ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
+    const priv = FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2);
+    const versioned = !isHtml && !isSw && !priv && /[?&]v=\d+/.test(req.url); // v209 : fichier appelé avec ?v= → immuable (le numéro change avec le fichier)
+    let mt = 0; try { mt = Math.floor(fs.statSync(f).mtimeMs / 1000) * 1000; } catch (x) {}
+    // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées), manifest revalidé, icônes cachées un jour.
+    const H = { 'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': priv ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : versioned ? 'public, max-age=31536000, immutable' : isIcon ? 'public, max-age=86400' : 'no-cache',
       ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' } : {}),
-      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) });
-    res.end(d);
+      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) };
+    // v209 : revalidation gratuite (304) pour images, sons et scripts, au lieu d'un re-téléchargement complet à chaque visite
+    if (mt && !isHtml && !priv) { H['Last-Modified'] = new Date(mt).toUTCString(); const ims = Date.parse(req.headers['if-modified-since'] || ''); if (ims && ims >= mt) { res.writeHead(304, H); return res.end(); } }
+    // v209 : gzip des textes (page, scripts, manifest) : ~3 fois moins d'octets sur téléphone ; compressé une fois puis gardé en mémoire
+    const txt = /^(text\/|application\/(manifest|json|javascript))/.test(H['Content-Type']);
+    if (txt) H['Vary'] = 'Accept-Encoding';
+    if (txt && d.length > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+      const key = f + ':' + mt + ':' + d.length; let z = GZ.get(key);
+      if (!z) { z = zlib.gzipSync(d, { level: 6 }); if (GZ.size > 40) GZ.clear(); GZ.set(key, z); }
+      H['Content-Encoding'] = 'gzip'; res.writeHead(200, H); return res.end(z);
+    }
+    res.writeHead(200, H); res.end(d);
   });
 });
 server.headersTimeout = 10000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000;
@@ -968,7 +983,7 @@ function pushLanes() {
   V.lanes = players.map((p, i) => ({ i, id: CH[p.k].id, color: CH[p.k].color, name: p.name, alive: p.alive, ls: p.ls, turn: !!p.turn, done: !!p.done, bot: p.bot, off: !p.bot && !on.has(p.pid) }));
   bc({ t: 'lanes', lanes: V.lanes });
 }
-function setCtl(i, st) { const p = players[i]; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
+function setCtl(i, st) { const p = players[i]; if (!p) return; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
   /* spectateur famille : il regarde la partie en cours, sans les cartes cachées des joueurs */
   if (st && st.mode === 'mini') { const w = Object.assign({}, st, { watch: true, turn: false, hole: [], moves: [], act: false });
     if (Array.isArray(st.seats)) w.seats = st.seats.map(o => Object.assign({}, o, { me: false, hole: o.hole || null }));
@@ -2617,7 +2632,7 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    name: i => players[i] ? players[i].name : '?', color: i => colorOf(i), bot: i => !!(players[i] && players[i].bot), online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] && players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
@@ -2640,7 +2655,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i] ? r.players[i].name : '?', color: i => pubColor(r, i), bot: i => !!(r.players[i] && r.players[i].bot), online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => (r.players[i] && r.players[i].pid) || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
@@ -3294,8 +3309,10 @@ async function miniPoker(ctx){
           if(hi>=10||made>=1||toCall===0)return{b:1,t:rnd(900,2200)};
           return{b:0,t:rnd(900,2200)};};
         if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){folded.add(p);gone.add(p);lastAct={type:'fold',by:ctx.name(p),n:Date.now()};continue;}
+        let pkIv=null; /* v209 : la surveillance s'arrête dès que le coup est joué (avant, elle tournait 16 s et plantait le serveur si la partie finissait entre-temps) */
         const ans=await Promise.race([ctx.collect([p],15000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000)), /* 15 secondes maximum par coup */
-          new Promise(r=>{const iv=setInterval(()=>{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
+          new Promise(r=>{pkIv=setInterval(()=>{try{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(pkIv);gone.add(p);r({})}}catch(e){clearInterval(pkIv);r({})}},400)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
+        clearInterval(pkIv);
         const act=ans[p]?ans[p].b:(toCall>0?0:1); /* pas de réponse : couché si mise à suivre, sinon parole */
         lastAct={type:act===0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
         if(act===0)folded.add(p); /* se coucher, c'est se coucher, même sans mise à suivre */
