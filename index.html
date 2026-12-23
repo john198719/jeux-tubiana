@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 22/12 · v107';
+const APP_VER='Version 22/12 · v110';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1550,7 +1550,7 @@ function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam',
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted||pageAway)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v;s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
-const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',.5,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',.7),boo:()=>splay('v_boo',1)};
+const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.9),boom:()=>splay('boom',1,true),fan:()=>splay('fan',.5,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',.35),boo:()=>splay('v_boo',1)};
 function uiPop(){initAudio();FX('pop')}
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button,.wtile,.tcard');if(b&&!b.disabled)uiPop()},{passive:true});
 /* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination.
@@ -1583,7 +1583,7 @@ const BGM=new Set(['g_morpion','g_bataille','g_pfc','g_reflex','g_tapfast','g_me
 let curGame=null,bgT=null,bgOut=null,bgSrc=null;
 function bgStart(k){if(bgT||!fxCtx())return;const A=fxAC;bgOut=A.createGain();bgOut.gain.value=0;bgOut.connect(A.destination);
  const out=bgOut;bgT=setInterval(()=>{if(muted||pageAway||phase!=='game'){bedOff();return}
-  if(bgSrc)out.gain.setTargetAtTime(Date.now()<Math.max(duckUntil,imDuckUntil)?.08:.26,A.currentTime,.4)},200); /* on baisse quand ça parle */
+  if(bgSrc)out.gain.setTargetAtTime(Date.now()<Math.max(duckUntil,imDuckUntil)?.10:.34,A.currentTime,.4)},200); /* on baisse quand ça parle */
  const go=b=>{if(bgOut!==out||!bgT)return;bgSrc=A.createBufferSource();bgSrc.buffer=b;bgSrc.loop=true;bgSrc.connect(out);bgSrc.start()};
  if(bgBuf[k])go(bgBuf[k]);else fetch('/mus_'+k.slice(2)+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>A.decodeAudioData(a)).then(b=>{bgBuf[k]=b;go(b)}).catch(()=>{bgBad.add(k);if(curGame===k){bedOff();bedOn()}})}
 function bedOn(){if(phase!=='game'||muted||pageAway)return;if(BGM_OFF.has(curGame))return;if(BGM.has(curGame)&&!bgBad.has(curGame)){bgStart(curGame);return}

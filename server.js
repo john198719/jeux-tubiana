@@ -890,9 +890,9 @@ function recap(list, title, tie) {
   setStage(`<div class="qtxt">${esc(title)}</div><div class="list">${rows}</div>`);
   return sleep(3800);
 }
-globalThis.__grimAlbum = {}; explained = new Set();
+let explained = new Set();
 function announce(n, title, rule, ic, durMs) {
-  if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(2600).then(() => setOv(null)); }
+  if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(1200).then(() => setOv(null)); }
   explained.add(title);
   const dur = durMs || Math.min(8000, Math.max(4200, 1800 + String(rule).length * 52));
   setOv({ k: 'ann', n, title, rule, ic: ic || '🎮', dur });
@@ -1823,7 +1823,7 @@ let grH = null, usedGrim = [];
    modèle 10 s, transition « Prêt ? » 3 s, photo 45 s, photos 8 s,
    vote 45 s, résultats 10 s. Photo/vote finissent dès que tout le monde
    a répondu, mais un joueur lent n'est jamais coupé avant la limite. */
-const GR_T = { ann: 5000, study: 10000, ready: 3000, shoot: 45000, photos: 8000, vote: 45000, results: 10000 };
+const GR_T = { ann: 5000, study: 6000, ready: 3000, shoot: 45000, photos: 8000, vote: 45000, results: 10000 };
 /* Photos grimaces fournies par Jonathan (v15, 26 photos), note dans SOURCES-GRIMACES.md.
    Tirage : Studio prioritaire une fois sur deux, sinon photo prédéfinie, visages dessinés en secours quand le pool photo est épuisé. */
 const GR_PHOTOS = [['g_dentsyeux', 'Dents serrées, yeux fous'], ['g_souriregeant', 'Sourire géant, yeux fermés'], ['g_oreillestirees', 'Oreilles tirées, bouche de poisson'], ['g_degout', 'Dégoût, nez plissé'], ['g_visageecrase', 'Visage écrasé par les mains'], ['g_criafro', 'Cri bouche grande ouverte'], ['g_crifurieux', 'Cri furieux'], ['g_degoutprofil', 'Dégoût, dents serrées'], ['g_langueexorbite', 'Langue tirée, yeux exorbités'], ['g_languenez', 'Langue vers le nez'], ['g_mainstete', 'Mains sur la tête, cri'], ['g_dentsgeant', 'Dents serrées en gros plan'], ['g_travers', 'Bouche de travers'], ['g_boucheo', 'Bouche en O'], ['g_langueyeux', 'Langue tirée, yeux écarquillés'], ['g_languefermes', 'Langue tirée, yeux fermés'], ['g_langueecarquilles', 'Langue tirée, yeux écarquillés'], ['g_poisson', 'Bouche de poisson'], ['g_joues', 'Joues gonflées'], ['g_languecote', 'Langue de côté'], ['g_boucheouverte', 'Bouche grande ouverte'], ['g_yeuxcote', 'Regard de côté'], ['g_souriretravers', 'Sourire de travers'], ['g_oreilles', 'Mains sur les oreilles'], ['g_clindoeil', 'Clin d\'œil'], ['g_sourcils', 'Sourcils levés']];
@@ -1835,7 +1835,7 @@ function pickGrim() {
   const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' }; // secours dessiné
 }
 async function roundGrim(n) {
-  explained.delete('GRIMACES'); await announce(n, 'GRIMACES', '1. Regarde le modèle.\n2. Fais la même grimace en photo.\n3. Vote la meilleure.', '🤪', GR_T.ann);
+  await announce(n, 'GRIMACES', '1. Regarde le modèle.\n2. Fais la même grimace en photo.\n3. Vote la meilleure.', '🤪', GR_T.ann);
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickGrim(), ph = {}, votes = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
@@ -2343,7 +2343,7 @@ function pubRank(r, al, score, fmt) {
   return rank;
 }
 const pubOnline = (r, i) => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id);
-async function pubAnn(r, n, title, rule, ic) { pubOv(r, { k: 'ann', n, title, rule, ic, dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null); }
+async function pubAnn(r, n, title, rule, ic) { r._explained = r._explained || new Set(); if (r._explained.has(title)) { pubOv(r, { k: 'ann', n, title, rule: '', ic, short: true, dur: 1200 }); await pubSleep(r, 1200); pubOv(r, null); return; } r._explained.add(title); pubOv(r, { k: 'ann', n, title, rule, ic, dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null); }
 async function pubRoundListe(r, n) {
   await pubAnn(r, n, 'LES 12 COUPS', '9 bonnes réponses, 1 piège. Chacun son tour.', '🎯');
   const al = shuffle(pubAlive(r)), found = {}; al.forEach(i => { found[i] = 0; r.players[i].ls = '✔ 0'; });
