@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v137';
+const APP_VER='Version 23/12 · v139';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1731,7 +1731,7 @@ function wzGear(){let sheet=$('#wzsheet');
   admBox.innerHTML='<div style="margin-top:14px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
    +'<textarea id="pushtext" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés : dames, échecs et poker !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
    +'<button class="btn alt" id="pushsend" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
-  sheet.append(admBox);
+  sheet.insertBefore(admBox,sheet.children[2]||null); /* v139 : visible dès l'ouverture des Paramètres */
   admBox.querySelector('#pushsend').onclick=async e=>{const btn=e.currentTarget,text=admBox.querySelector('#pushtext').value.trim();
    if(!text){btn.textContent='📣 Écris ton texte d’abord';return}
    btn.textContent='📣 Envoi…';
@@ -3881,6 +3881,12 @@ body.wiz .wzfoot{position:fixed!important;left:8px;right:8px;bottom:calc(6px + e
 body.wiz #stage{padding-bottom:96px}
 #cambtn{top:auto!important;bottom:calc(92px + env(safe-area-inset-bottom));left:8px}
 @media (min-width:900px){body.wiz .wzfoot{left:50%;right:auto;transform:translateX(-50%);width:min(94vw,980px)}#cambtn{bottom:14px;left:14px}}
+</style>
+
+<style>/* v138 : rien caché derrière le pied fixe, tous écrans assistant */
+body.wiz .wzscr{padding-bottom:190px!important}
+body.wiz .wzgames{padding-bottom:190px!important}
+body.wiz #stage{padding-bottom:190px!important}
 </style>
 </body>
 </html>
