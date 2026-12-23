@@ -3093,8 +3093,8 @@ async function startGame() {
         await sleep(5000);
       } else if (schedule.length > 1) {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
-        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}"><figcaption>${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
-          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'mime', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
+        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
           await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
@@ -3102,8 +3102,8 @@ async function startGame() {
         setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties, grand: true });
       } else {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
-        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}"><figcaption>${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
-          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'mime', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
+        if (allImgs.length) { setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k * 1.1}s;animation-duration:${Math.max(1.1, allImgs.length * 1.1)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+          players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
           await collect(players.map((p, i) => i).filter(i => !players[i].bot), 60000, 6, () => ({ b: 0 })); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
