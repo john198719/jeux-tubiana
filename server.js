@@ -3219,7 +3219,7 @@ async function miniPoker(ctx){
     const show=(note,turnP,reveal,win)=>{
       ctx.stage('<div class="theme">🃏 POKER</div>','POKER');
       players.forEach(p=>ctx.ctl(p,{mode:'mini',kind:'poker',hole:hole[p]||[],community,pot,chips:chips[p],bet:bet[p]||0,
-        seats:players.map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i]||0,folded:folded.has(i)||chips[i]<=0,elim:chips[i]<=0,turn:i===turnP,me:i===p,hole:reveal&&i!==p&&hole[i]?hole[i]:null})),
+        seats:players.filter(i=>!gone.has(i)).map(i=>({n:ctx.name(i),c:ctx.color(i),u:ctx.face?ctx.face(i).u:'',avatar:ctx.face?ctx.face(i).avatar:'',chips:chips[i],bet:bet[i]||0,folded:folded.has(i)||chips[i]<=0,elim:chips[i]<=0,turn:i===turnP,me:i===p,hole:reveal&&i!==p&&hole[i]?hole[i]:null})),
         turn:p===turnP,secs:15,lastAct,win:win||null,blind:sb,call:Math.max(0,Math.max(...alive.map(i=>bet[i]))- (bet[p]||0)),folded:folded.has(p),note,hand}));
       ctx.push();};
     for(const stageCards of [0,3,1,1]){
