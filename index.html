@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v205';
+const APP_VER='Version 23/12 · v206';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1835,7 +1835,7 @@ const GAME_ONLY_MSGS=new Set(['stage','lanes','ctl','reveal','ov','vs','duelwin'
 function isLateGameMsg(t,ph){return ph!=='game'&&GAME_ONLY_MSGS.has(t)}
 function cleanGameUi(cutMedia){
  phase='lobby';lanes=[];ctl={mode:'none'};rev=null;optTxt=[];dstrokes=[];dDraw=false;clearTimeout(dTm);dTm=0;
- document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme');nvP=null;nvSeen='';
+ document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb');nvP=null;nvSeen='';
  const app=$('#app');if(app)app.classList.remove('gray');
  const st=$('#stage');if(st){st.classList.remove('rv','sin2');st.style.justifyContent='flex-start';st.scrollTop=0}
  const L=$('#lanes');if(L){L.classList.remove('on','many');L.innerHTML=''}
@@ -3004,8 +3004,8 @@ function nvHtml(){
  if(showRadar)board=nvBoard(ctl.sunk.map(s=>nvShipDiv(s,'dead')).join(''),nvAllCells((c,n)=>{const m=ctl.shots[c],k=m===1?(ctl.sunk.some(s=>s.includes(c))?'sunk':'hit'):m===0?'miss':'';return '<button data-nv="cell" data-c="'+c+'" aria-label="'+n+'" class="'+k+isNew(c,true)+'"'+(!ctl.turn||ctl.fired||m!==undefined?' disabled':'')+'></button>'}));
  else board=nvBoard(ctl.mine.map(s=>nvShipDiv(s,ctl.lost.some(d=>d[0]===s[0])?'dead':'')).join(''),nvAllCells((c,n)=>{const m=ctl.inc[c],k=m===1?(ctl.lost.some(s=>s.includes(c))?'sunk':'hit'):m===0?'miss':'';return '<button disabled aria-label="'+n+'" class="'+k+isNew(c,false)+'"></button>'}));
  const res=ctl.secs===0&&L?(L.res==='miss'?'splash':'boom'):'';
- const title=ctl.banner?esc(ctl.banner):ctl.turn?'🎯 À toi ! Touche une case à viser':'⏳ '+esc(ctl.foe)+' vise ta flotte…';
- return '<div class="nv-wrap"><div class="nv-title '+(ctl.turn?'go':res)+'">'+title+'</div>'+board
+ const bar=ctl.reveal?'':duelBar(ctl.turn,ctl.turn?'À TOI DE TIRER':(ctl.foe||'Adversaire')+' vise…',ctl.banner||(ctl.turn?'👆 Touche une case à viser':'Il vise ta flotte, à toi juste après'),ctl.foe);
+ return '<div class="nv-wrap">'+bar+board
   +(ctl.reveal?'':'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>')
   +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':'<div class="mgbar'+(ctl.turn?'':' off')+'">'+(ctl.turn?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>')+'</div>';
 }
@@ -3016,7 +3016,7 @@ function mgRender(c){
  if(k==='bataille'){
   if(ctl.view==='play'){if(!nvP)nvP={id:'',ships:[],sel:0,sent:true};if(nvSeen!==''+ctl.id){nvPeek=0;}}
   h=nvHtml();
- }else if(k==='pfc')h='<div class="cmsg">'+(ctl.locked!=null?'✔ Choix secret envoyé':'Choisis en secret !')+'</div><div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,n)=>'<button data-b="'+n+'" class="'+(ctl.locked===n?'sel':'')+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+'<div class="mgbar'+((ctl.locked==null&&ctl.secs)?'':' off')+'">'+((ctl.locked==null&&ctl.secs)?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>';
+ }else if(k==='pfc')h=duelBar(ctl.locked==null,ctl.locked==null?'À TOI : CHOISIS':(ctl.foe||'Adversaire')+' choisit…',ctl.locked==null?'✊ ✋ ✌️ en secret, vite !':'✔ Ton choix secret est envoyé',ctl.foe)+'<div class="minichoice">'+[['✊','Pierre'],['✋','Feuille'],['✌️','Ciseaux']].map((x,n)=>'<button data-b="'+n+'" class="'+(ctl.locked===n?'sel':'')+'"'+(ctl.locked!=null?' disabled':'')+'>'+x[0]+'<small>'+x[1]+'</small></button>').join('')+'</div>'+'<div class="mgbar'+((ctl.locked==null&&ctl.secs)?'':' off')+'">'+((ctl.locked==null&&ctl.secs)?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>';
  else if(k==='nombre'){const lo=ctl.lo||1,hi=ctl.hi||100;if(nbSt.id!==ctl.id)nbSt={id:ctl.id,v:'',sent:false,t0:Date.now()};
   const n=+nbSt.v,ok=nbSt.v!==''&&n>=lo&&n<=hi;
   h='<div class="cmsg">'+esc(ctl.msg||'Choisis un nombre')+'</div>'+(nbSt.sent?'<div class="nbpad"><b class="nbval">'+n+'</b><div class="cmsg">✔ Envoyé</div></div>'
@@ -3026,12 +3026,12 @@ function mgRender(c){
    +(ctl.watch?'':'<div class="minipads">'+['🔴','🟢','🔵','🟡'].map((e,n)=>'<button class="s'+n+'" data-b="'+n+'"'+(ctl.done?' disabled':'')+'>'+e+'</button>').join('')+'</div>')}
  else if(k==='morpion'){const b=ctl.board||Array(9).fill(''),duo=ctl.duo||[],fresh=mpSeen!==''+ctl.id;
   h='<div class="vsline">'+duo.map(d=>'<span class="'+(d.on?'on':'')+'" style="--c:'+d.c+'"><i class="sym '+(d.s==='❌'?'sx':'so')+'"></i> '+esc(d.n)+'</span>').join('<em>VS</em>')+'</div>'
-   +'<div class="cmsg">'+esc(ctl.note||(ctl.act?'👉 À toi de jouer !':ctl.me?'⏳ '+(ctl.who||'…')+' réfléchit…':'👀 Au tour de '+(ctl.who||'…')))+'</div>'
+   +duelBar(ctl.act,ctl.act?'À TOI DE JOUER':(ctl.who||'Adversaire')+' réfléchit…',ctl.note||(ctl.act?'👆 Touche une case libre · tu joues '+(ctl.me||''):ctl.me?'À toi juste après':'👀 Tu regardes'),ctl.act?'':ctl.who)
    +'<div class="miniboard" style="'+duo.map(d=>(d.s==='❌'?'--cx:':'--co:')+d.c).join(';')+'">'+b.map((v,n)=>'<button data-b="'+n+'" aria-label="case '+(n+1)+'" class="'+(v==='❌'?'mx':v==='⭕'?'mo':'')+((ctl.win||[]).includes(n)?' win':'')+(fresh&&ctl.last===n?' new':'')+(ctl.act&&!v?' go':'')+'"'+(!ctl.act||v||ctl.locked!=null?' disabled':'')+'>'+(v==='❌'?'✕':v==='⭕'?'○':'')+'</button>').join('')+'</div>'
    +'<div class="mgbar'+((ctl.act&&ctl.locked==null)?'':' off')+'">'+((ctl.act&&ctl.locked==null)?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>'}
  else if(k==='next')h='<button data-b="0" style="width:min(92vw,420px);padding:16px;border:0;border-radius:14px;background:#b7a6f5;color:#17142b;font-size:20px;font-weight:900">SUIVANT ➜</button>';
  else if(k==='mime'||k==='quidit'||k==='chanson')h='<div class="cmsg">'+esc(ctl.secret||'👀 Devine !')+'</div>'+(ctl.options&&ctl.options.length?'<div class="minichoice">'+ctl.options.map((x,n)=>'<button data-b="'+n+'">'+esc(x)+'</button>').join('')+'</div>':'<div class="cmsg">🎭 À toi de jouer, les autres devinent…</div>');
- else if(k==='p4')h='<div class="cmsg">'+(ctl.turn?'👉 À toi : touche une colonne':'⏳ Adversaire joue…')+'</div><div class="p4board"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
+ else if(k==='p4')h=duelBar(ctl.turn,ctl.turn?'À TOI DE JOUER':(ctl.foe||'Adversaire')+' réfléchit…',(ctl.turn?'👆 Touche une colonne':'À toi juste après')+' · tes jetons '+(ctl.tok===2?'🟡':'🔴'),ctl.foe)+'<div class="p4board"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
 
  else if(k==='dames'||k==='echecs'){
   const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -3141,11 +3141,15 @@ function mgRender(c){
   if(ctl.robotQ&&window._quiQ!==ctl.id){window._quiQ=ctl.id;try{const u=new SpeechSynthesisUtterance(ctl.robotQ);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);}catch(e){}}
   let act='';
   if(ctl.phase==='ask')act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Micro activé en bas de l’écran. Quand il a entendu :</small></div><button data-b="0" class="quibtn">✔ QUESTION POSÉE</button>';
-  else if(ctl.phase==='askrobot')act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE au robot<br><small>Ex. : « Ton personnage porte-t-il un chapeau ? »</small></div><button id="quitalk" class="quibtn">🎤 PARLER AU ROBOT</button><div class="cmsg" id="quiheard"></div>';
-  else if(ctl.phase==='answer')act='<div class="cmsg">🗣️ Réponds à voix haute, puis touche :</div><div class="quiyn"><button data-b="1" class="oui">✔ OUI</button><button data-b="2" class="non">✖ NON</button></div>';
+  else if(ctl.phase==='askrobot'){ /* v205 : questions en boutons (le micro reste possible) : plus de blocage si la reconnaissance vocale ne marche pas */
+   const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?'];
+   act='<div class="cmsg">❓ Touche la question à poser au robot</div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question</button><div class="quiheard" id="quiheard"></div>';}
+  else if(ctl.phase==='answer')act=(ctl.robotQ?'<div class="quiq">🤖 « '+esc(ctl.robotQ)+' »</div><div class="cmsg">Réponds en touchant :</div>':'<div class="cmsg">🗣️ Réponds à voix haute, puis touche :</div>')+'<div class="quiyn"><button data-b="1" class="oui">✔ OUI</button><button data-b="2" class="non">✖ NON</button></div>';
   else if(ctl.phase==='elim')act='<div class="cmsg">'+esc(ctl.note||'')+'</div><div class="quiyn"><button id="quiguess" class="quibtn2">'+(Q.guess?'👆 Touche le visage que tu devines !':'🎯 DEVINER')+'</button><button data-b="3" class="quibtn2">✔ FINI, AU SUIVANT</button></div>';
   else act='<div class="cmsg">'+esc(ctl.note||'⏳ En attente…')+'</div>';
-  h='<div class="quiwrap"><div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div><div class="quiact">'+act+'</div>'
+  const qp=ctl.phase,qmine=['ask','askrobot','elim','answer'].includes(qp),qfoe=ctl.foe||'Adversaire';
+  const qbar=duelBar(qmine,qp==='answer'?'RÉPONDS À '+qfoe.toUpperCase():qp==='end'?'FIN DE LA MANCHE':qmine?'À TOI DE JOUER':qfoe+' réfléchit…',qp==='ask'||qp==='askrobot'?'❓ Pose une question à '+qfoe:qp==='elim'?'🚫 Élimine des visages, puis FINI ou DEVINER':qp==='answer'?'👆 Touche OUI ou NON':qp==='end'?(ctl.note||''):'À toi juste après',ctl.foe);
+  h='<div class="quiwrap">'+qbar+'<div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div><div class="quiact">'+act+'</div>'
    +'<div class="quigrid">'+Array.from({length:24},(_,n)=>'<button data-qui="'+n+'" class="'+(Q.elim[n]?'elim':'')+(Q.guess&&ctl.phase==='elim'?' guess':'')+'">'+face(n)+'</button>').join('')+'</div></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
@@ -3185,12 +3189,21 @@ document.addEventListener('click',e=>{
   try{r.start();}catch(x){}
  }
 });
+/* v206 : bandeau de tour commun aux duels (avatar + « À TOI DE JOUER » + consigne), même visuel que les dames / échecs */
+function duelBar(mine,title,sub,foeName){
+ const meL=lanes.find(l=>l.i===you);let fo=null;
+ if(foeName){const f=String(foeName).trim().toUpperCase();fo=lanes.find(l=>l.name&&String(l.name).trim().toUpperCase()===f)}
+ if(!fo)fo=lanes.find(l=>l.i!==you&&l.alive)||lanes.find(l=>l.i!==you);
+ const l=mine?meL:fo;
+ const av=!l?'<div class="bd-av emoji">🦊</div>':(l.photo?'<img class="bd-av" src="'+l.photo+'">':space==='family'&&l.id?'<img class="bd-av" src="'+src(l.id)+'">':'<div class="bd-av emoji">'+(l.avatar||'🦊')+'</div>');
+ return '<div class="duelbar"><div class="bd-turn'+(mine?' mine':'')+'">'+av+'<div class="bd-turn-tx"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></div></div>';
+}
 /* ---------- boutons du joueur ---------- */
 function renderCtl(){
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
-  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('qme',mini&&ctl.kind==='qui');B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
+  B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('qme',mini&&ctl.kind==='qui');B.toggle('tb',mini&&(ctl.kind==='p4'||ctl.kind==='pfc'||ctl.kind==='qui'||(ctl.kind==='bataille'&&ctl.view==='play')));B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
   if(!mini)delete c.dataset.mg}
  if(phase==='lobby'||(you<0&&!ctl.watch)){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
@@ -3996,8 +4009,22 @@ body.mg #ctl .cmsg{min-height:2.4em;display:flex;flex-direction:column;align-ite
 body.qme #stage .qtxt,body.qme #lanes{display:none!important}
 .quisecret{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 8px;margin-bottom:6px}
 .quisecret .quiface{width:44px;height:70px;margin:0;flex:0 0 auto}
-.quiact{min-height:132px;display:flex;flex-direction:column;justify-content:center;gap:4px;margin-bottom:4px}
+.quiact{min-height:176px;display:flex;flex-direction:column;justify-content:center;gap:4px;margin-bottom:4px}
 .quiact .cmsg{margin:0}
+/* v206 : bandeau de tour commun aux duels */
+body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
+.duelbar{display:flex;justify-content:center;margin:0 0 6px}
+.duelbar .bd-turn{width:min(96vw,460px);padding:4px 14px 4px 4px}
+.duelbar .bd-av{width:54px;height:54px;font-size:28px}
+.duelbar .bd-turn-tx b{font-size:16px}
+.duelbar .bd-turn-tx span{font-size:12.5px}
+.quisecret .quiface{width:40px;height:64px}
+.quiqs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.quiqs button{border:1px solid #ffffff38;border-radius:10px;padding:8px 2px;font-size:12px;font-weight:800;background:#ffffff14;color:#fff;cursor:pointer;line-height:1.15}
+.quiqs button:active{background:#b7a6f5;color:#1a1033}
+.quiq{font-weight:800;font-size:16px;padding:7px 10px;background:#ffd4001c;border:2px solid #ffd400;border-radius:12px}
+.quiheard{font-size:12px;color:#cfc8ff;min-height:0}
+.quibtn3{border:0;border-radius:10px;padding:5px;font-size:13px;font-weight:800;background:#ffffff14;color:#cfc8ff;cursor:pointer}
 .nbpad{min-height:330px;display:flex;flex-direction:column;justify-content:center} /* Nombre mystère : même hauteur avant et après l’envoi */
 .pkbottom{min-height:134px;display:flex;flex-direction:column;justify-content:center;gap:6px} /* poker : même hauteur avec ou sans les boutons d’action, la table ne bouge pas */
 .mgbar.off{visibility:hidden} /* la place de la barre de temps est toujours réservée : rien ne bouge au changement de tour */
@@ -4129,8 +4156,11 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
 (function(){
  if(!('Notification'in window))return;
  if(Notification.permission==='granted'){pushSubscribe();return;}
+ const LATER='tb_notif_later';let later=0;try{later=+localStorage.getItem(LATER)||0}catch(e){}
  const show=()=>{
   if(document.getElementById('notifbar'))return;
+  if(Date.now()-later<3*86400e3)return; /* v205 : « Plus tard » mémorisé 3 jours */
+  if(typeof space!=='undefined'&&space!=='home')return; /* v205 : seulement sur l'accueil, jamais par-dessus un jeu */
   const d=document.createElement('div');d.id='notifbar';
   d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:300;background:#242040;border:2px solid #ffd400;border-radius:16px;padding:12px;box-shadow:0 18px 44px #000c;color:#fff;text-align:center';
   const denied=Notification.permission==='denied';
@@ -4138,7 +4168,9 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
    +(denied?'':'<button id="notifok" style="display:block;width:100%;margin-top:9px;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:900;background:linear-gradient(90deg,#ffe600,#ffb300);color:#1a1033;cursor:pointer">✔ AUTORISER LES NOTIFICATIONS</button>')
    +'<button id="notifno" style="margin-top:7px;background:none;border:0;color:#cfc8ff;text-decoration:underline;cursor:pointer">Plus tard</button>';
   document.body.append(d);
-  const no=d.querySelector('#notifno');if(no)no.onclick=()=>d.remove();
+  const no=d.querySelector('#notifno');if(no)no.onclick=()=>{d.remove();later=Date.now();try{localStorage.setItem(LATER,String(later))}catch(e){}};
+  /* v205 : le bandeau disparaît dès qu'on quitte l'accueil (il recouvrait le bas des jeux : flotte, clavier, pions) */
+  const iv=setInterval(()=>{if(!document.body.contains(d)){clearInterval(iv);return}if(typeof space!=='undefined'&&space!=='home'){d.remove();clearInterval(iv)}},700);
   const ok=d.querySelector('#notifok');if(ok)ok.onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){pushSubscribe();d.remove();}else show();}catch(e){}};
  };
  if(document.readyState==='complete')setTimeout(show,600);else window.addEventListener('load',()=>setTimeout(show,600));

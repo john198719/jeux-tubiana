@@ -2677,7 +2677,7 @@ async function pfcMatch(ctx, a, b, label) {
   for (let m = 1; winner == null; m++) {
     ctx.noCtl(); ctx.push();
     ctx.stage(`${head()}<div class="qtxt">Manche ${m} · le premier à 2 points gagne</div>`, 'PFC');
-    ctx.al.forEach(i => ctx.ctl(i, duo.includes(i) ? { mode: 'mini', kind: 'pfc', secs: 10, id: m } : { mode: 'mini', kind: 'watch' }));
+    ctx.al.forEach(i => ctx.ctl(i, duo.includes(i) ? { mode: 'mini', kind: 'pfc', secs: 10, id: m, foe: ctx.name(duo.find(x => x !== i)) } : { mode: 'mini', kind: 'watch' }));
     const ans = await ctx.collect(duo, 10000, 2, () => ({ b: pick([0, 1, 2]), t: rnd(900, 3000) }));
     const c = {}; duo.forEach(i => { c[i] = ans[i] ? ans[i].b : pick([0, 1, 2]); });
     let w = beats(c[a], c[b]) ? a : beats(c[b], c[a]) ? b : null;
@@ -3034,7 +3034,7 @@ async function p4Match(ctx, a, b, label, resume) {
   while (true) {
     if(ctx.snap)ctx.snap('p4',a,b,{board:board.slice(),turn});
     ctx.stage(`<div class="theme">🔴 ${esc(label)}</div>${vsHtml(ctx, a, b, turn, '🔴', '🟡')}<div class="qtxt">👉 À ${esc(ctx.name(turn))} de jouer</div>`, 'PUISSANCE 4');
-    [a, b].forEach(p => ctx.ctl(p, { mode: 'mini', kind: 'p4', board, turn: turn === p, secs: 25 }));
+    [a, b].forEach(p => ctx.ctl(p, { mode: 'mini', kind: 'p4', board, turn: turn === p, secs: 25, foe: ctx.name(p === a ? b : a), tok: p === a ? 1 : 2 })); /* v206 : adversaire + couleur de jeton pour le bandeau de tour */
     ctx.al.filter(i => i !== a && i !== b).forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'watch' }));
     ctx.push();
     const free = [...Array(cols).keys()].filter(x => !board[x]);
@@ -3053,6 +3053,7 @@ async function p4Match(ctx, a, b, label, resume) {
 const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne','Alex','Peter'];
 const QUI_ATTRS=[ /* chapeau, lunettes, barbe/moustache, blond, femme, chauve, roux, cheveux blancs */
  [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23]];
+const QUI_SHORT=['Chapeau','Lunettes','Barbe ou moustache','Blond','Femme','Chauve','Roux','Cheveux blancs']; /* v205 : rappel de la question posée, en texte */
 const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?'];
 async function quiMatch(ctx,a,b,label,resume){
  const secret=resume?resume.secret:{[a]:rndInt(0,23),[b]:rndInt(0,23)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%24;
@@ -3085,7 +3086,7 @@ async function quiMatch(ctx,a,b,label,resume){
    const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
    attr=ans[turn]?ans[turn].b-10:0;
    const yes=QUI_ATTRS[attr].includes(secret[foe]);
-   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 Réponse : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
    const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
     show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
