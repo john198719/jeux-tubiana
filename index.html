@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v166';
+const APP_VER='Version 23/12 · v169';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3082,6 +3082,13 @@ function mgRender(c){
   const _avBig=l=>!l?'<div class="bd-av emoji">🦊</div>':(l.photo?'<img class="bd-av" src="'+l.photo+'">':space==='family'&&l.id?'<img class="bd-av" src="'+src(l.id)+'">':'<div class="bd-av emoji">'+(l.avatar||'🦊')+'</div>');
   h='<div class="bd-wrap">'
    +'<div class="bd-turn'+(ctl.turn?' mine':'')+'">'+_avBig(_curL)+'<div class="bd-turn-tx"><b>'+(ctl.turn?'À TOI DE JOUER':esc((_curL&&_curL.name)||'Adversaire')+' réfléchit…')+'</b><span>'+(ctl.check?'⚠️ Échec ! ':'')+(ctl.turn?(sel!=null?'✅ Pièce choisie : touche une case VERTE':'👆 Touche une de tes pièces'):'À toi juste après')+'</span></div></div>'
+   +(k==='echecs'?(()=>{const init={p:8,n:2,b:2,r:2,q:1},val={p:1,n:3,b:3,r:5,q:9},cnt={w:{},b:{}};
+      (ctl.board||[]).forEach(v=>{if(v)cnt[v===v.toUpperCase()?'w':'b'][v.toLowerCase()]=(cnt[v===v.toUpperCase()?'w':'b'][v.toLowerCase()]||0)+1});
+      const lost=c=>Object.keys(init).flatMap(t=>Array(Math.max(0,init[t]-(cnt[c][t]||0))).fill(t)).sort((x,y)=>val[y]-val[x]);
+      const mine=ctl.white?'w':'b',opp=ctl.white?'b':'w';
+      const row=(pieces,col,label)=>'<div class="bd-cap"><span class="bd-cap-lb">'+label+'</span>'+(pieces.length?pieces.map(t=>'<span class="bd-piece '+col+' mini">'+glyph[t]+'</span>').join(''):'<span class="bd-cap-none">—</span>')+'</div>';
+      const diff=lost(opp).reduce((a,t)=>a+val[t],0)-lost(mine).reduce((a,t)=>a+val[t],0);
+      return '<div class="bd-caps">'+row(lost(opp),opp,'Tu as pris'+(diff>0?' <b>+'+diff+'</b>':''))+row(lost(mine),mine,'Il t’a pris'+(diff<0?' <b>+'+(-diff)+'</b>':''))+'</div>';})():'')
    +(k==='echecs'?'<div class="bd-clocks"><span data-clock="opp" class="'+(ctl.turn?'':'on')+'">⏱ Adversaire '+fmt(ck.opp)+'</span><span data-clock="me" class="'+(ctl.turn?'on':'')+'">⏱ Toi '+fmt(ck.me)+'</span></div>':'')
    +'<div class="bd-frame"><div class="bd-grid">'
    +order.map(n=>{const x=n%8,y=(n/8)|0,dark=(x+y)%2===1,v=(ctl.board||[])[n];
@@ -3115,7 +3122,7 @@ function mgRender(c){
   }
   
   
-  const card=(c,big)=>c?cardFace(c.r,c.su,big):'<span class="pkcard back">♠</span>';
+  const card=(c,big)=>c?'<span class="pkcard'+(big?' big':'')+'" style="background-image:url(/cartes.png);background-size:1300% 400%;background-position:'+((c.r===14?0:c.r-1)/12*100)+'% '+(c.su/3*100)+'%" title="'+c.r+'"></span>':'<span class="pkcard back">♠</span>';
   const seats=ctl.seats||[];
   if(ctl.lastAct&&window._pkAct!==ctl.lastAct.n){window._pkAct=ctl.lastAct.n;if(typeof pkSound==='function')pkSound(ctl.lastAct.type==='fold'?0:ctl.lastAct.type==='raise'?2:1);}
   const _nc=(ctl.community||[]).length;if(window._pkComm!=null&&_nc>window._pkComm&&typeof pkNoise==='function'){if(typeof pkPlay==='function')pkPlay('pk-carte.mp3');}window._pkComm=_nc;
@@ -3131,8 +3138,17 @@ function mgRender(c){
   const others=seats.filter(o=>!o.me),me=seats.find(o=>o.me);
   const SPOTS={1:[[50,9]],2:[[28,9],[72,9]],3:[[50,8],[14,42],[86,42]],4:[[28,8],[72,8],[13,46],[87,46]],5:[[50,7],[17,15],[83,15],[11,70],[89,70]],6:[[32,7],[68,7],[11,30],[89,30],[12,70],[88,70]],7:[[50,6],[20,12],[80,12],[10,38],[90,38],[13,72],[87,72]],8:[[30,6],[70,6],[11,24],[89,24],[10,52],[90,52],[16,80],[84,80]],9:[[50,5],[22,9],[78,9],[10,30],[90,30],[10,58],[90,58],[20,82],[80,82]]};
   const spotXY=SPOTS[Math.min(9,others.length)]||SPOTS[9],spots=spotXY.map(p=>'left:'+p[0]+'%;top:'+p[1]+'%');
-  h='<div class="pk-wrap"><div class="pk-tablewrap">'
-   +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+'/5</div>'
+  const winOv=ctl.win?'<div class="pk-win"><div class="pk-win-card">'
+    +(ctl.win.u?'<img src="'+ctl.win.u+'" class="pk-win-av">':'<div class="pk-win-av emoji">'+(ctl.win.avatar||'🦊')+'</div>')
+    +'<div class="pk-win-name">🏆 '+esc(ctl.win.n)+'</div>'
+    +'<div class="pk-win-sub">GAGNE LA MAIN · +'+ctl.win.pot+' €</div>'
+    +(ctl.win.handName?'<div class="pk-win-hand">'+esc(ctl.win.handName)+'</div>':'')
+    +'<div class="pk-win-cards">'+(ctl.win.cards||[]).map(c=>card(c,true)).join('')+'</div>'
+    +((ctl.win.elim&&ctl.win.elim.length)?'<div class="pk-win-elim">💀 '+ctl.win.elim.map(esc).join(', ')+' : 0 €, éliminé !</div>':'')
+    +'<div class="pk-win-left">Plus que '+ctl.win.left+' joueur'+(ctl.win.left>1?'s':'')+' en course</div>'
+    +'</div></div>':'';
+  h='<div class="pk-wrap">'+winOv+'<div class="pk-tablewrap">'
+   +'<div class="pktable"><div class="pkhand">POKER · MAIN '+(ctl.hand||1)+(ctl.blind?' · BLINDES '+ctl.blind+'/'+(ctl.blind*2)+' €':'')+'</div>'
    +'<div class="pkpot">💰 POT '+ctl.pot+' €</div>'
    +'<div class="pkcomm">'+(ctl.community||[]).map(c=>card(c)).join('')+Array.from({length:5-(ctl.community||[]).length},()=>card(null)).join('')+'</div>'
    +'<div class="pknote">'+esc(ctl.turn?'👉 À toi de parler':(ctl.note||''))+'</div></div>'
@@ -4277,6 +4293,23 @@ body.pk #ctl{width:min(100%,600px)}
 #cambox .cam-tile.mini img{display:none}
 .cam-tile.mini span{background:#242040;border:2px solid #b7a6f5;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;box-shadow:0 4px 12px #000a}
 
+.pk-win{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;background:#000a;pointer-events:none;padding:16px;box-sizing:border-box}
+.pk-win-card{background:linear-gradient(165deg,#2b2154,#171233);border:3px solid #ffd400;border-radius:24px;box-shadow:0 24px 60px #000d,0 0 44px #ffd40055;padding:18px 22px;text-align:center;max-width:min(92vw,420px);animation:pkwinin .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pkwinin{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.pk-win-av{width:clamp(96px,17dvh,140px);height:clamp(96px,17dvh,140px);border-radius:50%;object-fit:cover;border:4px solid #ffd400;box-shadow:0 12px 30px #000c}
+.pk-win-av.emoji{display:flex;align-items:center;justify-content:center;margin:0 auto;background:linear-gradient(160deg,#3a3266,#1d1838);font-size:64px}
+.pk-win-name{color:#ffd400;font-size:clamp(26px,7vw,38px);font-weight:900;letter-spacing:.5px;margin-top:8px;text-transform:uppercase}
+.pk-win-sub{color:#fff;font-size:clamp(16px,4.6vw,21px);font-weight:900}
+.pk-win-hand{color:#7CFC9A;font-size:clamp(15px,4.2vw,19px);font-weight:800;margin-top:2px}
+.pk-win-cards{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.pk-win-elim{color:#ff8fa3;font-weight:900;margin-top:12px;font-size:16px}
+.pk-win-left{color:#cfc8ff;font-weight:700;margin-top:6px;font-size:14px}
+.bd-caps{width:var(--bw);display:flex;flex-direction:column;gap:2px}
+.bd-cap{display:flex;align-items:center;gap:1px;min-height:22px;background:#0007;border-radius:999px;padding:1px 12px}
+.bd-cap-lb{color:#cfc8ff;font-size:12px;font-weight:800;margin-right:8px;white-space:nowrap}
+.bd-cap-lb b{color:#7CFC9A}
+.bd-cap-none{color:#8b84b8;font-weight:800}
+.bd-piece.mini{font-size:19px;display:inline-block}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
