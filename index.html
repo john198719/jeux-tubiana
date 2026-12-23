@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v153';
+const APP_VER='Version 23/12 · v155';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3092,8 +3092,8 @@ function mgRender(c){
    let center='';
    if(r===14)center='<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:'+(big?54:42)+'px">'+SU[su]+'</span>';
    else if(r>=11)center='<span style="position:absolute;inset:12% 18%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#fdf6d8,#f3d27a);border:2px solid #d4a017;border-radius:8px;font-size:'+(big?40:30)+'px;line-height:1">'+R[r]+'<small style="font-size:'+(big?26:20)+'px">'+SU[su]+'</small></span>';
-   else center=PIPS[r].map(p=>'<span style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;transform:translate(-50%,-50%)'+(p[1]>55?';rotate:180deg':'')+';font-size:'+(big?21:16)+'px;line-height:1">'+SU[su]+'</span>').join('');
-   return '<span style="position:relative;display:inline-block;width:'+(big?64:52)+'px;height:'+(big?92:74)+'px;background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;color:'+col+';font-weight:900">'
+   else center=PIPS[r].map(p=>'<span style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;transform:translate(-50%,-50%)'+(p[1]>55?';rotate:180deg':'')+';font-size:'+(big?19:15)+'px;line-height:1">'+SU[su]+'</span>').join('');
+   return '<span style="position:relative;display:inline-block;width:'+(big?64:52)+'px;height:'+(big?92:74)+'px;background:linear-gradient(155deg,#ffffff,#f7f1e3 70%,#e9dfc9);border-radius:9px;overflow:hidden;box-shadow:0 8px 18px #000b,inset 0 0 0 1px #0002;color:'+col+';font-weight:900">'
    +'<span style="position:absolute;top:3px;left:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span>'
    +center
    +'<span style="position:absolute;bottom:3px;right:5px;text-align:center;line-height:.95;font-size:'+(big?19:15)+'px;transform:rotate(180deg);z-index:2">'+R[r]+'<small style="display:block;font-size:'+(big?14:11)+'px">'+SU[su]+'</small></span></span>';
@@ -3107,7 +3107,7 @@ function mgRender(c){
   const seat=(o,pos)=>'<div style="position:absolute;'+pos+';transform:translate(-50%,-50%);text-align:center;z-index:3;'+(o.folded?'opacity:.45;filter:grayscale(1)':'')+'">'
    +(o.u?'<img src="'+o.u+'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid '+(o.turn?'#ffd400':'#fff')+';box-shadow:0 6px 16px #000c'+(o.turn?';outline:4px solid #ffd40055':'')+'">':'<div style="width:58px;height:58px;border-radius:50%;background:linear-gradient(160deg,#3a3266,#1d1838);border:3px solid '+(o.turn?'#ffd400':'#fff')+';display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 6px 16px #000c;margin:auto">'+(o.avatar||'🦊')+'</div>')
    +'<div style="background:#000d;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-top:3px;white-space:nowrap">'+esc(o.n)+'</div>'
-   +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;display:inline-block;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+o.chips+' €'+(o.bet?' · mise '+o.bet:'')+'</div></div>';
+   +'<div style="background:linear-gradient(180deg,#ffe066,#f5b301);color:#17142b;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;display:inline-block;margin-top:3px;box-shadow:0 4px 10px #0008">💶 '+o.chips+' €</div>'+(o.dealer?'<div style="position:absolute;top:-6px;right:-14px;width:24px;height:24px;border-radius:50%;background:#fff;color:#17142b;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #000a;border:2px solid #d4a017">D</div>':'')+(o.bet?'<div style="margin-top:4px"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#fff 0 38%,#c8102e 40% 62%,#fff 64%);border:2px dashed #fff;vertical-align:-5px;box-shadow:0 3px 7px #000a"></span> <b style="background:#000c;color:#ffd400;border-radius:999px;padding:2px 9px;font-size:13px">'+o.bet+' €</b></div>':'')+(o.hole?'<div style="margin-top:4px;display:flex;gap:3px;justify-content:center">'+o.hole.map(c=>card(c)).join('')+'</div>':'')+'</div>';
   const others=seats.filter(o=>!o.me),me=seats.find(o=>o.me);
   const spots=['left:50%;top:-2%','left:6%;top:32%','left:94%;top:32%','left:10%;top:78%','left:90%;top:78%','left:26%;top:2%','left:74%;top:2%'];
   h='<div style="position:relative;max-width:min(97vw,560px);margin:30px auto 0">'
@@ -3946,6 +3946,18 @@ body.pk #stage{padding:2px 6px!important}
 
 <style>/* v147 : webcam dans les Paramètres, plus jamais sur le jeu */
 #cambtn{display:none!important}
+</style>
+
+<style>/* v154 : mobile first, aucun chevauchement, tout tient sur l'écran */
+body.wiz .wzscr{padding-bottom:96px!important}
+body.wiz .wzgames{overflow:visible!important;display:block}
+body.wiz .wzgames .wtiles{grid-auto-rows:minmax(52px,9.5dvh);flex:none}
+body.wiz .wzgrp{margin:7px 2px 4px}
+body.pk #stage{display:none!important}
+@media (max-height:760px){
+ body.wiz .wzgames .wtiles{grid-auto-rows:minmax(44px,8.6dvh)}
+ body.wiz .wtile .av{font-size:15px}body.wiz .wtile .nm{font-size:9.5px}
+}
 </style>
 </body>
 </html>
