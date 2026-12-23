@@ -459,6 +459,7 @@ function syncTo(ws) {
     if (drawState.active) { send(ws, { t: 'dsync', strokes: drawState.strokes }); send(ws, { t: 'dhint', h: drawState.hint }); }
     send(ws, { t: 'ov', ov: V.ov });
     if (you >= 0) send(ws, Object.assign({ t: 'ctl' }, players[you].ctl));
+    else { const src = players.find(pl => pl.ctl && pl.ctl.mode === 'mini'); if (src) { const w = Object.assign({}, src.ctl, { watch: true, turn: false, hole: [], moves: [], act: false }); if (Array.isArray(src.ctl.seats)) w.seats = src.ctl.seats.map(o => Object.assign({}, o, { me: false })); send(ws, Object.assign({ t: 'ctl' }, w)); } }
   }
 }
 function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) syncTo(ws); }
@@ -810,7 +811,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'start': {
         if (!isMgr(c)) { send(ws, { t: 'pubErr', msg: 'Seul le chef ou l’admin peut lancer.' }); break; }
-        if (phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'La partie précédente se termine, réessaie dans un instant.' }); break; }
+        if (phase !== 'lobby') { if (onlinePids().size <= 1) backToLobby(); else { send(ws, { t: 'pubErr', msg: 'Une partie est déjà en cours avec d’autres joueurs.' }); break; } }
         const av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu (et un thème compatible).' }); break; }
         claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v79 : robots automatiques seulement, juste avant le VS
@@ -921,7 +922,8 @@ wss.on('connection', (ws, req) => {
       }
     }
   });
-  ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c); if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); } });
+  ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c); if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); }
+    if (phase !== 'lobby' && onlinePids().size === 0) { const g = gameId; setTimeout(() => { if (phase !== 'lobby' && gameId === g && onlinePids().size === 0) backToLobby(); }, 15000); } });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
 
@@ -938,7 +940,11 @@ function pushLanes() {
   V.lanes = players.map((p, i) => ({ i, id: CH[p.k].id, color: CH[p.k].color, name: p.name, alive: p.alive, ls: p.ls, turn: !!p.turn, done: !!p.done, bot: p.bot, off: !p.bot && !on.has(p.pid) }));
   bc({ t: 'lanes', lanes: V.lanes });
 }
-function setCtl(i, st) { const p = players[i]; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st)); }
+function setCtl(i, st) { const p = players[i]; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
+  /* spectateur famille : il regarde la partie en cours, sans les cartes cachées des joueurs */
+  if (st && st.mode === 'mini') { const w = Object.assign({}, st, { watch: true, turn: false, hole: [], moves: [], act: false });
+    if (Array.isArray(st.seats)) w.seats = st.seats.map(o => Object.assign({}, o, { me: false, hole: o.hole || null }));
+    for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok) && !players.some(pl => pl.pid === c.pid)) send(ws, Object.assign({ t: 'ctl' }, w)); } }
 function noCtl() { players.forEach((p, i) => { p.done = false; setCtl(i, { mode: 'none' }); }); }
 function bubble(i, text) { bc({ t: 'bub', i, text }); }
 function setOv(ov) { V.ov = ov; bc({ t: 'ov', ov }); }

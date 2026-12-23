@@ -1285,7 +1285,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 23/12 · v172';
+const APP_VER='Version 23/12 · v175';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3187,13 +3187,14 @@ function mgRender(c){
 function renderCtl(){
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
- {const mini=phase!=='lobby'&&you>=0&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
+ {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
   B.toggle('mg',mini);B.toggle('nv',mini&&ctl.kind==='bataille');B.toggle('nvme',mini&&ctl.kind==='bataille'&&ctl.view!=='watch');B.toggle('mpme',mini&&ctl.kind==='morpion');B.toggle('pk',mini&&(ctl.kind==='poker'||ctl.kind==='dames'||ctl.kind==='echecs'));
   if(!mini)delete c.dataset.mg}
- if(phase==='lobby'||you<0){c.classList.remove('on');return}
+ if(phase==='lobby'||(you<0&&!ctl.watch)){c.classList.remove('on');return}
  c.classList.add('on');c.style.setProperty('--me',myColor());
  const me=lanes[you];
- if(me&&!me.alive){c.innerHTML='<div class="cmsg" style="color:#fff">👻 Éliminé : regarde la suite !</div>';buildEmo();return}
+ if(ctl.watch){/* spectateur : on affiche le jeu, aucun bouton actif */}
+ else if(me&&!me.alive){c.innerHTML='<div class="cmsg" style="color:#fff">👻 Éliminé : regarde la suite !</div>';buildEmo();return}
  if(ctl.mode==='opts'){
   const lk=ctl.locked;let msg='';
   if(ctl.fb)msg=ctl.fb.good?'<span style="color:#2bff8a">✔ BONNE RÉPONSE !'+(ctl.fb.pts?' +'+ctl.fb.pts:'')+'</span>':'<span style="color:#ff3b5c">✗ MAUVAISE RÉPONSE</span>';
