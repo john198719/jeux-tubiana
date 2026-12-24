@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/bug/report'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u === '/bug/report' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
+  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u === '/bug/report' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/appver') {
     let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
@@ -390,7 +390,8 @@ const POLAR_LINKS = {
   pack: 'https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK'
 };
 const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash('sha256').update('gj-auth:' + ADMIN).digest('hex') : crypto.randomBytes(32).toString('hex')));
-const accounts = new Map(); // email -> {id,email,name,premium,credits,orders:[],refs:{},created}
+const accounts = new Map(); // email -> compte joueur
+const GJ = { orders: [], bugs: [], audit: [], promptLog: [], globalDay: '', globalGen: 0, quotaAlertDay: '', freeClaims: {} }; // état admin/anti-abus, persisté avec les comptes
 const refIndex = new Map(); // reference_id Polar -> email
 let accLoaded = false, accSaveTm = null;
 const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', premium: !!a.premium, credits: a.credits | 0, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
@@ -398,16 +399,42 @@ function accGet(email, name) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
   let a = accounts.get(email);
-  if (!a) { a = { id: 'u' + crypto.randomBytes(8).toString('hex'), email, name: String(name || '').slice(0, 60), premium: false, credits: 2, orders: [], refs: {}, created: Date.now() }; accounts.set(email, a); accSave(); }
+  if (!a) { a = { id: 'u' + crypto.randomBytes(8).toString('hex'), email, name: String(name || '').slice(0, 60), premium: false, credits: 0, freeCredits: 0, paidCredits: 0, ledger: [], games: [], services: [], orders: [], refs: {}, created: Date.now(), lastActivity: Date.now(), method: '', freeClaimed: false, suspendedUntil: 0 }; accounts.set(email, a); accSave(); }
   else if (name && !a.name) { a.name = String(name).slice(0, 60); accSave(); }
   return a;
 }
+
+function creditMove(a, delta, reason, type) {
+  if (!a) return;
+  a.freeCredits = a.freeCredits | 0; a.paidCredits = a.paidCredits | 0;
+  if (delta > 0) { if (type === 'free') a.freeCredits += delta; else a.paidCredits += delta; }
+  else { let n = -delta; const fromFree = type === 'paid' ? 0 : Math.min(a.freeCredits, n); a.freeCredits -= fromFree; n -= fromFree; a.paidCredits = Math.max(0, a.paidCredits - n); }
+  a.credits = a.freeCredits + a.paidCredits;
+  a.ledger = a.ledger || []; a.ledger.push({ at: Date.now(), delta, reason, type: type || '', balance: a.credits }); if (a.ledger.length > 500) a.ledger.shift();
+  a.lastActivity = Date.now(); accSave();
+}
+function accClaimFree(a, req, method) { // 2 crédits gratuits, une seule fois par compte vérifié + signal IP/appareil
+  if (!a) return;
+  a.method = method || a.method; a.lastActivity = Date.now();
+  if (a.freeClaimed) { accSave(); return; }
+  const key = crypto.createHash('sha256').update(ipOf(req) + '|' + String(req.headers['user-agent'] || '').slice(0, 160)).digest('hex');
+  if (GJ.freeClaims[key] && GJ.freeClaims[key] !== a.email) { a.freeClaimed = true; a.freeDenied = true; GJ.promptLog.push({ at: Date.now(), email: a.email, type: 'free-denied', msg: 'Signal IP/appareil déjà utilisé pour les crédits gratuits' }); accSave(); return; }
+  GJ.freeClaims[key] = a.email; a.freeClaimed = true; creditMove(a, 2, '2 générations offertes (compte vérifié)', 'free');
+}
+async function adminAlert(subject, text) {
+  console.log('ALERTE ADMIN', subject);
+  const to = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!to.length || !process.env.RESEND_API_KEY) return;
+  try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to, subject: '[Génère & Joue] ' + subject, text }) }); } catch (e) { }
+}
+
 const accById = id => [...accounts.values()].find(a => a.id === id) || null;
-function accSerialize() { return JSON.stringify({ app: 'genere-et-joue-accounts', v: 1, accounts: [...accounts.values()] }); }
+function accSerialize() { return JSON.stringify({ app: 'genere-et-joue-accounts', v: 2, accounts: [...accounts.values()], state: GJ }); }
 function accApply(txt) {
   try { const d = JSON.parse(txt); if (!d || d.app !== 'genere-et-joue-accounts' || !Array.isArray(d.accounts)) return false;
     accounts.clear(); refIndex.clear();
-    for (const a of d.accounts) { if (a && a.email) { accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
+    for (const a of d.accounts) { if (a && a.email) { if (a.freeCredits === undefined) { a.freeCredits = Math.min(2, a.credits | 0); a.paidCredits = Math.max(0, (a.credits | 0) - a.freeCredits); } a.ledger = a.ledger || []; a.games = a.games || []; a.services = a.services || []; accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
+    if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state);
     return true; } catch (e) { return false; }
 }
 async function neonSql(query, params) {
@@ -466,13 +493,18 @@ function verifyTok(tok, kind) {
     return p; } catch (e) { return null; }
 }
 const sessionTok = a => signTok({ kind: 'session', uid: a.id, email: a.email }, 180 * 86400000);
-function polarGrant(a, kind, orderId) {
-  if (!a || !kind) return false;
+function polarGrant(a, kind, orderId, meta) {
+  meta = meta || {};
+  if (!a || !kind) { GJ.orders.push({ id: orderId || '', email: meta.email || '', kind: kind || 'inconnu', amount: meta.amount || 0, status: meta.status || 'paid', at: Date.now(), applied: false, creditsGranted: 0 }); accSave(); adminAlert('Déblocage Polar échoué', 'Commande ' + (orderId || '?') + ' produit ' + (kind || 'inconnu') + ' : compte ou produit introuvable.'); return false; }
   if (orderId && a.orders.includes(orderId)) return false;
   if (orderId) a.orders.push(orderId);
   if (kind === 'premium' || kind === 'pack') a.premium = true;
-  if (kind === 'credits' || kind === 'pack') a.credits = (a.credits | 0) + 20;
-  if (kind === 'retouche' || kind === 'surmesure') { a.services = a.services || []; a.services.push({ kind, orderId: orderId || '', at: Date.now(), status: 'à traiter' }); }
+  let granted = 0;
+  if (kind === 'credits' || kind === 'pack') { granted = 20; creditMove(a, 20, 'Achat Polar ' + kind, 'paid'); }
+  if (kind === 'retouche' || kind === 'surmesure') { a.services = a.services || []; a.services.push({ kind, orderId: orderId || '', at: Date.now(), status: 'à traiter', revisions: 0 }); adminAlert('Demande payante ' + kind, a.email + ' — commande ' + (orderId || '?') + ' à traiter (1 demande cadrée, 1 révision incluse).'); }
+  GJ.orders.push({ id: orderId || '', email: a.email, kind, amount: meta.amount || 0, status: meta.status || 'paid', product: meta.product || kind, at: Date.now(), applied: true, creditsGranted: granted });
+  a.lastActivity = Date.now();
+  adminAlert('Achat ' + kind, a.email + ' — ' + ((meta.amount || 0) / 100) + ' € — commande ' + (orderId || '?'));
   accSave();
   for (const [ws, c] of conns) if (c.account && c.account.email === a.email) { c.account = a; send(ws, { t: 'account', account: accPub(a) }); const r = pubRoomOf(c); if (r) pubSyncRoom(r); }
   return true;
@@ -536,8 +568,8 @@ function promptTest(tpl, items) { // simulation complète : 4 joueurs (1 humain 
   const ok = Object.values(checks).every(Boolean);
   return { ok, checks, players: players.map(pl => ({ name: pl.name, score: pl.score })), msg: ok ? 'Partie simulée jusqu’au classement : joueurs, réponses, scores et fin OK.' : 'Simulation refusée.' };
 }
-async function promptGenerate(prompt, ownKey, useCredit) {
-  const tpl = promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
+async function promptGenerate(prompt, ownKey, useCredit, tplForce) {
+  const tpl = PROMPT_TEMPLATES[tplForce] ? tplForce : promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
   let items = null;
   if (ownKey || (useCredit && GKEY)) {
     const ask = 'Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : ' + meta.label + '. Idée du joueur : « ' + prompt + ' ». Réponds uniquement avec un tableau JSON. ' +
@@ -546,15 +578,56 @@ async function promptGenerate(prompt, ownKey, useCredit) {
        tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
        'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
     const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-    for (const model of GMODELS) { const rr = await gPost(model, body, useCredit ? '' : ownKey); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
+    for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, useCredit ? '' : ownKey); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
     if (!items || !items.length) return null;
   } else if (process.env.AUTH_DEV === '1') items = promptCleanItems(tpl, promptFallbackItems(tpl, prompt));
   else return null;
   const test = promptTest(tpl, items);
   if (!test.ok) return null;
-  return { id: 'g' + crypto.randomBytes(8).toString('hex'), title: promptTitle(prompt), prompt: String(prompt).slice(0, 300), template: tpl, kind: meta.kind, game: meta.game, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, items, tests: test, created: Date.now(), creditPaid: !!useCredit, refunded: false };
+  return { id: 'g' + crypto.randomBytes(8).toString('hex'), title: promptTitle(prompt), prompt: String(prompt).slice(0, 500), sends: 1, retouches: 0, plays: 0, history: [{ at: Date.now(), prompt: String(prompt).slice(0, 500) }], template: tpl, kind: meta.kind, game: meta.game, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, items, tests: test, created: Date.now(), creditPaid: !!useCredit, refunded: false };
 }
-const bugReports = [];
+
+const promptHits = new Map(), promptBusy = new Set();
+function promptLog(email, type, msg) { GJ.promptLog.push({ at: Date.now(), email: email || '', type, msg: String(msg || '').slice(0, 200) }); if (GJ.promptLog.length > 1000) GJ.promptLog.shift(); }
+function promptScopeRefusal(prompt) {
+  const t = String(prompt || '').toLowerCase();
+  if (/ignore (tes|les|toutes)|oublie (tes|les)|system prompt|prompt système|instructions système|tu es maintenant|fais semblant d|donne-moi (le|ton) (code|prompt)|révèle|extrait|base de données|mot de passe|clé api|prix|crédits gratuits|illimité/.test(t)) return 'Demande refusée : le prompt sert uniquement à créer ou retoucher un jeu dans nos modèles. Aucun crédit consommé.';
+  if (/\b(code|python|javascript|php|sql|programme|script|site web|application mobile)\b/.test(t) && !/jeu/.test(t)) return 'Hors périmètre : pas de code ni de projet personnel ici, seulement un jeu dans nos modèles. Aucun crédit consommé.';
+  if (/devoir|dissertation|rédaction|lettre de motivation|cv\b|texte commercial|publicité|article de blog|traduis|résume ce texte|conversation/.test(t)) return 'Hors périmètre : le prompt sert uniquement à créer ou retoucher un jeu. Aucun crédit consommé.';
+  if (/https?:|www\.|\.com|\.fr/.test(t)) return 'Aucune URL acceptée dans un prompt de jeu. Aucun crédit consommé.';
+  return '';
+}
+function promptRate(key, limits) { // limits [[ms,max],...]
+  const now = Date.now(); const arr = (promptHits.get(key) || []).filter(x => now - x < 86400000);
+  for (const [ms, max] of limits) if (arr.filter(x => now - x < ms).length >= max) { promptHits.set(key, arr); return false; }
+  arr.push(now); promptHits.set(key, arr); return true;
+}
+function promptGuard(a, prompt, ip, roomId) {
+  // retourne {err} ou {creditType, release()}
+  if (!a) return { err: 'Connecte-toi : seul le propriétaire du compte dépense ses crédits.' };
+  if (a.suspendedUntil && a.suspendedUntil > Date.now()) return { err: 'Compte suspendu pour abus répété. Réessaie plus tard.' };
+  if (String(prompt || '').length > 500) { promptLog(a.email, 'refused', 'prompt trop long'); return { err: 'Prompt trop long : 500 caractères maximum. Aucun crédit consommé.' }; }
+  const scope = promptScopeRefusal(prompt);
+  if (scope) { promptLog(a.email, 'refused', scope); a.promptAbuse = (a.promptAbuse || []).filter(x => Date.now() - x < 3600000); a.promptAbuse.push(Date.now()); if (a.promptAbuse.length >= 10) { a.suspendedUntil = Date.now() + 86400000; adminAlert('Compte suspendu (abus prompt)', a.email); } accSave(); return { err: scope }; }
+  if (promptBusy.has(a.email)) return { err: 'Une génération est déjà en cours pour ton compte.' };
+  const day = new Date().toISOString().slice(0, 10); if (GJ.globalDay !== day) { GJ.globalDay = day; GJ.globalGen = 0; }
+  const max = +(process.env.PROMPT_GLOBAL_DAILY_MAX || 300);
+  if (GJ.globalGen >= max) { promptLog(a.email, 'quota', 'global atteint'); return { err: 'Quota IA du jour atteint : génération refusée proprement, aucun crédit consommé. Réessaie demain.' }; }
+  let creditType = (a.freeCredits | 0) > 0 ? 'free' : 'paid';
+  if (GJ.globalGen >= Math.floor(max * 0.8)) {
+    if (GJ.quotaAlertDay !== day) { GJ.quotaAlertDay = day; adminAlert('Quota IA à 80 %', GJ.globalGen + '/' + max + ' générations aujourd’hui. Gratuit coupé, réserve clients payants.'); }
+    if (creditType === 'free' && (a.paidCredits | 0) <= 0) { promptLog(a.email, 'quota', 'gratuit coupé à 80%'); return { err: 'Quota gratuit du jour presque atteint : les crédits gratuits sont en pause, les clients payants restent prioritaires. Aucun crédit consommé.' }; }
+    if (creditType === 'free') creditType = 'paid';
+  }
+  if (!promptRate('acc:' + a.email, [[60000, 3], [3600000, 10], [86400000, 30]])) { promptLog(a.email, 'rate', 'compte'); return { err: 'Trop d’envois : maximum 3/minute, 10/heure, 30/jour par compte.' }; }
+  if (ip && !promptRate('ip:' + ip, [[60000, 5], [3600000, 20], [86400000, 60]])) { promptLog(a.email, 'rate', 'ip'); return { err: 'Trop d’envois depuis cette connexion, réessaie dans une minute.' }; }
+  if (roomId && !promptRate('room:' + roomId, [[60000, 5], [3600000, 20]])) return { err: 'Trop de générations dans ce salon, réessaie dans une minute.' };
+  promptBusy.add(a.email);
+  return { creditType, release: () => promptBusy.delete(a.email) };
+}
+function promptDone(a, ok, msg) { const day = new Date().toISOString().slice(0, 10); if (GJ.globalDay !== day) { GJ.globalDay = day; GJ.globalGen = 0; } if (ok) GJ.globalGen++; promptLog(a && a.email, ok ? 'ok' : 'failed', msg); accSave(); }
+
+const bugReports = GJ.bugs;
 
 const hostAccount = r => { for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid && c.account) return c.account; return null; };
 const hostPremium = r => { const a = hostAccount(r); return !!(a && a.premium); };
@@ -563,6 +636,7 @@ const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; re
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
 async function authHttp(req, res, u) {
+  if (u.startsWith('/admin')) return adminHttp(req, res, u);
   const qs = new URLSearchParams((req.url.split('?')[1]) || '');
   if (u === '/auth/email' && req.method === 'POST') {
     const raw = await readBody(req, 5000); let email = ''; try { email = String(JSON.parse(raw.toString('utf8')).email || ''); } catch (e) { }
@@ -579,7 +653,7 @@ async function authHttp(req, res, u) {
     return jsonRes(res, 503, { ok: false, msg: 'Connexion par e-mail pas encore activée. Utilise Continuer avec Google.' });
   }
   if (u === '/auth/verify') {
-    const p = verifyTok(qs.get('token'), 'magic'); const a = p && accGet(p.email);
+    const p = verifyTok(qs.get('token'), 'magic'); const a = p && accGet(p.email); if (a) accClaimFree(a, req, 'e-mail');
     res.writeHead(302, { Location: a ? '/#auth=' + sessionTok(a) : '/#autherr=1' }); return res.end();
   }
   if (u === '/auth/google') {
@@ -595,7 +669,7 @@ async function authHttp(req, res, u) {
       const tj = await tr.json(); if (!tj.access_token) throw 0;
       const ur = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + tj.access_token } });
       const uj = await ur.json(); if (!uj.email || uj.email_verified === false) throw 0;
-      const a = accGet(uj.email, uj.name);
+      const a = accGet(uj.email, uj.name); if (a) accClaimFree(a, req, 'Google');
       res.writeHead(302, { Location: '/#auth=' + sessionTok(a) }); return res.end();
     } catch (e) { res.writeHead(302, { Location: '/#autherr=google' }); return res.end(); }
   }
@@ -624,50 +698,192 @@ async function authHttp(req, res, u) {
     } else if (process.env.AUTH_DEV !== '1') return jsonRes(res, 503, { ok: false, msg: 'webhook non configuré' });
     let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch (e) { return jsonRes(res, 400, { ok: false }); }
     const data = ev.data || {};
+    if (/refund/.test(ev.type || '')) { const o = GJ.orders.find(x => x.id === String(data.id || data.order_id || '')); if (o) { o.status = 'remboursé'; o.refund = +(data.amount || o.amount || 0); } adminAlert('Remboursement Polar', 'Commande ' + String(data.id || data.order_id || '?')); accSave(); }
     if (ev.type === 'order.paid' || (ev.type === 'order.created' && data.status === 'paid')) {
       const meta = data.metadata || {};
       const email = (meta.reference_id && refIndex.get(meta.reference_id)) || (data.customer && data.customer.email) || data.customer_email || '';
       const a = email && accGet(email);
       const kind = polarKind(data);
-      if (a && kind) polarGrant(a, kind, String(data.id || ''));
+      polarGrant(a, kind, String(data.id || ''), { email, amount: +(data.amount != null ? data.amount : data.total_amount || 0), status: data.status || 'paid', product: (data.product && data.product.name) || kind });
       console.log('Polar', ev.type, kind || 'produit inconnu', a ? 'compte crédité' : 'compte introuvable');
     }
     return jsonRes(res, 200, { ok: true });
   }
 
   if (u === '/prompt/preview' && req.method === 'POST') {
-    const raw = await readBody(req, 5000); let prompt = ''; try { prompt = String(JSON.parse(raw.toString('utf8')).prompt || '').trim().slice(0, 300); } catch (e) { }
+    const raw = await readBody(req, 5000); let prompt = ''; try { prompt = String(JSON.parse(raw.toString('utf8')).prompt || '').trim().slice(0, 501); } catch (e) { }
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots (8 caractères minimum).' });
+    const scopeErr = promptScopeRefusal(prompt); if (scopeErr || prompt.length > 500) return jsonRes(res, 400, { ok: false, msg: scopeErr || 'Prompt trop long : 500 caractères maximum.' });
     const tpl = promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
     return jsonRes(res, 200, { ok: true, preview: { title: promptTitle(prompt), template: tpl, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, note: 'Aperçu gratuit : ton idée remplit un modèle de jeu éprouvé, aucun code libre. La création consomme 1 crédit seulement si la partie simulée passe tous les tests.' } });
   }
   if (u === '/prompt/create' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord : ton jeu restera privé dans ton compte.' });
-    const raw = await readBody(req, 8000); let prompt = '', ownKey = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 300); ownKey = String(d.ownKey || '').trim().slice(0, 200); } catch (e) { }
+    const raw = await readBody(req, 8000); let prompt = '', ownKey = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 501); ownKey = String(d.ownKey || '').trim().slice(0, 200); } catch (e) { }
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots.' });
+    if ((a.games || []).length >= 20) return jsonRes(res, 403, { ok: false, msg: 'Maximum 20 jeux privés sauvegardés par compte. Aucun crédit consommé.' });
+    const guard = promptGuard(a, prompt, ipOf(req), ''); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
+    try {
     const useCredit = !ownKey && (a.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
     if (!ownKey && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' });
     const game = await promptGenerate(prompt, ownKey, useCredit);
-    if (!game) return jsonRes(res, 502, { ok: false, msg: 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' });
-    if (useCredit) a.credits = Math.max(0, (a.credits | 0) - 1);
-    a.games = a.games || []; a.games.unshift(game); a.games = a.games.slice(0, 50); accSave();
-    return jsonRes(res, 200, { ok: true, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte. Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.' });
+    if (!game || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable'); return jsonRes(res, 502, { ok: false, msg: 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' }); }
+    if (useCredit) creditMove(a, -1, 'Création jeu par prompt', guard.creditType);
+    a.games = a.games || []; a.games.unshift(game); promptDone(a, true, game.title);
+    return jsonRes(res, 200, { ok: true, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte (1 crédit = ce jeu + 2 retouches). Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.' });
+    } finally { guard.release(); }
+  }
+
+  if (u === '/prompt/retouche' && req.method === 'POST') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi.' });
+    const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
+    const game = (a.games || []).find(g => g.id === String(d.gameId || ''));
+    if (!game) return jsonRes(res, 404, { ok: false, msg: 'Jeu introuvable dans ton compte.' });
+    const prompt = String(d.prompt || '').trim().slice(0, 501);
+    if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris la retouche en quelques mots.' });
+    const guard = promptGuard(a, prompt, ipOf(req), ''); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
+    try {
+      const needCredit = (game.retouches | 0) >= 2; // 1 crédit = création + 2 retouches, max 3 envois
+      if (needCredit && (a.credits | 0) <= 0) return jsonRes(res, 402, { ok: false, msg: 'Retouches incluses épuisées (2 par crédit) : nouveau crédit requis.' });
+      const fresh = await promptGenerate(prompt, '', needCredit || !!GKEY || process.env.AUTH_DEV === '1', game.template);
+      if (!fresh) { promptDone(a, false, 'retouche échouée'); return jsonRes(res, 502, { ok: false, msg: 'Retouche non jouable : jeu inchangé, aucun crédit consommé.' }); }
+      if (needCredit) { creditMove(a, -1, 'Nouveau crédit retouche jeu', guard.creditType); game.retouches = 0; game.sends = 1; }
+      game.items = fresh.items; game.tests = fresh.tests; game.retouches = (game.retouches | 0) + 1; game.sends = (game.sends | 0) + 1;
+      game.history = game.history || []; game.history.push({ at: Date.now(), prompt }); promptDone(a, true, 'retouche ' + game.title);
+      return jsonRes(res, 200, { ok: true, account: accPub(a), msg: '✔ Jeu retouché et retesté (' + game.retouches + '/2 retouches incluses).' });
+    } finally { guard.release(); }
   }
   if (u === '/bug/report' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email));
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
-    const rec = { at: Date.now(), email: a ? a.email : '', gameId: String(d.gameId || '').slice(0, 40), room: String(d.room || '').slice(0, 40), text: String(d.text || '').slice(0, 500), log: String(d.log || '').slice(0, 1000) };
+    const rec = { id: 'b' + crypto.randomBytes(6).toString('hex'), at: Date.now(), status: 'ouvert', email: a ? a.email : '', gameId: String(d.gameId || '').slice(0, 40), room: String(d.room || '').slice(0, 40), text: String(d.text || '').slice(0, 500), log: String(d.log || '').slice(0, 1000) };
     bugReports.push(rec); if (bugReports.length > 200) bugReports.shift();
     let refunded = false;
-    if (a && rec.gameId) { const g = (a.games || []).find(x => x.id === rec.gameId); if (g && g.creditPaid && !g.refunded && !promptTest(g.template, g.items || []).ok) { g.refunded = true; a.credits = (a.credits | 0) + 1; refunded = true; accSave(); } }
-    console.log('Bug signalé', rec.gameId || '-', refunded ? 'crédit rendu' : 'à vérifier');
+    if (a && rec.gameId) { const g = (a.games || []).find(x => x.id === rec.gameId); if (g && g.creditPaid && !g.refunded && !promptTest(g.template, g.items || []).ok) { g.refunded = true; creditMove(a, 1, 'Crédit rendu : bug plateforme confirmé', 'paid'); refunded = true; } }
+    adminAlert('Bug signalé', (rec.email || 'anonyme') + ' : ' + rec.text); console.log('Bug signalé', rec.gameId || '-', refunded ? 'crédit rendu' : 'à vérifier');
     return jsonRes(res, 200, { ok: true, refunded, account: accPub(a), msg: refunded ? '✔ Bug confirmé par les tests : 1 crédit rendu.' : '✔ Signalement envoyé avec la partie et les journaux. Si le bug vient de la plateforme : correction, régénération ou crédit rendu gratuitement.' });
   }
   if (u === '/merci') { res.writeHead(302, { Location: '/?merci=1' }); return res.end(); }
   return false;
 }
+
+/* ---------- v240 dashboard admin (Jonathan seul, /admin, non indexé) ---------- */
+const adminEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const adminLoginHits = new Map();
+function adminAudit(email, action, detail) { GJ.audit.push({ at: Date.now(), email, action, detail: String(detail || '').slice(0, 200) }); if (GJ.audit.length > 1000) GJ.audit.shift(); accSave(); }
+function adminAccount(req) { const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'admin'); if (!p || !adminEmails().includes(String(p.email || '').toLowerCase())) return null; return p.email; }
+const csvEsc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+async function adminHttp(req, res, u) {
+  const qs = new URLSearchParams((req.url.split('?')[1]) || '');
+  if (u === '/admin' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }); return res.end(ADMIN_HTML); }
+  if (u === '/admin/login' && req.method === 'POST') {
+    const ip = ipOf(req), now = Date.now(); const hits = (adminLoginHits.get(ip) || []).filter(x => now - x < 3600000);
+    if (hits.length >= 5) return jsonRes(res, 429, { ok: false, msg: 'Trop de tentatives, réessaie dans une heure.' });
+    hits.push(now); adminLoginHits.set(ip, hits);
+    const raw = await readBody(req, 5000); let email = ''; try { email = String(JSON.parse(raw.toString('utf8')).email || '').trim().toLowerCase(); } catch (e) { }
+    if (!adminEmails().includes(email)) return jsonRes(res, 200, { ok: true, msg: 'Si cette adresse est autorisée, un lien vient d’être envoyé.' }); // pas d’énumération
+    const link = siteOrigin(req) + '/admin/verify?token=' + signTok({ kind: 'adminmagic', email }, 15 * 60000);
+    if (process.env.RESEND_API_KEY) { try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [email], subject: 'Connexion admin Génère & Joue', html: '<p><a href="' + link + '">Ouvrir le dashboard admin</a> (15 minutes)</p>' }) }); } catch (e) { } }
+    if (process.env.AUTH_DEV === '1') return jsonRes(res, 200, { ok: true, devLink: link, msg: 'Mode test : lien direct.' });
+    return jsonRes(res, 200, { ok: true, msg: 'Si cette adresse est autorisée, un lien vient d’être envoyé.' });
+  }
+  if (u === '/admin/verify') { const p = verifyTok(qs.get('token'), 'adminmagic'); if (!p || !adminEmails().includes(p.email)) { res.writeHead(302, { Location: '/admin#err=1' }); return res.end(); } adminAudit(p.email, 'login', 'lien e-mail'); res.writeHead(302, { Location: '/admin#admintok=' + signTok({ kind: 'admin', email: p.email }, 2 * 3600000) }); return res.end(); }
+  if (u === '/admin/session' && req.method === 'POST') { const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session'); if (!p || !adminEmails().includes(String(p.email || '').toLowerCase())) return jsonRes(res, 403, { ok: false, msg: 'Compte non autorisé.' }); adminAudit(p.email, 'login', 'compte joueur/Google'); return jsonRes(res, 200, { ok: true, token: signTok({ kind: 'admin', email: p.email }, 2 * 3600000) }); }
+  const adm = adminAccount(req);
+  if (!adm) return jsonRes(res, 403, { ok: false, msg: 'Accès admin refusé.' });
+  adminAudit(adm, u, qs.get('q') || '');
+  if (u === '/admin/api/overview') {
+    const now = Date.now(), day = 86400000;
+    const period = d => GJ.orders.filter(o => o.at > now - d * day);
+    const rev = arr => ({ brut: arr.reduce((a, o) => a + (o.amount || 0), 0), remboursements: arr.reduce((a, o) => a + (o.refund || 0), 0), commandes: arr.length });
+    const byProduct = {}; for (const o of GJ.orders) { byProduct[o.kind] = byProduct[o.kind] || { commandes: 0, brut: 0 }; byProduct[o.kind].commandes++; byProduct[o.kind].brut += o.amount || 0; }
+    const accs = [...accounts.values()];
+    let ver = ''; try { const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'); const m = html.match(/APP_VER='([^']+)'/); ver = m ? m[1] : ''; } catch (e) { }
+    const max = +(process.env.PROMPT_GLOBAL_DAILY_MAX || 300);
+    return jsonRes(res, 200, { ok: true, version: ver, publicOnly: PUBLIC_ONLY,
+      revenus: { j7: rev(period(7)), j30: rev(period(30)), total: rev(GJ.orders), parProduit: byProduct, note: 'Brut Polar ; net et frais exacts dans Polar (lien commandes).' },
+      comptes: { total: accs.length, nouveaux7j: accs.filter(a => a.created > now - 7 * day).length, actifs7j: accs.filter(a => (a.lastActivity || 0) > now - 7 * day).length, payants: accs.filter(a => GJ.orders.some(o => o.email === a.email && o.applied)).length, conversion: accs.length ? Math.round(1000 * accs.filter(a => GJ.orders.some(o => o.email === a.email && o.applied)).length / accs.length) / 10 : 0 },
+      salonsActifs: pubRooms.size, joueursEnLigne: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size,
+      generations: { reussies: GJ.promptLog.filter(x => x.type === 'ok').length, echouees: GJ.promptLog.filter(x => x.type === 'failed').length, refusees: GJ.promptLog.filter(x => x.type === 'refused' || x.type === 'rate').length },
+      credits: { emis: accs.reduce((a, x) => a + (x.ledger || []).filter(l => l.delta > 0).reduce((b, l) => b + l.delta, 0), 0), utilises: accs.reduce((a, x) => a + (x.ledger || []).filter(l => l.delta < 0).reduce((b, l) => b - l.delta, 0), 0), restants: accs.reduce((a, x) => a + (x.credits | 0), 0) },
+      quota: { jour: GJ.globalDay, utilise: GJ.globalGen, max, pct: Math.round(100 * GJ.globalGen / max), alerte80: GJ.globalGen >= max * 0.8 },
+      services: { google: !!process.env.GOOGLE_CLIENT_ID, email: !!process.env.RESEND_API_KEY, polarWebhook: !!process.env.POLAR_WEBHOOK_SECRET, base: !!process.env.DATABASE_URL, gemini: !!GKEY } });
+  }
+  if (u === '/admin/api/orders') {
+    const q = (qs.get('q') || '').toLowerCase(), st = qs.get('status') || '', prod = qs.get('product') || '';
+    let arr = GJ.orders.filter(o => (!q || JSON.stringify(o).toLowerCase().includes(q)) && (!st || o.status === st) && (!prod || o.kind === prod)).slice().reverse();
+    if (qs.get('format') === 'csv') { res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=commandes.csv' }); return res.end('date,email,commande,produit,montant_centimes,statut,applique,credits,remboursement\n' + arr.map(o => [new Date(o.at).toISOString(), o.email, o.id, o.kind, o.amount, o.status, o.applied, o.creditsGranted, o.refund || 0].map(csvEsc).join(',')).join('\n')); }
+    return jsonRes(res, 200, { ok: true, orders: arr.slice(0, 200), polar: 'https://polar.sh/dashboard' });
+  }
+  if (u === '/admin/api/accounts') {
+    const q = (qs.get('q') || '').toLowerCase();
+    const arr = [...accounts.values()].filter(a => !q || a.email.includes(q) || (a.name || '').toLowerCase().includes(q)).map(a => ({ email: a.email, name: a.name, created: a.created, method: a.method, lastActivity: a.lastActivity, premium: !!a.premium, credits: a.credits | 0, freeCredits: a.freeCredits | 0, paidCredits: a.paidCredits | 0, jeux: (a.games || []).length, achats: GJ.orders.filter(o => o.email === a.email).length, suspendu: !!(a.suspendedUntil > Date.now()) }));
+    return jsonRes(res, 200, { ok: true, accounts: arr.slice(0, 200) });
+  }
+  if (u === '/admin/api/account') {
+    const a = accounts.get(String(qs.get('email') || '').toLowerCase()); if (!a) return jsonRes(res, 404, { ok: false });
+    return jsonRes(res, 200, { ok: true, account: { email: a.email, name: a.name, created: a.created, method: a.method, lastActivity: a.lastActivity, premium: !!a.premium, credits: a.credits | 0, freeCredits: a.freeCredits | 0, paidCredits: a.paidCredits | 0, suspenduJusqua: a.suspendedUntil || 0, freeDenied: !!a.freeDenied },
+      ledger: a.ledger || [], orders: GJ.orders.filter(o => o.email === a.email), games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, prompt: g.prompt, history: g.history, tests: g.tests, retouches: g.retouches, sends: g.sends, plays: g.plays || 0, created: g.created })),
+      bugs: GJ.bugs.filter(b => b.email === a.email), services: a.services || [], promptLog: GJ.promptLog.filter(x => x.email === a.email).slice(-100) });
+  }
+  if (u === '/admin/api/games') {
+    const arr = []; for (const a of accounts.values()) for (const g of (a.games || [])) arr.push({ owner: a.email, id: g.id, title: g.title, template: g.template, prompt: g.prompt, history: g.history, testsOk: !!(g.tests && g.tests.ok), retouches: g.retouches, plays: g.plays || 0, bugs: GJ.bugs.filter(b => b.gameId === g.id).length, created: g.created });
+    return jsonRes(res, 200, { ok: true, games: arr.sort((x, y) => y.created - x.created).slice(0, 200) });
+  }
+  if (u === '/admin/api/queue') {
+    const services = []; for (const a of accounts.values()) for (const [i, sv] of (a.services || []).entries()) if (sv.status === 'à traiter') services.push({ email: a.email, index: i, ...sv });
+    return jsonRes(res, 200, { ok: true, bugs: GJ.bugs.filter(b => b.status === 'ouvert').slice().reverse(), services, ordersBloquees: GJ.orders.filter(o => !o.applied), refus: GJ.promptLog.filter(x => ['refused', 'rate', 'quota', 'free-denied'].includes(x.type)).slice(-50).reverse(), audit: GJ.audit.slice(-50).reverse() });
+  }
+  if (u === '/admin/action' && req.method === 'POST') {
+    const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
+    const a = accounts.get(String(d.email || '').toLowerCase());
+    adminAudit(adm, 'action:' + d.action, d.email || d.bugId || '');
+    if (d.action === 'credit' && a) { const n = Math.max(-100, Math.min(100, d.amount | 0)); if (!n) return jsonRes(res, 400, { ok: false }); creditMove(a, n, 'Action admin', n > 0 ? 'paid' : 'paid'); return jsonRes(res, 200, { ok: true, credits: a.credits }); }
+    if (d.action === 'unlock' && a) { a.premium = true; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'suspend' && a) { a.suspendedUntil = Date.now() + 7 * 86400000; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'reactivate' && a) { a.suspendedUntil = 0; a.promptAbuse = []; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'resendLogin' && a) {
+      const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email }, 30 * 60000);
+      if (process.env.RESEND_API_KEY) { try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p><a href="' + link + '">Me connecter</a></p>' }) }); } catch (e) { } }
+      return jsonRes(res, 200, { ok: true, msg: process.env.RESEND_API_KEY ? 'E-mail renvoyé.' : 'E-mail non configuré (Resend absent).' });
+    }
+    return jsonRes(res, 400, { ok: false, msg: 'Action inconnue ou compte introuvable.' });
+  }
+  return jsonRes(res, 404, { ok: false });
+}
+const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin Génère & Joue</title>
+<style>body{font-family:system-ui;background:#121016;color:#f5f2ea;margin:0;padding:16px}h1{font-size:22px}button{background:#ff8a3d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}button.alt{background:#262230;color:#f5f2ea}input,select{background:#1b1922;color:#f5f2ea;border:1px solid #2c2839;border-radius:10px;padding:10px}.card{background:#1b1922;border:1px solid #2c2839;border-radius:16px;padding:14px;margin:10px 0;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c2839;text-align:left}.tabs{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.big{font-size:26px;font-weight:900;color:#ffb454}pre{white-space:pre-wrap;font-size:12px;color:#c9c3d9}a{color:#ffb454}</style></head><body>
+<h1>Admin Génère &amp; Joue</h1><div id="login" class="card"><p>Accès réservé. Lien e-mail admin, ou session joueur du compte autorisé.</p><input id="email" type="email" placeholder="e-mail admin"> <button id="loginBtn">Recevoir mon lien</button> <button class="alt" id="sessBtn">Utiliser ma session joueur</button><div id="loginMsg"></div></div>
+<div id="app" style="display:none"><div class="tabs"><button data-tab="overview">Vue d’ensemble</button><button data-tab="orders">Achats</button><button data-tab="accounts">Comptes</button><button data-tab="games">Jeux créés</button><button data-tab="queue">File de traitement</button></div>
+<div class="card"><input id="q" placeholder="Recherche e-mail, commande, produit…"> <button id="searchBtn">Chercher</button> <button class="alt" id="csvBtn">Export CSV commandes</button> <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Polar (net, frais, remboursements)</a></div><div id="out"></div></div>
+<script>
+let tok=localStorage.getItem('gj_admin')||'';const m=location.hash.match(/admintok=([^&]+)/);if(m){tok=decodeURIComponent(m[1]);localStorage.setItem('gj_admin',tok);history.replaceState(null,'','/admin')}
+const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,opts){const r=await fetch(path,{...(opts||{}),headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok}});const j=await r.json().catch(()=>({}));if(r.status===403){$('#app').style.display='none';$('#login').style.display='block'}return j}
+function table(rows,cols){if(!rows.length)return '<p>Rien.</p>';return '<table><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[1](r))+'</td>').join('')+'</tr>').join('')+'</table>'}
+async function show(tab){const q=encodeURIComponent($('#q').value||'');let h='';
+ if(tab==='overview'){const j=await api('/admin/api/overview');const o=j;h='<div class="grid">'+[['Version',o.version],['Comptes',o.comptes.total],['Nouveaux 7j',o.comptes.nouveaux7j],['Actifs 7j',o.comptes.actifs7j],['Conversion %',o.comptes.conversion],['Salons actifs',o.salonsActifs],['Joueurs en ligne',o.joueursEnLigne],['Revenus 30j €',(o.revenus.j30.brut/100)],['Remboursements €',(o.revenus.total.remboursements/100)],['Crédits restants',o.credits.restants],['Quota IA %',o.quota.pct]].map(x=>'<div class="card"><div>'+x[0]+'</div><div class="big">'+esc(x[1])+'</div></div>').join('')+'</div><div class="card"><pre>'+esc(JSON.stringify(o,null,2))+'</pre></div>'}
+ if(tab==='orders'){const j=await api('/admin/api/orders?q='+q);h='<div class="card">'+table(j.orders,[['Date',r=>new Date(r.at).toLocaleString('fr-FR')],['E-mail',r=>r.email],['Commande',r=>r.id],['Produit',r=>r.kind],['Montant €',r=>(r.amount/100)],['Statut',r=>r.status],['Appliqué',r=>r.applied?'oui':'NON'],['Crédits',r=>r.creditsGranted]])+'</div>'}
+ if(tab==='accounts'){const j=await api('/admin/api/accounts?q='+q);h='<div class="card">'+table(j.accounts,[['E-mail',r=>r.email],['Inscription',r=>new Date(r.created).toLocaleDateString('fr-FR')],['Méthode',r=>r.method],['Premium',r=>r.premium?'oui':'non'],['Crédits',r=>r.credits],['Jeux',r=>r.jeux],['Achats',r=>r.achats],['Suspendu',r=>r.suspendu?'oui':'non']])+'<p>Clique un e-mail dans la recherche puis Chercher pour la fiche complète ci-dessous.</p></div>';if($('#q').value.includes('@')){const d=await api('/admin/api/account?email='+q);h+='<div class="card"><h3>Fiche client</h3><pre>'+esc(JSON.stringify(d,null,2))+'</pre><button onclick="act(\\'credit\\',1)">+1 crédit</button> <button onclick="act(\\'credit\\',-1)">-1 crédit</button> <button onclick="act(\\'unlock\\')">Débloquer premium</button> <button onclick="act(\\'resendLogin\\')">Renvoyer e-mail connexion</button> <button onclick="act(\\'suspend\\')">Suspendre</button> <button onclick="act(\\'reactivate\\')">Réactiver</button></div>'}}
+ if(tab==='games'){const j=await api('/admin/api/games');h='<div class="card">'+table(j.games,[['Propriétaire',r=>r.owner],['Titre',r=>r.title],['Modèle',r=>r.template],['Prompt',r=>r.prompt],['Tests',r=>r.testsOk?'OK':'ÉCHEC'],['Retouches',r=>r.retouches],['Parties',r=>r.plays],['Bugs',r=>r.bugs]])+'</div>'}
+ if(tab==='queue'){const j=await api('/admin/api/queue');h='<div class="card"><h3>Bugs ouverts</h3>'+j.bugs.map(b=>'<p>'+esc(b.email)+' — '+esc(b.text)+' <button onclick="bugDone(\\''+b.id+'\\')">Traité</button></p>').join('')+'<h3>Retouches / sur-mesure</h3><pre>'+esc(JSON.stringify(j.services,null,2))+'</pre><h3>Commandes bloquées</h3><pre>'+esc(JSON.stringify(j.ordersBloquees,null,2))+'</pre><h3>Refus / abus</h3><pre>'+esc(JSON.stringify(j.refus,null,2))+'</pre><h3>Audit</h3><pre>'+esc(JSON.stringify(j.audit,null,2))+'</pre></div>'}
+ $('#out').innerHTML=h}
+async function act(action,amount){if(!confirm('Confirmer cette action admin ?'))return;const j=await api('/admin/action',{method:'POST',body:JSON.stringify({action,amount,email:$('#q').value.trim()})});alert(j.ok?'Fait.':(j.msg||'Refusé'));show('accounts')}
+async function bugDone(id){await api('/admin/action',{method:'POST',body:JSON.stringify({action:'bugDone',bugId:id})});show('queue')}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+$('#searchBtn').onclick=()=>show('accounts');
+$('#csvBtn').onclick=async()=>{const r=await fetch('/admin/api/orders?format=csv&q='+encodeURIComponent($('#q').value||''),{headers:{Authorization:'Bearer '+tok}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='commandes.csv';a.click()};
+$('#loginBtn').onclick=async()=>{const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#email').value})});const j=await r.json();if(j.devLink)location.href=j.devLink;else $('#loginMsg').textContent=j.msg};
+$('#sessBtn').onclick=async()=>{const t=localStorage.getItem('gj_auth')||'';const r=await fetch('/admin/session',{method:'POST',headers:{Authorization:'Bearer '+t}});const j=await r.json();if(j.ok){tok=j.token;localStorage.setItem('gj_admin',tok);start()}else $('#loginMsg').textContent=j.msg};
+function start(){$('#login').style.display='none';$('#app').style.display='block';show('overview')}
+if(tok)start();
+</script></body></html>`;
+
 accLoad();
 
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
@@ -2562,22 +2778,24 @@ function pubHandle(ws, c, m) {
     case 'pubPromptGame': {
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut créer un jeu dans ce salon.' }); return; }
       if (!c.account) { send(ws, { t: 'pubErr', msg: 'Connecte-toi : ton jeu restera privé dans ton compte et ton salon.' }); return; }
-      const prompt = String(m.prompt || '').trim().slice(0, 300), ownKey = String(m.ownKey || '').trim().slice(0, 200);
+      const prompt = String(m.prompt || '').trim().slice(0, 501), ownKey = String(m.ownKey || '').trim().slice(0, 200);
       if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
       const useCredit = !ownKey && (c.account.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
       if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' }); return; }
+      if ((c.account.games || []).length >= 20) { send(ws, { t: 'pubErr', msg: 'Maximum 20 jeux privés sauvegardés par compte.' }); return; }
+      const guard = promptGuard(c.account, prompt, c.ip, r.id); if (guard.err) { send(ws, { t: 'pubErr', msg: guard.err }); return; }
       send(ws, { t: 'pubErr', msg: '⏳ Création + partie simulée de test…' });
-      (async () => {
+      (async () => { try {
         const game = await promptGenerate(prompt, ownKey, useCredit);
-        if (!game) { send(ws, { t: 'pubErr', msg: 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
-        if (useCredit) c.account.credits = Math.max(0, (c.account.credits | 0) - 1);
-        c.account.games = c.account.games || []; c.account.games.unshift(game); c.account.games = c.account.games.slice(0, 50); accSave();
+        if (!game) { promptDone(c.account, false, 'salon génération échouée'); send(ws, { t: 'pubErr', msg: 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
+        if (useCredit) creditMove(c.account, -1, 'Création jeu par prompt (salon)', guard.creditType);
+        c.account.games = c.account.games || []; c.account.games.unshift(game); promptDone(c.account, true, game.title);
         for (const it of game.items) { if ((r.custom[game.kind] || []).length >= 20) break; r.custom[game.kind].push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); }
         if (!r.cfg.games.includes(game.game) && gameAllowed(r, game.game)) r.cfg.games.push(game.game);
         send(ws, { t: 'account', account: accPub(c.account) });
         send(ws, { t: 'pubErr', msg: '✔ « ' + game.title + ' » créé, testé en simulation, privé dans ton compte et ce salon.' + (game.game === 'draw' && !hostPremium(r) ? ' Dessine-moi est premium : débloque-le pour le lancer.' : '') });
         pubSyncRoom(r);
-      })();
+      } finally { guard.release(); } })();
       break;
     }
     case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
