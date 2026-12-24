@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v246';
+const APP_VER='Version 24/12 · v247';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1686,6 +1686,20 @@ function wzTeamSync(){const t=document.getElementById('wzteam');if(!t||!lobby)re
  t.innerHTML='<b class="wzteam-t">Dans la partie : '+L.length+'</b><div class="wzteam-l">'+(L.length?L.map(({c,k})=>'<span class="wztm'+(c.mine?' me':'')+(!c.bot&&!c.mine&&!c.online?' off':'')+'" style="--c:'+esc(CH[k].color)+'"><i><img src="'+src(CH[k].id)+'" alt="">'+(c.bot?'<em>🤖</em>':c.mine?'<em>✔</em>':'')+'</i><small>'+esc(c.name||CH[k].nick)+'</small></span>').join(''):'<small class="wzteam-v">Touche une photo pour entrer.</small>')+'</div>';
  const me=t.querySelector('.wztm.me')||t.querySelector('.wztm:last-child');if(me)me.scrollIntoView&&(me.parentNode.scrollLeft=Math.max(0,me.offsetLeft-me.parentNode.clientWidth/2))}
 function wzMiniSync(){wzTeamSync();const m=document.getElementById('wzminis');if(!m)return;[...m.children].forEach((b,k)=>{const c=lobby&&lobby.cards[k];b.classList.toggle('cur',k===caroK);b.classList.toggle('me',!!(c&&c.mine));b.classList.toggle('taken',!!c&&!c.mine);let bd=b.querySelector('.wzmb');if(c&&(c.bot||c.mine)){if(!bd){bd=el('span','wzmb');b.append(bd)}bd.textContent=c.bot?'🤖':'✔'}else if(bd)bd.remove()})}
+function admLoginBox(idp){const d=el('div');d.className='admloginbox';d.innerHTML='<div style="margin-top:14px;font-weight:900">🔐 Admin</div>'
+ +'<div class="admloginstate" style="margin:6px 0;font-weight:800;color:#cfc8ff"></div>'
+ +'<input class="nin2 admpass" type="password" placeholder="Mot de passe admin" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="display:block">'
+ +'<button class="btn alt admloginbtn" style="display:block;width:100%;margin-top:8px">🔐 SE CONNECTER EN ADMIN</button>'
+ +'<button class="btn alt admlogoutbtn" style="display:none;width:100%;margin-top:8px">Quitter le mode admin</button>'
+ +'<div class="hint admloginmsg" style="min-height:18px"></div>';
+ d.querySelector('.admloginbtn').onclick=()=>{const i=d.querySelector('.admpass'),v=i.value;i.value='';if(!v){d.querySelector('.admloginmsg').textContent='Saisis ton mot de passe admin.';return}d.querySelector('.admloginmsg').textContent='Vérification…';send({t:'adminLogin',code:v})};
+ d.querySelector('.admpass').addEventListener('keydown',e=>{if(e.key==='Enter')d.querySelector('.admloginbtn').click()});
+ d.querySelector('.admlogoutbtn').onclick=()=>{send({t:'adminLogout'})};
+ return d}
+function admLoginSync(msg){document.querySelectorAll('.admloginbox').forEach(d=>{const st=d.querySelector('.admloginstate'),i=d.querySelector('.admpass'),b=d.querySelector('.admloginbtn'),o=d.querySelector('.admlogoutbtn'),m=d.querySelector('.admloginmsg');
+ if(st)st.textContent=isAdmin?'✔ Admin connecté':'Non connecté en admin.';
+ if(i)i.style.display=isAdmin?'none':'block';if(b)b.style.display=isAdmin?'none':'block';if(o)o.style.display=isAdmin?'block':'none';
+ if(msg!==undefined&&m)m.textContent=msg})}
 function admPushSync(){const ok=isAdmin&&space==='family';['wzsheetadm','admpush2'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none'})}
 setInterval(()=>{try{admPushSync()}catch(e){}},1000);
 function wzGear(){let sheet=$('#wzsheet');
@@ -1704,6 +1718,7 @@ function wzGear(){let sheet=$('#wzsheet');
    +'<textarea id="pushtext" rows="3" maxlength="180" placeholder="Ex : De nouveaux jeux ont été créés : dames, échecs et poker !" style="width:100%;box-sizing:border-box;margin-top:8px;border-radius:12px;border:2px solid #b7a6f5;background:#17142b;color:#fff;padding:10px;font-size:15px"></textarea>'
    +'<button class="btn alt" id="pushsend" style="width:100%;margin-top:8px">📣 Envoyer à tous ceux qui ont l’application</button>';
   sheet.insertBefore(admBox,sheet.children[2]||null); /* v139 : visible dès l'ouverture des Paramètres */
+  if(!window._pubOnly)sheet.append(admLoginBox('wz')); /* v247 : admin depuis les Paramètres, service famille seulement */
   admBox.querySelector('#pushsend').onclick=async e=>{const btn=e.currentTarget,text=admBox.querySelector('#pushtext').value.trim();
    if(!text){btn.textContent='📣 Écris ton texte d’abord';return}
    btn.textContent='📣 Envoi…';
@@ -1711,7 +1726,7 @@ function wzGear(){let sheet=$('#wzsheet');
     btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
    }catch(err){btn.textContent='📣 Échec : '+err.message}};}
  if(!sheet.querySelector('#wzsheetclose')){const x=el('button','btn alt','✕ FERMER');x.id='wzsheetclose';x.style.cssText='position:sticky;top:0;z-index:2;width:100%;margin-bottom:8px';x.onclick=()=>sheet.classList.remove('on');sheet.prepend(x)}
- admPushSync();sheet.classList.toggle('on')}
+ admPushSync();admLoginSync();sheet.classList.toggle('on')}
 
 /* ---------- état ---------- */
 let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
@@ -1736,9 +1751,9 @@ function onMsg(m){
  if(isLateGameMsg(m.t,phase))return; /* message de partie en retard : jamais repeint sur le menu/salon */
  switch(m.t){
   case 'home':space='home';window._pubOnly=!!m.publicOnly;famCodePending='';famNeed=true;famLocked=!!m.familyLocked;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);you=-1;mk=-1;isMgr=false;role=null;pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildHome();break;
-  case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';if(space==='home')buildHome();roleUi();break;
-  case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;if(space==='home')buildHome();roleUi();break;
-  case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;pubErr=m.msg;if(space==='home')buildHome();break;
+  case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';admLoginSync('✔ Admin connecté.');admPushSync();roleUi();break;
+  case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;admLoginSync('Mode admin quitté.');admPushSync();roleUi();break;
+  case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
   case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'snap':try{sessionStorage.setItem('tb_snap',JSON.stringify(m.snap))}catch(e){}break;
   case 'pubRoom':space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game');pttUpdate();}menuSync();break;
@@ -1750,7 +1765,7 @@ function onMsg(m){
   case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
   case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
-  case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=!!m.familyLocked;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'cam':camShow(m);break;
   case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
@@ -1905,29 +1920,52 @@ document.addEventListener('click',e=>{if(e.target&&e.target.id==='pkjoin')send({
 window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr='';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;famTok='';space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}); /* retour navigateur (bfcache) : menu propre, code famille redemandé */
 
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
-let gjAccount=null,gjAuthMsg='',gjEmailOpen=false;
+let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
 const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-echecs.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg'};
 const GJ_POLAR={premium:'https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh',credits:'https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ',pack:'https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK'};
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
-async function gjRefreshAccount(){const t=gjTok();if(!t){gjAccount=null;return}
- try{const r=await fetch('/auth/me',{headers:{Authorization:'Bearer '+t}});const j=await r.json();gjAccount=j.ok?j.account:null;if(!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){}
+async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
-async function gjBuy(kind){ if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : connecte-toi, on te préviendra ici.';if(space==='home')buildHome();return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
- if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ton achat sera gardé sur ton compte, pour toujours.';if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();return}
+function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
+async function gjBuy(kind){ if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
+ if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ton achat sera gardé sur ton compte, pour toujours.';if(space==='home'){buildHome();gjScrollLogin()}else if(pubRoom)buildPublicRoom();return}
  try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
   if(j.ok){window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}}catch(e){}
  window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(gjAccount.email),'_blank');}
 function gjAccountHtml(){
  if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjAccount.credits} génération${gjAccount.credits>1?'s':''}</small></div><button class="gjtextlink" id="gjOut">Se déconnecter</button></div>`;
+ const cfg=gjCfg||{google:false,emailLogin:false},known=!!gjCfg;
+ const emailForm=cfg.emailLogin?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien de connexion</button></div>`:'';
+ const googleBtn=cfg.google?`<a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>`
+  :`<button class="btn gjgoogle" disabled aria-disabled="true" style="opacity:.55;cursor:not-allowed">Continuer avec Google · bientôt</button>`;
+ const emailBtn=cfg.emailLogin?`<button class="btn gjemailbtn" id="gjEmailToggle">✉ Continuer avec mon e-mail</button>`
+  :`<button class="btn gjemailbtn" disabled aria-disabled="true" style="opacity:.55;cursor:not-allowed">✉ Continuer avec mon e-mail · bientôt</button>`;
+ const note=!known?'<div class="gjmsg">Connexion…</div>'
+  :(!cfg.google&&!cfg.emailLogin)?'<div class="gjmsg">🔐 Connexion bientôt disponible : Google et e-mail pas encore activés. Tu peux déjà jouer gratuitement en salon ; premium, crédits et création de jeu demandent un compte.</div>'
+  :(!cfg.google)?'<div class="gjmsg">Google arrive bientôt : connecte-toi par e-mail, ton compte garde tes jeux et tes crédits.</div>':'';
  return `<div class="gjlogin">
- <a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>
- <button class="btn gjemailbtn" id="gjEmailToggle">✉ Continuer avec mon e-mail</button>
- ${gjEmailOpen?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien</button></div>`:''}
+ ${cfg.emailLogin&&!cfg.google?emailForm+googleBtn:googleBtn+emailBtn+(gjEmailOpen?emailForm:'')}
+ ${note}
  ${gjAuthMsg?`<div class="gjmsg">${pubEsc(gjAuthMsg)}</div>`:''}</div>`;}
 
-function gjPromptHtml(){return `<section class="gjmorewrap">
+function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
+ <div class="gjmore gjlocked"><div class="gjmorebody" style="text-align:center">
+  <div style="font-size:34px">🔐</div><b style="font-size:19px">Crée ton jeu avec l’IA</b>
+  <p class="gjmsg">Connecte-toi d’abord : ton jeu, tes crédits et tes ventes restent attachés à ton compte. 2 générations offertes après connexion.</p>
+  <button class="btn gjwide" id="gjLockLogin">Se connecter pour créer mon jeu</button>
+ </div></div>
+ <details class="gjmore" id="gjMarketBox"><summary><span>🛍️ Boutique des créateurs</span><small>Des jeux créés par les joueurs</small></summary>
+ <div class="gjmorebody">
+  <p class="gjmarketintro"><b>L’atelier de création :</b> crée ton jeu avec l’IA, vends-le, garde 70 % de chaque vente. Un jeu à 4,90 € te rapporte 3,43 € par acheteur.<br><small>Ouverture des ventes très bientôt. Vente et espace créateur après connexion.</small></p>
+  <button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
+  <div id="gjMarketOut"></div>
+ </div></details>
+</section>`;
+ return `<section class="gjmorewrap">
  <details class="gjmore" id="gjCreateBox"><summary><span>✨ Crée ton jeu</span><small>Décris ton idée, on s’occupe du reste</small></summary>
  <div class="gjmorebody">
   <textarea class="nin2 gjprompt" id="gjPrompt" rows="3" maxlength="500" placeholder="Ex : un quiz sur les films des années 80 pour l’anniversaire de ma mère"></textarea>
@@ -1948,8 +1986,10 @@ function gjPromptHtml(){return `<section class="gjmorewrap">
 
 function gjBindPrompt(){
  const msg=t=>{const e=$('#gjPromptMsg');if(e)e.textContent=t};
+ const mmsg=t=>{const e=$('#gjMarketOut');if(e)e.innerHTML='<div class="gjmsg">'+pubEsc(t)+'</div>'};
+ const lock=$('#gjLockLogin');if(lock)lock.onclick=()=>{gjAuthMsg='Connecte-toi pour créer ton jeu : il restera privé dans ton compte.';buildHome();gjScrollLogin()};
  const pv=$('#gjPreview');if(pv)pv.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();msg('Aperçu…');
-  try{const r=await fetch('/prompt/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});const j=await r.json();
+  try{const r=await fetch('/prompt/preview',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})});const j=await r.json();
    msg(j.ok?(j.preview.label+' · '+j.preview.duration+' · difficulté '+j.preview.difficulty.toLowerCase()+'. '+j.preview.rules+' '+j.preview.note):j.msg);}catch(e){msg('Aperçu impossible, réessaie.')}};
  const cr=$('#gjCreate');if(cr)cr.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();
   if(!gjAccount){msg('Connecte-toi d’abord : ton jeu restera privé dans ton compte.');return}
@@ -1962,16 +2002,16 @@ function gjBindPrompt(){
   try{const r=await fetch('/market/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.sell,original:true,adult:true})});const j=await r.json();msg(j.msg||'Réessaie.')}catch(e){msg('Soumission impossible.')}});
  const cat=$('#gjCatalog');if(cat)cat.onclick=async()=>{const out=$('#gjMarketOut');out.innerHTML='<div class="gjempty">Chargement…</div>';
   try{const j=await(await fetch('/market/catalog')).json();out.innerHTML=j.listings.length?j.listings.map(l=>'<div class="gjlisting"><div><b>'+pubEsc(l.title)+'</b><small>'+pubEsc(l.label||'')+(l.sales?' · '+l.sales+' vente'+(l.sales>1?'s':''):'')+(l.rating?' · '+l.rating+'/5':'')+'</small></div><div class="gjprice">'+(l.price/100).toFixed(2).replace('.',',')+' €</div><div class="gjlistingacts"><a href="/jeu/'+l.slug+'" target="_blank" rel="noopener">Démo</a><button data-mbuy="'+l.id+'">Acheter</button><button data-mreport="'+l.id+'">Signaler</button></div></div>').join(''):'<div class="gjempty">Aucun jeu validé en vente pour le moment.<br><small>Crée ton jeu, puis propose-le depuis « Mes jeux privés ».</small></div>';
-   out.querySelectorAll('[data-mbuy]').forEach(b=>b.onclick=async()=>{if(!gjAccount){msg('Connecte-toi pour acheter : licence dans ton compte.');return}const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mbuy})});const j=await r.json();msg(j.msg||'Réessaie.')});
-   out.querySelectorAll('[data-mreport]').forEach(b=>b.onclick=async()=>{const text=window.prompt('Motif du signalement :')||'';if(!text)return;const r=await fetch('/market/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mreport,text})});const j=await r.json();msg(j.msg)});}catch(e){out.innerHTML='<div class="gjempty">Boutique impossible à charger.</div>'}};
- const mine=$('#gjMine');if(mine)mine.onclick=async()=>{const out=$('#gjMarketOut');if(!gjAccount){msg('Connecte-toi pour ouvrir ton espace créateur.');return}
+   out.querySelectorAll('[data-mbuy]').forEach(b=>b.onclick=async()=>{if(!gjAccount){mmsg('Connecte-toi pour acheter : licence dans ton compte.');return}const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mbuy})});const j=await r.json();mmsg(j.msg||'Réessaie.')});
+   out.querySelectorAll('[data-mreport]').forEach(b=>b.onclick=async()=>{const text=window.prompt('Motif du signalement :')||'';if(!text)return;const r=await fetch('/market/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mreport,text})});const j=await r.json();mmsg(j.msg)});}catch(e){out.innerHTML='<div class="gjempty">Boutique impossible à charger.</div>'}};
+ const mine=$('#gjMine');if(mine)mine.onclick=async()=>{const out=$('#gjMarketOut');if(!gjAccount){mmsg('Connecte-toi pour ouvrir ton espace créateur.');return}
   out.innerHTML='<div class="gjempty">Chargement…</div>';
   try{const r=await fetch('/market/mine',{headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();const L=j.ledger||{};const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
    out.innerHTML='<div class="gjcreator"><div class="gjstats"><div><b>'+eur(L.available)+'</b><small>disponible</small></div><div><b>'+eur(L.pending)+'</b><small>en attente</small></div><div><b>'+(L.sales||0)+'</b><small>vente'+((L.sales||0)>1?'s':'')+'</small></div></div>'
    +((j.listings&&j.listings.length)?j.listings.map(l=>'<div class="gjlisting"><div><b>'+pubEsc(l.title)+'</b><small>'+pubEsc(l.status==='approved'?'En vente':l.status==='pending'?'En validation':l.status==='refused'?'Refusé':'Retiré')+(l.reason?' · '+pubEsc(l.reason):'')+'</small></div><div class="gjprice">'+eur(l.price)+'</div></div>').join(''):'<div class="gjempty">Aucun jeu en vente pour le moment.</div>')
    +'<div class="gjempty">'+((j.licences&&j.licences.length)?j.licences.length+' jeu(x) acheté(s) dans ton compte.':'Aucun jeu acheté pour le moment.')+'</div>'
    +'<button class="btn alt gjwide" id="gjPayout">Demander un versement</button><div class="gjmsg">Seuil 20 € · retenue anti-fraude 14 jours · 70 % pour toi.</div></div>';
-   const pb=$('#gjPayout');if(pb)pb.onclick=async()=>{const r2=await fetch('/market/payout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:'{}'});const j2=await r2.json();msg(j2.msg)};}catch(e){out.innerHTML='<div class="gjempty">Espace créateur impossible à charger.</div>'}};
+   const pb=$('#gjPayout');if(pb)pb.onclick=async()=>{const r2=await fetch('/market/payout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:'{}'});const j2=await r2.json();mmsg(j2.msg)};}catch(e){out.innerHTML='<div class="gjempty">Espace créateur impossible à charger.</div>'}};
  const bg=$('#gjBug');if(bg)bg.onclick=async()=>{const text=prompt('Décris le bug :')||'';if(!text)return;
   try{const r=await fetch('/bug/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({text,log:navigator.userAgent,gameId:(gjAccount&&gjAccount.games&&gjAccount.games[0]&&gjAccount.games[0].id)||''})});const j=await r.json();if(j.account)gjAccount=j.account;msg(j.msg);}catch(e){msg('Signalement impossible, réessaie.')}};}
 
@@ -2028,18 +2068,19 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   ${gjPromptHtml()}
   ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
   <div class="appver">${APP_VER} · ${NAV.label}</div>
- </div>`:`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">CHOISIS TON THÈME · L’IA GÉNÈRE TES QUESTIONS</div></div>
+ </div>`:famLocked?`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
- <button class="btn pubbig" id="goPublic">🌍 PARTIES PUBLIQUES</button>
- <div class="help">Jouer avec d’autres joueurs</div>
- <div class="help"><b>Famille :</b> accès libre, sans mot de passe. Champ seulement pour l’admin.</div>
- <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Admin seulement (optionnel)" aria-label="Mot de passe admin optionnel" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
+ <div class="help">Mot de passe famille pour entrer.</div>
+ <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Mot de passe famille" aria-label="Mot de passe famille" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
  <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 ENTRER EN FAMILLE</button>
- <div class="help">Salon famille · photos famille jamais en public</div>
- ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
+ <div class="help">Admin : après l’entrée, dans ⚙️ Paramètres.</div>
+ <div class="appver">${APP_VER} · ${NAV.label}</div>`
+ :`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
+ <div class="help">Entrée directe en famille…</div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  gjBindAccount();gjBindPrompt();
- $('#goPublic').onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
+ const gp=$('#goPublic');if(gp)gp.onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
+ if(!window._pubOnly&&!famLocked)send({t:'choose',space:'family'}); /* v247 : service famille = entrée directe, aucun choix public/famille */
  secretBind('fam');secretBind('adm');
  const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;secretClearAll();send({t:'adminLogout'});buildHome()};
  const fc=secretInput('fam');if(fc)fc.addEventListener('keydown',e=>{if(e.key==='Enter')$('#goFamily').click()});
@@ -2203,6 +2244,7 @@ function buildPublicRoom(){
  <div class="gjhostlinks"><button id="pubRoomEditBtn">Modifier</button><span>·</span><button id="pcOpen">Studio</button><span>·</span><button class="danger" id="pubRoomDelete">Supprimer</button></div>
  ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block"><button class="btn" id="pubRoomSave">✔ ENREGISTRER</button>`:''}`
  :`<div class="wait">⏳ L’hôte prépare la partie…</div>`}
+ <div class="wzbar"><div style="flex:1"><b>📷 Ma caméra</b><small>Volontaire : toi seul peux l’activer, jamais l’hôte</small></div><button class="chatbtn" id="pubCam">ACTIVER</button></div>
  ${made}
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
  const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=((id==='dames'||id==='echecs')&&pubTotal>2)||(id==='poker'&&pubTotal>10)||(id==='mots'&&pubTotal>1),on=(cfg.games||[]).includes(id);
@@ -2241,6 +2283,7 @@ function buildPublicRoom(){
  document.querySelectorAll('[data-pparties]').forEach(b=>b.onclick=()=>send({t:'pubCfg',parties:+b.dataset.pparties}));document.querySelectorAll('[data-pnq]').forEach(b=>b.onclick=()=>send({t:'pubCfg',nq:+b.dataset.pnq}));document.querySelectorAll('[data-plevel]').forEach(b=>b.onclick=()=>send({t:'pubCfg',level:+b.dataset.plevel}));
  
  const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.textContent=on?'COUPER':'ACTIVER';send({t:'pubCfg',voice:on})};
+ const pcam=$('#pubCam');if(pcam){pcam.textContent=(typeof camStream!=='undefined'&&camStream)?'COUPER':'ACTIVER';pcam.classList.toggle('on',!!(typeof camStream!=='undefined'&&camStream));pcam.onclick=()=>{if(typeof camToggle==='function')camToggle()}};
  gjBindAccount();
  const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=!pubCustomOpen;buildPublicRoom()};
  const cc=$('#pcClose');if(cc)cc.onclick=()=>{pubCustomOpen=false;buildPublicRoom()};
@@ -2315,6 +2358,8 @@ function buildLobby(){
   +'<button class="btn alt" id="camtoggle2" style="display:block;width:100%;margin-top:6px">📷 ACTIVER MA WEBCAM</button>'
   +'<div class="hint" style="margin-top:6px">Quand elle est activée, les autres joueurs te voient en direct, en petit en haut de leur écran. Touche le bouton pour la couper quand tu veux.</div>';
  pm.append(camBox);
+ pm.append(admLoginBox('pm')); /* v247 : admin depuis les Paramètres famille */
+ admLoginSync();
  camBox.querySelector('#camtoggle2').onclick=()=>{if(typeof camToggle==='function')camToggle()};
  /* v207 : bloc admin « notification à tout le monde » dans les PARAMÈTRES famille, retiré par erreur en v204 */
  const admBox2=el('div');admBox2.id='admpush2';admBox2.innerHTML='<div style="margin-top:12px;font-weight:900">📣 Notification à tout le monde (admin)</div>'
@@ -2408,7 +2453,7 @@ function buildLobby(){
  window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (arrière-plan). Réactivation au retour.')};
  window.__tstMicBack=()=>{if(!tstMicTm)tstSay('🎤 Micro prêt ✔')};
  pm.append(tst);
- const lk=el('button','btn alt','🔒 VERROUILLER LA FAMILLE');lk.style.cssText='display:block;width:100%;margin-top:8px';
+ const lk=el('button','btn alt',famLocked?'🔒 VERROUILLER LA FAMILLE':'← RETOUR AU SALON FAMILLE');lk.style.cssText='display:block;width:100%;margin-top:8px';
  lk.onclick=goMenu;
  pm.append(lk);
  pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
@@ -4275,6 +4320,7 @@ function camUi(){if(!document.getElementById('cambox')){const box=document.creat
  const st=document.getElementById('camstate'),tg=document.getElementById('camtoggle2'),pv=document.getElementById('camprev');
  if(st)st.innerHTML=camStream?'État : <span style="color:#2bff8a">EN DIRECT</span> — les autres joueurs te voient.':'État : COUPÉE — personne ne te voit.';
  if(tg)tg.textContent=camStream?'⏹ COUPER MA WEBCAM':'📷 ACTIVER MA WEBCAM';
+ const pc=document.getElementById('pubCam');if(pc){pc.textContent=camStream?'COUPER':'ACTIVER';pc.classList.toggle('on',!!camStream)}
  if(pv){if(camStream){if(pv.srcObject!==camStream)pv.srcObject=camStream;pv.style.display='block';pv.play().catch(()=>{})}else{pv.style.display='none';pv.srcObject=null}}}
 async function camToggle(){if(camStream){camStop();return}
  try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})}
@@ -4302,7 +4348,7 @@ function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camS
  const box=document.getElementById('cambox');if(box)box.innerHTML='';for(const k in camSeen)delete camSeen[k];camUi()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)camStop()});
 window.addEventListener('pagehide',camStop);window.addEventListener('beforeunload',camStop);
-setInterval(()=>{if(space!=='family'&&camStream)camStop();camUi()},1000);
+setInterval(()=>{if(camStream&&space!=='family'&&!(space==='public'&&pubRoom))camStop();camUi()},1000);
 </script>
 
 <script>
@@ -4409,7 +4455,7 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
   d.innerHTML='<b>🔔 Activer les notifications ?</b><br><small style="color:#cfc8ff">'+(denied?'Elles sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis rouvre le jeu.':'Pour savoir quand quelqu’un se connecte ou quand l’admin envoie un message, même jeu fermé.')+'</small>'
    +(denied?'':'<button id="notifok" style="display:block;width:100%;margin-top:9px;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:900;background:linear-gradient(90deg,#ffe600,#ffb300);color:#1a1033;cursor:pointer">✔ AUTORISER LES NOTIFICATIONS</button>')
    +'<button id="notifno" style="margin-top:7px;background:none;border:0;color:#cfc8ff;text-decoration:underline;cursor:pointer">Plus tard</button>';
-  d.style.left='auto';d.style.right='12px';d.style.width='min(92vw,380px)';d.style.textAlign='left';
+  const pw=document.getElementById('pwab');if(pw&&pw.classList.contains('on'))d.style.bottom='calc(86px + env(safe-area-inset-bottom))';d.style.left='auto';d.style.right='12px';d.style.width='min(92vw,380px)';d.style.textAlign='left';
   document.body.append(d);
   const no=d.querySelector('#notifno');if(no)no.onclick=()=>{window._notifLater=true;d.remove()};
   /* v205 : le bandeau disparaît dès qu'on quitte l'accueil (il recouvrait le bas des jeux : flotte, clavier, pions) */
@@ -5003,7 +5049,7 @@ body.pub #stage{justify-content:flex-start;padding:18px 20px 42px;gap:0}
 .gjemailform .btn{min-height:58px}
 .gjmsg{color:#a49db5;font-size:14px;line-height:1.45;text-align:center;margin-top:10px}
 .gjacc{width:min(100%,560px);margin:0 auto;background:#1b1922;border:1px solid #2c2839;border-radius:20px;padding:16px 18px;color:#f5f2ea;box-sizing:border-box}
-.gjlogged{display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left}
+.gjlogged{display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left}.gjlogged>div{min-width:0}.gjlogged b{overflow-wrap:anywhere}
 .gjlogged b{display:block;font-size:17px}.gjlogged small{display:block;color:#a49db5;margin-top:3px}
 .gjtextlink{background:none;border:0;color:#ffb454;font:800 15px 'Rajdhani',sans-serif;cursor:pointer;padding:6px 2px;text-decoration:none}
 .gjcenter{display:block;margin:8px auto 0;text-align:center}
