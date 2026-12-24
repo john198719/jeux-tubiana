@@ -3375,7 +3375,7 @@ async function pubGame(r) {
           const winOv = { k: 'win', id: PUB_CHARS[r.players[champ].k % PUB_CHARS.length].id, avatar: r.players[champ].bot ? '🤖' : (r.players[champ].avatar || '🦊'), photo: r.players[champ].bot ? '' : (r.players[champ].photo || ''), name: r.players[champ].name, order, say: '', party, parties: r.cfg.parties };
           winOv.grand = true; pubOv(r, winOv); await pubSleep(r, 13000); pubOv(r, null);
         } else {
-          const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+          const alb = r.grimAlbum || {}; const allImgs = shuffle(Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })))); /* v215 : photos mélangées entre joueurs */
           if (allImgs.length) { pubSendRoom(r, { t: 'sfx', n: 'grimusic' });
             pubStage(r, '<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
             r.players.forEach((p2, i) => { if (!p2.bot) pubCtl(r, i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 150 }); }); pubPushLanes(r);
@@ -3452,7 +3452,7 @@ async function startGame() {
         setStage(`<div class="theme">🏁 JEU ${party}/${schedule.length} TERMINÉ</div><div class="pfcres won" style="--c:${colorOf(w)}">🏆 ${esc(players[w].name)} gagne la partie</div><div class="list">${rows}</div><div class="imsub">Total des points. Le grand gagnant sera connu à la fin.</div>`, 'POINTS');
         await sleep(5000);
       } else if (schedule.length > 1) {
-        const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+        const alb = globalThis.__grimAlbum || {}; const allImgs = shuffle(Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })))); /* v215 : photos mélangées entre joueurs */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
           await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
@@ -3461,7 +3461,7 @@ async function startGame() {
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
         setOv({ k: 'win', id: CH[players[champ].k].id, name: players[champ].name, order, say: CH[players[champ].k].win, party, parties, grand: true });
       } else {
-        const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+        const alb = globalThis.__grimAlbum || {}; const allImgs = shuffle(Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })))); /* v215 : photos mélangées entre joueurs */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
           await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
