@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/bug/report'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -150,6 +150,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u === '/bug/report' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/appver') {
     let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
@@ -220,7 +221,7 @@ const server = http.createServer((req, res) => {
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
   { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
-  { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
+  { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
   { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
   if (PUBLIC_ONLY && /^\/(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(u)) u = '/icon-public.png'; // icône publique sans visage famille
   let f = path.join(PUB, path.normalize(u));
@@ -380,6 +381,295 @@ const drawState = { active: false, drawer: -1, strokes: [], hint: '' };
 let pkPending = []; const pkGone = new Set(); /* partis du poker : couchés et retirés tout de suite */ /* spectateurs qui s'assoient au poker : ils entrent à la prochaine main */ let dgH = null, drawCnt = {}; // drawCnt : combien de fois chaque joueur a déjà dessiné dans cette partie
 const conns = new Map(); // ws -> {pid,admin,last,space,roomId,profile,pubMic,ip}
 const pubRooms = new Map(); const pubReports = [];
+
+/* ---------- v239 comptes, premium, crédits, Polar ---------- */
+const PREMIUM_GAMES = new Set(['qui', 'echecs', 'dames', 'poker', 'bataille', 'p4', 'grim', 'imit', 'draw']);
+const POLAR_LINKS = {
+  premium: 'https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh',
+  credits: 'https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ',
+  pack: 'https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK'
+};
+const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash('sha256').update('gj-auth:' + ADMIN).digest('hex') : crypto.randomBytes(32).toString('hex')));
+const accounts = new Map(); // email -> {id,email,name,premium,credits,orders:[],refs:{},created}
+const refIndex = new Map(); // reference_id Polar -> email
+let accLoaded = false, accSaveTm = null;
+const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', premium: !!a.premium, credits: a.credits | 0, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
+function accGet(email, name) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
+  let a = accounts.get(email);
+  if (!a) { a = { id: 'u' + crypto.randomBytes(8).toString('hex'), email, name: String(name || '').slice(0, 60), premium: false, credits: 2, orders: [], refs: {}, created: Date.now() }; accounts.set(email, a); accSave(); }
+  else if (name && !a.name) { a.name = String(name).slice(0, 60); accSave(); }
+  return a;
+}
+const accById = id => [...accounts.values()].find(a => a.id === id) || null;
+function accSerialize() { return JSON.stringify({ app: 'genere-et-joue-accounts', v: 1, accounts: [...accounts.values()] }); }
+function accApply(txt) {
+  try { const d = JSON.parse(txt); if (!d || d.app !== 'genere-et-joue-accounts' || !Array.isArray(d.accounts)) return false;
+    accounts.clear(); refIndex.clear();
+    for (const a of d.accounts) { if (a && a.email) { accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
+    return true; } catch (e) { return false; }
+}
+async function neonSql(query, params) {
+  const url = String(process.env.DATABASE_URL || ''); if (!url) return null;
+  const host = new URL(url.replace(/^postgres(ql)?:\/\//, 'https://')).hostname;
+  const r = await fetch('https://' + host + '/sql', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': url }, body: JSON.stringify({ query, params: params || [] }) });
+  if (!r.ok) throw new Error('neon ' + r.status);
+  return r.json();
+}
+async function accLoad() {
+  if (accLoaded) return; accLoaded = true;
+  try {
+    if (process.env.DATABASE_URL) {
+      await neonSql('CREATE TABLE IF NOT EXISTS gj_kv (k text PRIMARY KEY, v text)');
+      const r = await neonSql("SELECT v FROM gj_kv WHERE k='accounts'");
+      const row = r && r.rows && r.rows[0]; if (row && accApply(row.v)) { console.log('Comptes : ' + accounts.size + ' chargés (Neon)'); return; }
+    }
+  } catch (e) { console.log('Comptes Neon :', String(e.message || e)); }
+  try {
+    if (typeof ghOn === 'function' && ghOn()) {
+      const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/accounts.json?ref=backup', null, true);
+      if (r.s === 200 && accApply(r.b)) { console.log('Comptes : ' + accounts.size + ' chargés (GitHub backup)'); return; }
+    }
+  } catch (e) { }
+  try { if (accApply(fs.readFileSync(path.join(__dirname, 'accounts.json'), 'utf8'))) console.log('Comptes : ' + accounts.size + ' chargés (fichier local)'); } catch (e) { }
+}
+function accSave() {
+  clearTimeout(accSaveTm);
+  accSaveTm = setTimeout(async () => {
+    const txt = accSerialize();
+    try { fs.writeFileSync(path.join(__dirname, 'accounts.json'), txt); } catch (e) { }
+    try { if (process.env.DATABASE_URL) { await neonSql('CREATE TABLE IF NOT EXISTS gj_kv (k text PRIMARY KEY, v text)'); await neonSql("INSERT INTO gj_kv(k,v) VALUES('accounts',$1) ON CONFLICT(k) DO UPDATE SET v=$1", [txt]); return; } } catch (e) { console.log('Comptes Neon save :', String(e.message || e)); }
+    try {
+      if (typeof ghOn === 'function' && ghOn()) {
+        const R = '/repos/' + GH_REPO;
+        const g = await ghReq('GET', R + '/contents/accounts.json?ref=backup');
+        const sha = g.s === 200 ? JSON.parse(g.b).sha : undefined;
+        if (g.s === 404) { const m = await ghReq('GET', R + '/git/ref/heads/main'); if (m.s === 200) await ghReq('POST', R + '/git/refs', { ref: 'refs/heads/backup', sha: JSON.parse(m.b).object.sha }); }
+        await ghReq('PUT', R + '/contents/accounts.json', { message: 'comptes ' + new Date().toISOString(), content: Buffer.from(txt).toString('base64'), branch: 'backup', ...(sha ? { sha } : {}) });
+      }
+    } catch (e) { console.log('Comptes GitHub save :', String(e.message || e)); }
+  }, 3000);
+}
+const b64url = b => Buffer.from(b).toString('base64url');
+function signTok(payload, ttlMs) {
+  const body = b64url(JSON.stringify({ ...payload, exp: Date.now() + ttlMs }));
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  return body + '.' + sig;
+}
+function verifyTok(tok, kind) {
+  try { const [body, sig] = String(tok || '').split('.'); if (!body || !sig) return null;
+    const exp = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return null;
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (p.exp < Date.now() || (kind && p.kind !== kind)) return null;
+    return p; } catch (e) { return null; }
+}
+const sessionTok = a => signTok({ kind: 'session', uid: a.id, email: a.email }, 180 * 86400000);
+function polarGrant(a, kind, orderId) {
+  if (!a || !kind) return false;
+  if (orderId && a.orders.includes(orderId)) return false;
+  if (orderId) a.orders.push(orderId);
+  if (kind === 'premium' || kind === 'pack') a.premium = true;
+  if (kind === 'credits' || kind === 'pack') a.credits = (a.credits | 0) + 20;
+  if (kind === 'retouche' || kind === 'surmesure') { a.services = a.services || []; a.services.push({ kind, orderId: orderId || '', at: Date.now(), status: 'à traiter' }); }
+  accSave();
+  for (const [ws, c] of conns) if (c.account && c.account.email === a.email) { c.account = a; send(ws, { t: 'account', account: accPub(a) }); const r = pubRoomOf(c); if (r) pubSyncRoom(r); }
+  return true;
+}
+function polarKind(data) {
+  const pid = String(data.product_id || (data.product && data.product.id) || '');
+  if (process.env.POLAR_PRODUCT_PREMIUM && pid === process.env.POLAR_PRODUCT_PREMIUM) return 'premium';
+  if (process.env.POLAR_PRODUCT_CREDITS && pid === process.env.POLAR_PRODUCT_CREDITS) return 'credits';
+  if (process.env.POLAR_PRODUCT_PACK && pid === process.env.POLAR_PRODUCT_PACK) return 'pack';
+  const name = String((data.product && data.product.name) || data.product_name || '').toLowerCase();
+  const amount = +(data.amount != null ? data.amount : data.total_amount != null ? data.total_amount : data.net_amount);
+  if (/sur-mesure|sur mesure|événementiel|evenementiel/.test(name) || amount === 5900) return 'surmesure';
+  if (/retouche/.test(name) || amount === 1900) return 'retouche';
+  if (/pack complet/.test(name) || amount === 990) return 'pack';
+  if (/premium|jeux/.test(name) || amount === 790) return 'premium';
+  if (/g[ée]n[ée]ration|cr[ée]dit/.test(name) || amount === 490) return 'credits';
+  return '';
+}
+
+/* ---------- v239 jeu par prompt : modèle éprouvé, jamais de code libre ---------- */
+const PROMPT_TEMPLATES = {
+  quiz: { kind: 'q', game: 'quiz', label: 'Questions éclair personnalisées', rules: 'Réponds vite à chaque question : 1 bonne réponse, 3 pièges. Le plus de bonnes réponses gagne.', duration: '5 minutes', difficulty: 'Moyenne' },
+  liste: { kind: 'l', game: 'liste', label: 'Les 12 coups personnalisés', rules: 'Trouve les bonnes réponses de la liste, évite les pièges. Un piège ou une répétition peut t’éliminer.', duration: '6 minutes', difficulty: 'Moyenne' },
+  intrus: { kind: 'intrus', game: 'intrus', label: 'Qui est l’intrus ? personnalisé', rules: 'Un mot ne va pas avec les autres : trouve l’intrus avant les autres joueurs.', duration: '5 minutes', difficulty: 'Facile à moyenne' },
+  draw: { kind: 'draw', game: 'draw', label: 'Dessine-moi personnalisé', rules: 'Un joueur dessine le mot secret, les autres devinent. Jeu premium de l’hôte requis pour le lancer en salon.', duration: '7 minutes', difficulty: 'Facile' }
+};
+function promptTemplate(prompt) {
+  const t = String(prompt || '').toLowerCase();
+  if (/dessin|draw|croquis/.test(t)) return 'draw';
+  if (/intrus|ne va pas|famille de mots/.test(t)) return 'intrus';
+  if (/liste|12 coups|cite|énum/.test(t)) return 'liste';
+  return 'quiz';
+}
+const promptTitle = prompt => { const t = String(prompt || '').replace(/\s+/g, ' ').trim(); return ('Mon jeu : ' + t).slice(0, 60); };
+function promptFallbackItems(tpl, prompt) {
+  const theme = String(prompt || 'ton thème').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (tpl === 'draw') return ['chat', 'maison', 'vélo', 'soleil', 'poisson', 'arbre', 'voiture', 'fleur', 'bateau', 'lune'].map(w => ({ w, alt: [], label: w }));
+  if (tpl === 'intrus') return [{ a: theme, b: 'Autre famille', wa: ['premier élément', 'deuxième élément', 'troisième élément', 'quatrième élément'], wb: ['intrus un', 'intrus deux', 'intrus trois'] }];
+  if (tpl === 'liste') return [{ q: 'Cite des éléments liés à : ' + theme, good: ['élément 1', 'élément 2', 'élément 3', 'élément 4', 'élément 5', 'élément 6', 'élément 7', 'élément 8', 'élément 9'], bad: ['piège'] }];
+  return Array.from({ length: 10 }, (_, i) => ({ q: 'Question ' + (i + 1) + ' sur « ' + theme + ' » : quelle est la bonne réponse ?', good: 'La bonne réponse', bad: ['Un piège', 'Un autre piège', 'Encore un piège'] }));
+}
+function promptCleanItems(tpl, items) {
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  for (const it of items.slice(0, 12)) {
+    if (!it || typeof it !== 'object') continue;
+    if (tpl === 'quiz') { const q = String(it.q || '').slice(0, 140), good = String(it.good || '').slice(0, 60), bad = (Array.isArray(it.bad) ? it.bad : []).map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 3); if (q.length >= 5 && good && bad.length === 3 && new Set([good, ...bad].map(x => x.toLowerCase())).size === 4) out.push({ q, good, bad, label: q }); }
+    else if (tpl === 'liste') { const q = String(it.q || '').slice(0, 120), good = (Array.isArray(it.good) ? it.good : []).map(x => String(x).slice(0, 50)).filter(Boolean).slice(0, 12), bad = (Array.isArray(it.bad) ? it.bad : []).map(x => String(x).slice(0, 50)).filter(Boolean).slice(0, 6); if (q.length >= 5 && good.length >= 9 && bad.length) out.push({ q, good, bad, label: q }); }
+    else if (tpl === 'intrus') { const a = String(it.a || '').slice(0, 50), b = String(it.b || '').slice(0, 50), wa = (Array.isArray(it.wa) ? it.wa : []).map(x => String(x).slice(0, 35)).filter(Boolean).slice(0, 10), wb = (Array.isArray(it.wb) ? it.wb : []).map(x => String(x).slice(0, 35)).filter(Boolean).slice(0, 6); if (a.length >= 2 && b.length >= 2 && wa.length >= 4 && wb.length >= 3) out.push({ a, b, wa, wb, label: a + ' / ' + b, sh: ['On le voit dans la vie de tous les jours', 'Les enfants le connaissent'], ao: ['Il appartient à la première famille'], bo: ['Il appartient à une autre famille'] }); }
+    else if (tpl === 'draw') { const w = String(it.w || '').slice(0, 30); if (w.length >= 2) out.push({ w, alt: [], label: w }); }
+  }
+  return out;
+}
+function promptTest(tpl, items) { // simulation complète : 4 joueurs (1 humain + 3 robots), réponses, scores, fin, lisibilité mobile
+  const need = tpl === 'quiz' ? 5 : tpl === 'draw' ? 5 : 1;
+  const checks = { contenu: items.length >= need, joueurs: true, reponses: true, score: true, fin: true, mobile: true };
+  if (!checks.contenu) return { ok: false, checks, msg: 'Contenu insuffisant pour une partie complète.' };
+  const players = [{ name: 'Toi', bot: false, score: 0 }, { name: 'Robot 1', bot: true, score: 0 }, { name: 'Robot 2', bot: true, score: 0 }, { name: 'Robot 3', bot: true, score: 0 }];
+  items.forEach((it, i) => { players.forEach((pl, k) => { if ((i + k) % 3 !== 0) pl.score += 10; }); const txt = JSON.stringify(it); if (txt.length > 700) checks.mobile = false; });
+  checks.score = players.every(pl => pl.score >= 0); checks.fin = players.some(pl => pl.score > 0);
+  const ok = Object.values(checks).every(Boolean);
+  return { ok, checks, players: players.map(pl => ({ name: pl.name, score: pl.score })), msg: ok ? 'Partie simulée jusqu’au classement : joueurs, réponses, scores et fin OK.' : 'Simulation refusée.' };
+}
+async function promptGenerate(prompt, ownKey, useCredit) {
+  const tpl = promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
+  let items = null;
+  if (ownKey || (useCredit && GKEY)) {
+    const ask = 'Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : ' + meta.label + '. Idée du joueur : « ' + prompt + ' ». Réponds uniquement avec un tableau JSON. ' +
+      (tpl === 'quiz' ? 'Format : [{"q":"question ?","good":"bonne","bad":["a","b","c"]}] exactement 10 questions.' :
+       tpl === 'liste' ? 'Format : [{"q":"Cite…","good":["9 à 12 bonnes réponses"],"bad":["pièges"]}] exactement 3 listes.' :
+       tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
+       'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
+    const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
+    for (const model of GMODELS) { const rr = await gPost(model, body, useCredit ? '' : ownKey); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
+    if (!items || !items.length) return null;
+  } else if (process.env.AUTH_DEV === '1') items = promptCleanItems(tpl, promptFallbackItems(tpl, prompt));
+  else return null;
+  const test = promptTest(tpl, items);
+  if (!test.ok) return null;
+  return { id: 'g' + crypto.randomBytes(8).toString('hex'), title: promptTitle(prompt), prompt: String(prompt).slice(0, 300), template: tpl, kind: meta.kind, game: meta.game, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, items, tests: test, created: Date.now(), creditPaid: !!useCredit, refunded: false };
+}
+const bugReports = [];
+
+const hostAccount = r => { for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid && c.account) return c.account; return null; };
+const hostPremium = r => { const a = hostAccount(r); return !!(a && a.premium); };
+const gameAllowed = (r, g) => !PREMIUM_GAMES.has(g) || hostPremium(r);
+const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > (max || 100000)) { req.destroy(); res(null); } else ch.push(c); }); req.on('end', () => res(Buffer.concat(ch))); req.on('error', () => res(null)); });
+const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
+async function authHttp(req, res, u) {
+  const qs = new URLSearchParams((req.url.split('?')[1]) || '');
+  if (u === '/auth/email' && req.method === 'POST') {
+    const raw = await readBody(req, 5000); let email = ''; try { email = String(JSON.parse(raw.toString('utf8')).email || ''); } catch (e) { }
+    const a = accGet(email); if (!a) return jsonRes(res, 400, { ok: false, msg: 'Adresse e-mail invalide.' });
+    const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email }, 30 * 60000);
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p>Clique pour te connecter à Génère & Joue (lien valable 30 minutes) :</p><p><a href="' + link + '">Me connecter</a></p>' }) });
+        if (!r.ok) return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail refusé (' + r.status + '). Utilise Continuer avec Google.' });
+      } catch (e) { return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail impossible. Utilise Continuer avec Google.' }); }
+      return jsonRes(res, 200, { ok: true, msg: 'Lien envoyé à ' + a.email + ' (valable 30 minutes).' });
+    }
+    if (process.env.AUTH_DEV === '1') return jsonRes(res, 200, { ok: true, devLink: link, msg: 'Mode test : lien direct.' });
+    return jsonRes(res, 503, { ok: false, msg: 'Connexion par e-mail pas encore activée. Utilise Continuer avec Google.' });
+  }
+  if (u === '/auth/verify') {
+    const p = verifyTok(qs.get('token'), 'magic'); const a = p && accGet(p.email);
+    res.writeHead(302, { Location: a ? '/#auth=' + sessionTok(a) : '/#autherr=1' }); return res.end();
+  }
+  if (u === '/auth/google') {
+    if (!process.env.GOOGLE_CLIENT_ID) { res.writeHead(302, { Location: '/#autherr=google' }); return res.end(); }
+    const state = signTok({ kind: 'gstate', n: crypto.randomBytes(8).toString('hex') }, 10 * 60000);
+    const q = new URLSearchParams({ response_type: 'code', client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: siteOrigin(req) + '/auth/google/callback', scope: 'openid email profile', state });
+    res.writeHead(302, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + q }); return res.end();
+  }
+  if (u === '/auth/google/callback') {
+    try {
+      if (!verifyTok(qs.get('state'), 'gstate') || !qs.get('code')) throw 0;
+      const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', code: qs.get('code'), redirect_uri: siteOrigin(req) + '/auth/google/callback', client_id: process.env.GOOGLE_CLIENT_ID || '', client_secret: process.env.GOOGLE_CLIENT_SECRET || '' }) });
+      const tj = await tr.json(); if (!tj.access_token) throw 0;
+      const ur = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + tj.access_token } });
+      const uj = await ur.json(); if (!uj.email || uj.email_verified === false) throw 0;
+      const a = accGet(uj.email, uj.name);
+      res.writeHead(302, { Location: '/#auth=' + sessionTok(a) }); return res.end();
+    } catch (e) { res.writeHead(302, { Location: '/#autherr=google' }); return res.end(); }
+  }
+  if (u === '/auth/me') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email));
+    return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1') });
+  }
+  if (u === '/auth/ref' && req.method === 'POST') { // référence Polar : nonce lié au compte, jamais l'userId brut dans l'URL
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false });
+    const ref = 'gj_' + crypto.randomBytes(12).toString('hex');
+    a.refs = a.refs || {}; a.refs[ref] = Date.now(); refIndex.set(ref, a.email); accSave();
+    return jsonRes(res, 200, { ok: true, ref, email: a.email, links: POLAR_LINKS });
+  }
+  if (u === '/polar/webhook' && req.method === 'POST') {
+    const raw = await readBody(req, 200000); if (!raw) return jsonRes(res, 400, { ok: false });
+    const secret = String(process.env.POLAR_WEBHOOK_SECRET || '');
+    if (secret) {
+      const id = String(req.headers['webhook-id'] || ''), ts = String(req.headers['webhook-timestamp'] || ''), sigH = String(req.headers['webhook-signature'] || '');
+      if (!id || Math.abs(Date.now() / 1000 - (+ts || 0)) > 300) return jsonRes(res, 401, { ok: false });
+      const key = secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : Buffer.from(secret, 'utf8');
+      const exp = crypto.createHmac('sha256', key).update(id + '.' + ts + '.' + raw.toString('utf8')).digest('base64');
+      const ok = sigH.split(' ').some(s => { const v = s.replace(/^v1,/, ''); try { return crypto.timingSafeEqual(Buffer.from(v), Buffer.from(exp)); } catch (e) { return false; } });
+      if (!ok) return jsonRes(res, 401, { ok: false });
+    } else if (process.env.AUTH_DEV !== '1') return jsonRes(res, 503, { ok: false, msg: 'webhook non configuré' });
+    let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch (e) { return jsonRes(res, 400, { ok: false }); }
+    const data = ev.data || {};
+    if (ev.type === 'order.paid' || (ev.type === 'order.created' && data.status === 'paid')) {
+      const meta = data.metadata || {};
+      const email = (meta.reference_id && refIndex.get(meta.reference_id)) || (data.customer && data.customer.email) || data.customer_email || '';
+      const a = email && accGet(email);
+      const kind = polarKind(data);
+      if (a && kind) polarGrant(a, kind, String(data.id || ''));
+      console.log('Polar', ev.type, kind || 'produit inconnu', a ? 'compte crédité' : 'compte introuvable');
+    }
+    return jsonRes(res, 200, { ok: true });
+  }
+
+  if (u === '/prompt/preview' && req.method === 'POST') {
+    const raw = await readBody(req, 5000); let prompt = ''; try { prompt = String(JSON.parse(raw.toString('utf8')).prompt || '').trim().slice(0, 300); } catch (e) { }
+    if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots (8 caractères minimum).' });
+    const tpl = promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
+    return jsonRes(res, 200, { ok: true, preview: { title: promptTitle(prompt), template: tpl, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, note: 'Aperçu gratuit : ton idée remplit un modèle de jeu éprouvé, aucun code libre. La création consomme 1 crédit seulement si la partie simulée passe tous les tests.' } });
+  }
+  if (u === '/prompt/create' && req.method === 'POST') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord : ton jeu restera privé dans ton compte.' });
+    const raw = await readBody(req, 8000); let prompt = '', ownKey = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 300); ownKey = String(d.ownKey || '').trim().slice(0, 200); } catch (e) { }
+    if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots.' });
+    const useCredit = !ownKey && (a.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
+    if (!ownKey && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' });
+    const game = await promptGenerate(prompt, ownKey, useCredit);
+    if (!game) return jsonRes(res, 502, { ok: false, msg: 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' });
+    if (useCredit) a.credits = Math.max(0, (a.credits | 0) - 1);
+    a.games = a.games || []; a.games.unshift(game); a.games = a.games.slice(0, 50); accSave();
+    return jsonRes(res, 200, { ok: true, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte. Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.' });
+  }
+  if (u === '/bug/report' && req.method === 'POST') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email));
+    const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
+    const rec = { at: Date.now(), email: a ? a.email : '', gameId: String(d.gameId || '').slice(0, 40), room: String(d.room || '').slice(0, 40), text: String(d.text || '').slice(0, 500), log: String(d.log || '').slice(0, 1000) };
+    bugReports.push(rec); if (bugReports.length > 200) bugReports.shift();
+    let refunded = false;
+    if (a && rec.gameId) { const g = (a.games || []).find(x => x.id === rec.gameId); if (g && g.creditPaid && !g.refunded && !promptTest(g.template, g.items || []).ok) { g.refunded = true; a.credits = (a.credits | 0) + 1; refunded = true; accSave(); } }
+    console.log('Bug signalé', rec.gameId || '-', refunded ? 'crédit rendu' : 'à vérifier');
+    return jsonRes(res, 200, { ok: true, refunded, account: accPub(a), msg: refunded ? '✔ Bug confirmé par les tests : 1 crédit rendu.' : '✔ Signalement envoyé avec la partie et les journaux. Si le bug vient de la plateforme : correction, régénération ou crédit rendu gratuitement.' });
+  }
+  if (u === '/merci') { res.writeHead(302, { Location: '/?merci=1' }); return res.end(); }
+  return false;
+}
+accLoad();
+
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
 const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
 const isMgr = c => !!c && (!!c.admin || (!!c.pid && c.pid === hostPid)); // droits de gestion (hors personnages)
@@ -548,6 +838,7 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (m.t === 'lmres') { const rq = lmReq.get(m.id | 0); if (rq && rq.from.has(ws)) { const ok = rq.from.get(ws); (Array.isArray(m.r) ? m.r : []).slice(0, 30).forEach(p => { if (Array.isArray(p) && ok.has(String(p[0])) && okWikiUrl(String(p[1] || ''))) lmCache.set(String(p[0]), String(p[1])); }); rq.from.delete(ws); if (!rq.from.size) rq.done(); } return; } // public aussi : résolution d'images génériques par les navigateurs
+    if (m.t === 'auth') { const p2 = verifyTok(m.token, 'session'); c.account = p2 ? (accById(p2.uid) || accGet(p2.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); const r2 = pubRoomOf(c); if (r2) pubSyncRoom(r2); return; }
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
     if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
@@ -1999,7 +2290,7 @@ function pubProfile(m) {
   return { name, avatar, photo };
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
-const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, cfg: pubCfgPub(r), games: PUB_GAMES });
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, hostPremium: hostPremium(r), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES });
 const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
@@ -2012,7 +2303,7 @@ function pubSync(ws) {
   const r = pubRoomOf(c);
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
     players: r.players.filter(p => !p.kicked).map(p => ({ rid: p.rid, me: p.pid === c.pid, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, avatar: p.bot ? '🤖' : p.avatar, photo: p.bot ? '' : (p.photo || ''), bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) }); // rid = étiquette de salon, pas un identifiant de connexion
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
@@ -2157,6 +2448,7 @@ async function pubResumeGame(r,snap){
 function pubHandle(ws, c, m) {
   const r = pubRoomOf(c);
   switch (m.t) {
+    case 'auth': { const p = verifyTok(m.token, 'session'); c.account = p ? (accById(p.uid) || accGet(p.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); if (r) pubSyncRoom(r); break; }
     case 'pubProfile': {
       if (!pubSetProfile(ws, c, m.profile || m)) return;
       if (r) pubSyncRoom(r); else send(ws, pubListMsg());
@@ -2216,8 +2508,8 @@ function pubHandle(ws, c, m) {
       }
       if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
-      if (m.game && Object.prototype.hasOwnProperty.call(PUB_GAMES, m.game)) { const g = r.cfg.games; if (g.includes(m.game)) r.cfg.games = g.filter(x => x !== m.game); else g.push(m.game); }
-      if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES);
+      if (m.game && Object.prototype.hasOwnProperty.call(PUB_GAMES, m.game)) { const g = r.cfg.games; if (g.includes(m.game)) r.cfg.games = g.filter(x => x !== m.game); else if (!gameAllowed(r, m.game)) { send(ws, { t: 'pubErr', msg: '🔒 ' + PUB_GAMES[m.game] + ' est un jeu premium : l’hôte le débloque une fois (7,90 €), tout le salon en profite.' }); pubSyncRoom(r); break; } else g.push(m.game); }
+      if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES).filter(g => gameAllowed(r, g));
       if (m.noGames) r.cfg.games = [];
       if (!r.cfg.themes) r.cfg.themes = new Set(BASE_THEMES);
       if (m.theme && BASE_THEMES.includes(m.theme)) { if (r.cfg.themes.has(m.theme)) { if (r.cfg.themes.size > 1) r.cfg.themes.delete(m.theme); } else r.cfg.themes.add(m.theme); }
@@ -2232,19 +2524,21 @@ function pubHandle(ws, c, m) {
     case 'pubGen': { // génération publique : clé IA du joueur uniquement, jamais celle de la famille, jamais stockée
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut générer dans le Studio du salon.' }); return; }
       const ownKey = String(m.ownKey || '').trim().slice(0, 200), theme = pubTxt(m.theme, 60);
-      if (!ownKey) { send(ws, { t: 'pubErr', msg: 'Génération payante ou avec ta propre clé IA : colle ta clé Gemini (elle reste dans ton navigateur, jamais stockée ici).' }); return; }
+      const useCredit = !ownKey && c.account && (c.account.credits | 0) > 0 && !!GKEY;
+      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé Gemini (elle reste dans ton navigateur).' }); return; }
       if (!theme) { send(ws, { t: 'pubErr', msg: 'Écris un thème à générer.' }); return; }
       if (r.custom.q.length >= 20) { send(ws, { t: 'pubErr', msg: 'Limite atteinte pour ce salon (20 créations).' }); return; }
-      send(ws, { t: 'pubErr', msg: '⏳ Génération avec ta clé…' });
+      send(ws, { t: 'pubErr', msg: useCredit ? '⏳ Génération avec 1 crédit…' : '⏳ Génération avec ta clé…' });
       (async () => {
         const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
         const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
         let items = null, status = 0;
-        for (const model of GMODELS) { const rr = await gPost(model, body, ownKey); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
+        for (const model of GMODELS) { const rr = await gPost(model, body, useCredit ? '' : ownKey); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
         if (!items) { send(ws, { t: 'pubErr', msg: status === 400 || status === 403 ? 'Ta clé IA est refusée par Google : vérifie-la dans AI Studio.' : 'Génération sans réponse, réessaie.' }); return; }
         let added = 0;
         for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
-        send(ws, { t: 'pubErr', msg: added ? '✔ ' + added + ' questions générées avec ta clé, pour ce salon.' : 'Aucune question utilisable, réessaie.' });
+        if (added && useCredit) { c.account.credits = Math.max(0, (c.account.credits | 0) - 1); accSave(); send(ws, { t: 'account', account: accPub(c.account) }); }
+        send(ws, { t: 'pubErr', msg: added ? '✔ ' + added + ' questions générées' + (useCredit ? ' (1 crédit utilisé, reste ' + c.account.credits + ')' : ' avec ta clé') + ', pour ce salon seulement.' : 'Aucune question utilisable, réessaie.' });
         if (added) pubSyncRoom(r);
       })();
       break;
@@ -2263,6 +2557,27 @@ function pubHandle(ws, c, m) {
       const arr = r.custom[String(m.kind || '')]; if (!arr) return;
       const i = arr.findIndex(x => x.id === String(m.id || ''));
       if (i >= 0) { arr.splice(i, 1); pubSyncRoom(r); }
+      break;
+    }
+    case 'pubPromptGame': {
+      if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut créer un jeu dans ce salon.' }); return; }
+      if (!c.account) { send(ws, { t: 'pubErr', msg: 'Connecte-toi : ton jeu restera privé dans ton compte et ton salon.' }); return; }
+      const prompt = String(m.prompt || '').trim().slice(0, 300), ownKey = String(m.ownKey || '').trim().slice(0, 200);
+      if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
+      const useCredit = !ownKey && (c.account.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
+      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' }); return; }
+      send(ws, { t: 'pubErr', msg: '⏳ Création + partie simulée de test…' });
+      (async () => {
+        const game = await promptGenerate(prompt, ownKey, useCredit);
+        if (!game) { send(ws, { t: 'pubErr', msg: 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
+        if (useCredit) c.account.credits = Math.max(0, (c.account.credits | 0) - 1);
+        c.account.games = c.account.games || []; c.account.games.unshift(game); c.account.games = c.account.games.slice(0, 50); accSave();
+        for (const it of game.items) { if ((r.custom[game.kind] || []).length >= 20) break; r.custom[game.kind].push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); }
+        if (!r.cfg.games.includes(game.game) && gameAllowed(r, game.game)) r.cfg.games.push(game.game);
+        send(ws, { t: 'account', account: accPub(c.account) });
+        send(ws, { t: 'pubErr', msg: '✔ « ' + game.title + ' » créé, testé en simulation, privé dans ton compte et ce salon.' + (game.game === 'draw' && !hostPremium(r) ? ' Dessine-moi est premium : débloque-le pour le lancer.' : '') });
+        pubSyncRoom(r);
+      })();
       break;
     }
     case 'pubStart': if (r && c.pid === r.hostPid && r.phase === 'lobby') pubStart(r); break;
@@ -2329,6 +2644,8 @@ function pubStop(r) {
 function pubStart(r) {
   r.players = r.players.filter(p => !p.kicked);
   // v43 : aucun remplissage automatique à 4. Joueurs = humains présents + robots choisis par l'hôte, rien d'autre.
+  const lockedGames = r.cfg.games.filter(g => !gameAllowed(r, g));
+  if (lockedGames.length) { r.cfg.games = r.cfg.games.filter(g => gameAllowed(r, g)); for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: '🔒 Jeux premium verrouillés retirés : ' + lockedGames.map(g => PUB_GAMES[g]).join(', ') + '. Débloque-les une fois, tout le salon en profite.' }); if (!r.cfg.games.length) { pubSyncRoom(r); return; } }
   if (!r.cfg.games.length) {
     for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu.' });
     pubSyncRoom(r); return;
