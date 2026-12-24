@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v253 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v254 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1448,7 +1448,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v253 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v254 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1596,14 +1596,14 @@ wss.on('connection', (ws, req) => {
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
       case 'press': {
         if (!laneH) return;
-        const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return;
+        const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || (!players[i].alive && !(players[i].ctl && players[i].ctl.kind === 'next'))) return;
         laneH(i, m.b | 0, m); break;
       }
       case 'tomato': { const now = Date.now(); if (now - (c.lt || 0) < 120) return; c.lt = now; bc({ t: 'tomato', i: players.findIndex(p => p.pid === c.pid) }); break; }
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v253 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v254 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2434,7 +2434,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v253 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v254 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2687,7 +2687,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v253 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v254 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -2978,7 +2978,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v253 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v254 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
@@ -2998,7 +2998,7 @@ function pubHandle(ws, c, m) {
     case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; pubSendRoom(r, { t: 'tomato', i: r.players.findIndex(p => p.pid === c.pid) }); break; }
     case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
-      const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || !r.players[i].alive || r.players[i].kicked) return;
+      const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || r.players[i].kicked || (!r.players[i].alive && !(r.players[i].ctl && r.players[i].ctl.kind === 'next'))) return;
       r.handler(i, m); break;
     }
     case 'dr': case 'drc': {
@@ -3630,8 +3630,8 @@ async function morpMatch(ctx, a, b, label, resume) {
   }
 }
 async function miniMorpion(ctx) {
-  await ctx.announce('MORPION TOURNOI', 'Duels à deux. Aligne 3 symboles.\nLe gagnant du tournoi gagne la partie !', '⭕');
-  return duelTournament(ctx, morpMatch, 'TOURNOI MORPION', '⭕');
+  await ctx.announce(ctx.al.length===2?'MORPION':'MORPION TOURNOI', ctx.al.length===2?'Aligne 3 symboles pour gagner.':'Duels à deux. Aligne 3 symboles.\nLe gagnant du tournoi gagne la partie !', '⭕');
+  return duelTournament(ctx, morpMatch, 'MORPION', '⭕');
 }
 /* ----- Bataille navale : mer 7×7, flotte 4-3-2-2, touché = on rejoue ----- */
 const NV = 7, NV_FLEET = [4, 3, 2, 2], NV_COLS = 'ABCDEFG';
@@ -3736,7 +3736,7 @@ async function batailleMatch(ctx, a, b, label, resume) {
 }
 async function miniBataille(ctx) {
   await ctx.announce('BATAILLE NAVALE', 'Duels à deux. Place tes 4 bateaux puis tire.\nTouché : tu rejoues. Coule toute la flotte adverse !', '🚢');
-  return duelTournament(ctx, batailleMatch, 'TOURNOI BATAILLE NAVALE', '🚢');
+  return duelTournament(ctx, batailleMatch, 'BATAILLE NAVALE', '🚢');
 }
 
 const MIME_WORDS=['Un kangourou','Un pingouin','Un singe','Un robot','Un bébé','Un crabe','Un danseur','Un boxeur','Un chat','Un cheval','Un pompier','Un magicien'];
@@ -4027,9 +4027,9 @@ async function miniMots(ctx) {
   return null;
 }
 
-async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'TOURNOI QUI EST-CE ?','🕵️');}
+async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'QUI EST-CE ?','🕵️');}
 
-async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'TOURNOI PUISSANCE 4', '🔴'); }
+async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'PUISSANCE 4', '🔴'); }
 
 
 /* ----- Dames et Échecs : 2 joueurs seulement, plateau 8x8 ----- */
@@ -4220,7 +4220,7 @@ async function miniPoker(ctx){
 }
 
 
-const statOf=(p,kind)=>{p.stats=p.stats||{};return p.stats[kind]||(p.stats[kind]={w:0,l:0})};
+const GJ_STATS=globalThis.__gjStats||(globalThis.__gjStats=new Map()); const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''); if(!GJ_STATS.has(key))GJ_STATS.set(key,{w:0,l:0}); return GJ_STATS.get(key)}; const TOURNEY_KINDS=new Set(['pfc','morpion','bataille','qui','p4']);
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; const st=statOf(p,r.curKind||''); return { w:st.w, l:st.l, n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
 const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGame(r) {
@@ -4231,7 +4231,7 @@ async function pubGame(r) {
     for (let party = 1; party <= schedule.length; party++) {
       r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
       elim.length = 0;
-      pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
+      r.curKind = schedule[party - 1] || r.curKind || ''; pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
       await pubSleep(r, 5400);
       let n = 0, bag = [], last = null, ties = 0;
       while (pubAlive(r).length > 1 && (schedule.length === 1 || n < 1)) {
@@ -4265,7 +4265,7 @@ async function pubGame(r) {
       }
       const w = pubAlive(r)[0];
       if (w != null) {
-        wins[w]++; try{statOf(r.players[w],r.curKind||'').w++; elim.forEach(i=>statOf(r.players[i],r.curKind||'').l++)}catch(e){}
+        wins[w]++; try{if(!TOURNEY_KINDS.has(r.curKind)){statOf(r.players[w],r.curKind||'').w++; elim.forEach(i=>statOf(r.players[i],r.curKind||'').l++)}}catch(e){}
         const ranking = [...pubAlive(r), ...elim.slice().reverse()];
         r.players.forEach((p,i)=>{ if (!p.kicked && !elim.includes(i)) points[i] += 10; });
         r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
@@ -4313,15 +4313,16 @@ async function startGame() {
   globalThis.__grimAlbum = globalThis.__grimAlbum || {}; explained = new Set(); drawCnt = {}; usedImit = []; imH = null; grH = null; phase = 'game'; elimOrder = []; roundIdx = 0; V.ov = null; V.stage = ''; V.title = 'C’EST PARTI';
   pushLanes(); syncAll();
   try {
+    const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {}, points = {};
+    multiParty = parties > 1;
+    players.forEach((p, i) => { wins[i] = 0; points[i] = 0; });
+    const schedule = []; for (let r = 0; r < parties; r++) schedule.push(...shuffle(enabled.slice()));
+    globalThis.__curKind = schedule[0] || '';
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
     bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => { const st=statOf(p,globalThis.__curKind||''); return { n: p.name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: introMs });
     setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
-    const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {}, points = {};
-    multiParty = parties > 1;
-    players.forEach((p, i) => { wins[i] = 0; points[i] = 0; });
-    const schedule = []; for (let r = 0; r < parties; r++) schedule.push(...shuffle(enabled.slice()));
     for (let party = 1; party <= schedule.length; party++) {
       players.forEach(p => { p.alive = true; p.ls = ''; p.turn = false; p.done = false; });
       elimOrder = []; roundIdx = 0; bag = []; lastR = null;
@@ -4333,8 +4334,8 @@ async function startGame() {
       while (aliveIdx().length > 1 && (schedule.length === 1 || roundIdx < 1)) {
         const n = party, a = aliveIdx().length;
         players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
-        if (roundIdx > 0 && aliveIdx().length > 2) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: vsMs }); await sleep(vsMs + 300); }
-        const kindS = schedule[party - 1]; globalThis.__curKind = kindS; const rf = RFN[kindS] || nextRound();
+        const kindS = schedule[party - 1]; globalThis.__curKind = kindS;
+        if (roundIdx > 0 && aliveIdx().length > 2) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => { const st=statOf(players[i],kindS); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: vsMs }); await sleep(vsMs + 300); } const rf = RFN[kindS] || nextRound();
         if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
         ties = loser === null ? ties + 1 : 0;
@@ -4348,7 +4349,7 @@ async function startGame() {
         roundIdx++;
       }
       const w = aliveIdx()[0] ?? players.map((p,i)=>i).sort((a,b)=>points[b]-points[a])[0];
-      if (w != null) { wins[w]++; try{statOf(players[w],globalThis.__curKind||'').w++; elimOrder.forEach(i=>statOf(players[i],globalThis.__curKind||'').l++)}catch(e){} }
+      if (w != null) { wins[w]++; try{if(!TOURNEY_KINDS.has(globalThis.__curKind)){statOf(players[w],globalThis.__curKind||'').w++; elimOrder.forEach(i=>statOf(players[i],globalThis.__curKind||'').l++)}}catch(e){} }
       const ranking = [...aliveIdx(), ...elimOrder.slice().reverse()];
       players.forEach((p,i)=>{ if (!elimOrder.includes(i)) points[i] += 10; });
       noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
