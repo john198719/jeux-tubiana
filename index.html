@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v243';
+const APP_VER='Version 24/12 · v244';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1939,6 +1939,7 @@ function gjPromptHtml(){return `<section class="gjmorewrap">
  </div></details>
  <details class="gjmore" id="gjMarketBox"><summary><span>🛍️ Boutique des créateurs</span><small>Des jeux créés par les joueurs</small></summary>
  <div class="gjmorebody">
+  <p class="gjmarketintro"><b>L’atelier de création :</b> crée ton jeu avec l’IA, vends-le, garde 70 % de chaque vente. Un jeu à 4,90 € te rapporte 3,43 € par acheteur.<br><small>Ouverture des ventes très bientôt.</small></p>
   <button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
   <button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
   <div id="gjMarketOut"></div>
@@ -2014,6 +2015,14 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
    ${offers.map(offerRow).join('')}
    <details class="gjservices"><summary>Retouche et sur-mesure</summary>${services.map(offerRow).join('')}</details>
    <div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé</div>
+  </section>
+  <section class="gjsection gjatelier"><h2>L’atelier de création</h2>
+   <div class="gjatelier-card">
+    <p class="gjatelier-lead">Crée ton jeu avec l’IA. Vends-le. <span>Gagne de l’argent.</span></p>
+    <p>Tu décris ton idée, l’IA crée ton jeu. Tu peux le mettre en vente et garder <b>70 % de chaque vente</b>.</p>
+    <p>Exemple : ton jeu vendu 4,90 € te rapporte <b>3,43 € par acheteur</b>. Avec seulement 3 ventes, tu récupères <b>10,29 €</b> — plus que le prix du pack complet à 9,90 €.</p>
+    <small>Ouverture des ventes très bientôt.</small>
+   </div>
   </section>
   <button class="btn gjstart" id="goPublic">▶ COMMENCER À JOUER</button>
   ${gjPromptHtml()}
@@ -5124,6 +5133,15 @@ body.pub #notifok{padding:11px!important;font-size:14px!important;border-radius:
 #wzpub .wtiles.th{grid-template-columns:repeat(3,1fr)!important}
 #wzpub .wtiles.th .wtile .nm{white-space:normal;word-break:break-word;max-width:100%;line-height:1.15}
 @media(min-width:900px){#wzpub .wtiles.th{grid-template-columns:repeat(4,1fr)!important}}
+/* v244 — atelier de création */
+.gjatelier-card{background:#1b1922;border:1px solid #ff8a3d;border-radius:24px;padding:26px 24px;margin-top:20px}
+.gjatelier-card p{color:#c9c3d6;font-size:16.5px;line-height:1.6;font-weight:600;margin:0 0 14px}
+.gjatelier-card p b{color:#ffb454}
+.gjatelier-card .gjatelier-lead{color:#f5f2ea;font-size:24px;line-height:1.3;font-weight:900;margin-bottom:16px}
+.gjatelier-card .gjatelier-lead span{color:#ffb454}
+.gjatelier-card small{color:#8a8499;font-size:13.5px;font-weight:700}
+.gjmarketintro{color:#c9c3d6;font-size:15.5px;line-height:1.55;font-weight:600;margin:4px 0 6px}
+.gjmarketintro b{color:#f5f2ea}.gjmarketintro small{color:#8a8499;font-weight:700}
 </style>
 
 
