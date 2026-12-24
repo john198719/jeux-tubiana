@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v237';
+const APP_VER='Version 24/12 · v238';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1912,6 +1912,14 @@ function buildHome(){document.body.classList.remove('wiz');wzF=0;wzP=0;wzRoomId=
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  <button class="btn pubbig" id="goPublic">${window._pubOnly?'▶ JOUER':'🌍 PARTIES PUBLIQUES'}</button>
  <div class="help">Jouer avec d’autres joueurs</div>
+ ${window._pubOnly?`<div style="text-align:left;margin-top:26px">
+ <div style="font-size:20px;font-weight:800">Les jeux premium</div>
+ <div style="color:#a49db5;font-size:13.5px;margin:4px 0 14px">Tu paies une fois, tu débloques tout. Pour toujours.</div>
+ <div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:10px">
+ ${[['illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Pose tes questions, trouve avant l’autre.'],['illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis. Le dernier debout gagne.'],['illus-grimaces.jpg','Grimaces','Ta plus belle grimace devant la caméra, tout le monde vote.'],['illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel, avec pendule et rafles.'],['illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent. Fous rires garantis.']].map(x=>`<div style="min-width:240px;background:#1b1922;border:1px solid #2c2839;border-radius:20px;overflow:hidden"><img src="/${x[0]}" style="width:100%;height:160px;object-fit:cover;display:block"><div style="padding:14px"><span style="color:#ffb454;font-size:11px;font-weight:800;letter-spacing:1.5px">PREMIUM</span><div style="font-weight:800;font-size:16px;margin:2px 0 4px">${x[1]}</div><div style="color:#a49db5;font-size:13px;line-height:1.5">${x[2]}</div></div></div>`).join('')}
+ </div>
+ ${[['Jeux premium','9 jeux débloqués pour toujours','7,90 €','https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh'],['20 générations IA','Tes thèmes de questions, quand tu veux','4,90 €','https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ'],['Pack complet','Premium + générations, le meilleur des deux','9,90 €','https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK']].map(x=>`<a href="${x[3]}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;background:#1b1922;border:1px solid #2c2839;border-radius:16px;padding:16px;margin-top:10px;text-decoration:none;color:#f5f2ea"><span><b>${x[0]}</b><br><span style="color:#a49db5;font-size:13px">${x[1]}</span></span><b style="color:#ffb454;font-size:20px">${x[2]}</b></a>`).join('')}
+ </div>`:''}
  ${window._pubOnly?'':`
  <div class="help"><b>Famille :</b> accès libre, sans mot de passe. Champ seulement pour l’admin.</div>
  <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Admin seulement (optionnel)" aria-label="Mot de passe admin optionnel" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
