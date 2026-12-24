@@ -387,8 +387,8 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v273 Dessine-moi : 60/90/120 s au choix de l'hôte
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LA LETTRE EN FOLIE' };
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v274 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1600,7 +1600,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v273 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v274 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1755,7 +1755,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v273 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v274 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2586,7 +2586,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v273 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v274 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2765,7 +2765,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mots: 'Mots croisés (solo, sans chrono)' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mots: 'Mots croisés (solo, sans chrono)', lettre: 'La Lettre en Folie' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, drawDur: 60, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -2839,7 +2839,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v273 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v274 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3130,7 +3130,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v273 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v274 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
@@ -4379,7 +4379,39 @@ const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''
    try{for(const c of conns.values())if(c.pid===p.pid&&c.account&&kind){const a=c.account;a.stats=a.stats||{};a.stats[kind]=a.stats[kind]||{w:0,l:0,score:0};a.stats[kind][prop==='w'?'w':'l']=val;accSave();break}}catch(e){}
    return true}})}; const TOURNEY_KINDS=new Set(['pfc','morpion','bataille','qui','p4']);
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; const st=statOf(p,r.curKind||''); return { w:st.w, l:st.l, n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
-const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
+const DICT_FR = new Set(("maison miel montagne musique banane bateau ballon bougie chat chien cheval citron cafe cadeau danse dauphin dent ecole elephant etoile famille fenetre fleur foret fromage gateau girafe guitare herbe hotel histoire jardin jouet journal lampe lapin lettre livre lune maison mer montagne neige nuage oiseau orange pain papillon parc piano poisson pomme porte poule radio raisin riviere robe roi sable salade savon soleil soupe table terre tigre tomate tortue train tresor vague valise vase velo vent verre village vin voiture volcan voyage wagon yaourt zebre zoo arbre avion ami amour ananas araignee arc argent arme art assiette auberge automne banane barbe bateau bebe bibliotheque bicyclette bijou billet biscuit blanc bleu bois boite bol bonbon bonjour bouche bouteille bouton branche bras bruit bureau bus cabane cadre cage caisse camion canard carotte carte carton casque casserole cave cerise chaise chambre champ chanson chapeau chateau chocolat cinema citron classe cle cloche coeur coin colis colline couleur coupe cour cousin couteau craie crayon creme crepe croissant cube cuisine cuillere culture dame danger date dejeuner demain dent desert dessin deux devoir diamant dictée diner dinosaure disque docteur doigt dollar dormir dos douche dragon drap eau echelle ecole ecouter ecran ecrire ecureuil effet effort egal eglise eleve email empire enfant enfer ennemi ensemble entree epaule epee epice equipe erreur escalier espace espece esprit essai etage etat ete etoile etrange etre etude examen exemple exercice face facile facture faim famille fameux fantome farine faute femme fenetre ferme fete feu feuille fevrier fibre fidele fier fievre figure fil filet fille film fils fin finger fiole firme fixe flacon flamme fleche fleur fleuve flocon flore flotte flou fluide flute fois folie fond fontaine force foret forme fort fortune fou foule four fourchette fourmi foyer fracas fragile frais fraise franc france frange frappe frere froid fromage front fruit fuite fumee furieux fusee futur gage gagner gai galerie galette galon galop gamme gant garage garcon garde gare garnir gateau gauche gaz gazon geant gel gelée gemme gene general genie genou genre gens gentil geste gibier gifle gilet girafe glace glaise gland glisser globe gloire glorieux glouton glue goblet godet goeland gomme gondole gorge gorille gosse goudron gouffre goujon goulot gourde gourmand gout goutte gouttiere gouvernement gouverner grace grain graine graisse grammaire grand grandir granit grappe gras gratin gratter gratuit grave graver gravier greffe grele grelot grenade grenier grenouille greve griffe grillage grille grillon grimace grimper grincer grippe gris grive grogne grogner groin gronder gros groseille grosse grossesse grotte groupe grouiller grue grumeau gruyere guerre guerrier guet guetter gueule gueux gui guichet guide guider guigne guignol guilde guillemet guimauve guindé guinee guinguette guirlande guise guitare guitoune").split(' '));
+const normWord = w => String(w||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+async function miniLettre(ctx) {
+  await ctx.announce('LA LETTRE EN FOLIE', 'La roue tourne… Dis ou écris le plus de mots commençant par la lettre, en 30 secondes. Doublons refusés, dictionnaire français, plus de mots gagne !', '🎡');
+  const al = ctx.al, scores = {}; al.forEach(i => { scores[i] = 0; ctx.ls(i, '0 pt'); });
+  for (let manche = 0; manche < 3; manche++) {
+    const letter = pick('ABCDEFGHLMNPRSTV'.split(''));
+    const found = {}; al.forEach(i => found[i] = []);
+    const used = new Set();
+    const rank = () => al.slice().sort((a, b) => scores[b] - scores[a]).map((i, k) => (k + 1) + '. ' + ctx.name(i) + ' — ' + scores[i] + ' pts').join('<br>');
+    const render = (msg) => {
+      ctx.stage('<div class="lettre-game"><div class="lettre-title">La Lettre<br><span>en Folie</span></div><div class="lettre-wheel"><div class="lettre-center">' + letter + '<small>LA LETTRE DU TOUR</small></div><div class="lettre-timer">⏱ 30 s</div></div><div class="lettre-ask">Dis ou écris le plus de mots en <b>' + letter + '</b> !</div>' + (msg ? '<div class="lettre-msg">' + msg + '</div>' : '') + '<div class="lettre-rank">🏆 Classement en direct<br>' + rank() + '</div></div>', 'LA LETTRE EN FOLIE');
+      al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'lettre', letter, words: found[i], score: scores[i], id: 'let' + manche, secs: 30 }));
+      ctx.push();
+    };
+    render('');
+    await ctx.collectMulti(al, 30000, (i, b, m) => {
+      const w = normWord(m && m.text);
+      if (!w || w.length < 3) return;
+      if (w[0] !== letter.toLowerCase()) { render('❌ ' + esc(ctx.name(i)) + ' : le mot doit commencer par ' + letter); return; }
+      if (used.has(w)) { render('❌ Doublon refusé : ' + esc(w)); return; }
+      if (!DICT_FR.has(w)) { render('❌ Mot inconnu du dictionnaire : ' + esc(w)); return; }
+      used.add(w); found[i].push(w); scores[i] += 10; ctx.ls(i, scores[i] + ' pts');
+      render('✔ ' + esc(ctx.name(i)) + ' : ' + esc(w) + ' (+10 pts)');
+    }, (i, emit) => { const pool = [...DICT_FR].filter(w => w[0] === letter.toLowerCase()); let k = 0; const iv = setInterval(() => { if (k >= 4 || !pool.length) { clearInterval(iv); return; } emit(0, 100); k++; }, 4000); return () => clearInterval(iv); }, () => false);
+    ctx.noCtl(); ctx.push();
+    ctx.stage('<div class="lettre-game"><div class="lettre-title">Manche ' + (manche + 1) + '/3 terminée</div><div class="lettre-rank">🏆 ' + rank() + '</div></div>', 'LA LETTRE EN FOLIE');
+    await sleep(3000 / TS);
+  }
+  const sorted = al.slice().sort((a, b) => scores[b] - scores[a]);
+  return sorted[sorted.length - 1];
+}
+const PUB_RFN = { lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
@@ -4454,7 +4486,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
+const RFN = { lettre: n=>miniLettre(famCtx(n)), cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;
