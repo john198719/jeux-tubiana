@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v248';
+const APP_VER='Version 24/12 · v249';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1925,7 +1925,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
-const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-echecs.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg'};
+const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg',quiz:'illus-quiz.jpg',liste:'illus-liste.jpg',blur:'illus-blur.jpg',cases:'illus-cases.jpg',intrus:'illus-intrus.jpg',morpion:'illus-morpion.jpg',pfc:'illus-pfc.jpg',reflex:'illus-reflex.jpg',tapfast:'illus-tapfast.jpg',memory:'illus-memory.jpg',nombre:'illus-nombre.jpg',mots:'illus-mots.jpg'};
 const GJ_POLAR={premium:'https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh',credits:'https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ',pack:'https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK'};
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
@@ -2060,13 +2060,13 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  const premium=[['illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['illus-grimaces.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel.'],['illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent.']];
- const offers=[['Jeux premium','9 jeux débloqués pour toujours','12,90 €','7,90 €','premium',''],['20 générations IA','Tes thèmes et tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations, le meilleur des deux','16,90 €','9,90 €','pack','Meilleur choix']];
+ const offers=[['Tous les jeux premium','Les 9 jeux premium + les jeux à venir, une seule fois, pour toujours','12,90 €','7,90 €','premium',''],['20 générations IA','Tes thèmes et tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations, le meilleur des deux','16,90 €','9,90 €','pack','Meilleur choix']];
  const services=[['Retouche humaine','Une règle ou une mécanique sur ta copie privée','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
-  <div class="gjeyebrow">GÉNÈRE &amp; JOUE</div>
-  <h1 class="gjtitle">Tes questions.<br>Ton thème.<br><span>Ta soirée.</span></h1>
-  <p class="gjlead">21 mini-jeux, en vocal et webcam, comme une console dans ton téléphone.<br>Crée ton salon, crée tes jeux avec l’IA, partage-les et vends-les en gardant 70&nbsp;%.</p>
+  <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b></div>
+  <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
+  <p class="gjlead">21 mini-jeux en webcam et en vocal, entre amis ou en famille.<br>Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70&nbsp;%.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
   <section class="gjsection"><h2>Les jeux premium</h2><p>Tu paies une fois, tu débloques tout. Pour toujours.</p>
@@ -2273,9 +2273,9 @@ function buildPublicRoom(){
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
  const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=((id==='dames'||id==='echecs')&&pubTotal>2)||(id==='poker'&&pubTotal>10)||(id==='mots'&&pubTotal>1),on=(cfg.games||[]).includes(id);
   const locked=GJ_PREMIUM.includes(id)&&!pubRoom.hostPremium;
-  ptiles[id]=wzTile(WZ_ICON[id]||'🎮',pubEsc(id==='mots'?'Mots croisés':l),on&&!locked,few,few?(id==='mots'?'solo seulement':id==='poker'?'10 joueurs max':'2 joueurs max'):locked?'🔒 7,90 €':id==='mots'?'solo, sans chrono':'','data-pgame="'+id+'"'+(locked?' data-locked="1"':'')).replace('class="wtile','class="wtile'+(locked?' locked':'')+(GJ_ILLUS[id]?' illus':'')+(pubRoom.hostMe?'':' ro'))+(GJ_ILLUS[id]?'<style>.wtile.illus[data-pgame="'+id+'"]{background-image:linear-gradient(180deg,#12101666,#121016e6),url(/'+GJ_ILLUS[id]+');background-size:cover;background-position:center}</style>':'')});
+  ptiles[id]=wzTile(WZ_ICON[id]||'🎮',pubEsc(id==='mots'?'Mots croisés':l),on&&!locked,few,few?(id==='mots'?'solo seulement':id==='poker'?'10 joueurs max':'2 joueurs max'):locked?'🔒 Premium':id==='mots'?'solo, sans chrono':'','data-pgame="'+id+'"'+(locked?' data-locked="1"':'')).replace('class="wtile','class="wtile'+(locked?' locked':'')+(GJ_ILLUS[id]?' illus':'')+(pubRoom.hostMe?'':' ro'))+(GJ_ILLUS[id]?'<style>.wtile.illus[data-pgame="'+id+'"]{background-image:linear-gradient(180deg,#12101666,#121016e6),url(/'+GJ_ILLUS[id]+');background-size:cover;background-position:center}</style>':'')});
  const freeIds=Object.keys(games).filter(id=>!GJ_PREMIUM.includes(id)),premIds=GJ_PREMIUM.filter(id=>games[id]);
- const step1=`<div class="wzt">Quels jeux ?</div><div class="wzsub">${pubRoom.hostMe?((cfg.games||[]).length?(cfg.games||[]).length+' jeu(x) choisi(s)':'Touche les jeux de ta soirée'):'L’hôte choisit les jeux'}</div><div class="wzgames gjgames"><div class="wzgrp">⭐ Premium <small>${pubRoom.hostPremium?'débloqués pour ton salon':'7,90 € une fois · invités gratuits'}</small></div><div class="wtiles gjtiles gjpremtiles">${premIds.map(id=>ptiles[id]||'').join('')}</div><div class="gjsooncard"><b>✨ Nouveaux jeux à venir</b><span>De nouveaux jeux arrivent prochainement, avec des mises à jour régulières. En premium, tu en profites sans payer plus.</span></div><div class="wzgrp">Gratuits</div><div class="wtiles gjtiles">${freeIds.map(id=>ptiles[id]||'').join('')}</div>${pubRoom.hostMe?'<div class="gjalllinks"><button data-wzg="all">Tout sélectionner</button><span>·</span><button data-wzg="none">Tout désélectionner</button></div>':''}</div>`;
+ const step1=`<div class="wzt">Quels jeux ?</div><div class="wzsub">${pubRoom.hostMe?((cfg.games||[]).length?(cfg.games||[]).length+' jeu(x) choisi(s)':'Touche les jeux de ta soirée'):'L’hôte choisit les jeux'}</div><div class="wzgames gjgames"><div class="wzgrp">⭐ Premium</div>${pubRoom.hostPremium?'<div class="gjpremprice ok">✔ Tous ces jeux premium + les jeux à venir : débloqués pour ton salon</div>':'<div class="gjpremprice">Tous ces jeux premium + les jeux à venir : <s>12,90 €</s> <b>7,90 € une seule fois</b><small>Offre de lancement · tes invités jouent gratuitement</small></div>'}<div class="wtiles gjtiles gjpremtiles">${premIds.map(id=>ptiles[id]||'').join('')}</div><div class="gjsooncard"><b>✨ Nouveaux jeux à venir</b><span>De nouveaux jeux arrivent prochainement, avec des mises à jour régulières. En premium, tu en profites sans payer plus.</span></div><div class="wzgrp">Gratuits</div><div class="wtiles gjtiles">${freeIds.map(id=>ptiles[id]||'').join('')}</div>${pubRoom.hostMe?'<div class="gjalllinks"><button data-wzg="all">Tout sélectionner</button><span>·</span><button data-wzg="none">Tout désélectionner</button></div>':''}</div>`;
  const step2=`<div class="wzt">Quels thèmes ?</div><div class="wzsub">Touche les thèmes de ta soirée.</div><div class="wtiles th" style="grid-template-columns:repeat(${wzCols((cfg.themes||[]).length,true)},1fr)">`
   +(cfg.themes||[]).map(t=>wzTile(t.e||'🏷️',pubEsc(t.l),t.on&&!t.na,!pubRoom.hostMe||t.na,'','data-ptheme="'+t.id+'"')).join('')+'</div>'
   +(pubRoom.hostMe?'<div class="gjalllinks"><button id="pubAllThemes">Tout activer</button><span>·</span><button id="pubNoneThemes">Tout désactiver</button></div>':'');
@@ -2300,7 +2300,7 @@ function buildPublicRoom(){
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
  document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
  document.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>send({t:'pubCfg',[b.dataset.wzg==='all'?'allGames':'noGames']:true}));
- document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){pubErr='🔒 Jeu premium : l’hôte le débloque une fois pour 7,90 €, tout le salon en profite. '+(gjAccount&&gjAccount.premium?'Tu es premium : deviens hôte du salon pour en profiter.':gjAccount?'Touche « Jeux premium » sur l’accueil pour débloquer.':'Connecte-toi sur l’accueil, puis débloque le premium.');buildPublicRoom();return}b.classList.toggle('sel');send({t:'pubCfg',game:b.dataset.pgame})});
+ document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){pubErr='🔒 Tous les jeux premium + les jeux à venir : 7,90 € une seule fois pour l’hôte, tout le salon en profite. '+(gjAccount&&gjAccount.premium?'Tu es premium : deviens hôte du salon pour en profiter.':gjAccount?'Touche « Jeux premium » sur l’accueil pour débloquer.':'Connecte-toi sur l’accueil, puis débloque le premium.');buildPublicRoom();return}b.classList.toggle('sel');send({t:'pubCfg',game:b.dataset.pgame})});
  document.querySelectorAll('[data-ptheme]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('sel');if(!on&&document.querySelectorAll('[data-ptheme].sel').length<=1)return;b.classList.toggle('sel',on);send({t:'pubCfg',theme:b.dataset.ptheme})});
  const pat=$('#pubAllThemes');if(pat)pat.onclick=()=>send({t:'pubCfg',allThemes:true});
  const pnt=$('#pubNoneThemes');if(pnt)pnt.onclick=()=>send({t:'pubCfg',noneThemes:true});
@@ -4339,7 +4339,7 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
-<style>/* v248 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
+<style>/* v249 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
 #cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));right:6px;z-index:45;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;max-height:calc(100dvh - 170px)}
 #cambox:empty{display:none}
 #camhead{pointer-events:auto;border:2px solid #b7a6f5;background:#17142bee;color:#fff;border-radius:999px;font-weight:900;font-size:11px;padding:3px 9px;cursor:pointer;touch-action:none}
@@ -5455,7 +5455,7 @@ document.addEventListener('pointerdown',function(e){
 });
 </script>
 <style>
-/* v248 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
+/* v249 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
 #wzpub .gjpremtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:150px!important;border:2px solid #35573F!important;background-size:cover!important;background-position:center!important;overflow:hidden}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="qui"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-qui.jpg)!important}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="poker"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-poker.jpg)!important}
@@ -5475,7 +5475,7 @@ document.addEventListener('pointerdown',function(e){
 @media(max-width:380px){#wzpub .gjpremtiles .wtile.illus{min-height:132px!important}#wzpub .gjpremtiles .wtile.illus .nm{font-size:12.5px!important}}
 </style>
 <style>
-/* v248 contrastes : aucun texte invisible, public palette E + jeux */
+/* v249 contrastes : aucun texte invisible, public palette E + jeux */
 .gjeyebrow,body.pub .appver{color:#776857!important}
 body.pub .btn:disabled,#wzpub .btn:disabled{background:#E9DFCE!important;color:#6B5B45!important}
 .mcdef,.mcdefs{color:#FFFBF1!important}
@@ -5493,7 +5493,7 @@ body.pub .mcscore{color:#2E4F3A!important}
 </style>
 
 <style>
-/* v248 contrastes jeux publics palette E + carte nouveaux jeux */
+/* v249 contrastes jeux publics palette E + carte nouveaux jeux */
 body.pub .imsub,body.pub .imlis,body.pub .imsnd,body.pub .dhint,body.pub .nvhelp,body.pub .pknote{color:#2E4F3A!important}
 body.pub .pkhand,body.pub .nbverdict,body.pub .nv-title{color:#241B12!important}
 body.pub #ctl [style*="color:#ffd400"],body.pub #stage [style*="color:#ffd400"],body.pub #ctl [style*="color:#ffe600"],body.pub #stage [style*="color:#ffe600"],body.pub #ctl [style*="color:#2bff8a"],body.pub #stage [style*="color:#2bff8a"],body.pub #ctl [style*="color:#cfc"],body.pub #stage [style*="color:#cfc"]{color:#2E4F3A!important}
@@ -5514,12 +5514,12 @@ body.pub .minichoice button small{color:#241B12!important}
 body.pub .who{color:#241B12!important}
 </style>
 <style>
-/* v248 webcams rangée horizontale en haut, petites tuiles, défilante */
+/* v249 webcams rangée horizontale en haut, petites tuiles, défilante */
 #cambox{top:calc(52px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);flex-direction:row!important;align-items:flex-start!important;max-width:96vw;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #cambox::-webkit-scrollbar{display:none}
 #cambox .cam-tile{flex:0 0 auto}
 #camhead{flex:0 0 auto;align-self:flex-start}
-/* v248 poker premium palette E, table verte, action corail épaisse */
+/* v249 poker premium palette E, table verte, action corail épaisse */
 body.pub .pkhand{color:#FFFBF1!important;background:#17142b99;border-radius:999px;padding:3px 12px}
 body.pub .pkraise{background:#E8836B!important;color:#241B12!important;border:0!important;border-radius:16px!important;box-shadow:0 4px 0 #B85A44!important;font-weight:900}
 body.pub .pkcall{box-shadow:0 4px 0 #223B2A!important;border-radius:16px!important}
@@ -5533,4 +5533,49 @@ body.pub .pktable{border-color:#5B3A24!important;outline-color:#C9A227!important
 <style>
 .gjservicebox{margin-top:14px;background:#FFFBF1;border:2px solid #D8C6EC;border-radius:18px;padding:16px;text-align:left;display:grid;gap:10px}
 .gjservicebox label{display:grid;gap:6px;font-weight:800;color:#241B12}
+</style>
+<style>
+.gjpremprice{background:#35573F;color:#FFFBF1;border-radius:16px;padding:14px 16px;font-size:18px;font-weight:900;line-height:1.3;margin:4px 2px 12px;text-align:left}
+.gjpremprice s{opacity:.75;font-weight:700}.gjpremprice b{color:#FFD98A}
+.gjpremprice small{display:block;font-size:13px;font-weight:700;opacity:.9;margin-top:4px}
+.gjpremprice.ok{background:#E7EFE2;color:#2E4F3A}
+</style>
+<style>
+.gjbrand{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+.gjbrand img{width:44px;height:44px;border-radius:12px;box-shadow:0 4px 14px #241b1226}
+.gjbrand b{font-size:22px;color:#241B12;letter-spacing:.2px}
+</style>
+<style>
+#wzpub .wtile.illus{background-size:cover!important;background-position:center!important;color:#FFFBF1!important;min-height:104px}
+#wzpub .wtile.illus .wic{display:none!important}
+#wzpub .wtile.illus .wl,#wzpub .wtile.illus .ws{background:#17142bd9;color:#FFFBF1!important;border-radius:10px;padding:3px 8px;display:inline-block}
+</style>
+<style>
+#wzpub .gjtiles .wtile.illus[data-pgame="qui"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-qui.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="poker"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-poker.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="grim"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-grimaces.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="echecs"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-echecs.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="dames"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-dames.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="bataille"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-bataille.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="p4"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-puissance4.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="imit"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-imite.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="draw"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-dessine.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="quiz"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-quiz.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="liste"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-liste.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="blur"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-blur.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="cases"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-cases.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="intrus"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-intrus.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="morpion"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-morpion.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="pfc"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-pfc.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="reflex"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-reflex.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="tapfast"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-tapfast.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="memory"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-memory.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="nombre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-nombre.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="mots"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-mots.jpg)!important}
+</style>
+<style>
+#wzpub .gjtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:118px!important;overflow:hidden}
+#wzpub .gjtiles .wtile.illus .av{display:none!important}
+#wzpub .gjtiles .wtile.illus .nm{background:#17142bd9;color:#FFFBF1!important;border-radius:10px;padding:5px 8px;display:block;font-weight:900}
+#wzpub .gjtiles .wtile.illus .why{background:#17142bd9;color:#FFD98A!important;border-radius:8px;padding:2px 8px;display:block;margin-top:3px;font-weight:800}
 </style>
