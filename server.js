@@ -84,7 +84,7 @@ async function sendPush(sub,payload){
   const rs=Buffer.alloc(4);rs.writeUInt32BE(4096);
   const body=Buffer.concat([salt,rs,Buffer.from([asPub.length]),asPub,enc]);
   const aud=u.origin,exp=Math.floor(Date.now()/1000)+12*3600;
-  const head=b64u(JSON.stringify({typ:'JWT',alg:'ES256'})),claims=b64u(JSON.stringify({aud,exp,sub:'mailto:serviceclients@ilovecheck.fr'}));
+  const head=b64u(JSON.stringify({typ:'JWT',alg:'ES256'})),claims=b64u(JSON.stringify({aud,exp,sub:'mailto:serviceclients@genereetjoue.fr'}));
   const sig=crypto.sign('sha256',Buffer.from(head+'.'+claims),{key:vapidPriv,dsaEncoding:'ieee-p1363'});
   const jwt=head+'.'+claims+'.'+b64u(sig);
   const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'3600',Urgency:'normal',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
@@ -158,14 +158,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité et conditions — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;max-width:760px;margin:auto;padding:24px;line-height:1.6}h1{font-size:28px}h2{margin-top:28px}a{color:#46604F;font-weight:700}</style></head><body>
 <h1>Politique de confidentialité et conditions — Génère &amp; Joue</h1>
-<p>Dernière mise à jour : 25 décembre 2026. Contact : <a href="mailto:serviceclients@ilovecheck.fr">serviceclients@ilovecheck.fr</a></p>
+<p>Dernière mise à jour : 25 décembre 2026. Contact : <a href="mailto:serviceclients@genereetjoue.fr">serviceclients@genereetjoue.fr</a></p>
 <h2>Compte et connexion</h2><p>Tu peux jouer gratuitement en salon sans compte. Un compte (Google ou lien de connexion par e-mail à usage unique, 15 minutes) sert à garder tes jeux, crédits, achats et résultats. Nous stockons ton adresse e-mail, ton nom d'affichage, ta photo de profil si tu en mets une, tes préférences son/webcam et tes statistiques de jeu.</p>
 <h2>Jeux créés et bibliothèque</h2><p>Les jeux que tu crées avec l'IA et ceux que tu achètes restent attachés à ton compte. Les prompts de création sont traités par notre fournisseur d'IA (Google Gemini) uniquement pour générer ton jeu. Aucune génération n'a lieu sans compte vérifié et crédit disponible.</p>
 <h2>Paiements</h2><p>Les paiements des produits numériques (jeux premium, générations IA) sont traités par Polar, marchand officiel : nous ne voyons ni ne stockons ton numéro de carte. Nous conservons la référence de commande, le produit et le montant pour débloquer ton achat et tenir notre journal.</p>
 <h2>Marketplace et IBAN</h2><p>Si tu vends tes jeux, nous collectons ton identité de vendeur et ton IBAN pour te reverser 70 % de chaque vente sous 48 heures. L'IBAN est stocké chiffré, affiché masqué, et visible en clair uniquement par l'administrateur connecté au moment du paiement, avec journalisation de l'accès. Tes revenus sont à déclarer selon ta situation fiscale.</p>
 <h2>Webcam et micro</h2><p>Webcam et micro ne s'activent que si tu appuies toi-même sur le bouton. Personne ne peut allumer ta caméra à ta place. Les images et la voix transitent en direct entre joueurs du salon et ne sont pas enregistrées, sauf les photos de grimaces que tu prends volontairement dans le jeu Grimaces, affichées aux joueurs du salon. Tout se coupe quand tu quittes la page.</p>
 <h2>Données et conservation</h2><p>Comptes, achats, crédits, ventes, reversements et journal d'audit sont conservés dans notre base de données pour faire fonctionner le service et prouver les paiements. Nous ne vendons pas tes données. Aucune publicité ciblée.</p>
-<h2>Suppression de compte</h2><p>Écris à <a href="mailto:serviceclients@ilovecheck.fr">serviceclients@ilovecheck.fr</a> depuis l'adresse de ton compte : suppression du compte, des jeux créés et des préférences sous 30 jours, sauf obligations légales de conservation des preuves de paiement.</p>
+<h2>Suppression de compte</h2><p>Écris à <a href="mailto:serviceclients@genereetjoue.fr">serviceclients@genereetjoue.fr</a> depuis l'adresse de ton compte : suppression du compte, des jeux créés et des préférences sous 30 jours, sauf obligations légales de conservation des preuves de paiement.</p>
 <h2>Conditions d'utilisation</h2><p>Service réservé aux personnes majeures pour les achats et la vente. Contenus interdits : marques, célébrités, photos de personnes sans accord, contenu copié, harcèlement. Validation manuelle des jeux vendus, retrait possible en cas d'abus. Prix affichés TTC, offre de lancement jusqu'au 31 janvier 2027. Licence personnelle : aucun export, revente ni redistribution des jeux achetés.</p>
 <p><a href="/">← Retour à Génère &amp; Joue</a></p></body></html>`);
   }
@@ -388,7 +388,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LA LETTRE EN FOLIE' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v278 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v279 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1618,7 +1618,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v278 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v279 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1773,7 +1773,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v278 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v279 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2604,7 +2604,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v278 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v279 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2857,7 +2857,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v278 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v279 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3148,7 +3148,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v278 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v279 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
