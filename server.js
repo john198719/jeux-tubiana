@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/market/submit', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/market/submit', '/market/slug', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v255 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v256 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -921,6 +921,7 @@ if(tok)start();
    refus propre tant qu'un prestataire marketplace conforme n'est pas branché. */
 GJ.market = GJ.market || { listings: [], sales: [], payouts: [], reports: [], reviews: [] };
 const marketPrice = game => (game.items || []).length <= 3 ? 190 : (game.items || []).length <= 8 ? 290 : 490;
+const cleanSlug = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const marketSlug = (title, id) => String(title || 'jeu').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + String(id).slice(-6);
 const marketPub = l => ({ id: l.id, slug: l.slug, title: l.title, template: l.template, label: l.label, rules: l.rules, duration: l.duration, difficulty: l.difficulty, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), sales: GJ.market.sales.filter(x => x.listingId === l.id && x.status === 'paid').length, rating: (() => { const r = GJ.market.reviews.filter(x => x.listingId === l.id); return r.length ? Math.round(10 * r.reduce((a, x) => a + x.stars, 0) / r.length) / 10 : null; })(), reviews: GJ.market.reviews.filter(x => x.listingId === l.id).length, creator: l.creatorName || 'Créateur', category: l.category });
 function creatorLedger(email) {
@@ -953,7 +954,7 @@ async function marketHttp(req, res, u) {
   const a = p && (accById(p.uid) || accGet(p.email));
   if (u === '/market/mine') {
     if (!a) return jsonRes(res, 401, { ok: false });
-    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status, reason: l.reason || '', gameId: l.gameId })), ledger: creatorLedger(a.email), licences: a.licences || [], terms: MARKET_TERMS });
+    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status, reason: l.reason || '', gameId: l.gameId })), ledger: creatorLedger(a.email), licences: a.licences || [], library: { created: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template })), bought: GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => marketPub(l)) }, payoutProvider: 'en activation : prestataire marketplace conforme (type Stripe Connect, KYC vendeurs) — aucun versement automatique promis avant branchement et test', terms: MARKET_TERMS });
   }
   if (req.method !== 'POST') return jsonRes(res, 404, { ok: false });
   const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
@@ -969,9 +970,20 @@ async function marketHttp(req, res, u) {
     if (GJ.market.listings.some(l => l.hash === hash && l.status !== 'removed')) return jsonRes(res, 409, { ok: false, msg: 'Doublon détecté : ce jeu est déjà soumis.' });
     const price = marketPrice(game);
     const l = { id: 'm' + crypto.randomBytes(8).toString('hex'), slug: '', gameId: game.id, creator: a.email, creatorName: a.name || 'Créateur', title: game.title, template: game.template, kind: game.kind, game: game.game, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, items: game.items, price, category: String(d.category || game.template).slice(0, 40), status: 'pending', hash, tests: test, created: Date.now() };
-    l.slug = marketSlug(l.title, l.id);
+    const want = cleanSlug(d.slug);
+    if (want && (want.length < 3 || GJ.market.listings.some(x => x.slug === want && x.status !== 'removed'))) return jsonRes(res, 409, { ok: false, msg: 'Ce lien personnalisé est déjà pris ou trop court (3 caractères minimum) : choisis-en un autre.' });
+    l.slug = want || marketSlug(l.title, l.id);
     GJ.market.listings.push(l); accSave(); adminAlert('Jeu marketplace à valider', a.email + ' — ' + l.title + ' — ' + (price / 100) + ' €');
     return jsonRes(res, 200, { ok: true, listing: { ...marketPub(l), status: l.status }, msg: '✔ Soumis à validation. Prix imposé ' + (price / 100).toFixed(2).replace('.', ',') + ' € : tu touches 70 % (' + (Math.round(price * 0.7) / 100).toFixed(2).replace('.', ',') + ' €) avant frais du prestataire et taxes, plateforme 30 %. Publication jamais automatique.' });
+  }
+  if (u === '/market/slug') {
+    const l = GJ.market.listings.find(x => x.id === String(d.listingId || '') && x.creator === a.email);
+    if (!l) return jsonRes(res, 404, { ok: false, msg: 'Jeu introuvable dans tes ventes.' });
+    const want = cleanSlug(d.slug);
+    if (want.length < 3) return jsonRes(res, 400, { ok: false, msg: 'Lien trop court : 3 caractères minimum, lettres, chiffres et tirets.' });
+    if (GJ.market.listings.some(x => x.id !== l.id && x.slug === want && x.status !== 'removed')) return jsonRes(res, 409, { ok: false, msg: 'Ce lien est déjà pris.' });
+    l.slug = want; accSave();
+    return jsonRes(res, 200, { ok: true, slug: l.slug, url: '/jeu/' + l.slug, msg: '✔ Ton lien personnalisé : /jeu/' + l.slug });
   }
   if (u === '/market/buy') {
     const l = GJ.market.listings.find(x => x.id === String(d.listingId || '') && x.status === 'approved');
@@ -1448,7 +1460,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v255 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v256 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1603,7 +1615,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v255 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v256 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2434,7 +2446,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v255 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v256 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2687,7 +2699,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v255 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v256 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -2978,7 +2990,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v255 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v256 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
