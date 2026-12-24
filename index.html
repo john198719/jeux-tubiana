@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v223';
+const APP_VER='Version 24/12 · v224';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3184,10 +3184,10 @@ function mgRender(c){
    if(blacks.has(c)){cells+='<div class="mccell black"></div>';continue}
    const num=(ctl.nums||{})[x+','+y];
    cells+='<button class="mccell'+(doneCells.has(c)?' ok':inEnt(x,y)?' word':'')+(M.sel===c?' sel':'')+'" data-mc="'+c+'">'+(num?'<small>'+num+'</small>':'')+esc((ctl.letters||{})[c]||'')+'</button>';}
-  h='<div class="mcwrap"><div class="mcscore">⭐ '+ctl.score+' pts · '+esc(ctl.label||'')+' · ⏱ '+Math.floor((ctl.secs||0)/60)+':'+String((ctl.secs||0)%60).padStart(2,'0')+'</div>'
+  h='<div class="mcwrap"><div class="mcscore">⭐ '+ctl.score+' pts · '+esc(ctl.label||'')+'</div>'
    +'<div class="mcgrid" style="grid-template-columns:repeat('+size+',1fr)">'+cells+'</div>'
    +(ent?'<div class="mcdef"><b>'+ent.num+' '+(ent.dx?'→ Horizontal':'↓ Vertical')+' :</b> '+esc(ent.def)+' ('+ent.len+' lettres)</div>':'')
-   +'<div class="mckb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+'<button data-mcl="⌫">⌫</button></div>'
+   +['AZERTYUIOP','QSDFGHJKLM','WXCVBN'].map(r=>'<div class="mckb" style="grid-template-columns:repeat('+r.length+',1fr)">'+r.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+(r==='WXCVBN'?'<button data-mcl="⌫">⌫</button>':'')+'</div>').join('')
    +'<div class="mcrow"><button id="mchint" class="mcbtn">💡 Indice (-15 pts)</button><button id="mcgive" class="mcbtn">🏳️ Abandonner</button></div>'
    +'<details class="mcdefs"><summary>📖 Toutes les définitions ('+(ctl.entries||[]).length+')</summary>'
    +'<div class="mcdefh">→ Horizontaux</div>'+(ctl.entries||[]).map((e,k)=>e.dx?'<button data-mcd="'+k+'" class="mcdefi'+(M.entry===k?' on':'')+(done.has(k)?' ok':'')+'"><b>'+e.num+' →</b> '+esc(e.def)+' ('+e.len+')</button>':'').join('')

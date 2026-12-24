@@ -3203,7 +3203,7 @@ async function mcAiGrid(size, diff) {
   return { rows, defs };
 }
 async function miniMots(ctx) {
-  await ctx.announce('MOTS CROISÉS', 'Même grille pour tout le monde, chacun remplit la sienne.\nMot juste = points. Premier qui termine gagne un bonus !', '✏️');
+  await ctx.announce('MOTS CROISÉS', 'Jeu solo, sans chrono : prends tout ton temps.\nMot juste = points.', '✏️');
   const al = ctx.al, humans = al.filter(i => !ctx.bot(i));
   const chooser = humans.length ? humans[0] : al[0];
   let diff = 1, size = 9, source = 0, started = false;
@@ -3236,14 +3236,14 @@ async function miniMots(ctx) {
   const pubEntries = entries.map(e => ({ x: e.x, y: e.y, dx: e.dx, dy: e.dy, num: e.num, len: e.w.length, def: defs[e.w] || '' }));
   const mcGid = 'mc' + Date.now() + Math.floor(Math.random() * 1e6);
   const state = {}; al.forEach(i => { state[i] = { letters: {}, locked: {}, doneWords: {}, score: 0, finished: false, gaveUp: false }; });
-  const dur = size === 5 ? 240000 : size === 9 ? 600000 : 900000;
+  const dur = 7200000; /* v224 solo sans chrono */
   const t0 = Date.now();
   const sendState = i => {
     const st = state[i];
-    ctx.ctl(i, { mode: 'mini', kind: 'mots', gid: mcGid, size, diff, blacks, nums, entries: pubEntries, letters: st.letters, locked: st.locked, doneWords: Object.keys(st.doneWords).map(Number), score: st.score, label: gridLabel, secs: Math.max(0, Math.round((dur - (Date.now() - t0)) / 1000)), finished: st.finished });
+    ctx.ctl(i, { mode: 'mini', kind: 'mots', gid: mcGid, size, diff, blacks, nums, entries: pubEntries, letters: st.letters, locked: st.locked, doneWords: Object.keys(st.doneWords).map(Number), score: st.score, label: gridLabel, secs: 0, finished: st.finished });
   };
   ctx.stage('<div class="theme">✏️ MOTS CROISÉS ' + size + '×' + size + '</div><div class="qtxt">' + esc(gridLabel) + ' · ' + entries.length + ' mots à trouver. À vos crayons !</div>', 'MOTS CROISÉS');
-  al.forEach(i => { ctx.ls(i, '0 pts'); if (!ctx.bot(i)) sendState(i); });
+  al.forEach(i => { if (i !== chooser) ctx.ctl(i, { mode: 'mini', kind: 'watch' }); }); ctx.ls(chooser, '0 pts'); sendState(chooser);
   ctx.push();
   let firstDone = null;
   const checkWords = i => {
@@ -3274,7 +3274,7 @@ async function miniMots(ctx) {
       delay += 3000 + Math.random() * 5000;
     }
   };
-  await ctx.collectMulti(al, dur, (i, b) => {
+  await ctx.collectMulti([chooser], dur, (i, b) => {
     const st = state[i]; if (!st || st.finished || st.gaveUp) return;
     if (b === 901) { st.gaveUp = true; if (!ctx.bot(i)) sendState(i); return; }
     if (b === 900) { /* indice : révèle une lettre, -15 pts */
@@ -3291,11 +3291,11 @@ async function miniMots(ctx) {
       checkWords(i);
       if (!ctx.bot(i)) sendState(i);
     }
-  }, botEvents, () => firstDone != null || humans.every(i => state[i].finished || state[i].gaveUp));
+  }, null, () => state[chooser].finished || state[chooser].gaveUp);
   ctx.noCtl();
   const score = i => state[i].score;
-  await ctx.rank(al, score, i => score(i) + ' pts' + (state[i].finished ? ' ✔' : ''));
-  return al.length > 1 ? tieLoser(al, score) : null;
+  await ctx.rank([chooser], score, i => score(i) + ' pts' + (state[i].finished ? ' ✔' : ''));
+  return null;
 }
 
 async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'TOURNOI QUI EST-CE ?','🕵️');}
