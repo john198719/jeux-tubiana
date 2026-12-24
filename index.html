@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Génère & Joue</title>
-<link rel="manifest" href="/manifest.webmanifest?v=27">
+<link rel="manifest" href="/manifest.webmanifest?v=28">
 <meta name="theme-color" content="#17142b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v245';
+const APP_VER='Version 24/12 · v246';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -5311,3 +5311,25 @@ body.pub .gjinvite{background:#FFFBF1!important;color:#2E4F3A!important;border:1
 body.pub #pwab .pt b,body.pub #pwab .pt span{color:#241B12!important}
 body.pub #pwab .pt span{color:#776857!important}
 </style>
+
+<style>
+/* v246 — scroll public : accueil défilant jusqu'en bas sur tous écrans */
+body.pub:not(.game) #stage{overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:118px!important;justify-content:flex-start!important}
+body.pub .gjhome,body.pub .gjpage{flex:none!important;height:auto!important;max-height:none!important;overflow:visible!important}
+body.pub .gjcarousel{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;cursor:grab;overscroll-behavior-x:contain}
+body.pub .gjcarousel:active{cursor:grabbing}
+body.pub .gjcarousel img{-webkit-user-drag:none;user-select:none}
+#wzpub .wzscr{overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#wzpub .wzgames,#wzpub .gjgames{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;min-height:0}
+body.pub .pubsheet{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+</style>
+<script>
+/* v246 : carrousel premium défilable à la souris (glisser) sans bloquer le scroll vertical */
+document.addEventListener('pointerdown',function(e){
+ var c=e.target.closest&&e.target.closest('.gjcarousel');if(!c||e.pointerType==='touch')return;
+ var x0=e.clientX,l0=c.scrollLeft,moved=false;
+ function mv(ev){var dx=ev.clientX-x0;if(Math.abs(dx)>4)moved=true;c.scrollLeft=l0-dx}
+ function up(){removeEventListener('pointermove',mv);removeEventListener('pointerup',up)}
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);
+});
+</script>
