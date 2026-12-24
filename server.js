@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v266 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v267 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -650,21 +650,40 @@ async function authHttp(req, res, u) {
   if (u.startsWith('/market/') || u.startsWith('/jeu/')) return marketHttp(req, res, u);
   const qs = new URLSearchParams((req.url.split('?')[1]) || '');
   if (u === '/auth/email' && req.method === 'POST') {
-    const raw = await readBody(req, 5000); let email = ''; try { email = String(JSON.parse(raw.toString('utf8')).email || ''); } catch (e) { }
+    const raw = await readBody(req, 5000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) {}
+    const email = String(d.email || '').trim().toLowerCase();
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    GJ.authLog = GJ.authLog || []; GJ.authRate = GJ.authRate || {};
+    const logAuth = (result) => { GJ.authLog.push({ at: Date.now(), email: email.slice(0, 80), ip, result }); if (GJ.authLog.length > 5000) GJ.authLog = GJ.authLog.slice(-5000); accSave(); };
+    if (d.website) { logAuth('piege-robot'); return jsonRes(res, 200, { ok: true, msg: 'Si cette adresse est valide, un lien arrive.' }); }
+    const DISPOSABLE = ['mailinator.com','yopmail.com','tempmail.com','10minutemail.com','guerrillamail.com','throwawaymail.com','getnada.com','maildrop.cc','temp-mail.org','sharklasers.com','dispostable.com','fakeinbox.com'];
+    if (DISPOSABLE.includes(email.split('@')[1] || '')) { logAuth('jetable'); return jsonRes(res, 400, { ok: false, msg: 'Adresse jetable refusée : utilise ton e-mail habituel.' }); }
+    const now = Date.now();
+    for (const [key, max, win] of [['ip:' + ip, 5, 3600000], ['em:' + email, 3, 3600000], ['ipd:' + ip, 20, 86400000]]) {
+      GJ.authRate[key] = (GJ.authRate[key] || []).filter(x => now - x < win);
+      if (GJ.authRate[key].length >= max) { logAuth('limite'); try { adminAlert('Abus connexion e-mail', key + ' — limite atteinte'); } catch (e) {} return jsonRes(res, 429, { ok: false, msg: 'Trop de demandes de lien : réessaie plus tard.' }); }
+    }
+    if (process.env.TURNSTILE_SECRET) {
+      try { const vr = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: process.env.TURNSTILE_SECRET, response: String(d.turnstile || ''), remoteip: ip }) }); const vj = await vr.json();
+        if (!vj.success) { logAuth('turnstile'); return jsonRes(res, 403, { ok: false, msg: 'Vérification anti-robot échouée, réessaie.' }); } }
+      catch (e) { logAuth('turnstile-erreur'); return jsonRes(res, 503, { ok: false, msg: 'Vérification anti-robot indisponible, réessaie.' }); }
+    }
+    ['ip:' + ip, 'em:' + email, 'ipd:' + ip].forEach(k => GJ.authRate[k].push(now));
+    logAuth('lien-demande');
     const a = accGet(email); if (!a) return jsonRes(res, 400, { ok: false, msg: 'Adresse e-mail invalide.' });
-    const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email }, 30 * 60000);
+    GJ.magicUsed = GJ.magicUsed || {}; const nonce = crypto.randomBytes(12).toString('hex'); GJ.magicUsed[nonce] = 0; const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email, nonce }, 15 * 60000);
     if (process.env.RESEND_API_KEY) {
       try {
-        const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p>Clique pour te connecter à Génère & Joue (lien valable 30 minutes) :</p><p><a href="' + link + '">Me connecter</a></p>' }) });
+        const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p>Clique pour te connecter à Génère & Joue (lien valable 15 minutes, à usage unique) :</p><p><a href="' + link + '">Me connecter</a></p>' }) });
         if (!r.ok) return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail refusé (' + r.status + ').' + (process.env.GOOGLE_CLIENT_ID ? ' Utilise Continuer avec Google.' : ' Réessaie dans quelques minutes.') });
       } catch (e) { return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail impossible.' + (process.env.GOOGLE_CLIENT_ID ? ' Utilise Continuer avec Google.' : ' Réessaie dans quelques minutes.') }); }
-      return jsonRes(res, 200, { ok: true, msg: 'Lien envoyé à ' + a.email + ' (valable 30 minutes).' });
+      return jsonRes(res, 200, { ok: true, msg: 'Lien envoyé à ' + a.email + ' (valable 15 minutes, à usage unique).' });
     }
     if (process.env.AUTH_DEV === '1') return jsonRes(res, 200, { ok: true, devLink: link, msg: 'Mode test : lien direct.' });
     return jsonRes(res, 503, { ok: false, msg: process.env.GOOGLE_CLIENT_ID ? 'Connexion par e-mail pas encore activée. Utilise Continuer avec Google.' : 'Connexion pas encore activée (Google et e-mail en cours de branchement). Tu peux déjà jouer gratuitement en salon.' });
   }
   if (u === '/auth/verify') {
-    const p = verifyTok(qs.get('token'), 'magic'); const a = p && accGet(p.email); if (a) accClaimFree(a, req, 'e-mail');
+    const p = verifyTok(qs.get('token'), 'magic'); GJ.magicUsed = GJ.magicUsed || {}; const used = !p || !p.nonce || GJ.magicUsed[p.nonce] !== 0; if (p && p.nonce) GJ.magicUsed[p.nonce] = Date.now(); const a = (!used && p) ? accGet(p.email) : null; if (a) accClaimFree(a, req, 'e-mail');
     res.writeHead(302, { Location: a ? '/#auth=' + sessionTok(a) : '/#autherr=1' }); return res.end();
   }
   if (u === '/auth/google') {
@@ -921,7 +940,7 @@ async function adminHttp(req, res, u) {
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'resendLogin' && a) {
-      const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email }, 30 * 60000);
+      GJ.magicUsed = GJ.magicUsed || {}; const nonce = crypto.randomBytes(12).toString('hex'); GJ.magicUsed[nonce] = 0; const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email, nonce }, 15 * 60000);
       if (process.env.RESEND_API_KEY) { try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p><a href="' + link + '">Me connecter</a></p>' }) }); } catch (e) { } }
       return jsonRes(res, 200, { ok: true, msg: process.env.RESEND_API_KEY ? 'E-mail renvoyé.' : 'E-mail non configuré (Resend absent).' });
     }
@@ -1530,7 +1549,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v266 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v267 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1685,7 +1704,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v266 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v267 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2516,7 +2535,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v266 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v267 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2769,7 +2788,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v266 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v267 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3060,7 +3079,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v266 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v267 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
