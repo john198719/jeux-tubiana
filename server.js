@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v259 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v260 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -888,6 +888,11 @@ async function adminHttp(req, res, u) {
     if (d.action === 'reactivate' && a) { a.suspendedUntil = 0; a.promptAbuse = []; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (['marketApprove','marketRefuse','marketRemove'].includes(d.action)) { const l = GJ.market.listings.find(x => x.id === d.listingId); if (!l) return jsonRes(res, 404, { ok: false }); l.status = d.action === 'marketApprove' ? 'approved' : d.action === 'marketRefuse' ? 'refused' : 'removed'; l.reason = String(d.reason || '').slice(0, 300); accSave(); return jsonRes(res, 200, { ok: true, status: l.status }); }
     if (d.action === 'marketRefund') { const sale = GJ.market.sales.find(x => x.id === d.saleId); if (!sale) return jsonRes(res, 404, { ok: false }); sale.status = 'remboursé'; const buyer = accounts.get(sale.buyer); if (buyer) buyer.licences = (buyer.licences || []).filter(x => x !== sale.listingId); accSave(); adminAlert('Remboursement marketplace', sale.id); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'ibanReveal') { const sv = (GJ.market.sellers || {})[String(d.email || '')]; if (!sv) return jsonRes(res, 404, { ok: false }); GJ.adminLog = GJ.adminLog || []; GJ.adminLog.push({ at: Date.now(), action: 'ibanReveal', email: d.email }); accSave(); return jsonRes(res, 200, { ok: true, iban: ibanDecrypt(sv.ibanEnc), legalName: sv.legalName }); }
+    if (d.action === 'payCreator') { const sale = GJ.market.sales.find(x => x.id === d.saleId); if (!sale) return jsonRes(res, 404, { ok: false }); const sv = (GJ.market.sellers || {})[sale.creator]; if (!sv || sv.status !== 'validé') return jsonRes(res, 403, { ok: false, msg: 'Vendeur non validé ou IBAN absent.' });
+      const pay = { id: 'p' + crypto.randomBytes(6).toString('hex'), email: sale.creator, amount: sale.creatorShare, status: 'payé', at: Date.now(), paidAt: Date.now(), reference: String(d.reference || ('VIR-' + sale.id)).slice(0, 60), saleId: sale.id };
+      GJ.market.payouts.push(pay); sale.payoutStatus = 'reversé'; GJ.adminLog = GJ.adminLog || []; GJ.adminLog.push({ at: Date.now(), action: 'payCreator', email: sale.creator, amount: sale.creatorShare }); accSave();
+      return jsonRes(res, 200, { ok: true, payout: pay, msg: 'Versement marqué fait : ' + (pay.amount / 100).toFixed(2) + ' € (70 %), justificatif ' + pay.reference }); }
     if (d.action === 'sellerValidate' || d.action === 'sellerRefuse') { const sv = (GJ.market.sellers || {})[String(d.email || '')]; if (!sv) return jsonRes(res, 404, { ok: false }); sv.status = d.action === 'sellerValidate' ? 'validé' : 'refusé'; sv.validatedAt = Date.now(); accSave(); return jsonRes(res, 200, { ok: true, status: sv.status }); }
     if (d.action === 'payoutDone') { const pay = GJ.market.payouts.find(x => x.id === d.payoutId); if (!pay) return jsonRes(res, 404, { ok: false }); pay.status = 'payé'; pay.paidAt = Date.now(); GJ.market.sales.forEach(x => { if (x.creator === pay.email && x.status === 'paid' && x.payoutStatus !== 'reversé' && x.at <= pay.at) x.payoutStatus = 'reversé'; }); pay.reference = String(d.reference || ('VIR-' + pay.id)).slice(0, 60); accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
@@ -921,6 +926,10 @@ async function show(tab){const q=encodeURIComponent($('#q').value||'');let h='';
  $('#out').innerHTML=h}
 async function act(action,amount){if(!confirm('Confirmer cette action admin ?'))return;const j=await api('/admin/action',{method:'POST',body:JSON.stringify({action,amount,email:$('#q').value.trim()})});alert(j.ok?'Fait.':(j.msg||'Refusé'));show('accounts')}
 async function mact(action,id){const reason=action==='marketApprove'?'':(prompt('Motif :')||'');await api('/admin/action',{method:'POST',body:JSON.stringify({action,listingId:id,reason})});show('market')}
+async function payc(saleId,email,amount){const r=await api('/admin/action',{method:'POST',body:JSON.stringify({action:'ibanReveal',email})});if(!r.ok){alert('IBAN introuvable');return}
+ if(!confirm('Payer '+amount.toFixed(2)+' € (70 %) à '+r.legalName+'\nIBAN : '+r.iban+'\n\nFais le virement depuis ta banque, puis OK pour marquer le versement fait.'))return;
+ const ref=prompt('Référence du virement (justificatif) :','VIR-'+saleId)||('VIR-'+saleId);
+ const r2=await api('/admin/action',{method:'POST',body:JSON.stringify({action:'payCreator',saleId,reference:ref})});alert(r2.msg||'Fait');show('market')}
 async function sact(action,email){await api('/admin/action',{method:'POST',body:JSON.stringify({action,email})});show('market')}
 async function pact(id){if(!confirm('Versement effectué hors application ?'))return;await api('/admin/action',{method:'POST',body:JSON.stringify({action:'payoutDone',payoutId:id})});show('market')}
 async function bugDone(id){await api('/admin/action',{method:'POST',body:JSON.stringify({action:'bugDone',bugId:id})});show('queue')}
@@ -943,6 +952,7 @@ GJ.market.sellers = GJ.market.sellers || {};
 const ibanKey = () => crypto.createHash('sha256').update(String(process.env.AUTH_SECRET || 'gj-local-dev-secret') + '|iban').digest();
 function ibanEncrypt(iban) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', ibanKey(), iv); const enc = Buffer.concat([c.update(iban, 'utf8'), c.final()]); return { iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: enc.toString('base64') }; }
 function ibanValid(iban) { if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) return false; const r = iban.slice(4) + iban.slice(0, 4); let rem = 0; for (const ch of r) { const v = /[0-9]/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const dgt of v) rem = (rem * 10 + (+dgt)) % 97; } return rem === 1; }
+function ibanDecrypt(enc) { try { const d = crypto.createDecipheriv('aes-256-gcm', ibanKey(), Buffer.from(enc.iv, 'base64')); d.setAuthTag(Buffer.from(enc.tag, 'base64')); return Buffer.concat([d.update(Buffer.from(enc.data, 'base64')), d.final()]).toString('utf8'); } catch (e) { return ''; } }
 const ibanMask = iban => iban.slice(0, 4) + ' •••• •••• ' + iban.slice(-4);
 const sellerPub = sv => sv ? { status: sv.status, legalName: sv.legalName, country: sv.country, ibanMasked: sv.ibanMasked, at: sv.at, validatedAt: sv.validatedAt || null } : null;
 const marketPrice = game => (game.items || []).length <= 3 ? 190 : (game.items || []).length <= 8 ? 290 : 490;
@@ -1497,7 +1507,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v259 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v260 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1652,7 +1662,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v259 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v260 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2483,7 +2493,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v259 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v260 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2736,7 +2746,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v259 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v260 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3027,7 +3037,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v259 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v260 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
