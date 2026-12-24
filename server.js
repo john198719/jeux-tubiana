@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/market/submit', '/market/buy', '/market/review', '/market/report', '/market/payout'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u === '/bug/report' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
+  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/appver') {
     let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
@@ -637,6 +637,7 @@ const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'appli
 const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
 async function authHttp(req, res, u) {
   if (u.startsWith('/admin')) return adminHttp(req, res, u);
+  if (u.startsWith('/market/') || u.startsWith('/jeu/')) return marketHttp(req, res, u);
   const qs = new URLSearchParams((req.url.split('?')[1]) || '');
   if (u === '/auth/email' && req.method === 'POST') {
     const raw = await readBody(req, 5000); let email = ''; try { email = String(JSON.parse(raw.toString('utf8')).email || ''); } catch (e) { }
@@ -837,6 +838,10 @@ async function adminHttp(req, res, u) {
     const services = []; for (const a of accounts.values()) for (const [i, sv] of (a.services || []).entries()) if (sv.status === 'à traiter') services.push({ email: a.email, index: i, ...sv });
     return jsonRes(res, 200, { ok: true, bugs: GJ.bugs.filter(b => b.status === 'ouvert').slice().reverse(), services, ordersBloquees: GJ.orders.filter(o => !o.applied), refus: GJ.promptLog.filter(x => ['refused', 'rate', 'quota', 'free-denied'].includes(x.type)).slice(-50).reverse(), audit: GJ.audit.slice(-50).reverse() });
   }
+  if (u === '/admin/api/market') {
+    const creators = [...new Set(GJ.market.sales.map(x => x.creator))].map(email => ({ email, ...creatorLedger(email) }));
+    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.map(l => ({ ...marketPub(l), status: l.status, creator: l.creator, reason: l.reason || '', testsOk: !!(l.tests && l.tests.ok) })).reverse(), sales: GJ.market.sales.slice().reverse(), creators, payouts: GJ.market.payouts.slice().reverse(), reports: GJ.market.reports.slice().reverse() });
+  }
   if (u === '/admin/action' && req.method === 'POST') {
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
     const a = accounts.get(String(d.email || '').toLowerCase());
@@ -845,6 +850,9 @@ async function adminHttp(req, res, u) {
     if (d.action === 'unlock' && a) { a.premium = true; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'suspend' && a) { a.suspendedUntil = Date.now() + 7 * 86400000; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'reactivate' && a) { a.suspendedUntil = 0; a.promptAbuse = []; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (['marketApprove','marketRefuse','marketRemove'].includes(d.action)) { const l = GJ.market.listings.find(x => x.id === d.listingId); if (!l) return jsonRes(res, 404, { ok: false }); l.status = d.action === 'marketApprove' ? 'approved' : d.action === 'marketRefuse' ? 'refused' : 'removed'; l.reason = String(d.reason || '').slice(0, 300); accSave(); return jsonRes(res, 200, { ok: true, status: l.status }); }
+    if (d.action === 'marketRefund') { const sale = GJ.market.sales.find(x => x.id === d.saleId); if (!sale) return jsonRes(res, 404, { ok: false }); sale.status = 'remboursé'; const buyer = accounts.get(sale.buyer); if (buyer) buyer.licences = (buyer.licences || []).filter(x => x !== sale.listingId); accSave(); adminAlert('Remboursement marketplace', sale.id); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'payoutDone') { const pay = GJ.market.payouts.find(x => x.id === d.payoutId); if (!pay) return jsonRes(res, 404, { ok: false }); pay.status = 'payé'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'resendLogin' && a) {
@@ -859,7 +867,7 @@ async function adminHttp(req, res, u) {
 const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin Génère & Joue</title>
 <style>body{font-family:system-ui;background:#121016;color:#f5f2ea;margin:0;padding:16px}h1{font-size:22px}button{background:#ff8a3d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}button.alt{background:#262230;color:#f5f2ea}input,select{background:#1b1922;color:#f5f2ea;border:1px solid #2c2839;border-radius:10px;padding:10px}.card{background:#1b1922;border:1px solid #2c2839;border-radius:16px;padding:14px;margin:10px 0;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c2839;text-align:left}.tabs{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.big{font-size:26px;font-weight:900;color:#ffb454}pre{white-space:pre-wrap;font-size:12px;color:#c9c3d9}a{color:#ffb454}</style></head><body>
 <h1>Admin Génère &amp; Joue</h1><div id="login" class="card"><p>Accès réservé. Lien e-mail admin, ou session joueur du compte autorisé.</p><input id="email" type="email" placeholder="e-mail admin"> <button id="loginBtn">Recevoir mon lien</button> <button class="alt" id="sessBtn">Utiliser ma session joueur</button><div id="loginMsg"></div></div>
-<div id="app" style="display:none"><div class="tabs"><button data-tab="overview">Vue d’ensemble</button><button data-tab="orders">Achats</button><button data-tab="accounts">Comptes</button><button data-tab="games">Jeux créés</button><button data-tab="queue">File de traitement</button></div>
+<div id="app" style="display:none"><div class="tabs"><button data-tab="overview">Vue d’ensemble</button><button data-tab="orders">Achats</button><button data-tab="accounts">Comptes</button><button data-tab="games">Jeux créés</button><button data-tab="queue">File de traitement</button><button data-tab="market">Marketplace</button></div>
 <div class="card"><input id="q" placeholder="Recherche e-mail, commande, produit…"> <button id="searchBtn">Chercher</button> <button class="alt" id="csvBtn">Export CSV commandes</button> <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Polar (net, frais, remboursements)</a></div><div id="out"></div></div>
 <script>
 let tok=localStorage.getItem('gj_admin')||'';const m=location.hash.match(/admintok=([^&]+)/);if(m){tok=decodeURIComponent(m[1]);localStorage.setItem('gj_admin',tok);history.replaceState(null,'','/admin')}
@@ -871,9 +879,12 @@ async function show(tab){const q=encodeURIComponent($('#q').value||'');let h='';
  if(tab==='orders'){const j=await api('/admin/api/orders?q='+q);h='<div class="card">'+table(j.orders,[['Date',r=>new Date(r.at).toLocaleString('fr-FR')],['E-mail',r=>r.email],['Commande',r=>r.id],['Produit',r=>r.kind],['Montant €',r=>(r.amount/100)],['Statut',r=>r.status],['Appliqué',r=>r.applied?'oui':'NON'],['Crédits',r=>r.creditsGranted]])+'</div>'}
  if(tab==='accounts'){const j=await api('/admin/api/accounts?q='+q);h='<div class="card">'+table(j.accounts,[['E-mail',r=>r.email],['Inscription',r=>new Date(r.created).toLocaleDateString('fr-FR')],['Méthode',r=>r.method],['Premium',r=>r.premium?'oui':'non'],['Crédits',r=>r.credits],['Jeux',r=>r.jeux],['Achats',r=>r.achats],['Suspendu',r=>r.suspendu?'oui':'non']])+'<p>Clique un e-mail dans la recherche puis Chercher pour la fiche complète ci-dessous.</p></div>';if($('#q').value.includes('@')){const d=await api('/admin/api/account?email='+q);h+='<div class="card"><h3>Fiche client</h3><pre>'+esc(JSON.stringify(d,null,2))+'</pre><button onclick="act(\\'credit\\',1)">+1 crédit</button> <button onclick="act(\\'credit\\',-1)">-1 crédit</button> <button onclick="act(\\'unlock\\')">Débloquer premium</button> <button onclick="act(\\'resendLogin\\')">Renvoyer e-mail connexion</button> <button onclick="act(\\'suspend\\')">Suspendre</button> <button onclick="act(\\'reactivate\\')">Réactiver</button></div>'}}
  if(tab==='games'){const j=await api('/admin/api/games');h='<div class="card">'+table(j.games,[['Propriétaire',r=>r.owner],['Titre',r=>r.title],['Modèle',r=>r.template],['Prompt',r=>r.prompt],['Tests',r=>r.testsOk?'OK':'ÉCHEC'],['Retouches',r=>r.retouches],['Parties',r=>r.plays],['Bugs',r=>r.bugs]])+'</div>'}
+ if(tab==='market'){const j=await api('/admin/api/market');h='<div class="card"><h3>Validation des jeux</h3>'+j.listings.map(l=>'<p><b>'+esc(l.title)+'</b> — '+esc(l.creator)+' — '+(l.price/100)+' € — statut '+esc(l.status)+' — tests '+(l.testsOk?'OK':'ÉCHEC')+' <button onclick="mact(\'marketApprove\',\''+l.id+'\')">Approuver</button> <button onclick="mact(\'marketRefuse\',\''+l.id+'\')">Refuser</button> <button onclick="mact(\'marketRemove\',\''+l.id+'\')">Retirer</button></p>').join('')+'<h3>Ventes / commissions</h3><pre>'+esc(JSON.stringify(j.sales,null,2))+'</pre><h3>Soldes créateurs</h3><pre>'+esc(JSON.stringify(j.creators,null,2))+'</pre><h3>Versements</h3>'+j.payouts.map(x=>'<p>'+esc(x.email)+' '+(x.amount/100)+' € '+esc(x.status)+' <button onclick="pact(\''+x.id+'\')">Marquer payé</button></p>').join('')+'<h3>Signalements</h3><pre>'+esc(JSON.stringify(j.reports,null,2))+'</pre></div>'}
  if(tab==='queue'){const j=await api('/admin/api/queue');h='<div class="card"><h3>Bugs ouverts</h3>'+j.bugs.map(b=>'<p>'+esc(b.email)+' — '+esc(b.text)+' <button onclick="bugDone(\\''+b.id+'\\')">Traité</button></p>').join('')+'<h3>Retouches / sur-mesure</h3><pre>'+esc(JSON.stringify(j.services,null,2))+'</pre><h3>Commandes bloquées</h3><pre>'+esc(JSON.stringify(j.ordersBloquees,null,2))+'</pre><h3>Refus / abus</h3><pre>'+esc(JSON.stringify(j.refus,null,2))+'</pre><h3>Audit</h3><pre>'+esc(JSON.stringify(j.audit,null,2))+'</pre></div>'}
  $('#out').innerHTML=h}
 async function act(action,amount){if(!confirm('Confirmer cette action admin ?'))return;const j=await api('/admin/action',{method:'POST',body:JSON.stringify({action,amount,email:$('#q').value.trim()})});alert(j.ok?'Fait.':(j.msg||'Refusé'));show('accounts')}
+async function mact(action,id){const reason=action==='marketApprove'?'':(prompt('Motif :')||'');await api('/admin/action',{method:'POST',body:JSON.stringify({action,listingId:id,reason})});show('market')}
+async function pact(id){if(!confirm('Versement effectué hors application ?'))return;await api('/admin/action',{method:'POST',body:JSON.stringify({action:'payoutDone',payoutId:id})});show('market')}
 async function bugDone(id){await api('/admin/action',{method:'POST',body:JSON.stringify({action:'bugDone',bugId:id})});show('queue')}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 $('#searchBtn').onclick=()=>show('accounts');
@@ -883,6 +894,98 @@ $('#sessBtn').onclick=async()=>{const t=localStorage.getItem('gj_auth')||'';cons
 function start(){$('#login').style.display='none';$('#app').style.display='block';show('overview')}
 if(tok)start();
 </script></body></html>`;
+
+
+/* ---------- v241 marketplace créateurs ----------
+   Polar interdit les marketplaces avec partage de revenus (AUP) : aucun achat
+   marketplace réel via Polar. Achat sandbox en AUTH_DEV uniquement ; en prod,
+   refus propre tant qu'un prestataire marketplace conforme n'est pas branché. */
+GJ.market = GJ.market || { listings: [], sales: [], payouts: [], reports: [], reviews: [] };
+const marketPrice = game => (game.items || []).length <= 3 ? 190 : (game.items || []).length <= 8 ? 290 : 490;
+const marketSlug = (title, id) => String(title || 'jeu').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + String(id).slice(-6);
+const marketPub = l => ({ id: l.id, slug: l.slug, title: l.title, template: l.template, label: l.label, rules: l.rules, duration: l.duration, difficulty: l.difficulty, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), sales: GJ.market.sales.filter(x => x.listingId === l.id && x.status === 'paid').length, rating: (() => { const r = GJ.market.reviews.filter(x => x.listingId === l.id); return r.length ? Math.round(10 * r.reduce((a, x) => a + x.stars, 0) / r.length) / 10 : null; })(), reviews: GJ.market.reviews.filter(x => x.listingId === l.id).length, creator: l.creatorName || 'Créateur', category: l.category });
+function creatorLedger(email) {
+  const sales = GJ.market.sales.filter(x => x.creator === email);
+  const now = Date.now(), hold = 14 * 86400000;
+  const pending = sales.filter(x => x.status === 'paid' && now - x.at < hold).reduce((a, x) => a + x.creatorShare, 0);
+  const availableGross = sales.filter(x => x.status === 'paid' && now - x.at >= hold).reduce((a, x) => a + x.creatorShare, 0);
+  const paidOut = GJ.market.payouts.filter(x => x.email === email && x.status === 'payé').reduce((a, x) => a + x.amount, 0);
+  const requested = GJ.market.payouts.filter(x => x.email === email && x.status === 'demandé').reduce((a, x) => a + x.amount, 0);
+  return { sales: sales.length, gross: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.price, 0), creatorShare: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.creatorShare, 0), refunds: sales.filter(x => x.status === 'remboursé').length, pending, available: Math.max(0, availableGross - paidOut - requested), paidOut, requested, holdDays: 14, threshold: 2000 };
+}
+const MARKET_TERMS = 'Conditions marketplace Génère & Joue — Vendeur : majeur, jeu original créé par toi, aucune marque, célébrité, photo de personne, contenu copié ni donnée personnelle. Prix imposés 1,90 € / 2,90 € / 4,90 € selon la taille. Partage : 70 % créateur, 30 % plateforme, avant frais du prestataire de paiement et taxes applicables, sans promesse de revenu. Validation manuelle obligatoire, retrait ou suspension possibles en cas d’abus ou de signalement fondé. Retenue anti-fraude 14 jours, seuil de versement 20 €, demande depuis ton compte, validation admin, identité et coordonnées de versement hors application via prestataire sécurisé ou procédure manuelle cadrée — jamais d’IBAN ni de pièce d’identité stockés ici. Tes revenus sont à déclarer selon ta situation fiscale. Acheteur : licence personnelle, jeu jouable dans ton compte et ton salon, invités gratuits pendant la partie, aucun export, revente ni redistribution. Remboursement si le jeu est injouable, avec reprise de la part créateur.';
+async function marketHttp(req, res, u) {
+  const qs = new URLSearchParams((req.url.split('?')[1]) || '');
+  if (u === '/market/terms') return jsonRes(res, 200, { ok: true, terms: MARKET_TERMS, polar: 'Polar interdit les marketplaces avec partage de revenus : achat réel désactivé tant qu’un prestataire marketplace conforme n’est pas branché.' });
+  if (u === '/market/catalog') {
+    const q = (qs.get('q') || '').toLowerCase(), cat = qs.get('category') || '';
+    const arr = GJ.market.listings.filter(l => l.status === 'approved' && (!cat || l.category === cat) && (!q || (l.title + ' ' + l.category).toLowerCase().includes(q))).map(marketPub);
+    return jsonRes(res, 200, { ok: true, listings: arr });
+  }
+  if (u.startsWith('/jeu/')) {
+    const slug = decodeURIComponent(u.slice(5)); const l = GJ.market.listings.find(x => x.slug === slug && x.status === 'approved');
+    if (!l) { res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end('<h1>Jeu introuvable</h1>'); }
+    const pub = marketPub(l); const demo = (l.items || [])[0] || {};
+    const escH = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(pub.title) + ' — Génère & Joue</title><style>body{font-family:system-ui;background:#121016;color:#f5f2ea;padding:24px;max-width:640px;margin:auto}.card{background:#1b1922;border:1px solid #2c2839;border-radius:20px;padding:20px}b.price{color:#ffb454;font-size:28px}a{color:#ffb454}</style></head><body><div class="card"><h1>' + escH(pub.title) + '</h1><p>' + escH(pub.label) + ' · ' + escH(pub.duration) + ' · difficulté ' + escH(pub.difficulty) + '</p><p>' + escH(pub.rules) + '</p><p>Démo gratuite (1 manche) : ' + escH(demo.q || demo.w || demo.label || 'première manche dans le salon') + '</p><p><b class="price">' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</b> · ' + pub.sales + ' vente(s) réelle(s)' + (pub.rating ? ' · note ' + pub.rating + '/5 (' + pub.reviews + ' avis vérifiés)' : '') + '</p><p>Licence personnelle, invités gratuits pendant la partie, aucun export.</p><p><a href="/">Ouvrir Génère & Joue pour acheter</a></p></div></body></html>');
+  }
+  const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+  const a = p && (accById(p.uid) || accGet(p.email));
+  if (u === '/market/mine') {
+    if (!a) return jsonRes(res, 401, { ok: false });
+    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status, reason: l.reason || '', gameId: l.gameId })), ledger: creatorLedger(a.email), licences: a.licences || [], terms: MARKET_TERMS });
+  }
+  if (req.method !== 'POST') return jsonRes(res, 404, { ok: false });
+  const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
+  if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi.' });
+  if (u === '/market/submit') {
+    const game = (a.games || []).find(g => g.id === String(d.gameId || ''));
+    if (!game) return jsonRes(res, 404, { ok: false, msg: 'Jeu introuvable dans ton compte.' });
+    if (!d.original || !d.adult) return jsonRes(res, 400, { ok: false, msg: 'Déclaration d’originalité et majorité obligatoires.' });
+    if (a.suspendedUntil > Date.now()) return jsonRes(res, 403, { ok: false, msg: 'Compte suspendu.' });
+    const test = promptTest(game.template, game.items || []);
+    if (!test.ok) return jsonRes(res, 400, { ok: false, msg: 'Tests de jouabilité refusés : jeu non soumis.' });
+    const hash = crypto.createHash('sha256').update(JSON.stringify(game.items)).digest('hex');
+    if (GJ.market.listings.some(l => l.hash === hash && l.status !== 'removed')) return jsonRes(res, 409, { ok: false, msg: 'Doublon détecté : ce jeu est déjà soumis.' });
+    const price = marketPrice(game);
+    const l = { id: 'm' + crypto.randomBytes(8).toString('hex'), slug: '', gameId: game.id, creator: a.email, creatorName: a.name || 'Créateur', title: game.title, template: game.template, kind: game.kind, game: game.game, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, items: game.items, price, category: String(d.category || game.template).slice(0, 40), status: 'pending', hash, tests: test, created: Date.now() };
+    l.slug = marketSlug(l.title, l.id);
+    GJ.market.listings.push(l); accSave(); adminAlert('Jeu marketplace à valider', a.email + ' — ' + l.title + ' — ' + (price / 100) + ' €');
+    return jsonRes(res, 200, { ok: true, listing: { ...marketPub(l), status: l.status }, msg: '✔ Soumis à validation. Prix imposé ' + (price / 100).toFixed(2).replace('.', ',') + ' € : tu touches 70 % (' + (Math.round(price * 0.7) / 100).toFixed(2).replace('.', ',') + ' €) avant frais du prestataire et taxes, plateforme 30 %. Publication jamais automatique.' });
+  }
+  if (u === '/market/buy') {
+    const l = GJ.market.listings.find(x => x.id === String(d.listingId || '') && x.status === 'approved');
+    if (!l) return jsonRes(res, 404, { ok: false, msg: 'Jeu non disponible.' });
+    if (l.creator === a.email) return jsonRes(res, 400, { ok: false, msg: 'C’est ton jeu.' });
+    a.licences = a.licences || [];
+    if (a.licences.includes(l.id)) return jsonRes(res, 200, { ok: true, msg: 'Licence déjà dans ton compte.' });
+    if (process.env.AUTH_DEV !== '1') return jsonRes(res, 503, { ok: false, msg: 'Paiement marketplace en activation : Polar interdit la vente des produits d’autrui avec partage de revenus, un prestataire marketplace conforme doit être branché. Aucun paiement pris.' });
+    const sale = { id: 's' + crypto.randomBytes(8).toString('hex'), listingId: l.id, buyer: a.email, creator: l.creator, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), status: 'paid', sandbox: true, at: Date.now() };
+    GJ.market.sales.push(sale); a.licences.push(l.id); accSave(); adminAlert('Vente marketplace (sandbox)', l.title);
+    return jsonRes(res, 200, { ok: true, sale, msg: '✔ Achat sandbox : licence personnelle dans ton compte et ton salon, invités gratuits pendant la partie.' });
+  }
+  if (u === '/market/review') {
+    const stars = Math.max(1, Math.min(5, d.stars | 0));
+    if (!(a.licences || []).includes(String(d.listingId || ''))) return jsonRes(res, 403, { ok: false, msg: 'Avis réservé aux acheteurs vérifiés.' });
+    GJ.market.reviews = GJ.market.reviews.filter(r => !(r.listingId === d.listingId && r.buyer === a.email));
+    GJ.market.reviews.push({ listingId: String(d.listingId), buyer: a.email, stars, text: String(d.text || '').slice(0, 300), at: Date.now() }); accSave();
+    return jsonRes(res, 200, { ok: true });
+  }
+  if (u === '/market/report') {
+    GJ.market.reports.push({ id: 'r' + crypto.randomBytes(6).toString('hex'), listingId: String(d.listingId || ''), by: a.email, text: String(d.text || '').slice(0, 500), status: 'ouvert', at: Date.now() }); accSave();
+    adminAlert('Signalement marketplace', String(d.listingId || '') + ' : ' + String(d.text || '').slice(0, 120));
+    return jsonRes(res, 200, { ok: true, msg: '✔ Signalement envoyé, retrait rapide si fondé.' });
+  }
+  if (u === '/market/payout') {
+    const led = creatorLedger(a.email);
+    if (led.available < led.threshold) return jsonRes(res, 400, { ok: false, msg: 'Seuil de versement : 20 € disponibles après retenue de 14 jours. Disponible : ' + (led.available / 100).toFixed(2).replace('.', ',') + ' €.' });
+    const pay = { id: 'p' + crypto.randomBytes(6).toString('hex'), email: a.email, amount: led.available, status: 'demandé', at: Date.now() };
+    GJ.market.payouts.push(pay); accSave(); adminAlert('Demande de versement créateur', a.email + ' — ' + (pay.amount / 100) + ' €');
+    return jsonRes(res, 200, { ok: true, payout: pay, msg: '✔ Demande envoyée. Identité et coordonnées de versement hors application, jamais d’IBAN stocké ici.' });
+  }
+  return jsonRes(res, 404, { ok: false });
+}
 
 accLoad();
 
@@ -2677,7 +2780,12 @@ function pubHandle(ws, c, m) {
       c.createLog.push(nowC);
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
-      pubCreate(ws, c, m); break; }
+      pubCreate(ws, c, m);
+      { const r2 = pubRoomOf(c); if (r2 && c.account) { const inject = (kind, items) => { for (const it of items || []) if ((r2.custom[kind] || []).length < 20) r2.custom[kind].push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); };
+        for (const g of (c.account.games || [])) inject(g.kind, g.items);
+        for (const lid of (c.account.licences || [])) { const l = GJ.market.listings.find(x => x.id === lid && x.status === 'approved'); if (l) inject(l.kind, l.items); }
+        pubSyncRoom(r2); } }
+      break; }
     case 'pubJoin':
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
