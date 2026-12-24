@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v234';
+const APP_VER='Version 24/12 · v235';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2041,6 +2041,7 @@ function pubCustomHtml(){
  <input class="sin" id="pcGenTheme" maxlength="60" placeholder="Thème à générer, ex. Cinéma des années 80">
  <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé Gemini (reste dans ton navigateur)">
  <button class="btn pubbig" id="pcGen">✨ GÉNÉRER 10 QUESTIONS</button>
+ <a class="btn pubbig" href="https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:linear-gradient(90deg,#ffe600,#ffb300);color:#1a1033">💳 20 GÉNÉRATIONS IA — 4,90 €</a>
  <button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
 }
 function buildPublicRoom(){
