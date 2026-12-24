@@ -445,7 +445,8 @@ function lobbyFor(c) {
     role: roleFor(c)
   };
 }
-function pushLobby() { if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, lobbyFor(c)); }
+function autoHost() { if (phase !== 'lobby' || (adminHold && adminOnline())) return; const on = [...onlinePids()]; if (on.length === 1 && hostPid !== on[0]) hostPid = on[0]; } /* seul connecté = chef automatiquement */
+function pushLobby() { autoHost(); if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, lobbyFor(c)); }
 function youIndex(pid) {
   return phase === 'lobby' ? claims.findIndex(x => x && x.pid === pid) : players.findIndex(p => p.pid === pid);
 }

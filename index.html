@@ -1237,6 +1237,9 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 #wzfam .wzscr,#wzpub .wzscr{flex:1 1 auto;min-height:0;overflow:hidden}
 #wzfam .wzteam{flex:none}
 #wzfam .wzfoot,#wzpub .wzfoot{flex:none;position:sticky;bottom:0;z-index:20;background:#17142bee;padding-top:8px}
+#wzfam,#wzpub{height:100%;max-height:100dvh;display:flex;flex-direction:column}
+#wzfam .wzscr,#wzpub .wzscr{flex:1 1 auto;min-height:0;overflow:hidden}
+.wzteam{flex:none;max-height:22dvh;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1259,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v229';
+const APP_VER='Version 24/12 · v231';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1719,7 +1722,7 @@ const send=m=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(m));return true}
 function connect(){
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
  ws=new WebSocket(url);
- ws.onopen=()=>{$('#conn').classList.remove('on');send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home')});
+ ws.onopen=()=>{$('#conn').classList.remove('on');if(window._wsOnce){lobbyBuilt=false;wzF=0;wzP=0;try{cleanGameUi(true)}catch(e){}}window._wsOnce=1;send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home')});
   /* v203 : déploiement pendant une partie = retour automatique dans son salon, pas l'accueil */
   try{const ses=JSON.parse(sessionStorage.getItem('tb_session')||'null');
    if(ses&&ses.space==='public'&&ses.name&&pubProfile){setTimeout(()=>{if(space!=='public'||!pubRoom){send({t:'choose',space:'public'});setTimeout(()=>send({t:'pubResume',name:ses.name,games:ses.games||[],voice:ses.voice,profile:pubProfile,snap:(()=>{try{return JSON.parse(sessionStorage.getItem('tb_snap')||'null')}catch(e){return null}})()}),350);}},600);}
