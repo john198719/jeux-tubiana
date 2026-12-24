@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v251';
+const APP_VER='Version 24/12 · v252';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1551,10 +1551,15 @@ document.addEventListener('pointerdown',()=>{if(goPend&&!goSrc&&$('#ov')&&$('#ov
 /* Victoire v53 : musique gagnant + vrais feux d'artifice, fini le bruit de goutte. */
 let winMus=null,winFx=null;
 function winStop(){[winMus,winFx].forEach(a=>{if(a)try{a.pause();a.currentTime=0}catch(e){}})}
+const sonCache={};let sonSplatT=0;
+function sonPlay(f,vol){if(muted||pageAway)return;try{if(!sonCache[f]){sonCache[f]=new Audio('/'+f)}const a=sonCache[f];a.volume=vol==null?.8:vol;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
+function sonSplat(){const n=Date.now();if(n-sonSplatT<140)return;sonSplatT=n;sonPlay('son-splat.mp3',.9)}
 function winPlay(){if(muted||pageAway)return;try{
- if(!winMus){winMus=new Audio('/musique-gagnant.mp3');winMus.volume=.35}
- if(!winFx){winFx=new Audio('/feux-artifice.mp3');winFx.volume=.55}
- winMus.currentTime=0;winFx.currentTime=0;winMus.play().catch(()=>{});winFx.play().catch(()=>{})}catch(e){}}
+ sonPlay('son-podium.mp3',.85);
+ setTimeout(()=>sonPlay('son-victoire.mp3',.9),900);
+ setTimeout(()=>sonPlay('son-ovation.mp3',.55),1600);
+ if(!winFx){winFx=new Audio('/feux-artifice.mp3');winFx.volume=.4}
+ winFx.currentTime=0;winFx.play().catch(()=>{})}catch(e){}}
 let bedS=null,bedG=null;
 /* Musique de fond douce : un vrai morceau du domaine public par jeu (mus_*.mp3). Imitation et grimaces : silence (micro). */
 const BGM=new Set(['g_morpion','g_bataille','g_pfc','g_reflex','g_tapfast','g_memory','g_nombre','g_quiz','g_liste','g_image','g_intrus','g_draw']),BGM_OFF=new Set(['g_imit','g_grim']),bgBuf={},bgBad=new Set();
@@ -4117,7 +4122,7 @@ function renderOv(ov){
  if(ov.k==='ann'){const j=GAME_JINGLE.find(x=>x[0].test(ov.title||''));const g=j?j[1]:null;if(g!==curGame){bedOff();curGame=g}bedOn();if(j)setTimeout(()=>FX(j[1]),500);o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:90px">${esc(ov.avatar||'🦊')}</span>`)}<i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p>${ov.say?`<p class="tnt">« ${esc(ov.say)} »</p>`:''}<button id="tom" class="tomb" aria-label="Lancer des tomates"><img src="/tomate.png" alt="" style="width:50px;height:50px;object-fit:contain"><small>JETER DES TOMATES</small></button><button id="gobtn" class="btn">🔊 ÉCOUTER « GAME OVER »</button><button id="elimmenu" class="btn" style="margin-top:10px;background:#1c1747;color:#fff;border:2px solid #6b63b8">← MENU</button></div>`;SFX.boom();setTimeout(SFX.boo,350);setTimeout(goPlay,700);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
+  o.innerHTML=`<div class="band"><div class="ghost">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:90px">${esc(ov.avatar||'🦊')}</span>`)}<i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p>${ov.say?`<p class="tnt">« ${esc(ov.say)} »</p>`:''}<button id="tom" class="tomb" aria-label="Lancer des tomates"><img src="/tomate.png" alt="" style="width:50px;height:50px;object-fit:contain"><small>JETER DES TOMATES</small></button><button id="gobtn" class="btn">🔊 ÉCOUTER « GAME OVER »</button><button id="elimmenu" class="btn" style="margin-top:10px;background:#1c1747;color:#fff;border:2px solid #6b63b8">← MENU</button></div>`;SFX.boom();setTimeout(()=>sonPlay('son-defaite.mp3',.9),350);setTimeout(goPlay,1800);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
   const em=$('#elimmenu');if(em)em.onclick=e=>{e.stopPropagation();const oo=$('#ov');if(oo){oo.className='';oo.innerHTML=''}goMenu()};const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};const gb=$('#gobtn');if(gb){if(goErr)gb.textContent='⚠ Son game over introuvable';gb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();goStop();goPlay()}};
   setTimeout(()=>{if(!o.classList.contains('elim'))return;o.onpointerdown=e=>{if(e.target.closest('#tom')||e.target.closest('#gobtn')||e.target.closest('#elimmenu'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
@@ -4141,7 +4146,7 @@ function throwTom(n,fromBtn){
   const a=f.animate([{transform:`translate(${sx-17}px,${sy-17}px) scale(.7) rotate(0deg)`},{transform:`translate(${mid-17}px,${my-17}px) scale(1.3) rotate(200deg)`,offset:.5},{transform:`translate(${tx-17}px,${ty-17}px) scale(.9) rotate(420deg)`}],{duration:520,easing:'ease-in'});
   a.onfinish=()=>{f.remove();const g2=document.querySelector('.elim .ghost')||document.body;
    if(g2.querySelectorAll('.sp').length>70)g2.querySelector('.sp').remove();
-   const q=g2.getBoundingClientRect(),z=rnd(34,78),s=el('div','sp');s.style.cssText=`left:${tx-q.left-z/2}px;top:${ty-q.top-z/2}px;width:${z}px;height:${z}px;transform:rotate(${rnd(0,360)}deg)`;g2.append(s);SFX.pop()};
+   const q=g2.getBoundingClientRect(),z=rnd(34,78),s=el('div','sp');s.style.cssText=`left:${tx-q.left-z/2}px;top:${ty-q.top-z/2}px;width:${z}px;height:${z}px;transform:rotate(${rnd(0,360)}deg)`;g2.append(s);sonSplat()};
  },k*110);
 }
 function confetti(cv){
@@ -4339,7 +4344,7 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
-<style>/* v251 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
+<style>/* v252 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
 #cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));right:6px;z-index:45;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;max-height:calc(100dvh - 170px)}
 #cambox:empty{display:none}
 #camhead{pointer-events:auto;border:2px solid #b7a6f5;background:#17142bee;color:#fff;border-radius:999px;font-weight:900;font-size:11px;padding:3px 9px;cursor:pointer;touch-action:none}
@@ -5455,7 +5460,7 @@ document.addEventListener('pointerdown',function(e){
 });
 </script>
 <style>
-/* v251 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
+/* v252 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
 #wzpub .gjpremtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:150px!important;border:2px solid #35573F!important;background-size:cover!important;background-position:center!important;overflow:hidden}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="qui"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-qui.jpg)!important}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="poker"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-poker.jpg)!important}
@@ -5475,7 +5480,7 @@ document.addEventListener('pointerdown',function(e){
 @media(max-width:380px){#wzpub .gjpremtiles .wtile.illus{min-height:132px!important}#wzpub .gjpremtiles .wtile.illus .nm{font-size:12.5px!important}}
 </style>
 <style>
-/* v251 contrastes : aucun texte invisible, public palette E + jeux */
+/* v252 contrastes : aucun texte invisible, public palette E + jeux */
 .gjeyebrow,body.pub .appver{color:#776857!important}
 body.pub .btn:disabled,#wzpub .btn:disabled{background:#E9DFCE!important;color:#6B5B45!important}
 .mcdef,.mcdefs{color:#FFFBF1!important}
@@ -5493,7 +5498,7 @@ body.pub .mcscore{color:#2E4F3A!important}
 </style>
 
 <style>
-/* v251 contrastes jeux publics palette E + carte nouveaux jeux */
+/* v252 contrastes jeux publics palette E + carte nouveaux jeux */
 body.pub .imsub,body.pub .imlis,body.pub .imsnd,body.pub .dhint,body.pub .nvhelp,body.pub .pknote{color:#2E4F3A!important}
 body.pub .pkhand,body.pub .nbverdict,body.pub .nv-title{color:#241B12!important}
 body.pub #ctl [style*="color:#ffd400"],body.pub #stage [style*="color:#ffd400"],body.pub #ctl [style*="color:#ffe600"],body.pub #stage [style*="color:#ffe600"],body.pub #ctl [style*="color:#2bff8a"],body.pub #stage [style*="color:#2bff8a"],body.pub #ctl [style*="color:#cfc"],body.pub #stage [style*="color:#cfc"]{color:#2E4F3A!important}
@@ -5514,12 +5519,12 @@ body.pub .minichoice button small{color:#241B12!important}
 body.pub .who{color:#241B12!important}
 </style>
 <style>
-/* v251 webcams rangée horizontale en haut, petites tuiles, défilante */
+/* v252 webcams rangée horizontale en haut, petites tuiles, défilante */
 #cambox{top:calc(52px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);flex-direction:row!important;align-items:flex-start!important;max-width:96vw;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #cambox::-webkit-scrollbar{display:none}
 #cambox .cam-tile{flex:0 0 auto}
 #camhead{flex:0 0 auto;align-self:flex-start}
-/* v251 poker premium palette E, table verte, action corail épaisse */
+/* v252 poker premium palette E, table verte, action corail épaisse */
 body.pub .pkhand{color:#FFFBF1!important;background:#17142b99;border-radius:999px;padding:3px 12px}
 body.pub .pkraise{background:#E8836B!important;color:#241B12!important;border:0!important;border-radius:16px!important;box-shadow:0 4px 0 #B85A44!important;font-weight:900}
 body.pub .pkcall{box-shadow:0 4px 0 #223B2A!important;border-radius:16px!important}
