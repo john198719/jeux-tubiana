@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v258';
+const APP_VER='Version 24/12 · v259';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2025,7 +2025,7 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <div class="gjmorebody">
   <p class="gjmarketintro"><b>L’atelier de création :</b> crée ton jeu avec l’IA, vends-le, garde 70 % de chaque vente. Un jeu à 4,90 € te rapporte 3,43 € par acheteur.<br><small>Ouverture des ventes très bientôt.</small></p>
   <button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
-  <button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
+  <button class="btn alt gjwide" id="gjDash">📊 Mon dashboard</button><div id="gjDashOut"></div><button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
   <div id="gjMarketOut"></div>
  </div></details>
 </section>`}
@@ -2050,6 +2050,26 @@ function gjBindPrompt(){
   try{const j=await(await fetch('/market/catalog')).json();out.innerHTML=j.listings.length?j.listings.map(l=>'<div class="gjlisting"><div><b>'+pubEsc(l.title)+'</b><small>'+pubEsc(l.label||'')+(l.sales?' · '+l.sales+' vente'+(l.sales>1?'s':''):'')+(l.rating?' · '+l.rating+'/5':'')+'</small></div><div class="gjprice">'+(l.price/100).toFixed(2).replace('.',',')+' €</div><div class="gjlistingacts"><a href="/jeu/'+l.slug+'" target="_blank" rel="noopener">Démo</a><button data-mbuy="'+l.id+'">Acheter</button><button data-mreport="'+l.id+'">Signaler</button></div></div>').join(''):'<div class="gjempty">Aucun jeu validé en vente pour le moment.<br><small>Crée ton jeu, puis propose-le depuis « Mes jeux privés ».</small></div>';
    out.querySelectorAll('[data-mbuy]').forEach(b=>b.onclick=async()=>{if(!gjAccount){mmsg('Connecte-toi pour acheter : licence dans ton compte.');return}const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mbuy})});const j=await r.json();mmsg(j.msg||'Réessaie.')});
    out.querySelectorAll('[data-mreport]').forEach(b=>b.onclick=async()=>{const text=window.prompt('Motif du signalement :')||'';if(!text)return;const r=await fetch('/market/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mreport,text})});const j=await r.json();mmsg(j.msg)});}catch(e){out.innerHTML='<div class="gjempty">Boutique impossible à charger.</div>'}};
+ const dash=$('#gjDash');if(dash)dash.onclick=async()=>{const out=$('#gjDashOut');if(!gjAccount){mmsg('Connecte-toi pour voir ton dashboard.');return}
+  out.innerHTML='<div class="gjempty">Chargement…</div>';
+  try{const j=await(await fetch('/me/dashboard',{headers:{Authorization:'Bearer '+gjTok()}})).json();if(!j.ok){out.innerHTML='<div class="gjempty">'+pubEsc(j.msg||'Indisponible')+'</div>';return}
+   const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
+   out.innerHTML='<div class="gjcreator">'
+   +'<div class="gjstats"><div><b>'+j.credits.total+'</b><small>générations restantes</small></div><div><b>'+(j.account.premium?'Premium':'Gratuit')+'</b><small>ton accès</small></div><div><b>'+j.library.created.length+'</b><small>jeux créés</small></div></div>'
+   +'<div class="gjempty"><b>🏆 Mes résultats</b><br>'+(j.stats.length?j.stats.map(x=>pubEsc(x.name)+' : '+x.wins+' victoire(s) · '+x.losses+' défaite(s)').join('<br>'):'Pas encore de partie connectée : tes victoires/défaites par jeu apparaîtront ici.')+'</div>'
+   +'<div class="gjempty"><b>🎮 Ma bibliothèque</b><br>Communs : '+j.library.common.map(g=>pubEsc(g.name)).join(', ')
+   +'<br>Premium : '+j.library.premium.map(g=>pubEsc(g.name)+(g.unlocked?' ✔':' 🔒')).join(', ')
+   +(j.library.created.length?'<br>Créés : '+j.library.created.map(g=>pubEsc(g.title)).join(', '):'')
+   +(j.library.bought.length?'<br>Achetés : '+j.library.bought.map(g=>pubEsc(g.title)).join(', '):'')+'</div>'
+   +(j.account.premium?'':'<button class="btn gjwide" data-buy="premium">Débloquer les jeux premium — 7,90 €</button>')
+   +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 générations — 4,90 €</button>'
+   +'<div class="gjempty"><b>🧾 Mes achats</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
+   +(j.creator&&j.creator.listings.length?'<div class="gjempty"><b>🛍️ Mes ventes</b><br>'+j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut)+'</div>':'')
+   +'<div class="gjempty">📷🎚 Webcam et son : bouton ⚙️ Paramètres, jauges sons/voix/micro appliquées tout de suite.</div>'
+   +(j.isAdmin?'<a class="btn gjwide" href="/admin">🛠️ Dashboard admin (gratuit total)</a>':'')
+   +'</div>';
+   out.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>gjBuy(b.dataset.buy));
+  }catch(e){out.innerHTML='<div class="gjempty">Dashboard impossible à charger.</div>'}};
  const mine=$('#gjMine');if(mine)mine.onclick=async()=>{const out=$('#gjMarketOut');if(!gjAccount){mmsg('Connecte-toi pour ouvrir ton espace créateur.');return}
   out.innerHTML='<div class="gjempty">Chargement…</div>';
   try{const r=await fetch('/market/mine',{headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();const L=j.ledger||{};const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
@@ -4366,7 +4386,7 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
-<style>/* v258 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
+<style>/* v259 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
 #cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));right:6px;z-index:45;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;max-height:calc(100dvh - 170px)}
 #cambox:empty{display:none}
 #camhead{pointer-events:auto;border:2px solid #b7a6f5;background:#17142bee;color:#fff;border-radius:999px;font-weight:900;font-size:11px;padding:3px 9px;cursor:pointer;touch-action:none}
@@ -5482,7 +5502,7 @@ document.addEventListener('pointerdown',function(e){
 });
 </script>
 <style>
-/* v258 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
+/* v259 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
 #wzpub .gjpremtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:150px!important;border:2px solid #35573F!important;background-size:cover!important;background-position:center!important;overflow:hidden}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="qui"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-qui.jpg)!important}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="poker"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-poker.jpg)!important}
@@ -5502,7 +5522,7 @@ document.addEventListener('pointerdown',function(e){
 @media(max-width:380px){#wzpub .gjpremtiles .wtile.illus{min-height:132px!important}#wzpub .gjpremtiles .wtile.illus .nm{font-size:12.5px!important}}
 </style>
 <style>
-/* v258 contrastes : aucun texte invisible, public palette E + jeux */
+/* v259 contrastes : aucun texte invisible, public palette E + jeux */
 .gjeyebrow,body.pub .appver{color:#776857!important}
 body.pub .btn:disabled,#wzpub .btn:disabled{background:#E9DFCE!important;color:#6B5B45!important}
 .mcdef,.mcdefs{color:#FFFBF1!important}
@@ -5520,7 +5540,7 @@ body.pub .mcscore{color:#2E4F3A!important}
 </style>
 
 <style>
-/* v258 contrastes jeux publics palette E + carte nouveaux jeux */
+/* v259 contrastes jeux publics palette E + carte nouveaux jeux */
 body.pub .imsub,body.pub .imlis,body.pub .imsnd,body.pub .dhint,body.pub .nvhelp,body.pub .pknote{color:#2E4F3A!important}
 body.pub .pkhand,body.pub .nbverdict,body.pub .nv-title{color:#241B12!important}
 body.pub #ctl [style*="color:#ffd400"],body.pub #stage [style*="color:#ffd400"],body.pub #ctl [style*="color:#ffe600"],body.pub #stage [style*="color:#ffe600"],body.pub #ctl [style*="color:#2bff8a"],body.pub #stage [style*="color:#2bff8a"],body.pub #ctl [style*="color:#cfc"],body.pub #stage [style*="color:#cfc"]{color:#2E4F3A!important}
@@ -5541,12 +5561,12 @@ body.pub .minichoice button small{color:#241B12!important}
 body.pub .who{color:#241B12!important}
 </style>
 <style>
-/* v258 webcams rangée horizontale en haut, petites tuiles, défilante */
+/* v259 webcams rangée horizontale en haut, petites tuiles, défilante */
 #cambox{top:calc(52px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);flex-direction:row!important;align-items:flex-start!important;max-width:96vw;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #cambox::-webkit-scrollbar{display:none}
 #cambox .cam-tile{flex:0 0 auto}
 #camhead{flex:0 0 auto;align-self:flex-start}
-/* v258 poker premium palette E, table verte, action corail épaisse */
+/* v259 poker premium palette E, table verte, action corail épaisse */
 body.pub .pkhand{color:#FFFBF1!important;background:#17142b99;border-radius:999px;padding:3px 12px}
 body.pub .pkraise{background:#E8836B!important;color:#241B12!important;border:0!important;border-radius:16px!important;box-shadow:0 4px 0 #B85A44!important;font-weight:900}
 body.pub .pkcall{box-shadow:0 4px 0 #223B2A!important;border-radius:16px!important}
