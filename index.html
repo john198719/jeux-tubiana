@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v244';
+const APP_VER='Version 24/12 · v245';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -5143,6 +5143,171 @@ body.pub #notifok{padding:11px!important;font-size:14px!important;border-radius:
 .gjmarketintro{color:#c9c3d6;font-size:15.5px;line-height:1.55;font-weight:600;margin:4px 0 6px}
 .gjmarketintro b{color:#f5f2ea}.gjmarketintro small{color:#8a8499;font-weight:700}
 </style>
+<style>
+/* =====================================================================
+   v245 — PALETTE E « crème premium ludique » choisie par Jonathan (2026-12-24)
+   Crème chaude #F4EAD8, cartes ivoire, tuiles pastel colorées,
+   sauge profond #35573F et corail atténué #C05A36. Aucun blanc low cost,
+   aucun néon, aucune couleur agressive. PUBLIC UNIQUEMENT :
+   tout est scopé body.pub / #wzpub / classes publiques (.gj*, .pub*).
+   Famille inchangée.
+   ===================================================================== */
+body.pub *{text-shadow:none!important}
+body.pub .btn,#wzpub .btn,.pubjoin{background-image:none!important;box-shadow:none!important;animation:none!important}
+.gjprem img{filter:saturate(.92)}
+#wzpub .wtile[data-pgame]{filter:saturate(.92)}
+.gjfaces span{background-image:none!important}
+body.pub,body.pub .bg,body.pub #stage,.pubsheet{background:#F4EAD8!important;color:#241B12!important}
+body.pub .bg::before,body.pub .bg::after,body.pub .floor{display:none!important}
+body.pub .ib,body.pub .menub{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important;box-shadow:none!important}
+body.pub .brand{color:#35573F!important;background:none!important;-webkit-text-fill-color:#35573F!important;filter:none!important}
+body.pub #ttl{color:#241B12!important}
+body.pub .wait{color:#2E4F3A!important}
+body.pub .logo{background:none!important;-webkit-text-fill-color:#241B12!important;color:#241B12!important;filter:none!important}
+body.pub .logo.publogo span{background:none!important;-webkit-text-fill-color:#35573F!important;color:#35573F!important}
+body.pub .tag{color:#776857!important}
+.gjeyebrow{color:#A48E73!important}
+.gjtitle,.gjpagetitle,.gjsection h2,.gjprem h3,.gjsalonhead,.gjoffer,.gjmore summary span,.gjatelier-card .gjatelier-lead,.pubcard h2,.pubcard h3,#wzpub .wzt,#wzpub .wzgrp,#wzpub .wtile .nm,.pubroom-tx b,.gjmygames,.gjlisting,.gjmarketintro b,.gjlogged b,.pubmename,#wzpub .pubplayer b,#wzpub .wzlab,.pubsheet h3{color:#241B12!important}
+.gjtitle span,.gjpagetitle span{color:#35573F!important}
+.gjlead,.gjsection>p,.gjprem p,.gjsaloncard small,.gjoffer-tx small,.gjtrust,.gjmore summary small,.gjmsg,.gjempty,.gjlisting small,.gjstats small,body.pub .help,body.pub .hint,#wzpub .wzsub,.gjatelier-card p,.gjmarketintro,.gjlogged small,.pubme small,.pubroom span,#wzpub .wzgrp small,#wzpub .wzbar small{color:#776857!important}
+.gjprem,.gjsaloncard,.gjoffer,.gjmore,.gjacc,.gjatelier-card,.pubcard,.pubroom,.pubplayer,#wzpub .wtile,#wzpub .wzbar,.gjstats>div{background:#FFFBF1!important;border:1px solid #E2D2B8!important;box-shadow:0 6px 18px rgba(90,65,35,.10)!important;color:#241B12!important}
+.gjoffer.best{border-color:#35573F!important;box-shadow:none!important;background:#E7EFE2!important}
+.gjatelier-card{border-color:#E2D2B8!important}
+.gjprem small,.gjlaunch,.gjsalonhead span,.gjservices summary,.gjtextlink,.publink,.pubphoto-link,.gjprivate summary,.gjavatarbox summary,.gjhostlinks button,.gjalllinks button,.gjlistingacts a,.gjlistingacts button{color:#2E4F3A!important}
+.gjhostlinks button.danger{color:#C25E5E!important}
+.gjoffer-price b,.gjprice,.gjstats b,.gjatelier-card p b,.gjatelier-card .gjatelier-lead span{color:#2E4F3A!important}
+.gjoffer-price s,.gjatelier-card small,.gjmarketintro small,body.pub .appver{color:#A48E73!important}
+.gjoffer-tx em{background:#35573F!important;color:#FFFBF1!important}
+body.pub .gjgoogle,body.pub .gjlogin .gjgoogle{background:#FFFBF1!important;color:#241B12!important;border:1px solid #E2D2B8!important;box-shadow:none!important}
+body.pub .gjemailbtn,body.pub .gjlogin .gjemailbtn{background:#FFFBF1!important;color:#241B12!important;border:1px solid #E2D2B8!important;box-shadow:none!important}
+body.pub .btn,#wzpub .btn,.pubjoin,.gjstart{background:#35573F!important;color:#FFFBF1!important;border:0!important}
+body.pub .btn.alt,#wzpub .wzprev,.pubsheet .btn.alt{background:#FFFBF1!important;color:#241B12!important;border:1px solid #E2D2B8!important}
+body.pub .btn:disabled,#wzpub .btn:disabled{background:#E9DFCE!important;color:#A48E73!important;box-shadow:none!important;opacity:1!important;filter:none!important}
+.gjinvite{background:#FFFBF1!important;color:#2E4F3A!important;border:1px solid #35573F!important;box-shadow:none!important}
+.gjfaces span{background:#E3EDDD!important;border:1px solid #E2D2B8!important;color:#241B12!important}
+.gjfaces .gjplus{background:#FFFBF1!important;color:#776857!important}
+.gjfaces span:nth-child(1){background:#F6DDC9!important}
+.gjfaces span:nth-child(2){background:#DDEBD8!important}
+.gjfaces span:nth-child(3){background:#F7ECC4!important}
+.gjfaces span:nth-child(4){background:#DBEAF3!important}
+body.pub input,body.pub select,body.pub textarea,.pubsheet input,.pubsheet select,.pubsheet textarea{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important}
+body.pub input::placeholder,body.pub textarea::placeholder,.pubsheet input::placeholder{color:#A48E73!important}
+body.pub input:focus,body.pub select:focus,body.pub textarea:focus,.pubsheet input:focus,.pubsheet textarea:focus{outline:2px solid #35573F!important;outline-offset:1px}
+#wzpub .wzsteps i{background:#E2D2B8!important}
+#wzpub .wzsteps i.on{background:#35573F!important;background-image:none!important}
+#wzpub .wtile .av{background:#E3EDDD!important;background-image:none!important;border:1px solid #E2D2B8!important}
+#wzpub .gjtiles .wtile:nth-child(6n+1) .av{background:#DDEBD8!important}
+#wzpub .gjtiles .wtile:nth-child(6n+2) .av{background:#F6DDC9!important}
+#wzpub .gjtiles .wtile:nth-child(6n+3) .av{background:#DBEAF3!important}
+#wzpub .gjtiles .wtile:nth-child(6n+4) .av{background:#E7DEF5!important}
+#wzpub .gjtiles .wtile:nth-child(6n+5) .av{background:#F7ECC4!important}
+#wzpub .gjtiles .wtile:nth-child(6n+6) .av{background:#F8DDE2!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+1) .av{background:#DDEBD8!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+2) .av{background:#F6DDC9!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+3) .av{background:#DBEAF3!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+4) .av{background:#E7DEF5!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+5) .av{background:#F7ECC4!important}
+#wzpub .wtiles.th .wtile:nth-child(6n+6) .av{background:#F8DDE2!important}
+#wzpub .wtile.sel{border-color:#35573F!important;background:#E7EFE2!important;box-shadow:none!important}
+#wzpub .wtile.sel:after{background:#35573F!important;color:#FFFBF1!important}
+#wzpub .wtile .why{color:#2E4F3A!important}
+#wzpub .wtile[data-pgame]::before{color:#241B12!important;background:#FFFBF1E6!important}
+#wzpub .wtile[data-pgame="qui"] .nm,#wzpub .wtile[data-pgame="poker"] .nm,#wzpub .wtile[data-pgame="grim"] .nm,#wzpub .wtile[data-pgame="echecs"] .nm,#wzpub .wtile[data-pgame="dames"] .nm,#wzpub .wtile[data-pgame="bataille"] .nm,#wzpub .wtile[data-pgame="p4"] .nm,#wzpub .wtile[data-pgame="imit"] .nm,#wzpub .wtile[data-pgame="draw"] .nm{color:#FFFBF1!important}
+#wzpub .wtile.locked .why{background:#FFFBF1E6!important;color:#241B12!important}
+#wzpub .pubplayer.me{border-color:#35573F!important;background:#E7EFE2!important}
+.pubme{border-color:#35573F!important;box-shadow:none!important}
+#wzpub .pubface,.pubav{background:#E3EDDD!important;border:1px solid #E2D2B8!important}
+.pubav.on{border-color:#35573F!important;box-shadow:none!important;background:#E7EFE2!important}
+.toibadge{background:#35573F!important;color:#FFFBF1!important}
+.publive{color:#35573F!important}
+.gjmygame,.gjlisting{border-top:1px solid #E2D2B8!important}
+body.pub #notifbar{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important;box-shadow:0 10px 30px rgba(90,65,35,.16)!important}
+body.pub #notifok{background:#35573F!important;background-image:none!important;color:#FFFBF1!important}
+body.pub #notifbar small,body.pub #notifno{color:#776857!important}
+body.pub #pwab{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important;box-shadow:0 10px 30px rgba(90,65,35,.16)!important}
+#wzpub .wzfoot{background:transparent!important;border:0!important;box-shadow:none!important}
+/* salon : chips, réglages, récap */
+#wzpub .pubchip{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important;opacity:1!important;box-shadow:none!important}
+#wzpub .pubchip.on{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important}
+#wzpub .chatbtn{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important}
+#wzpub .chatbtn.on{background:#35573F!important;border-color:#35573F!important;color:#FFFBF1!important}
+#wzpub .pubtag{background:#E7EFE2!important;color:#2E4F3A!important;border:1px solid #E2D2B8!important}
+#wzpub .pubacts button{background:none!important;border:0!important;color:#776857!important}
+#wzpub .wzseg button{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#776857!important}
+#wzpub .wzseg button.sel{background:#E7EFE2!important;border-color:#35573F!important;color:#2E4F3A!important;box-shadow:none!important}
+#wzpub .wzrecap{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#776857!important}
+#wzpub .wzrecap b{color:#2E4F3A!important}
+.pubwarn{background:#F7ECC4!important;border:1px solid #E2D2B8!important;color:#6B5B2E!important}
+.pubok{background:#E7EFE2!important;border:1px solid #C9DCCB!important;color:#33523C!important}
+/* studio public + prompt + marketplace */
+.pubsheet .pubcustom{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important}
+.pubsheet .sth{color:#2E4F3A!important}
+.pubsheet .tcard{background:#F4EAD8!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;box-shadow:none!important}
+.pubsheet .tcard small{color:#776857!important}
+.pubsheet .tcard[style*="facc15"]{border-color:#35573F!important;box-shadow:none!important}
+.pubsheet a.btn[href*="polar"]{background:#35573F!important;color:#FFFBF1!important}
+.pubmade div{color:#241B12!important}.pubmade small{color:#A48E73!important}
+body.pub .chip{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;opacity:1!important;box-shadow:none!important}
+body.pub .chip.on{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important;box-shadow:none!important}
+/* écrans de jeu publics : coquille claire, plateaux de jeu inchangés */
+body.pub .qtxt{color:#241B12!important}
+body.pub .opt{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;box-shadow:none!important}
+body.pub .opt b{color:#2E4F3A!important}
+body.pub .opt.ok{background:#DDEBD8!important;border-color:#35573F!important;box-shadow:none!important}
+body.pub .opt.bad{opacity:.45!important}
+body.pub .bar{background:#E9DFCE!important;border:1px solid #E2D2B8!important}
+body.pub .bar i{background:#35573F!important}
+body.pub .lane{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;box-shadow:0 6px 18px rgba(90,65,35,.10)!important}
+body.pub .lane.turn{animation:none!important}
+body.pub .ln{color:#241B12!important}
+body.pub .ls{color:#776857!important}
+body.pub .lb button{background:#F4EAD8!important;border:1.5px solid #E2D2B8!important;color:#241B12!important}
+body.pub .lb button.pick,body.pub .lb button.hit{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important}
+body.pub .lb button.tap{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important}
+body.pub .row{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;box-shadow:none!important}
+body.pub .row .n{color:#241B12!important}
+body.pub .row .v{color:#241B12!important}
+body.pub .row.last{border-color:#E3B7B7!important;background:#F8DDE2!important;box-shadow:none!important}
+body.pub .row.last .v::after{color:#C25E5E!important}
+body.pub .tbar{background:#E9DFCE!important}
+body.pub .tbar i{background:#35573F!important;box-shadow:none!important}
+body.pub .cd{color:#35573F!important}
+body.pub .pic{border:2px solid #E2D2B8!important;box-shadow:0 6px 18px rgba(90,65,35,.10)!important;background:#FFFBF1!important}
+body.pub .rz{border:2px solid #E2D2B8!important;color:#241B12!important}
+body.pub .rz.wait{background:#F8DDE2!important;border-color:#E3B7B7!important;box-shadow:none!important}
+body.pub .rz.go{background:#DDEBD8!important;border-color:#35573F!important;box-shadow:none!important}
+body.pub .cmsg{color:#776857!important}
+body.pub .theme,body.pub .nv-banner{color:#241B12!important}
+body.pub #ov{color:#241B12}
+body.pub .params{background:#FFFBF1!important;border:1px solid #E2D2B8!important;color:#241B12!important;box-shadow:0 6px 18px rgba(90,65,35,.10)!important}
+body.pub .params summary{color:#241B12!important}
+/* --- E : accents corail, boutons épais, atelier vert profond, tuiles pastel pleines --- */
+body.pub .gjtitle span,body.pub .gjpagetitle span,body.pub .logo.publogo span{color:#C05A36!important;-webkit-text-fill-color:#C05A36!important}
+body.pub .gjeyebrow,body.pub .brand{color:#A48E73!important;-webkit-text-fill-color:#A48E73!important}
+body.pub .gjoffer-price b,body.pub .gjprice,body.pub .gjstats b{color:#C05A36!important}
+body.pub .gjprem small,body.pub .gjlaunch{color:#C05A36!important}
+body.pub .gjgoogle,body.pub .gjlogin .gjgoogle{background:#241B12!important;color:#FFFBF1!important;border-color:#241B12!important;box-shadow:0 4px 0 #0F0B07!important}
+body.pub .gjemailbtn,body.pub .gjlogin .gjemailbtn{box-shadow:0 3px 0 #E2D2B8!important}
+body.pub .btn,#wzpub .btn,.pubjoin,body.pub .gjstart{box-shadow:0 4px 0 #223B2A!important}
+body.pub .btn.alt,#wzpub .wzprev,.pubsheet .btn.alt{box-shadow:0 3px 0 #CBB894!important}
 
+body.pub .gjatelier-card{background:#2E4F3A!important;border-color:#2E4F3A!important;color:#FFFBF1!important}
+body.pub .gjatelier-card .gjatelier-lead{color:#FFFBF1!important}
+body.pub .gjatelier-card .gjatelier-lead span{color:#F0A07F!important}
+body.pub .gjatelier-card p{color:#E4EEE2!important}
+body.pub .gjatelier-card p b{color:#F0A07F!important}
+body.pub .gjatelier-card small{color:#B9CDB8!important}
+#wzpub .gjtiles .wtile:nth-child(6n+1),#wzpub .wtiles.th .wtile:nth-child(6n+1){background:#DDEBD8!important}
+#wzpub .gjtiles .wtile:nth-child(6n+2),#wzpub .wtiles.th .wtile:nth-child(6n+2){background:#F6DDC9!important}
+#wzpub .gjtiles .wtile:nth-child(6n+3),#wzpub .wtiles.th .wtile:nth-child(6n+3){background:#DBEAF3!important}
+#wzpub .gjtiles .wtile:nth-child(6n+4),#wzpub .wtiles.th .wtile:nth-child(6n+4){background:#E7DEF5!important}
+#wzpub .gjtiles .wtile:nth-child(6n+5),#wzpub .wtiles.th .wtile:nth-child(6n+5){background:#F7ECC4!important}
+#wzpub .gjtiles .wtile:nth-child(6n+6),#wzpub .wtiles.th .wtile:nth-child(6n+6){background:#F8DDE2!important}
+#wzpub .wtile .av{background:#FFFBF1!important;border-color:#E2D2B8!important}
+#wzpub .wtile.sel{border-color:#35573F!important;box-shadow:0 0 0 2px #35573F inset!important}
+body.pub #pwab .btn,body.pub #pwago{background:#35573F!important;background-image:none!important;color:#FFFBF1!important;box-shadow:0 4px 0 #223B2A!important}
+body.pub .gjinvite{background:#FFFBF1!important;color:#2E4F3A!important;border:1px solid #35573F!important;box-shadow:0 3px 0 #CBB894!important}
 
-
+body.pub #pwab .pt b,body.pub #pwab .pt span{color:#241B12!important}
+body.pub #pwab .pt span{color:#776857!important}
+</style>
