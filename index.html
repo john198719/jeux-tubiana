@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tubiana Battle</title>
+<title>Génère & Joue</title>
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <meta name="theme-color" content="#17142b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Tubiana Battle">
+<meta name="apple-mobile-web-app-title" content="Génère & Joue">
 <link rel="apple-touch-icon" href="/apple-touch-game.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-game-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1245,7 +1245,7 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
-  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">TUBIANA</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
+  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">GÉNÈRE & JOUE</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
   <main id="stage"><div class="cmsg" style="margin-top:38dvh">⏳ Connexion au serveur…<br><small>Si ça dure, le serveur se réveille, attends quelques secondes.</small></div></main>
   <footer id="lanes"></footer>
   <div id="ptt"></div>
@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v231';
+const APP_VER='Version 24/12 · v234';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1406,7 +1406,7 @@ function pwaSync(){const b=pwaEl();
  if(pwaPhase()!=='lobby'){const g=$('#pwag');if(g)g.classList.remove('on')}
  if(m==='none'){b.classList.remove('on');return}
  const sub=b.querySelector('#pwasub'),go=b.querySelector('#pwago');
- if(m==='android'){sub.textContent='Tubiana Battle sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
+ if(m==='android'){sub.textContent='Génère & Joue sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
  else if(m==='inapp-ios'||m==='inapp'){sub.textContent='Ouvre ce lien dans '+(m==='inapp-ios'?'Safari':'Chrome')+' pour installer l’app.';go.textContent='VOIR COMMENT'}
  else if(m==='ios'||m==='chrome-ios'){sub.textContent='3 taps dans '+(m==='chrome-ios'?'Chrome':'Safari')+', rien à télécharger.';go.textContent='VOIR COMMENT'}
  else{sub.textContent=PWA_AND?'Menu ⋮ du navigateur, puis « Installer l’application ».':'Menu du navigateur, puis « Installer l’application ».';go.textContent='VOIR COMMENT'}
@@ -1735,7 +1735,7 @@ function connect(){
 function onMsg(m){
  if(isLateGameMsg(m.t,phase))return; /* message de partie en retard : jamais repeint sur le menu/salon */
  switch(m.t){
-  case 'home':space='home';famCodePending='';famNeed=true;famLocked=!!m.familyLocked;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);you=-1;mk=-1;isMgr=false;role=null;pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildHome();break;
+  case 'home':space='home';window._pubOnly=!!m.publicOnly;famCodePending='';famNeed=true;famLocked=!!m.familyLocked;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);you=-1;mk=-1;isMgr=false;role=null;pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildHome();break;
   case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';if(space==='home')buildHome();roleUi();break;
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;if(space==='home')buildHome();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;pubErr=m.msg;if(space==='home')buildHome();break;
@@ -1905,24 +1905,25 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 function pubEsc(s){return esc(String(s||''))}
 function buildHome(){document.body.classList.remove('wiz');wzF=0;wzP=0;wzRoomId=null;selMusicSync();
  pubRoomShownId=null;cleanGameUi(false);
- const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='TUBIANA BATTLE';
+ const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='GÉNÈRE & JOUE';
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
- st.innerHTML=`<div class="hero"><div class="logo">TUBIANA<br>BATTLE</div><div class="tag">GRIMACES · IMITATIONS · FOUS RIRES</div></div>
+ st.innerHTML=`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">CHOISIS TON THÈME · L’IA GÉNÈRE TES QUESTIONS</div></div>
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
- <button class="btn pubbig" id="goPublic">🌍 PARTIES PUBLIQUES</button>
+ <button class="btn pubbig" id="goPublic">${window._pubOnly?'▶ JOUER':'🌍 PARTIES PUBLIQUES'}</button>
  <div class="help">Jouer avec d’autres joueurs</div>
+ ${window._pubOnly?'':`
  <div class="help"><b>Famille :</b> accès libre, sans mot de passe. Champ seulement pour l’admin.</div>
  <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Admin seulement (optionnel)" aria-label="Mot de passe admin optionnel" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
  <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 ENTRER EN FAMILLE</button>
- <div class="help">Salon famille · photos famille jamais en public</div>
+ <div class="help">Salon famille · photos famille jamais en public</div>`}
  ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  $('#goPublic').onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  secretBind('fam');secretBind('adm');
  const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;secretClearAll();send({t:'adminLogout'});buildHome()};
  const fc=secretInput('fam');if(fc)fc.addEventListener('keydown',e=>{if(e.key==='Enter')$('#goFamily').click()});
- $('#goFamily').onclick=()=>{const v=secretTake('fam',true)||'';famCodePending='';pubErr='';send({t:'choose',space:'family',code:v})};
+ const gf=$('#goFamily');if(gf)gf.onclick=()=>{const v=secretTake('fam',true)||'';famCodePending='';pubErr='';send({t:'choose',space:'family',code:v})};
  menuSync();pttUpdate();
 }
 function pubProfileHtml(){
@@ -2035,7 +2036,12 @@ function pubCustomHtml(){
  <div class="sth">➕ CRÉER UN CONTENU</div><div class="tgrid">${Object.entries(kinds).map(([k,v])=>`<button class="tcard" data-pck="${k}" style="${pubCustomKind===k?'border-color:#facc15':''}"><span class="te">${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></button>`).join('')}</div>
  <label class="help">Thème <select class="sin" id="pcTheme">${((pubRoom&&pubRoom.cfg&&pubRoom.cfg.themes)||[]).map(t=>`<option value="${t.id}">${t.e} ${pubEsc(t.l)}</option>`).join('')}</select></label>
  ${fields[pubCustomKind]}
- <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button><button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
+ <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button>
+ <div class="sth">✨ GÉNÉRER DES QUESTIONS (TA CLÉ IA)</div>
+ <input class="sin" id="pcGenTheme" maxlength="60" placeholder="Thème à générer, ex. Cinéma des années 80">
+ <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé Gemini (reste dans ton navigateur)">
+ <button class="btn pubbig" id="pcGen">✨ GÉNÉRER 10 QUESTIONS</button>
+ <button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
 }
 function buildPublicRoom(){
  if(!pubRoom)return buildPublic();
@@ -2104,6 +2110,7 @@ function buildPublicRoom(){
  document.querySelectorAll('[data-pck]').forEach(b=>b.onclick=()=>{pubCustomKind=b.dataset.pck;buildPublicRoom()});
  const pf=$('#pcPhoto');
  if(pf)pf.onchange=()=>{const f=pf.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=480;const x=cv.getContext('2d'),sc=Math.max(480/im.naturalWidth,480/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;x.drawImage(im,(480-w)/2,(480-h)/2,w,h);URL.revokeObjectURL(u);pubCustomPhoto=cv.toDataURL('image/jpeg',.72);buildPublicRoom()};im.src=u};
+ const cg=$('#pcGen');if(cg){try{cg.previousElementSibling.value=localStorage.getItem('tb_ownkey')||''}catch(e){}cg.onclick=()=>{const th=$('#pcGenTheme').value.trim(),k=$('#pcGenKey').value.trim();try{if(k)localStorage.setItem('tb_ownkey',k)}catch(e){}send({t:'pubGen',theme:th,ownKey:k})}}
  const ca=$('#pcAdd');
  if(ca)ca.onclick=()=>{
   const v=id=>(($('#'+id)||{}).value||'').trim();let m={t:'pubCustom',kind:pubCustomKind,theme:(($('#pcTheme')||{}).value||'gen')};
@@ -2124,7 +2131,7 @@ function buildPublicRoom(){
 function buildLobby(){
  cleanGameUi(false);
  lobbyBuilt=true;const st=$('#stage');st.innerHTML='';
- st.append(el('div','hero','<div class="logo">TUBIANA<br>BATTLE</div><div class="tag">TOUTE LA FAMILLE · EN DIRECT · 1 SEUL SURVIVANT</div>'));
+ st.append(el('div','hero','<div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">21 MINI-JEUX · EN VOCAL · TES QUESTIONS PAR L’IA</div>'));
  {const mb=el('button','btn alt','← MENU');mb.id='famMenu';mb.onclick=goMenu;st.append(mb);menuSync()}
  st.append(el('div','help','<b>1 · Ton personnage</b>'));st.append(el('div','lstat'));
 
@@ -2179,14 +2186,14 @@ function buildLobby(){
   try{const r=await (await fetch('/pushcustom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({at:ADMIN_TOK,text})})).json();
    btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
   }catch(err){btn.textContent='📣 Échec : '+err.message}};
- const sh=el('div','share'),url=location.origin+location.pathname,txt='🎮 Viens jouer au Tubiana Battle avec nous ! '+url;
+ const sh=el('div','share'),url=location.origin+location.pathname,txt='🎮 Viens jouer au Génère & Joue avec nous ! '+url;
  const wa=el('button','btn wa','📲 INVITER SUR WHATSAPP');wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');sh.append(wa);
  const cp2=el('button','btn alt','🔗 COPIER LE LIEN');cp2.onclick=async()=>{try{await navigator.clipboard.writeText(url);cp2.textContent='✔ LIEN COPIÉ'}catch(e){window.prompt('Copie ce lien :',url)}setTimeout(()=>cp2.textContent='🔗 COPIER LE LIEN',2200)};sh.append(cp2);
  const vt=el('button','btn alt','');vt.style.cssText='display:block;width:100%;margin-top:8px';
  const LB={auto:'AUTO',natif:'VOIX DU TÉLÉPHONE',robot:'VOIX JEU'},lab=()=>{vt.textContent='🗣 VOIX : '+LB[(()=>{try{return localStorage.getItem('fnb_eng')||'auto'}catch(e){return'auto'}})()]+' · TOUCHE POUR TESTER/CHANGER'};lab();
  vt.onclick=()=>{muted=false;$('#mute').textContent='🔊';unlockSpeech();let c='auto';try{c=localStorage.getItem('fnb_eng')||'auto'}catch(e){}const nx={auto:'natif',natif:'robot',robot:'auto'}[c];try{localStorage.setItem('fnb_eng',nx)}catch(e){}lab();say('Test de la voix. Tu m’entends ?',0,.75)};sh.append(vt);
  const pi=el('button','btn alt','📲 INSTALLER L’APP');pi.id='pwainstall';pi.style.cssText='display:block;width:100%;margin-top:8px';pi.onclick=()=>pwaInstall(true);sh.append(pi);
- if(navigator.share){const ms=el('button','btn alt','↗ PARTAGER…');ms.onclick=()=>navigator.share({title:'Tubiana Battle',text:'🎮 Viens jouer au Tubiana Battle avec nous !',url}).catch(()=>{});sh.append(ms)}
+ if(navigator.share){const ms=el('button','btn alt','↗ PARTAGER…');ms.onclick=()=>navigator.share({title:'Génère & Joue',text:'🎮 Viens jouer au Génère & Joue avec nous !',url}).catch(()=>{});sh.append(ms)}
  const tst=el('div','share');
  tst.innerHTML='<div class="cfgt">TESTS</div>'
   +'<button class="btn alt" id="tstcam" style="display:block;width:100%;margin-top:8px">📷 TEST CAMÉRA</button>'
@@ -3697,7 +3704,7 @@ function introShow(m){
  SFX.fan();if(m.vs)vsShow(m.vs,m.ms);
  const nm=(m.names||[]).map(x=>String(x).toLowerCase());
  const who=nm.length>1?nm.slice(0,-1).join(', ')+' et '+nm[nm.length-1]:nm[0]||'';
- sayQ(['Bienvenue au Tubiana Battle !','Ce soir : '+who+'.','Que le meilleur gagne !'],.5,1.12);
+ sayQ(['Bienvenue au Génère & Joue !','Ce soir : '+who+'.','Que le meilleur gagne !'],.5,1.12);
 }
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function stopRec(){if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}const b=$('#ctl .gb.voice');if(b){b.classList.remove('rec');b.textContent='🎙 PARLER'}}
@@ -4230,7 +4237,7 @@ let lastPlayers=-1;
 setInterval(()=>{try{
  const cards=document.querySelectorAll('#lanes .lane').length;
  if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted')
-  new Notification('Tubiana Battle',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:'/icon-game-512.png?v=123'});
+  new Notification('Génère & Joue',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:'/icon-game-512.png?v=123'});
  lastPlayers=cards;
 }catch(e){}},2000);
 async function pushSubscribe(){try{
