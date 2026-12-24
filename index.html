@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v217';
+const APP_VER='Version 24/12 · v219';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3151,7 +3151,8 @@ function mgRender(c){
   const Q=window._qui,face=n=>'<span class="quiface" style="background-position:'+((n%8)/7*100)+'% '+(((n/8)|0)/2*100)+'%"></span>';
   if(ctl.robotQ&&window._quiQ!==ctl.id){window._quiQ=ctl.id;try{const u=new SpeechSynthesisUtterance(ctl.robotQ);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);}catch(e){}}
   let act='';
-  if(ctl.phase==='ask')act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Micro activé en bas de l’écran. Quand il a entendu :</small></div><button data-b="0" class="quibtn">✔ QUESTION POSÉE</button>';
+  if(ctl.phase==='ask'){const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?'];
+   act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Puis touche la catégorie, les visages s’élimineront tout seuls :</small></div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div>';}
   else if(ctl.phase==='askrobot'){ /* v205 : questions en boutons (le micro reste possible) : plus de blocage si la reconnaissance vocale ne marche pas */
    const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?'];
    act='<div class="cmsg">❓ Touche la question à poser au robot</div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question</button><div class="quiheard" id="quiheard"></div>';}
@@ -3159,9 +3160,9 @@ function mgRender(c){
   else if(ctl.phase==='elim')act='<div class="cmsg">'+esc(ctl.note||'')+'</div><div class="quiyn"><button id="quiguess" class="quibtn2">'+(Q.guess?'👆 Touche le visage que tu devines !':'🎯 DEVINER')+'</button><button data-b="3" class="quibtn2">✔ FINI, AU SUIVANT</button></div>';
   else act='<div class="cmsg">'+esc(ctl.note||'⏳ En attente…')+'</div>';
   const qp=ctl.phase,qmine=['ask','askrobot','elim','answer'].includes(qp),qfoe=ctl.foe||'Adversaire';
-  const qbar=duelBar(qmine,qp==='answer'?'RÉPONDS À '+qfoe.toUpperCase():qp==='end'?'FIN DE LA MANCHE':qmine?'À TOI DE JOUER':qfoe+' réfléchit…',qp==='ask'||qp==='askrobot'?'❓ Pose une question à '+qfoe:qp==='elim'?'🚫 Élimine des visages, puis FINI ou DEVINER':qp==='answer'?'👆 Touche OUI ou NON':qp==='end'?(ctl.note||''):'À toi juste après',ctl.foe);
+  const qbar=duelBar(qmine,qp==='answer'?'RÉPONDS À '+qfoe.toUpperCase():qp==='end'?'FIN DE LA MANCHE':qmine?'À TOI DE JOUER':qfoe+' réfléchit…',qp==='ask'||qp==='askrobot'?'❓ Pose une question à '+qfoe:qp==='elim'?'🚫 Visages éliminés automatiquement, FINI ou DEVINER':qp==='answer'?'👆 Touche OUI ou NON':qp==='end'?(ctl.note||''):'À toi juste après',ctl.foe);
   h='<div class="quiwrap">'+qbar+'<div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div><div class="quiact">'+act+'</div>'
-   +'<div class="quigrid">'+Array.from({length:24},(_,n)=>'<button data-qui="'+n+'" class="'+(Q.elim[n]?'elim':'')+(Q.guess&&ctl.phase==='elim'?' guess':'')+'">'+face(n)+'</button>').join('')+'</div></div>';
+   +'<div class="quigrid">'+Array.from({length:24},(_,n)=>'<button data-qui="'+n+'" class="'+((ctl.cand?!ctl.cand.includes(n):Q.elim[n])?'elim':'')+(Q.guess&&ctl.phase==='elim'?' guess':'')+'">'+face(n)+'</button>').join('')+'</div></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -4485,6 +4486,10 @@ body.quimode .theme{font-size:20px;margin:2px 0}
 .quigrid{gap:4px;margin-top:6px}
 
 .grimbig figure{animation:none!important;transition:opacity .7s ease}
+
+.quisecret{flex-direction:column;text-align:center;gap:2px;padding:8px}
+.quisecret .quiface{width:118px;height:118px;aspect-ratio:1;border-radius:14px;border:3px solid #ffd400;background-size:800% 300%}
+.quiface{background-size:800% 300%}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */

@@ -3070,7 +3070,7 @@ async function quiMatch(ctx,a,b,label,resume){
  let turn=resume?resume.turn:a,ev=0;
  const show=(phase,extra={})=>{ev++;
   [a,b].forEach(p=>{const foe=p===a?b:a;
-   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',secs:0});});
+   ctx.ctl(p,{mode:'mini',kind:'qui',id:ev,secret:secret[p],cand:cand[p],foe:ctx.name(foe),foeBot:ctx.bot(foe),phase:extra[p]||phase,note:extra.note||'',robotQ:extra.robotQ||'',secs:0});});
   ctx.al.filter(i=>i!==a&&i!==b).forEach(i=>ctx.ctl(i,{mode:'mini',kind:'watch'}));
   ctx.stage(`<div class="theme">🕵️ Au tour de ${esc(ctx.name(turn))}</div>`,'QUI EST-CE ?');ctx.push();};
  while(true){
@@ -3095,7 +3095,8 @@ async function quiMatch(ctx,a,b,label,resume){
    const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
    attr=ans[turn]?ans[turn].b-10:0;
    const yes=QUI_ATTRS[attr].includes(secret[foe]);
-   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   cand[turn]=cand[turn].filter(x=>QUI_ATTRS[attr].includes(x)===yes);
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`🤖 ${QUI_SHORT[attr]} ? ${yes?'✔ OUI !':'✗ NON !'} Visages éliminés automatiquement, il en reste ${cand[turn].length}. FINI ou DEVINER.`});
    const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
     show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
@@ -3103,7 +3104,8 @@ async function quiMatch(ctx,a,b,label,resume){
    turn=foe;continue;
   }else{
    show('ask',{[turn]:'ask',[foe]:'waitq',note:`🎤 ${ctx.name(turn)} pose sa question à voix haute`});
-   await ctx.collect([turn],300000,3,()=>({b:0,t:1000}),(i,v)=>v===0);
+   const qa=await ctx.collect([turn],300000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
+   attr=qa[turn]?qa[turn].b-10:0;
    show('answer',{[turn]:'wait',[foe]:'answer',note:`🗣️ ${ctx.name(foe)}, réponds à voix haute, puis touche OUI ou NON`});
   }
   /* 2. réponse oui/non */
@@ -3114,7 +3116,8 @@ async function quiMatch(ctx,a,b,label,resume){
    show('wait',{[turn]:'wait',[foe]:'wait',note:`${yes?'✔ OUI':'✗ NON'} — il reste ${cand[turn].length} visages possibles au robot`});
    await ctx.sleep(2200);
   }else{
-   show('elim',{[turn]:'elim',[foe]:'wait',note:`${ctx.name(foe)} a répondu : ${yes?'✔ OUI !':'✗ NON !'} Élimine les visages, puis FINI ou DEVINER.`});
+   cand[turn]=cand[turn].filter(x=>QUI_ATTRS[attr].includes(x)===yes);
+   show('elim',{[turn]:'elim',[foe]:'wait',note:`${ctx.name(foe)} a répondu : ${yes?'✔ OUI !':'✗ NON !'} Visages éliminés automatiquement, il en reste ${cand[turn].length}. FINI ou DEVINER.`});
    const g=await ctx.collect([turn],300000,200,()=>({b:3,t:1000}),(i,v)=>v===3||(v>=100&&v<124));
    if(g[turn]&&g[turn].b>=100){const win=g[turn].b-100===secret[foe];
     show('end',{note:win?`🏆 ${ctx.name(turn)} a trouvé : ${QUI_NAMES[secret[foe]]} !`:`✗ Raté ! C'était ${QUI_NAMES[secret[foe]]}. ${ctx.name(foe)} gagne !`});
@@ -3123,7 +3126,7 @@ async function quiMatch(ctx,a,b,label,resume){
   turn=foe;
  }
 }
-async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Élimine les visages en les touchant. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'TOURNOI QUI EST-CE ?','🕵️');}
+async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'TOURNOI QUI EST-CE ?','🕵️');}
 
 async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'TOURNOI PUISSANCE 4', '🔴'); }
 
