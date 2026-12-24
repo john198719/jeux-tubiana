@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u.startsWith('/auth/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u === '/service/request' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
+  if (u.startsWith('/auth/') || u === '/me/dashboard' || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u === '/service/request' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/appver') {
     let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v258 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v259 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -681,6 +681,22 @@ async function authHttp(req, res, u) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email));
     return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1') });
+  }
+  if (u === '/me/dashboard') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
+    const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
+    const admin = isAdminAcc(a), premium = !!a.premium || admin;
+    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés' };
+    const stats = Object.entries(a.stats || {}).map(([kind, v]) => ({ kind, name: NAMES[kind] || kind, wins: v.w | 0, losses: v.l | 0, score: v.score | 0 })).sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
+    return jsonRes(res, 200, { ok: true, account: accPub(a), isAdmin: admin,
+      library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k)).map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
+        premium: [...PREMIUM_GAMES].map(k => ({ kind: k, name: NAMES[k], unlocked: premium, action: premium ? 'jouer' : 'débloquer' })),
+        created: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, retouches: g.retouches | 0, action: 'jouer' })),
+        bought: (GJ.market ? GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => ({ id: l.id, title: l.title, slug: l.slug, action: 'jouer' })) : []) },
+      stats, credits: { total: a.credits | 0, free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
+      orders: GJ.orders.filter(o => o.email === a.email).slice().reverse(),
+      services: a.services || [],
+      creator: GJ.market ? { seller: sellerPub((GJ.market.sellers || {})[a.email]), listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status })), ledger: creatorLedger(a.email), payouts: GJ.market.payouts.filter(x => x.email === a.email) } : null });
   }
   if (u === '/auth/ref' && req.method === 'POST') { // référence Polar : nonce lié au compte, jamais l'userId brut dans l'URL
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
@@ -1481,7 +1497,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v258 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v259 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1636,7 +1652,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v258 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v259 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2467,7 +2483,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v258 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v259 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2720,7 +2736,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v258 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v259 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3011,7 +3027,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v258 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v259 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
@@ -4253,7 +4269,12 @@ async function miniPoker(ctx){
 }
 
 
-const GJ_STATS=globalThis.__gjStats||(globalThis.__gjStats=new Map()); const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''); if(!GJ_STATS.has(key))GJ_STATS.set(key,{w:0,l:0}); return GJ_STATS.get(key)}; const TOURNEY_KINDS=new Set(['pfc','morpion','bataille','qui','p4']);
+const GJ_STATS=globalThis.__gjStats||(globalThis.__gjStats=new Map());
+const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''); if(!GJ_STATS.has(key))GJ_STATS.set(key,{w:0,l:0});
+ const base=GJ_STATS.get(key);
+ return new Proxy(base,{set(o,prop,val){o[prop]=val;
+   try{for(const c of conns.values())if(c.pid===p.pid&&c.account&&kind){const a=c.account;a.stats=a.stats||{};a.stats[kind]=a.stats[kind]||{w:0,l:0,score:0};a.stats[kind][prop==='w'?'w':'l']=val;accSave();break}}catch(e){}
+   return true}})}; const TOURNEY_KINDS=new Set(['pfc','morpion','bataille','qui','p4']);
 const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; const st=statOf(p,r.curKind||''); return { w:st.w, l:st.l, n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
 const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGame(r) {
