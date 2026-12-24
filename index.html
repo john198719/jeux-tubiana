@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v226';
+const APP_VER='Version 24/12 · v229';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3286,7 +3286,7 @@ function renderCtl(){try{document.body.classList.toggle('quimode',!!(typeof ctl!
  c.classList.add('on');c.style.setProperty('--me',myColor());
  const me=lanes[you];
  if(ctl.watch){/* spectateur : on affiche le jeu, aucun bouton actif */}
- else if(me&&!me.alive){c.innerHTML='<div class="cmsg" style="color:#fff">👻 Éliminé : regarde la suite !</div>';return}
+ else if(me&&!me.alive&&ctl.kind!=='next'){c.innerHTML='<div class="cmsg" style="color:#fff">👻 Éliminé : regarde la suite !</div>';return}
  if(ctl.mode==='opts'){
   const lk=ctl.locked;let msg='';
   if(ctl.fb)msg=ctl.fb.good?'<span style="color:#2bff8a">✔ BONNE RÉPONSE !'+(ctl.fb.pts?' +'+ctl.fb.pts:'')+'</span>':'<span style="color:#ff3b5c">✗ MAUVAISE RÉPONSE</span>';
@@ -3902,9 +3902,10 @@ function renderOv(ov){
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
-  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:110px">${esc(ov.avatar||'🏆')}</span>`)}</div><h1>${ov.grand?'GRAND GAGNANT !':ov.parties>1?'PARTIE '+ov.party+'/'+ov.parties+' · VICTOIRE !':'VICTOIRE !'}</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(ov.parties>1&&ov.party<ov.parties?'<div class="wait">Partie suivante dans quelques secondes…</div>':isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>');
+  o.innerHTML=`<div class="rays"></div><canvas></canvas><div class="crown">👑</div><div class="pt">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:110px">${esc(ov.avatar||'🏆')}</span>`)}</div><h1>${ov.grand?'GRAND GAGNANT !':ov.parties>1?'PARTIE '+ov.party+'/'+ov.parties+' · VICTOIRE !':'VICTOIRE !'}</h1><div class="who">${esc(ov.name)}</div>${ov.say?'<div class="who" style="font-size:.7em">« '+esc(ov.say)+' »</div>':''}<div class="pod">${order}</div>`+(ov.parties>1&&ov.party<ov.parties?'<div class="wait">Partie suivante dans quelques secondes…</div>':(isMgr?'<button class="btn" id="again">REJOUER</button>':'<div class="wait">En attente de l’administrateur pour rejouer…</div>')+'<button class="btn" id="winmenu" style="margin-top:10px;background:#1c1747;color:#fff;border:2px solid #6b63b8">← MENU</button>');
   winPlay();const wf=()=>splay(pick(['v_w1','v_w2','v_w3']),3);if(ov.say)say(ov.say,4000,.75,wf);else setTimeout(()=>splay(pick(['v_w1','v_w2','v_w3']),3),1800);confetti(o.querySelector('canvas'));
   const a=$('#again');if(a)a.onclick=()=>send({t:'reset'});
+  const wm=$('#winmenu');if(wm)wm.onclick=()=>{const o=$('#ov');if(o)o.innerHTML='';goMenu()};
  }
 }
 function throwTom(n,fromBtn){
@@ -4247,7 +4248,7 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
  const LATER='tb_notif_later';let later=0;try{later=+localStorage.getItem(LATER)||0}catch(e){}
  const show=()=>{
   if(document.getElementById('notifbar'))return;
-  if(Date.now()-later<3*86400e3)return; /* v205 : « Plus tard » mémorisé 3 jours */
+  /* pas encore autorisé : on repropose à chaque ouverture ; « Plus tard » ferme juste pour cette fois */
   if(typeof space!=='undefined'&&space!=='home')return; /* v205 : seulement sur l'accueil, jamais par-dessus un jeu */
   const d=document.createElement('div');d.id='notifbar';
   d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:300;background:#242040;border:2px solid #ffd400;border-radius:16px;padding:12px;box-shadow:0 18px 44px #000c;color:#fff;text-align:center';
@@ -4256,7 +4257,7 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
    +(denied?'':'<button id="notifok" style="display:block;width:100%;margin-top:9px;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:900;background:linear-gradient(90deg,#ffe600,#ffb300);color:#1a1033;cursor:pointer">✔ AUTORISER LES NOTIFICATIONS</button>')
    +'<button id="notifno" style="margin-top:7px;background:none;border:0;color:#cfc8ff;text-decoration:underline;cursor:pointer">Plus tard</button>';
   document.body.append(d);
-  const no=d.querySelector('#notifno');if(no)no.onclick=()=>{d.remove();later=Date.now();try{localStorage.setItem(LATER,String(later))}catch(e){}};
+  const no=d.querySelector('#notifno');if(no)no.onclick=()=>d.remove();
   /* v205 : le bandeau disparaît dès qu'on quitte l'accueil (il recouvrait le bas des jeux : flotte, clavier, pions) */
   const iv=setInterval(()=>{if(!document.body.contains(d)){clearInterval(iv);return}if(typeof space!=='undefined'&&space!=='home'){d.remove();clearInterval(iv)}},700);
   const ok=d.querySelector('#notifok');if(ok)ok.onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){pushSubscribe();d.remove();}else show();}catch(e){}};
