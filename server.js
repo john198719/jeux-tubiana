@@ -1998,7 +1998,7 @@ function pubProfile(m) {
   return { name, avatar, photo };
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
-const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', cfg: pubCfgPub(r), games: PUB_GAMES });
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, cfg: pubCfgPub(r), games: PUB_GAMES });
 const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
@@ -2078,7 +2078,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: String(m.pass || '').slice(0, 40), phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -2172,11 +2172,13 @@ function pubHandle(ws, c, m) {
     case 'pubJoin':
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
-      pubJoin(ws, c, pubRooms.get(String(m.id || ''))); break;
+      { const room = pubRooms.get(String(m.id || ''));
+        if (room && room.pass && room.hostPid !== c.pid && String(m.pass || '') !== room.pass) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : mot de passe incorrect.' });
+        pubJoin(ws, c, room); } break;
     case 'pubQuick': {
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
-      const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
+      const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && !x.pass && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
       if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });
       break;
     }
