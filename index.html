@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v239';
+const APP_VER='Version 24/12 · v240';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1929,9 +1929,10 @@ function gjAccountHtml(){
 
 function gjPromptHtml(){return `<div class="gjacc"><div class="gjacct">✨ Décris ton jeu</div>
  <div class="help" style="margin:0 0 10px">Gratuit sans carte : 12 jeux de base + 2 générations offertes. Ton idée remplit un modèle éprouvé, jamais de code libre.</div>
- <textarea class="nin2" id="gjPrompt" rows="3" maxlength="300" placeholder="Ex : un quiz sur les films des années 80 pour l’anniversaire de ma mère" style="display:block;width:100%;box-sizing:border-box"></textarea>
+ <textarea class="nin2" id="gjPrompt" rows="3" maxlength="500" placeholder="Ex : un quiz sur les films des années 80 pour l’anniversaire de ma mère" style="display:block;width:100%;box-sizing:border-box"></textarea>
  <div class="gjrow" style="margin-top:8px"><button class="btn alt" id="gjPreview">Aperçu gratuit</button><button class="btn" id="gjCreate">Créer mon jeu · 1 crédit</button></div>
  <div class="help" id="gjPromptMsg"></div>
+ ${(gjAccount&&gjAccount.games&&gjAccount.games.length)?'<div class="help" style="margin-top:10px"><b>Mes jeux privés</b><br>'+gjAccount.games.map(g=>pubEsc(g.title)+' <button class="publink" data-retouche="'+g.id+'" style="background:none;border:0;cursor:pointer">Retoucher</button>').join('<br>')+'</div>':''}
  <button class="publink" id="gjBug" style="background:none;border:0;cursor:pointer;padding:6px 0">🐞 Signaler un bug</button></div>`}
 function gjBindPrompt(){
  const msg=t=>{const e=$('#gjPromptMsg');if(e)e.textContent=t};
@@ -1943,6 +1944,8 @@ function gjBindPrompt(){
   msg('Création + partie simulée de test…');
   try{const r=await fetch('/prompt/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})});const j=await r.json();
    if(j.account)gjAccount=j.account;msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{if(space==='home')buildHome()},2500);}catch(e){msg('Création impossible, réessaie.')}};
+ document.querySelectorAll('[data-retouche]').forEach(b=>b.onclick=async()=>{const prompt=window.prompt('Que veux-tu changer dans ce jeu ? (2 retouches incluses par crédit)')||'';if(!prompt)return;msg('Retouche + retest…');
+  try{const r=await fetch('/prompt/retouche',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.retouche,prompt})});const j=await r.json();if(j.account)gjAccount=j.account;msg(j.msg||'Réessaie.')}catch(e){msg('Retouche impossible.')}});
  const bg=$('#gjBug');if(bg)bg.onclick=async()=>{const text=prompt('Décris le bug :')||'';if(!text)return;
   try{const r=await fetch('/bug/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({text,log:navigator.userAgent,gameId:(gjAccount&&gjAccount.games&&gjAccount.games[0]&&gjAccount.games[0].id)||''})});const j=await r.json();if(j.account)gjAccount=j.account;msg(j.msg);}catch(e){msg('Signalement impossible, réessaie.')}};}
 
