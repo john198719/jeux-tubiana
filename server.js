@@ -388,7 +388,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v269 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v270 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -596,6 +596,37 @@ function promptTest(tpl, items) { // simulation complète : 4 joueurs (1 humain 
   const ok = Object.values(checks).every(Boolean);
   return { ok, checks, players: players.map(pl => ({ name: pl.name, score: pl.score })), msg: ok ? 'Partie simulée jusqu’au classement : joueurs, réponses, scores et fin OK.' : 'Simulation refusée.' };
 }
+function aiProvider(key) {
+  if (/^AIza[\w-]{20,}$/.test(key)) return 'gemini';
+  if (/^sk-ant-[\w-]{20,}$/.test(key)) return 'anthropic';
+  if (/^sk-(proj-)?[\w-]{20,}$/.test(key)) return 'openai';
+  if (/^[A-Za-z0-9]{32}$/.test(key)) return 'mistral';
+  return '';
+}
+async function aiCall(key, ask) {
+  const prov = aiProvider(key);
+  if (!prov) return { err: 'Clé IA non reconnue : fournisseurs supportés Gemini, OpenAI, Anthropic, Mistral. Vérifie ta clé, ou utilise tes crédits (20 générations pour 4,90 €).' };
+  try {
+    if (prov === 'gemini') {
+      const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
+      for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, key); if (rr.status === 200) return { text: rr.j.candidates[0].content.parts.map(x => x.text || '').join(''), provider: prov };
+        if ([400, 401, 403].includes(rr.status)) return { err: 'Clé Gemini invalide ou refusée : vérifie-la dans Google AI Studio.' }; }
+      return { err: 'Gemini indisponible ou quota atteint, réessaie.' };
+    }
+    if (prov === 'openai' || prov === 'mistral') {
+      const url = prov === 'openai' ? 'https://api.openai.com/v1/chat/completions' : 'https://api.mistral.ai/v1/chat/completions';
+      const model = prov === 'openai' ? 'gpt-4o-mini' : 'mistral-small-latest';
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: ask }], response_format: { type: 'json_object' } }) });
+      if ([401, 403].includes(r.status)) return { err: 'Clé ' + prov + ' invalide ou refusée : vérifie-la chez le fournisseur.' };
+      if (!r.ok) return { err: prov + ' indisponible (' + r.status + '), réessaie.' };
+      const j = await r.json(); return { text: j.choices[0].message.content, provider: prov };
+    }
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: 'claude-haiku-4-5', max_tokens: 2000, messages: [{ role: 'user', content: ask }] }) });
+    if ([401, 403].includes(r.status)) return { err: 'Clé Anthropic invalide ou refusée : vérifie-la chez Anthropic.' };
+    if (!r.ok) return { err: 'Anthropic indisponible (' + r.status + '), réessaie.' };
+    const j = await r.json(); return { text: j.content.map(x => x.text || '').join(''), provider: prov };
+  } catch (e) { return { err: 'Fournisseur IA injoignable, réessaie.' }; }
+}
 async function promptGenerate(prompt, ownKey, useCredit, tplForce) {
   const tpl = PROMPT_TEMPLATES[tplForce] ? tplForce : promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
   let items = null;
@@ -606,7 +637,9 @@ async function promptGenerate(prompt, ownKey, useCredit, tplForce) {
        tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
        'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
     const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-    for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, useCredit ? '' : ownKey); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
+    if (ownKey && !useCredit) { const r = await aiCall(ownKey, ask); if (r.err) return { error: r.err };
+      try { const parsed = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim()); items = promptCleanItems(tpl, Array.isArray(parsed) ? parsed : (parsed.items || parsed.questions || [])); } catch (e) {} }
+    else for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
     if (!items || !items.length) return null;
   } else if (process.env.AUTH_DEV === '1') items = promptCleanItems(tpl, promptFallbackItems(tpl, prompt));
   else return null;
@@ -803,9 +836,9 @@ async function authHttp(req, res, u) {
     const guard = promptGuard(a, prompt, ipOf(req), ''); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
     try {
     const useCredit = !ownKey && (a.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
-    if (!ownKey && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' });
+    if (!ownKey && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' });
     const game = await promptGenerate(prompt, ownKey, useCredit);
-    if (!game || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable'); return jsonRes(res, 502, { ok: false, msg: 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' }); }
+    if (!game || game.error || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable'); return jsonRes(res, 502, { ok: false, msg: (game && game.error) || 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' }); }
     if (useCredit) creditMove(a, -1, 'Création jeu par prompt', guard.creditType);
     a.games = a.games || []; a.games.unshift(game); promptDone(a, true, game.title);
     return jsonRes(res, 200, { ok: true, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte (1 crédit = ce jeu + 2 retouches). Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.' });
@@ -1567,7 +1600,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v269 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v270 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1722,7 +1755,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v269 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v270 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2553,7 +2586,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v269 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v270 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2806,7 +2839,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v269 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v270 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3008,7 +3041,7 @@ function pubHandle(ws, c, m) {
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut générer dans le Studio du salon.' }); return; }
       const ownKey = String(m.ownKey || '').trim().slice(0, 200), theme = pubTxt(m.theme, 60);
       const useCredit = !ownKey && c.account && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé Gemini (elle reste dans ton navigateur).' }); return; }
+      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral) (elle reste dans ton navigateur).' }); return; }
       if (!theme) { send(ws, { t: 'pubErr', msg: 'Écris un thème à générer.' }); return; }
       if (r.custom.q.length >= 20) { send(ws, { t: 'pubErr', msg: 'Limite atteinte pour ce salon (20 créations).' }); return; }
       send(ws, { t: 'pubErr', msg: useCredit ? '⏳ Génération avec 1 crédit…' : '⏳ Génération avec ta clé…' });
@@ -3048,13 +3081,13 @@ function pubHandle(ws, c, m) {
       const prompt = String(m.prompt || '').trim().slice(0, 501), ownKey = String(m.ownKey || '').trim().slice(0, 200);
       if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
       const useCredit = !ownKey && (c.account.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
-      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé Gemini.' }); return; }
+      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' }); return; }
       if ((c.account.games || []).length >= 20) { send(ws, { t: 'pubErr', msg: 'Maximum 20 jeux privés sauvegardés par compte.' }); return; }
       const guard = promptGuard(c.account, prompt, c.ip, r.id); if (guard.err) { send(ws, { t: 'pubErr', msg: guard.err }); return; }
       send(ws, { t: 'pubErr', msg: '⏳ Création + partie simulée de test…' });
       (async () => { try {
         const game = await promptGenerate(prompt, ownKey, useCredit);
-        if (!game) { promptDone(c.account, false, 'salon génération échouée'); send(ws, { t: 'pubErr', msg: 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
+        if (!game || game.error) { promptDone(c.account, false, 'salon génération échouée'); send(ws, { t: 'pubErr', msg: (game && game.error) || 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
         if (useCredit) creditMove(c.account, -1, 'Création jeu par prompt (salon)', guard.creditType);
         c.account.games = c.account.games || []; c.account.games.unshift(game); promptDone(c.account, true, game.title);
         for (const it of game.items) { if ((r.custom[game.kind] || []).length >= 20) break; r.custom[game.kind].push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); }
@@ -3097,7 +3130,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v269 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v270 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
