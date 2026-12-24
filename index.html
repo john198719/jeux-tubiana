@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v212';
+const APP_VER='Version 24/12 · v213';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -4148,9 +4148,17 @@ document.addEventListener('change',e=>{
 .grimbig figcaption{position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center}</style>
 <script>/* musique douce pendant le diaporama grimaces */
 setInterval(()=>{const big=document.querySelector('.grimbig');if(!big&&window._grimusic&&!window._grimusic.paused){window._grimusic.pause();window._grimusic.currentTime=0}
- if(big){const figs=[...big.querySelectorAll('figure')];if(figs.length){const k=Math.floor(Date.now()/1000)%figs.length;figs.forEach((f,i)=>f.style.opacity=i===k?'1':'0');}}
+ if(big){const figs=[...big.querySelectorAll('figure')];
+  if(figs.length){ /* v213 rythme générique : parfois rapide, parfois lent, jamais trop lent */
+   if(!big._t0||big._n!==figs.length){big._t0=Date.now();big._n=figs.length}
+   const pat=[1.8,1.2,.7,.7,2.2,1,.6,.6,1.5,2.4,.9,.9,1.7,1.1,.8,2];
+   let t=((Date.now()-big._t0)/1000)%pat.reduce((a,b)=>a+b,0),k=0;
+   while(t>pat[k%pat.length]){t-=pat[k%pat.length];k++}
+   k=k%figs.length;
+   if(big._k!==k){big._k=k;figs.forEach((f,i)=>{f.style.opacity=i===k?'1':'0';const im=f.querySelector('img');if(im){im.style.transition='none';im.style.transform='scale(1.02)';requestAnimationFrame(()=>{im.style.transition='transform '+(pat[k%pat.length]+.8)+'s linear';im.style.transform='scale(1.12) translateX('+(k%2?'-1.5%':'1.5%')+')'})}})}
+  }}
  if(big&&typeof selMus!=='undefined'){if(!selMus){selMus=new Audio('/musique-selection.mp3');selMus.loop=true}
-  selMus.volume=.18;if(selMus.paused&&!muted)selMus.play().catch(()=>{})}},1000);
+  selMus.volume=.18;if(selMus.paused&&!muted)selMus.play().catch(()=>{})}},100);
 </script>
 
 <script>/* notification quand quelqu'un rejoint, jeu en arrière-plan */
@@ -4482,7 +4490,7 @@ body.quimode .theme{font-size:20px;margin:2px 0}
 .quibtn,.quiyn button{padding:11px 8px;font-size:16px}
 .quigrid{gap:4px;margin-top:6px}
 
-.grimbig figure{animation:none!important;transition:opacity .25s}
+.grimbig figure{animation:none!important;transition:opacity .7s ease}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
