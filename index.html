@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v235';
+const APP_VER='Version 24/12 · v236';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2010,13 +2010,14 @@ function buildPublic(){document.body.classList.remove('wiz');wzP=0;wzRoomId=null
  ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
  ${pubProfileHtml()}
  <div class="pubcard"><h2>2 · ${open.length?'Salons ouverts':'Aucun salon ouvert'}</h2>
- ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><div class="pubroom-tx"><b>${pubEsc(r.name)}</b><span>${pubEsc(r.modeLabel)} · ${r.humans} joueur${r.humans>1?'s':''}</span></div><button class="btn pubjoin" data-join="${r.id}">REJOINDRE</button></div>`).join('')}</div>`
+ ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><div class="pubroom-tx"><b>${r.locked?'🔐 ':''}${pubEsc(r.name)}</b><span>${pubEsc(r.modeLabel)} · ${r.humans} joueur${r.humans>1?'s':''}</span></div><button class="btn pubjoin" data-join="${r.id}" data-locked="${r.locked?1:''}">REJOINDRE</button></div>`).join('')}</div>`
   :'<div class="help">Crée le tien :</div>'}
+ <input class="nin2" id="pubPass" maxlength="40" placeholder="🔐 Mot de passe du salon (facultatif)" style="display:block">
  <button class="btn pubbig pubplay" id="pubCreateGo">➕ CRÉER UN NOUVEAU SALON</button></div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`; /* v203 : maquette validée, titre une ligne, un seul MENU en haut */
  pubBindProfile();
- const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubCreate',name:'Salon de '+profile.name,mode:'mix',profile})};
- document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(profile)send({t:'pubJoin',id,profile})});
+ const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubCreate',name:'Salon de '+profile.name,mode:'mix',pass:(($('#pubPass')||{}).value||'').trim(),profile})};
+ document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(!profile)return;const pass=b.dataset.locked?(prompt('🔐 Mot de passe du salon :')||''):'';send({t:'pubJoin',id,pass,profile})});
  menuSync();pttUpdate();
 }
 function pubCustomHtml(){
