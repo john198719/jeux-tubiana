@@ -1262,7 +1262,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v261';
+const APP_VER='Version 24/12 · v262';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1453,7 +1453,10 @@ const src=id=>{if(space!=='family')return '';const c=CH.find(x=>x.id===id);retur
 
 let AU={sons:90,voix:100,micro:100};try{Object.assign(AU,JSON.parse(localStorage.getItem('gj_audio')||'{}'))}catch(e){}
 const auSons=()=>Math.max(0,Math.min(100,AU.sons))/100,auVoix=()=>Math.max(0,Math.min(200,AU.voix))/100,auMicro=()=>Math.max(0,Math.min(200,AU.micro))/100;
-function auApply(){try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}
+function gjSaved(){let e=document.getElementById('gjsaved');if(!e){e=document.createElement('div');e.id='gjsaved';e.textContent='✔ Enregistré';e.style.cssText='position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:400;background:#2d5a3d;color:#fff;font:800 13px sans-serif;padding:6px 12px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none';document.body.append(e)}
+ e.style.opacity='1';clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity='0',1400)}
+let gjPrefsTm=0;function gjPrefsSync(data){try{const tok=localStorage.getItem('gj_auth');if(tok){clearTimeout(gjPrefsTm);gjPrefsTm=setTimeout(()=>fetch('/me/prefs',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify(data)}).then(r=>r.json()).then(j=>{if(j.saved)gjSaved()}).catch(()=>{}),400)}else gjSaved()}catch(e){}}
+function auApply(){try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){} gjPrefsSync({audio:AU});
  try{if(typeof vOutG!=='undefined'&&vOutG)vOutG.gain.setTargetAtTime(vSpk?2.2*auVoix():0,vCtx().currentTime,.05)}catch(e){}
  try{(window._micGains||[]).forEach(g=>g.gain.setTargetAtTime(1.05*auMicro(),AC.currentTime,.05))}catch(e){}
  document.querySelectorAll('.ausons').forEach(x=>{if(document.activeElement!==x)x.value=AU.sons});document.querySelectorAll('.auvoix').forEach(x=>{if(document.activeElement!==x)x.value=AU.voix});document.querySelectorAll('.aumicro').forEach(x=>{if(document.activeElement!==x)x.value=AU.micro});
@@ -2233,7 +2236,7 @@ async function pubEnsureProfileInner(){
  }
  const profile={name,avatar:src.avatar||'🦊',photo:src.photo||''};
  pubProfile=profile;pubDraft={...profile};pubEdit=false;
- try{localStorage.setItem('fnb_pub_profile',JSON.stringify(profile))}catch(e){}
+ try{localStorage.setItem('fnb_pub_profile',JSON.stringify(profile))}catch(e){} if(typeof gjPrefsSync==='function')gjPrefsSync({profile});
  pubErr=pubPhotoErr||'';pubPhotoErr='';
  return profile;
 }
@@ -4386,7 +4389,7 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
-<style>/* v261 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
+<style>/* v262 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
 #cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));right:6px;z-index:45;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;max-height:calc(100dvh - 170px)}
 #cambox:empty{display:none}
 #camhead{pointer-events:auto;border:2px solid #b7a6f5;background:#17142bee;color:#fff;border-radius:999px;font-weight:900;font-size:11px;padding:3px 9px;cursor:pointer;touch-action:none}
@@ -5502,7 +5505,7 @@ document.addEventListener('pointerdown',function(e){
 });
 </script>
 <style>
-/* v261 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
+/* v262 tuiles premium : illustrations visibles, nom sur bandeau foncé, badge/cadenas en coin */
 #wzpub .gjpremtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:150px!important;border:2px solid #35573F!important;background-size:cover!important;background-position:center!important;overflow:hidden}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="qui"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-qui.jpg)!important}
 #wzpub .gjpremtiles .wtile.illus[data-pgame="poker"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-poker.jpg)!important}
@@ -5522,7 +5525,7 @@ document.addEventListener('pointerdown',function(e){
 @media(max-width:380px){#wzpub .gjpremtiles .wtile.illus{min-height:132px!important}#wzpub .gjpremtiles .wtile.illus .nm{font-size:12.5px!important}}
 </style>
 <style>
-/* v261 contrastes : aucun texte invisible, public palette E + jeux */
+/* v262 contrastes : aucun texte invisible, public palette E + jeux */
 .gjeyebrow,body.pub .appver{color:#776857!important}
 body.pub .btn:disabled,#wzpub .btn:disabled{background:#E9DFCE!important;color:#6B5B45!important}
 .mcdef,.mcdefs{color:#FFFBF1!important}
@@ -5540,7 +5543,7 @@ body.pub .mcscore{color:#2E4F3A!important}
 </style>
 
 <style>
-/* v261 contrastes jeux publics palette E + carte nouveaux jeux */
+/* v262 contrastes jeux publics palette E + carte nouveaux jeux */
 body.pub .imsub,body.pub .imlis,body.pub .imsnd,body.pub .dhint,body.pub .nvhelp,body.pub .pknote{color:#2E4F3A!important}
 body.pub .pkhand,body.pub .nbverdict,body.pub .nv-title{color:#241B12!important}
 body.pub #ctl [style*="color:#ffd400"],body.pub #stage [style*="color:#ffd400"],body.pub #ctl [style*="color:#ffe600"],body.pub #stage [style*="color:#ffe600"],body.pub #ctl [style*="color:#2bff8a"],body.pub #stage [style*="color:#2bff8a"],body.pub #ctl [style*="color:#cfc"],body.pub #stage [style*="color:#cfc"]{color:#2E4F3A!important}
@@ -5561,12 +5564,12 @@ body.pub .minichoice button small{color:#241B12!important}
 body.pub .who{color:#241B12!important}
 </style>
 <style>
-/* v261 webcams rangée horizontale en haut, petites tuiles, défilante */
+/* v262 webcams rangée horizontale en haut, petites tuiles, défilante */
 #cambox{top:calc(52px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);flex-direction:row!important;align-items:flex-start!important;max-width:96vw;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #cambox::-webkit-scrollbar{display:none}
 #cambox .cam-tile{flex:0 0 auto}
 #camhead{flex:0 0 auto;align-self:flex-start}
-/* v261 poker premium palette E, table verte, action corail épaisse */
+/* v262 poker premium palette E, table verte, action corail épaisse */
 body.pub .pkhand{color:#FFFBF1!important;background:#17142b99;border-radius:999px;padding:3px 12px}
 body.pub .pkraise{background:#E8836B!important;color:#241B12!important;border:0!important;border-radius:16px!important;box-shadow:0 4px 0 #B85A44!important;font-weight:900}
 body.pub .pkcall{box-shadow:0 4px 0 #223B2A!important;border-radius:16px!important}
