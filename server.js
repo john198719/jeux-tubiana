@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v252 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v253 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1448,7 +1448,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v252 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v253 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1603,7 +1603,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v252 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v253 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2434,7 +2434,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v252 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v253 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2687,7 +2687,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v252 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v253 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -2978,7 +2978,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v252 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v253 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
@@ -3355,13 +3355,13 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i].name, color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    name: i => players[i].name, player: i => players[i], curKind: globalThis.__curKind||'', color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
     champ: async (w, l, title) => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); },
-    duel: async (a, b, title) => { bc({ t: 'vs', title, vs: [a, b].map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: 3000 }); await sleep(3300); },
+    duel: async (a, b, title) => { bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); },
     announce: (title, rule, ic) => announce(n, title, rule, ic, 2600),
     ls: (i, v) => { players[i].ls = v; }, push: () => pushLanes(),
     rank: async (al, score, fmt) => { const rank = al.slice().sort((a, b) => score(b) - score(a)); rank.forEach(i => { players[i].ls = fmt(i); }); pushLanes(); bc({ t: 'sfx', n: 'rank' }); await recap(rank.map(i => [i, fmt(i)]), 'CLASSEMENT', tieLoser(al, score) === null); },
@@ -3378,7 +3378,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i].name, player: i => r.players[i], curKind: r.curKind||'', color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
@@ -3580,7 +3580,7 @@ async function duelTournament(ctx, match, title, icon) {
       const tag = `${label}${duels > 1 ? ` · DUEL ${num}/${duels}` : ''}`;
       await ctx.duel(a, b, tag);
       const r = await match(ctx, a, b, label);
-      done[k] = r.winner; next.push(r.winner); out.push(r.loser);
+      done[k] = r.winner; next.push(r.winner); out.push(r.loser); try{const kind=ctx.curKind||globalThis.__curKind||'';statOf(ctx.player(r.winner),kind).w++;statOf(ctx.player(r.loser),kind).l++}catch(e){}
       await ctx.champ(r.winner, r.loser, tag);
     }
     if (duels > 1) await board(-1, 3000);
@@ -4220,7 +4220,8 @@ async function miniPoker(ctx){
 }
 
 
-const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; return { n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
+const statOf=(p,kind)=>{p.stats=p.stats||{};return p.stats[kind]||(p.stats[kind]={w:0,l:0})};
+const pubVs = (r, idxs) => idxs.map(i => { const p = r.players[i]; const st=statOf(p,r.curKind||''); return { w:st.w, l:st.l, n: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, c: PUB_CHARS[p.k % PUB_CHARS.length].color, u: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊'), bot: !!p.bot }; });
 const PUB_RFN = { quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGame(r) {
   const elim = [], points = {}, wins = {};
@@ -4241,9 +4242,9 @@ async function pubGame(r) {
         if (!pool.length) pool = ['quiz'];
         bag = bag.filter(g => pool.includes(g));
         if (!bag.length) { bag = shuffle(pool); if (bag.length > 1 && bag[bag.length - 1] === last) bag.reverse(); }
-        const kind = schedule[party - 1] && PUB_RFN[schedule[party - 1]] ? schedule[party - 1] : bag.pop(); last = kind;
+        const kind = schedule[party - 1] && PUB_RFN[schedule[party - 1]] ? schedule[party - 1] : bag.pop(); last = kind; r.curKind = kind;
         if (!r.cfg.games.includes(kind)) await pubAnn(r, n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs. On départage avec des questions.', '⚖️');
-        if (n > 1 && pubAlive(r).length > 1) { pubSendRoom(r, { t: 'vs', vs: pubVs(r, pubAlive(r)), ms: 3800 }); await pubSleep(r, 4100); }
+        if (n > 1 && pubAlive(r).length > 2) { pubSendRoom(r, { t: 'vs', vs: pubVs(r, pubAlive(r)), ms: 3800 }); await pubSleep(r, 4100); }
         const loser = await PUB_RFN[kind](r, n);
         ties = loser === null ? ties + 1 : 0;
         if (loser === null && ties >= 2) { // deux égalités de suite : tirage au sort entre les ex æquo
@@ -4264,7 +4265,7 @@ async function pubGame(r) {
       }
       const w = pubAlive(r)[0];
       if (w != null) {
-        wins[w]++;
+        wins[w]++; try{statOf(r.players[w],r.curKind||'').w++; elim.forEach(i=>statOf(r.players[i],r.curKind||'').l++)}catch(e){}
         const ranking = [...pubAlive(r), ...elim.slice().reverse()];
         r.players.forEach((p,i)=>{ if (!p.kicked && !elim.includes(i)) points[i] += 10; });
         r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
@@ -4313,7 +4314,7 @@ async function startGame() {
   pushLanes(); syncAll();
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
-    bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => ({ n: p.name, c: colorOf(i), u: portrait(i) })), ms: introMs });
+    bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => { const st=statOf(p,globalThis.__curKind||''); return { n: p.name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: introMs });
     setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
@@ -4332,8 +4333,8 @@ async function startGame() {
       while (aliveIdx().length > 1 && (schedule.length === 1 || roundIdx < 1)) {
         const n = party, a = aliveIdx().length;
         players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
-        if (roundIdx > 0) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: vsMs }); await sleep(vsMs + 300); }
-        const kindS = schedule[party - 1]; const rf = RFN[kindS] || nextRound();
+        if (roundIdx > 0 && aliveIdx().length > 2) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => ({ n: players[i].name, c: colorOf(i), u: portrait(i) })), ms: vsMs }); await sleep(vsMs + 300); }
+        const kindS = schedule[party - 1]; globalThis.__curKind = kindS; const rf = RFN[kindS] || nextRound();
         if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
         ties = loser === null ? ties + 1 : 0;
@@ -4347,7 +4348,7 @@ async function startGame() {
         roundIdx++;
       }
       const w = aliveIdx()[0] ?? players.map((p,i)=>i).sort((a,b)=>points[b]-points[a])[0];
-      if (w != null) wins[w]++;
+      if (w != null) { wins[w]++; try{statOf(players[w],globalThis.__curKind||'').w++; elimOrder.forEach(i=>statOf(players[i],globalThis.__curKind||'').l++)}catch(e){} }
       const ranking = [...aliveIdx(), ...elimOrder.slice().reverse()];
       players.forEach((p,i)=>{ if (!elimOrder.includes(i)) points[i] += 10; });
       noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
@@ -4359,7 +4360,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im }))); /* personne par personne, toutes ses photos, puis la suivante, en boucle */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
+          await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;laneH=null;res()}};laneH=(i,b)=>{if(b===0)fin()};setTimeout(fin,150000/TS)}); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
@@ -4368,7 +4369,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im }))); /* personne par personne, toutes ses photos, puis la suivante, en boucle */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await collect({ who: players.map((p, i) => i).filter(i => !players[i].bot), dur: 150000, max: 6, botFn: () => ({ b: 0, t: 1000 }) }); noCtl(); }
+          await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;laneH=null;res()}};laneH=(i,b)=>{if(b===0)fin()};setTimeout(fin,150000/TS)}); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
       }
