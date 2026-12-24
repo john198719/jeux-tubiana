@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v219';
+const APP_VER='Version 24/12 · v221';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3151,10 +3151,10 @@ function mgRender(c){
   const Q=window._qui,face=n=>'<span class="quiface" style="background-position:'+((n%8)/7*100)+'% '+(((n/8)|0)/2*100)+'%"></span>';
   if(ctl.robotQ&&window._quiQ!==ctl.id){window._quiQ=ctl.id;try{const u=new SpeechSynthesisUtterance(ctl.robotQ);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);}catch(e){}}
   let act='';
-  if(ctl.phase==='ask'){const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?'];
-   act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Puis touche la catégorie, les visages s’élimineront tout seuls :</small></div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div>';}
+  if(ctl.phase==='ask'){const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?','🟤 Brun ?','💇 Cheveux longs ?','👴 Âgé ?','🧑 Jeune ?','👁️ Yeux bleus ?','🌀 Bouclés ?','💇 Frange ?','🤨 Gros sourcils ?','👂 Boucles oreilles ?','🔴 Haut rouge ?','🔵 Haut bleu ?','🟢 Haut vert ?','🟡 Haut jaune ?','🟣 Haut violet ?','⚫ Haut noir/gris ?','😁 Dents visibles ?','👁️ Yeux marrons ?','✂️ Cheveux courts ?','⭕ Lunettes rondes ?','⬛ Lunettes carrées ?','👒 Chapeau paille ?','🧢 Casquette ?','🧔 Barbe complète ?'];
+   act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Puis touche la catégorie, les visages s’élimineront tout seuls :</small></div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question au jeu</button><div class="quiheard" id="quiheard"></div>';}
   else if(ctl.phase==='askrobot'){ /* v205 : questions en boutons (le micro reste possible) : plus de blocage si la reconnaissance vocale ne marche pas */
-   const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?'];
+   const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?','🟤 Brun ?','💇 Cheveux longs ?','👴 Âgé ?','🧑 Jeune ?','👁️ Yeux bleus ?','🌀 Bouclés ?','💇 Frange ?','🤨 Gros sourcils ?','👂 Boucles oreilles ?','🔴 Haut rouge ?','🔵 Haut bleu ?','🟢 Haut vert ?','🟡 Haut jaune ?','🟣 Haut violet ?','⚫ Haut noir/gris ?','😁 Dents visibles ?','👁️ Yeux marrons ?','✂️ Cheveux courts ?','⭕ Lunettes rondes ?','⬛ Lunettes carrées ?','👒 Chapeau paille ?','🧢 Casquette ?','🧔 Barbe complète ?'];
    act='<div class="cmsg">❓ Touche la question à poser au robot</div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question</button><div class="quiheard" id="quiheard"></div>';}
   else if(ctl.phase==='answer')act=(ctl.robotQ?'<div class="quiq">🤖 « '+esc(ctl.robotQ)+' »</div><div class="cmsg">Réponds en touchant :</div>':'<div class="cmsg">🗣️ Réponds à voix haute, puis touche :</div>')+'<div class="quiyn"><button data-b="1" class="oui">✔ OUI</button><button data-b="2" class="non">✖ NON</button></div>';
   else if(ctl.phase==='elim')act='<div class="cmsg">'+esc(ctl.note||'')+'</div><div class="quiyn"><button id="quiguess" class="quibtn2">'+(Q.guess?'👆 Touche le visage que tu devines !':'🎯 DEVINER')+'</button><button data-b="3" class="quibtn2">✔ FINI, AU SUIVANT</button></div>';
@@ -3193,10 +3193,10 @@ document.addEventListener('click',e=>{
   const r=new SR();r.lang='fr-FR';r.interimResults=false;
   if(heard)heard.textContent='🎤 Je t’écoute… pose ta question !';
   r.onresult=ev=>{const tx=ev.results[0][0].transcript.toLowerCase();
-   const KW=[['chapeau',0],['casquette',0],['lunette',1],['barbe',2],['moustache',2],['blond',3],['femme',4],['fille',4],['chauve',5],['roux',6],['blanc',7]];
+   const KW=[['chapeau de paille',28],['paille',28],['casquette',29],['lunettes rondes',26],['lunettes carrées',27],['chapeau',0],['béret',0],['couvre-chef',0],['lunette',1],['barbe complète',30],['grosse barbe',30],['barbe',2],['moustache',2],['blond',3],['blonde',3],['femme',4],['fille',4],['madame',4],['dame',4],['chauve',5],['sans cheveux',5],['crâne',5],['roux',6],['rousse',6],['blanc',7],['grisonnant',7],['gris',7],['brun',8],['brune',8],['cheveux noirs',8],['noir',8],['long',9],['longue',9],['vieux',10],['vieille',10],['âgé',10],['âgée',10],['ancien',10],['papy',10],['mamie',10],['jeune',11],['yeux bleus',12],['bleu',12],['bouclé',13],['bouclée',13],['frisé',13],['frisée',13],['frange',14],['sourcil',15],['boucle d’oreille',16],['boucles d’oreilles',16],['rouge',17],['haut bleu',18],['chemise bleue',18],['vert',19],['verte',19],['jaune',20],['violet',21],['violette',21],['haut noir',22],['haut gris',22],['dents',23],['sourit',23],['sourire',23],['yeux marrons',24],['marron',24],['court',25],['courte',25]];
    const hit=KW.find(w=>tx.includes(w[0]));
    if(hit){if(heard)heard.textContent='✔ Compris : « '+tx+' »';send({t:'press',b:10+hit[1],ms:0});}
-   else if(heard)heard.textContent='🤖 Pas compris : « '+tx+' ». Réessaie avec chapeau, lunettes, barbe, blond, femme, chauve, roux ou cheveux blancs.';};
+   else if(heard)heard.textContent='🤖 Pas compris : « '+tx+' ». Réessaie avec chapeau, lunettes, barbe, blond, brun, femme, chauve, roux, cheveux blancs, cheveux longs, âgé, jeune ou yeux bleus.';};
   r.onerror=()=>{if(heard)heard.textContent='🎤 Micro refusé ou rien entendu : réessaie.';};
   try{r.start();}catch(x){}
  }

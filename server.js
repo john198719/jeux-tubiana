@@ -3061,9 +3061,9 @@ async function p4Match(ctx, a, b, label, resume) {
 /* ----- Qui est-ce ? : questions À L'ORAL au micro, aucune suggestion ----- */
 const QUI_NAMES=['Joe','Paul','Anita','David','Max','Bill','Susan','Alfred','Philip','Tom','Richard','Frans','Maria','Robert','Herman','Sam','Claire','Eric','George','Bernard','Charles','Anne','Alex','Peter'];
 const QUI_ATTRS=[ /* chapeau, lunettes, barbe/moustache, blond, femme, chauve, roux, cheveux blancs */
- [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23]];
-const QUI_SHORT=['Chapeau','Lunettes','Barbe ou moustache','Blond','Femme','Chauve','Roux','Cheveux blancs']; /* v205 : rappel de la question posée, en texte */
-const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?'];
+ [12,16,17,18,19],[0,1,9,15,16,18,23],[3,4,5,8,10,20,22],[0,2,3,17,20],[2,6,12,16,21],[1,5,9,10,14,15],[7,11],[1,6,23],[4,8,12,13,16,18,19,21,22],[2,12,16,21],[1,6,10,23],[7,11,13,17,21],[0,2],[0,4,8,20],[21,12],[4,10,15,22],[6],[9,16,17],[8,10,13,23],[1,3,12,14,19],[11,21],[6,15],[5,22],[0,2,3,7,11,14,16,17,21],[1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],[13,17,19,22,23],[0,16],[1,9,15,23],[12,20],[17,19],[3,4,10,20,22],[2,6,12,16,21]];
+const QUI_SHORT=['Chapeau','Lunettes','Barbe ou moustache','Blond','Femme','Chauve','Roux','Cheveux blancs','Cheveux bruns','Cheveux longs','Âgé','Jeune','Yeux bleus','Cheveux bouclés','Frange','Gros sourcils','Boucles d’oreilles','Haut rouge','Haut bleu','Haut vert','Haut jaune','Haut violet','Haut noir ou gris','Sourire dents visibles','Yeux marrons','Cheveux courts','Lunettes rondes','Lunettes carrées','Chapeau de paille','Casquette','Barbe complète','Femme (bis)']; /* v205 : rappel de la question posée, en texte */
+const QUI_Q=['Ton personnage porte-t-il un chapeau ?','Ton personnage porte-t-il des lunettes ?','Ton personnage a-t-il une barbe ou une moustache ?','Ton personnage a-t-il les cheveux blonds ?','Ton personnage est-il une femme ?','Ton personnage est-il chauve ?','Ton personnage a-t-il les cheveux roux ?','Ton personnage a-t-il les cheveux blancs ?','Ton personnage a-t-il les cheveux bruns ?','Ton personnage a-t-il les cheveux longs ?','Ton personnage est-il âgé ?','Ton personnage est-il jeune ?','Ton personnage a-t-il les yeux bleus ?','Ton personnage a-t-il les cheveux bouclés ?','Ton personnage a-t-il une frange ?','Ton personnage a-t-il de gros sourcils ?','Ton personnage porte-t-il des boucles d’oreilles ?','Ton personnage porte-t-il un haut rouge ?','Ton personnage porte-t-il un haut bleu ?','Ton personnage porte-t-il un haut vert ?','Ton personnage porte-t-il un haut jaune ?','Ton personnage porte-t-il un haut violet ?','Ton personnage porte-t-il un haut noir ou gris ?','Ton personnage sourit-il dents visibles ?','Ton personnage a-t-il les yeux marrons ?','Ton personnage a-t-il les cheveux courts ?','Ton personnage porte-t-il des lunettes rondes ?','Ton personnage porte-t-il des lunettes carrées ?','Ton personnage porte-t-il un chapeau de paille ?','Ton personnage porte-t-il une casquette ?','Ton personnage a-t-il une barbe complète ?','Ton personnage est-il une femme ?'];
 async function quiMatch(ctx,a,b,label,resume){
  const secret=resume?resume.secret:{[a]:rndInt(0,23),[b]:rndInt(0,23)}; if(!resume&&secret[b]===secret[a])secret[b]=(secret[b]+7)%24;
  const cand=resume?resume.cand:{[a]:[...Array(24).keys()],[b]:[...Array(24).keys()]};
@@ -3092,7 +3092,7 @@ async function quiMatch(ctx,a,b,label,resume){
    show('answer',{[turn]:'wait',[foe]:'answer',note:`🤖 Le robot demande à voix haute…`,robotQ:QUI_Q[attr]});
   }else if(ctx.bot(foe)){
    show('askrobot',{[turn]:'askrobot',[foe]:'wait',note:`🎤 Pose ta question à voix haute au robot`});
-   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
+   const ans=await ctx.collect([turn],180000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<39);
    attr=ans[turn]?ans[turn].b-10:0;
    const yes=QUI_ATTRS[attr].includes(secret[foe]);
    cand[turn]=cand[turn].filter(x=>QUI_ATTRS[attr].includes(x)===yes);
@@ -3104,7 +3104,7 @@ async function quiMatch(ctx,a,b,label,resume){
    turn=foe;continue;
   }else{
    show('ask',{[turn]:'ask',[foe]:'waitq',note:`🎤 ${ctx.name(turn)} pose sa question à voix haute`});
-   const qa=await ctx.collect([turn],300000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<18);
+   const qa=await ctx.collect([turn],300000,30,()=>({b:10,t:1000}),(i,v)=>v>=10&&v<39);
    attr=qa[turn]?qa[turn].b-10:0;
    show('answer',{[turn]:'wait',[foe]:'answer',note:`🗣️ ${ctx.name(foe)}, réponds à voix haute, puis touche OUI ou NON`});
   }
