@@ -2366,7 +2366,7 @@ async function pubRoundGrim(r, n) {
     const ack = o => { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.players[i].pid) send(ws, Object.assign({ t: 'grack' }, o)); };
     if (phK[i]) return ack({ ok: true, dup: true });
     if (!grImgOk(m.img)) return ack({ ok: false, why: 'photo refusée' });
-    phK[i] = m.img; ph[i] = m.img; (phs[i] = phs[i] || []).push(m.img); r.players[i].done = true; ack({ ok: true }); pubCtl(r, i, { mode: 'grim', ph: 'wait', g: Xc[0], l: Xc[1] }); pubPushLanes(r);
+    phK[i] = m.img; ph[i] = m.img; (phs[i] = phs[i] || []).push(m.img); r.grimAlbum = r.grimAlbum || {}; r.grimAlbum[r.players[i].name] = [...(r.grimAlbum[r.players[i].name] || []), m.img].slice(-40); r.players[i].done = true; ack({ ok: true }); pubCtl(r, i, { mode: 'grim', ph: 'wait', g: Xc[0], l: Xc[1] }); pubPushLanes(r);
   }, () => humans.filter(i => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id)).every(i => phK[i]));
   } /* fin des 4 grimaces */
   pubNoCtl(r);
@@ -3375,6 +3375,11 @@ async function pubGame(r) {
           const winOv = { k: 'win', id: PUB_CHARS[r.players[champ].k % PUB_CHARS.length].id, avatar: r.players[champ].bot ? '🤖' : (r.players[champ].avatar || '🦊'), photo: r.players[champ].bot ? '' : (r.players[champ].photo || ''), name: r.players[champ].name, order, say: '', party, parties: r.cfg.parties };
           winOv.grand = true; pubOv(r, winOv); await pubSleep(r, 13000); pubOv(r, null);
         } else {
+          const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+          if (allImgs.length) { pubSendRoom(r, { t: 'sfx', n: 'grimusic' });
+            pubStage(r, '<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+            r.players.forEach((p2, i) => { if (!p2.bot) pubCtl(r, i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 150 }); }); pubPushLanes(r);
+            let nextClicked = false; await pubCollect(r, 150000, (i, m) => { if (m.t === 'press') nextClicked = true; }, () => nextClicked).catch(() => {}); pubNoCtl(r); }
           pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: ranking.map(i => r.players[i].name), say: '', party, parties: r.cfg.parties });
           await pubSleep(r, 9000); pubOv(r, null);
         }
