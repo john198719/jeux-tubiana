@@ -647,12 +647,12 @@ async function authHttp(req, res, u) {
     if (process.env.RESEND_API_KEY) {
       try {
         const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p>Clique pour te connecter à Génère & Joue (lien valable 30 minutes) :</p><p><a href="' + link + '">Me connecter</a></p>' }) });
-        if (!r.ok) return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail refusé (' + r.status + '). Utilise Continuer avec Google.' });
-      } catch (e) { return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail impossible. Utilise Continuer avec Google.' }); }
+        if (!r.ok) return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail refusé (' + r.status + ').' + (process.env.GOOGLE_CLIENT_ID ? ' Utilise Continuer avec Google.' : ' Réessaie dans quelques minutes.') });
+      } catch (e) { return jsonRes(res, 502, { ok: false, msg: 'Envoi e-mail impossible.' + (process.env.GOOGLE_CLIENT_ID ? ' Utilise Continuer avec Google.' : ' Réessaie dans quelques minutes.') }); }
       return jsonRes(res, 200, { ok: true, msg: 'Lien envoyé à ' + a.email + ' (valable 30 minutes).' });
     }
     if (process.env.AUTH_DEV === '1') return jsonRes(res, 200, { ok: true, devLink: link, msg: 'Mode test : lien direct.' });
-    return jsonRes(res, 503, { ok: false, msg: 'Connexion par e-mail pas encore activée. Utilise Continuer avec Google.' });
+    return jsonRes(res, 503, { ok: false, msg: process.env.GOOGLE_CLIENT_ID ? 'Connexion par e-mail pas encore activée. Utilise Continuer avec Google.' : 'Connexion pas encore activée (Google et e-mail en cours de branchement). Tu peux déjà jouer gratuitement en salon.' });
   }
   if (u === '/auth/verify') {
     const p = verifyTok(qs.get('token'), 'magic'); const a = p && accGet(p.email); if (a) accClaimFree(a, req, 'e-mail');
@@ -713,6 +713,8 @@ async function authHttp(req, res, u) {
   }
 
   if (u === '/prompt/preview' && req.method === 'POST') {
+    const pv = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
+    if (!pv || !(accById(pv.uid) || accGet(pv.email))) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord : la création de jeu est attachée à ton compte.' });
     const raw = await readBody(req, 5000); let prompt = ''; try { prompt = String(JSON.parse(raw.toString('utf8')).prompt || '').trim().slice(0, 501); } catch (e) { }
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots (8 caractères minimum).' });
     const scopeErr = promptScopeRefusal(prompt); if (scopeErr || prompt.length > 500) return jsonRes(res, 400, { ok: false, msg: scopeErr || 'Prompt trop long : 500 caractères maximum.' });
@@ -1066,10 +1068,10 @@ function youIndex(pid) {
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
-  if (c.space === 'home') { send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: false, familyLocked: false, admin: !!c.admin, chars: pubChars() }); return; }
+  if (c.space === 'home') { send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: !!FAMPASS, familyLocked: !!FAMPASS && !PUBLIC_ONLY, admin: !!c.admin, chars: pubChars() }); return; }
   if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: false, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', space: 'family', familyLocked: !!FAMPASS, ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
     send(ws, { t: 'stage', html: String(V.stage).split('__FAMTOK__').join(c.famTok || ''), title: V.title });
@@ -1107,6 +1109,8 @@ wss.on('connection', (ws, req) => {
       if (!pid) return;
       const ip = ipOf(req), adm = !!m.at && adminTokenOk(m.at, pid); // ?admin= retiré : plus aucun mot de passe accepté en hello/URL
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
+      if (PUBLIC_ONLY) { if (space === 'family') space = 'home'; }
+      else if (space === 'home' || space === 'public') space = FAMPASS ? 'home' : 'family'; // v247 : service famille = entrée directe, aucun choix public/famille
       const famAuth = space === 'family' && !FAMPASS && !PUBLIC_ONLY; // mot de passe famille défini = pas d'entrée directe, passer par le champ
       if (space === 'family' && !famAuth) space = 'home';
       conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
@@ -1119,10 +1123,11 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'press') { const now = Date.now(); c.prate = (c.prate || []).filter(x => now - x < 10000); if (c.prate.length >= 200) return; c.prate.push(now); } // touches de jeu : limite à part (Tap rapide)
     else if (!['va', 'dr', 'gr', 'imr', 'start', 'cfg', 'reset', 'pick', 'host', 'propose', 'cam'].includes(m.t)) { const now = Date.now(); c.rate = (c.rate || []).filter(x => now - x < 10000); if (c.rate.length >= 60) return; c.rate.push(now); }
     if (m.t === 'adminLogin') {
-      if (c.space !== 'home') { send(ws, { t: 'adminerr', msg: 'Admin : depuis l’accueil seulement.' }); return; }
+      if (PUBLIC_ONLY || c.space === 'public') { send(ws, { t: 'adminerr', msg: 'Admin : service famille seulement, dans les Paramètres.' }); return; }
       if (!adminOk(typeof m.code === 'string' ? m.code.slice(0, 200) : '', c.ip)) { send(ws, { t: 'adminerr', msg: 'Code admin refusé ou temporairement bloqué.' }); return; }
       const at = issueAdminToken(c); c.admin = true;
       if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'adminok', at })); // envoi direct : le jeton ne passe pas le filtre public, destinataire unique
+      if (c.space === 'family' && famTokenOk(c.famTok)) { pushLobby(); pushRole(); }
       return;
     }
     if (m.t === 'adminLogout') {
@@ -1154,13 +1159,14 @@ wss.on('connection', (ws, req) => {
         const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam&&!isAdm)notifyPush(c.pid);
         if (isAdm) { issueAdminToken(c); c.admin = true; } else revokeAdminToken(c);
         syncTo(ws); pushLobby(); pushRole();
-      } else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
+      } else if (!PUBLIC_ONLY && !FAMPASS) { pubLeave(ws, false); c.space = 'family'; issueFamToken(c); syncTo(ws); pushLobby(); pushRole(); } // v247 : menu famille = salon famille, pas d'écran de choix
+      else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
     }
     if (m.t === 'lmres') { const rq = lmReq.get(m.id | 0); if (rq && rq.from.has(ws)) { const ok = rq.from.get(ws); (Array.isArray(m.r) ? m.r : []).slice(0, 30).forEach(p => { if (Array.isArray(p) && ok.has(String(p[0])) && okWikiUrl(String(p[1] || ''))) lmCache.set(String(p[0]), String(p[1])); }); rq.from.delete(ws); if (!rq.from.size) rq.done(); } return; } // public aussi : résolution d'images génériques par les navigateurs
     if (m.t === 'auth') { const p2 = verifyTok(m.token, 'session'); c.account = p2 ? (accById(p2.uid) || accGet(p2.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); const r2 = pubRoomOf(c); if (r2) pubSyncRoom(r2); return; }
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
-    if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
+    if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'cam', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
     if (!famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: false, familyLocked: false, chars: pubChars() }); return; }
     switch (m.t) {
@@ -2932,6 +2938,13 @@ function pubHandle(ws, c, m) {
       if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut supprimer le salon.' }); return; }
       pubDeleteRoom(r, r.phase === 'playing' ? 'hôte pendant partie' : 'hôte');
       break;
+    case 'cam': { /* v247 public : chacun n'envoie que sa propre caméra, volontaire, jamais forcée par l'hôte ; relais au seul salon */
+      if (!r || typeof m.img !== 'string' || m.img.length > 60000 || !m.img.startsWith('data:image/jpeg')) return;
+      const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
+      const now = Date.now(); if (now - (c.camAt || 0) < 300) return; c.camAt = now;
+      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', pid: c.pid, name: me.name, img: m.img });
+      break;
+    }
     case 'va': {
       if (!r || r.phase !== 'playing' || !r.cfg.voice || !c.pubMic) return;
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
