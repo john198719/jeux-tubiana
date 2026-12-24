@@ -370,7 +370,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v257 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v258 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -858,8 +858,9 @@ async function adminHttp(req, res, u) {
     return jsonRes(res, 200, { ok: true, bugs: GJ.bugs.filter(b => b.status === 'ouvert').slice().reverse(), services, ordersBloquees: GJ.orders.filter(o => !o.applied), refus: GJ.promptLog.filter(x => ['refused', 'rate', 'quota', 'free-denied'].includes(x.type)).slice(-50).reverse(), audit: GJ.audit.slice(-50).reverse() });
   }
   if (u === '/admin/api/market') {
+    GJ.market.sales.forEach(x => { const due = x.dueAt || x.at + 48 * 3600000; if (x.status === 'paid' && x.payoutStatus !== 'reversé' && due - Date.now() < 6 * 3600000 && !x.alerted) { x.alerted = true; adminAlert('Reversement créateur à échéance', x.creator + ' — ' + (x.creatorShare / 100) + ' € dus avant ' + new Date(due).toISOString()); } });
     const creators = [...new Set(GJ.market.sales.map(x => x.creator))].map(email => ({ email, ...creatorLedger(email) }));
-    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.map(l => ({ ...marketPub(l), status: l.status, creator: l.creator, reason: l.reason || '', testsOk: !!(l.tests && l.tests.ok) })).reverse(), sales: GJ.market.sales.slice().reverse(), creators, sellers: Object.entries(GJ.market.sellers || {}).map(([email, sv]) => ({ email, ...sellerPub(sv) })), payouts: GJ.market.payouts.slice().reverse(), reports: GJ.market.reports.slice().reverse() });
+    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.map(l => ({ ...marketPub(l), status: l.status, creator: l.creator, reason: l.reason || '', testsOk: !!(l.tests && l.tests.ok) })).reverse(), sales: GJ.market.sales.slice().reverse().map(x => ({ ...x, dueAt: x.dueAt || x.at + 48 * 3600000, late: x.status === 'paid' && x.payoutStatus !== 'reversé' && Date.now() > (x.dueAt || x.at + 48 * 3600000), sellerIbanMasked: (GJ.market.sellers[x.creator] || {}).ibanMasked || 'non renseigné' })), creators, sellers: Object.entries(GJ.market.sellers || {}).map(([email, sv]) => ({ email, ...sellerPub(sv) })), payouts: GJ.market.payouts.slice().reverse(), reports: GJ.market.reports.slice().reverse() });
   }
   if (u === '/admin/action' && req.method === 'POST') {
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
@@ -872,7 +873,7 @@ async function adminHttp(req, res, u) {
     if (['marketApprove','marketRefuse','marketRemove'].includes(d.action)) { const l = GJ.market.listings.find(x => x.id === d.listingId); if (!l) return jsonRes(res, 404, { ok: false }); l.status = d.action === 'marketApprove' ? 'approved' : d.action === 'marketRefuse' ? 'refused' : 'removed'; l.reason = String(d.reason || '').slice(0, 300); accSave(); return jsonRes(res, 200, { ok: true, status: l.status }); }
     if (d.action === 'marketRefund') { const sale = GJ.market.sales.find(x => x.id === d.saleId); if (!sale) return jsonRes(res, 404, { ok: false }); sale.status = 'remboursé'; const buyer = accounts.get(sale.buyer); if (buyer) buyer.licences = (buyer.licences || []).filter(x => x !== sale.listingId); accSave(); adminAlert('Remboursement marketplace', sale.id); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'sellerValidate' || d.action === 'sellerRefuse') { const sv = (GJ.market.sellers || {})[String(d.email || '')]; if (!sv) return jsonRes(res, 404, { ok: false }); sv.status = d.action === 'sellerValidate' ? 'validé' : 'refusé'; sv.validatedAt = Date.now(); accSave(); return jsonRes(res, 200, { ok: true, status: sv.status }); }
-    if (d.action === 'payoutDone') { const pay = GJ.market.payouts.find(x => x.id === d.payoutId); if (!pay) return jsonRes(res, 404, { ok: false }); pay.status = 'payé'; pay.paidAt = Date.now(); pay.reference = String(d.reference || ('VIR-' + pay.id)).slice(0, 60); accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'payoutDone') { const pay = GJ.market.payouts.find(x => x.id === d.payoutId); if (!pay) return jsonRes(res, 404, { ok: false }); pay.status = 'payé'; pay.paidAt = Date.now(); GJ.market.sales.forEach(x => { if (x.creator === pay.email && x.status === 'paid' && x.payoutStatus !== 'reversé' && x.at <= pay.at) x.payoutStatus = 'reversé'; }); pay.reference = String(d.reference || ('VIR-' + pay.id)).slice(0, 60); accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'resendLogin' && a) {
@@ -934,14 +935,14 @@ const marketSlug = (title, id) => String(title || 'jeu').normalize('NFD').replac
 const marketPub = l => ({ id: l.id, slug: l.slug, title: l.title, template: l.template, label: l.label, rules: l.rules, duration: l.duration, difficulty: l.difficulty, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), sales: GJ.market.sales.filter(x => x.listingId === l.id && x.status === 'paid').length, rating: (() => { const r = GJ.market.reviews.filter(x => x.listingId === l.id); return r.length ? Math.round(10 * r.reduce((a, x) => a + x.stars, 0) / r.length) / 10 : null; })(), reviews: GJ.market.reviews.filter(x => x.listingId === l.id).length, creator: l.creatorName || 'Créateur', category: l.category });
 function creatorLedger(email) {
   const sales = GJ.market.sales.filter(x => x.creator === email);
-  const now = Date.now(), hold = 14 * 86400000;
+  const now = Date.now(), hold = 48 * 3600000;
   const pending = sales.filter(x => x.status === 'paid' && now - x.at < hold).reduce((a, x) => a + x.creatorShare, 0);
   const availableGross = sales.filter(x => x.status === 'paid' && now - x.at >= hold).reduce((a, x) => a + x.creatorShare, 0);
   const paidOut = GJ.market.payouts.filter(x => x.email === email && x.status === 'payé').reduce((a, x) => a + x.amount, 0);
   const requested = GJ.market.payouts.filter(x => x.email === email && x.status === 'demandé').reduce((a, x) => a + x.amount, 0);
-  return { sales: sales.length, gross: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.price, 0), creatorShare: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.creatorShare, 0), refunds: sales.filter(x => x.status === 'remboursé').length, pending, available: Math.max(0, availableGross - paidOut - requested), paidOut, requested, holdDays: 14, threshold: 2000 };
+  return { sales: sales.length, gross: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.price, 0), creatorShare: sales.filter(x => x.status === 'paid').reduce((a, x) => a + x.creatorShare, 0), refunds: sales.filter(x => x.status === 'remboursé').length, pending, available: Math.max(0, availableGross - paidOut - requested), paidOut, requested, holdHours: 48, threshold: 0 };
 }
-const MARKET_TERMS = 'Conditions marketplace Génère & Joue — Vendeur : majeur, jeu original créé par toi, aucune marque, célébrité, photo de personne, contenu copié ni donnée personnelle. Prix imposés 1,90 € / 2,90 € / 4,90 € selon la taille. Partage : 70 % créateur, 30 % plateforme, avant frais du prestataire de paiement et taxes applicables, sans promesse de revenu. Validation manuelle obligatoire, retrait ou suspension possibles en cas d’abus ou de signalement fondé. Retenue anti-fraude 14 jours, seuil de versement 20 €, demande depuis ton compte, validation admin, inscription vendeur avec identité et IBAN : IBAN jamais affiché en clair, stocké chiffré (AES-256-GCM), visible masqué seulement, validation admin du vendeur avant premier versement. La vente arrive à 100 % chez la plateforme via un prestataire conforme marketplace ; le registre calcule les 70 % dus au créateur. Versement par virement après validation admin, justificatif dans le compte, solde restant visible. Le créateur est responsable de ses déclarations fiscales et sociales ; la plateforme peut transmettre les montants aux autorités si la loi l’exige (DAC7). Tes revenus sont à déclarer selon ta situation fiscale. Acheteur : licence personnelle, jeu jouable dans ton compte et ton salon, invités gratuits pendant la partie, aucun export, revente ni redistribution. Remboursement si le jeu est injouable, avec reprise de la part créateur.';
+const MARKET_TERMS = 'Conditions marketplace Génère & Joue — Vendeur : majeur, jeu original créé par toi, aucune marque, célébrité, photo de personne, contenu copié ni donnée personnelle. Prix imposés 1,90 € / 2,90 € / 4,90 € selon la taille. Partage : 70 % créateur, 30 % plateforme, avant frais du prestataire de paiement et taxes applicables, sans promesse de revenu. Validation manuelle obligatoire, retrait ou suspension possibles en cas d’abus ou de signalement fondé. Reversement de 70 % au créateur sous 48 heures après chaque vente (échéance visible dans le dashboard admin et ton compte), sauf remboursement ou fraude avérée avant l’échéance ; demande de versement depuis ton compte ou versement admin, validation admin, inscription vendeur avec identité et IBAN : IBAN jamais affiché en clair, stocké chiffré (AES-256-GCM), visible masqué seulement, validation admin du vendeur avant premier versement. La vente arrive à 100 % chez la plateforme via un prestataire conforme marketplace ; le registre calcule les 70 % dus au créateur. Versement par virement après validation admin, justificatif dans le compte, solde restant visible. Le créateur est responsable de ses déclarations fiscales et sociales ; la plateforme peut transmettre les montants aux autorités si la loi l’exige (DAC7). Tes revenus sont à déclarer selon ta situation fiscale. Acheteur : licence personnelle, jeu jouable dans ton compte et ton salon, invités gratuits pendant la partie, aucun export, revente ni redistribution. Remboursement si le jeu est injouable, avec reprise de la part créateur.';
 async function marketHttp(req, res, u) {
   const qs = new URLSearchParams((req.url.split('?')[1]) || '');
   if (u === '/market/terms') return jsonRes(res, 200, { ok: true, terms: MARKET_TERMS, polar: 'Polar interdit les marketplaces avec partage de revenus : achat réel désactivé tant qu’un prestataire marketplace conforme n’est pas branché.' });
@@ -1012,7 +1013,7 @@ async function marketHttp(req, res, u) {
     if (a.licences.includes(l.id)) return jsonRes(res, 200, { ok: true, msg: 'Licence déjà dans ton compte.' });
     if (isAdminAcc(a)) { a.licences.push(l.id); accSave(); return jsonRes(res, 200, { ok: true, msg: 'Licence ajoutée gratuitement à ton compte admin.' }); }
     if (process.env.AUTH_DEV !== '1') return jsonRes(res, 503, { ok: false, msg: 'Paiement marketplace en activation : Polar interdit la vente des produits d’autrui avec partage de revenus, un prestataire marketplace conforme doit être branché. Aucun paiement pris.' });
-    const sale = { id: 's' + crypto.randomBytes(8).toString('hex'), listingId: l.id, buyer: a.email, creator: l.creator, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), status: 'paid', sandbox: true, at: Date.now() };
+    const sale = { id: 's' + crypto.randomBytes(8).toString('hex'), listingId: l.id, buyer: a.email, creator: l.creator, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), status: 'paid', sandbox: true, at: Date.now(), dueAt: Date.now() + 48 * 3600000, payoutStatus: 'à reverser' };
     GJ.market.sales.push(sale); a.licences.push(l.id); accSave(); adminAlert('Vente marketplace (sandbox)', l.title);
     return jsonRes(res, 200, { ok: true, sale, msg: '✔ Achat sandbox : licence personnelle dans ton compte et ton salon, invités gratuits pendant la partie.' });
   }
@@ -1031,7 +1032,7 @@ async function marketHttp(req, res, u) {
   if (u === '/market/payout') {
     const sv = GJ.market.sellers[a.email]; if (!sv || sv.status !== 'validé') return jsonRes(res, 403, { ok: false, msg: 'Vendeur non validé : inscription vendeur + validation admin avant versement.' });
     const led = creatorLedger(a.email);
-    if (led.available < led.threshold) return jsonRes(res, 400, { ok: false, msg: 'Seuil de versement : 20 € disponibles après retenue de 14 jours. Disponible : ' + (led.available / 100).toFixed(2).replace('.', ',') + ' €.' });
+    if (led.available < led.threshold) return jsonRes(res, 400, { ok: false, msg: 'Aucun montant disponible : reversement 70 % sous 48 h après chaque vente. Disponible : ' + (led.available / 100).toFixed(2).replace('.', ',') + ' €.' });
     const pay = { id: 'p' + crypto.randomBytes(6).toString('hex'), email: a.email, amount: led.available, status: 'demandé', at: Date.now() };
     GJ.market.payouts.push(pay); accSave(); adminAlert('Demande de versement créateur', a.email + ' — ' + (pay.amount / 100) + ' €');
     return jsonRes(res, 200, { ok: true, payout: pay, msg: '✔ Demande envoyée. Identité et coordonnées de versement hors application, jamais d’IBAN stocké ici.' });
@@ -1480,7 +1481,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v257 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v258 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1635,7 +1636,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v257 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v258 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2466,7 +2467,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v257 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v258 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2719,7 +2720,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v257 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v258 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3010,7 +3011,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v257 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v258 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
