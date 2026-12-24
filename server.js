@@ -1,5 +1,5 @@
 'use strict';
-/* Tubiana Battle : serveur temps réel (aucune base de données, tout est en mémoire). */
+/* Génère & Joue : serveur temps réel (aucune base de données, tout est en mémoire). */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 let DATAJS = './public/data.js'; try { require.resolve(DATAJS); } catch (e) { DATAJS = './data.js'; }
@@ -11,7 +11,9 @@ const FAM_FILES = new Set(CH0.map(c=>c.id+'.jpg'));
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
-const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || ''); // fail-closed : aucun mot de passe admin par défaut
+const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || '');
+const FAMPASS = String(process.env.FAMILY_PASSWORD || '');
+const PUBLIC_ONLY = process.env.PUBLIC_ONLY === '1'; // service public séparé : aucune entrée famille, même client modifié // si défini sur Render : entrée famille par mot de passe, admin accepté aussi // fail-closed : aucun mot de passe admin par défaut
 const adminFails = new Map(); // ip -> {n, until, at}
 const famTokens = new Map(); // jeton éphémère par connexion famille authentifiée -> {pid, exp}
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
@@ -92,7 +94,7 @@ async function sendPush(sub,payload){
 const PUSH_ENTRY=false; /* notifications d'entrée mises de côté pendant les tests (2026-12-23), à réactiver : passer à true. L'envoi admin depuis les Paramètres reste actif. */
 function notifyPush(exceptPid){if(!PUSH_ENTRY)return;
   const now=Date.now();if(now-lastPushAt<30000)return;lastPushAt=now;
-  const payload=JSON.stringify({title:'Tubiana Battle',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
+  const payload=JSON.stringify({title:'Génère & Joue',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
   for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).then(st=>console.log('Push envoyé :',st)).catch(e=>console.log('Push échec :',String(e&&e.message||e)));
 }
 
@@ -124,7 +126,7 @@ const server = http.createServer((req, res) => {
     let body=''; req.on('data',c=>{body+=c;if(body.length>5000)req.destroy();});
     req.on('end',async()=>{let pid='';try{pid=String(JSON.parse(body).pid||'')}catch(e){}
       const subs=[...pushSubs.values()].filter(x=>x.pid===pid);
-      const payload=JSON.stringify({title:'Tubiana Battle',body:'Test : les notifications fonctionnent !',url:'/'});
+      const payload=JSON.stringify({title:'Génère & Joue',body:'Test : les notifications fonctionnent !',url:'/'});
       const results=[];
       for(const sub of subs){try{results.push(await sendPush(sub,payload))}catch(e){results.push(String(e&&e.message||e))}}
       console.log('Push test :',subs.length,'abonnement(s)',results.join(','));
@@ -139,7 +141,7 @@ const server = http.createServer((req, res) => {
     req.on('end',async()=>{let at='',text='';try{const d=JSON.parse(body);at=String(d.at||'');text=String(d.text||'').trim().slice(0,180);}catch(e){}
       const isAdm=at&&[...conns.values()].some(c=>c.admin&&c.admTok&&c.admTok===at&&c.space==='family'); /* notification à tous : admin connecté EN FAMILLE uniquement */
       if(!isAdm||!text){res.writeHead(403,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:false,error:'admin requis'}));}
-      const payload=JSON.stringify({title:'Tubiana Battle',body:text,url:'/'});
+      const payload=JSON.stringify({title:'Génère & Joue',body:text,url:'/'});
       bc({ t: 'admBanner', text }); /* affichage visuel en grand dans le jeu, pour ceux qui l'ont ouvert */
       let sent=0;const results=[];
       for(const sub of pushSubs.values()){try{const st=await sendPush(sub,payload);results.push(st);if(st===201||st===200)sent++;}catch(e){results.push(String(e&&e.message||e));}}
@@ -281,6 +283,7 @@ const customThemes = () => [...studioT.keys()].filter(n => !BASE_BY_LABEL[n]).ma
 const allThemes = () => BASE_THEMES.concat(customThemes());
 const themeInfo = id => { if (!String(id).startsWith('u:')) return THEMES[id] || ['❓', '']; const n = String(id).slice(2), t = studioT.get(n); return [t ? t.emoji : '✨', n]; };
 const allQs = () => QS.concat([...studioQ.values()].map(q => [tk(q.theme), q.q, q.opts[q.ok], ...q.opts.filter((_, k) => k !== q.ok), 0]));
+const pubStudioQs = () => { const names = CH.map(x => String(x.nick || '').toLowerCase()).filter(n => n.length > 2); return [...studioQ.values()].filter(q => { const t = (q.theme + ' ' + q.q + ' ' + q.opts.join(' ')).toLowerCase(); return !names.some(n => t.includes(n)); }).map(q => ['gen', q.q, q.opts[q.ok], ...q.opts.filter((_, k) => k !== q.ok), 0]); }; // générations famille offertes au public, sans prénom famille
 const knownThemes = new Set(BASE_THEMES);
 function syncThemes() {
   const all = allThemes();
@@ -452,7 +455,7 @@ function youIndex(pid) {
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
-  if (c.space === 'home') { send(ws, { t: 'home', familyCode: false, familyLocked: false, admin: !!c.admin, chars: pubChars() }); return; }
+  if (c.space === 'home') { send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: false, familyLocked: false, admin: !!c.admin, chars: pubChars() }); return; }
   if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: false, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
   send(ws, { t: 'hi', space: 'family', ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
@@ -493,7 +496,7 @@ wss.on('connection', (ws, req) => {
       if (!pid) return;
       const ip = ipOf(req), adm = !!m.at && adminTokenOk(m.at, pid); // ?admin= retiré : plus aucun mot de passe accepté en hello/URL
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
-      const famAuth = space === 'family'; // v84 : famille en accès libre, mot de passe admin seulement
+      const famAuth = space === 'family' && !FAMPASS && !PUBLIC_ONLY; // mot de passe famille défini = pas d'entrée directe, passer par le champ
       if (space === 'family' && !famAuth) space = 'home';
       conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
       if (famAuth) issueFamToken(conns.get(ws));
@@ -523,9 +526,15 @@ wss.on('connection', (ws, req) => {
       else if (sp === 'family') {
         /* v84 : famille en accès libre pour tout le monde.
            Champ vide = entrée famille normale. Mot de passe admin = admin direct. */
+        if (PUBLIC_ONLY) { c.space = 'public'; syncTo(ws); return; }
         const code = typeof m.code === 'string' ? m.code.slice(0, 200) : '';
         const isAdm = !!code && !!ADMIN && safeEq(code, ADMIN);
-        if (code && !isAdm) {
+        if (FAMPASS && !isAdm && !safeEq(code, FAMPASS)) {
+          if (!codeBlocked(adminFails, c.ip)) codeFail(adminFails, c.ip);
+          revokeFamToken(c); revokeAdminToken(c); c.space = 'home';
+          send(ws, { t: 'home', familyCode: true, famErr: 'Mot de passe famille incorrect ou temporairement bloqué.', chars: pubChars() }); return;
+        }
+        if (code && !isAdm && !FAMPASS) {
           if (!codeBlocked(adminFails, c.ip)) codeFail(adminFails, c.ip);
           revokeFamToken(c); revokeAdminToken(c); c.space = 'home';
           send(ws, { t: 'home', familyCode: false, famErr: 'Mot de passe admin incorrect ou temporairement bloqué. Laisse le champ vide pour entrer en famille.', chars: pubChars() }); return;
@@ -541,7 +550,7 @@ wss.on('connection', (ws, req) => {
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
     if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
-    if (!famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', familyCode: false, familyLocked: false, chars: pubChars() }); return; }
+    if (!famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: false, familyLocked: false, chars: pubChars() }); return; }
     switch (m.t) {
 
       case 'famResume': { /* v203 reprise partie famille après déploiement */
@@ -1309,11 +1318,11 @@ async function roundBlur(n) {
 const GKEY = process.env.GEMINI_API_KEY || '', GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
 const GMODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']; // v189 : Flash-Lite d'abord (quota gratuit ~500 req/jour contre ~20 pour Flash), repli automatique si saturé
 const genLog = new Map(); let genGlobal = [];
-function gPost(model, body) {
+function gPost(model, body, ownKey) {
   return new Promise(res => {
     try {
       const u = new URL(GBASE + '/v1beta/models/' + model + ':generateContent'), mod = u.protocol === 'https:' ? require('https') : require('http'), data = JSON.stringify(body);
-      const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
+      const rq = mod.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || GKEY, 'Content-Length': Buffer.byteLength(data) } }, r => {
         let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 400000) rq.destroy(); }); r.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { } res({ status: r.statusCode, j }); });
       });
       const killer=setTimeout(()=>{rq.destroy();res({status:0});},20000); rq.on('error', () => { clearTimeout(killer); res({ status: 0 }); }); rq.on('close',()=>clearTimeout(killer)); rq.end(data);
@@ -2217,6 +2226,26 @@ function pubHandle(ws, c, m) {
       pubSyncRoom(r); break;
     }
     case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
+    case 'pubGen': { // génération publique : clé IA du joueur uniquement, jamais celle de la famille, jamais stockée
+      if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut générer dans le Studio du salon.' }); return; }
+      const ownKey = String(m.ownKey || '').trim().slice(0, 200), theme = pubTxt(m.theme, 60);
+      if (!ownKey) { send(ws, { t: 'pubErr', msg: 'Génération payante ou avec ta propre clé IA : colle ta clé Gemini (elle reste dans ton navigateur, jamais stockée ici).' }); return; }
+      if (!theme) { send(ws, { t: 'pubErr', msg: 'Écris un thème à générer.' }); return; }
+      if (r.custom.q.length >= 20) { send(ws, { t: 'pubErr', msg: 'Limite atteinte pour ce salon (20 créations).' }); return; }
+      send(ws, { t: 'pubErr', msg: '⏳ Génération avec ta clé…' });
+      (async () => {
+        const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
+        const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
+        let items = null, status = 0;
+        for (const model of GMODELS) { const rr = await gPost(model, body, ownKey); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
+        if (!items) { send(ws, { t: 'pubErr', msg: status === 400 || status === 403 ? 'Ta clé IA est refusée par Google : vérifie-la dans AI Studio.' : 'Génération sans réponse, réessaie.' }); return; }
+        let added = 0;
+        for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
+        send(ws, { t: 'pubErr', msg: added ? '✔ ' + added + ' questions générées avec ta clé, pour ce salon.' : 'Aucune question utilisable, réessaie.' });
+        if (added) pubSyncRoom(r);
+      })();
+      break;
+    }
     case 'pubCustom': {
       if (!r) return;
       if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut utiliser le Studio du salon.' }); return; }
@@ -2327,7 +2356,7 @@ async function pubRoundQuiz(r, n) {
   for (let q = 0; q < NQ; q++) {
     const cuQ = pubCu(r, 'q'); const cu = cuQ.length && (q < cuQ.length || Math.random() < .6) ? cuQ[q % cuQ.length] : null;
     const lvT = (r.cfg.level || 0) === 4 ? (q < NQ / 3 ? 1 : q < 2 * NQ / 3 ? 2 : 3) : (r.cfg.level || 0);
-    const raw = cu ? [cu.theme || 'gen', cu.q, cu.good, ...cu.bad] : pubPick(r, 'q', byLevel(QS.filter(x => pubThemeOn(r, x[0])), lvT), x => x[1]), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
+    const raw = cu ? [cu.theme || 'gen', cu.q, cu.good, ...cu.bad] : pubPick(r, 'q', byLevel(QS.concat(pubStudioQs()).filter(x => pubThemeOn(r, x[0])), lvT), x => x[1]), opts = shuffle(raw.slice(2, 6).map((t, k) => ({ t, ok: k === 0 }))), ci = opts.findIndex(o => o.ok), ans = {}, t0 = Date.now();
     pubStage(r, `<div class="theme">${esc(themeInfo(raw[0])[1])}</div><div class="qtxt">${esc(raw[1])}</div><div class="bar" data-dur="12000"><i></i></div>${optsHtml(opts.map(o => o.t))}`, 'QUESTION ' + (q + 1) + '/' + NQ);
     al.forEach(i => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : { mode: 'opts' }));
     al.filter(i => r.players[i].bot).forEach(i => setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: Math.random() < .7 ? ci : pick([0, 1, 2, 3]), ms: rnd(1500, 8000) }); }, rnd(800, 5000) / TS));
@@ -3586,7 +3615,7 @@ async function startGame() {
   try {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
     bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => ({ n: p.name, c: colorOf(i), u: portrait(i) })), ms: introMs });
-    setOv({ k: 'ann', n: 0, title: 'TUBIANA BATTLE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
+    setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
     const parties = Math.max(1, Math.min(5, cfg.parties || 1)), wins = {}, points = {};
@@ -3654,4 +3683,4 @@ function backToLobby() {
   syncAll();
 }
 
-server.listen(PORT, () => console.log('Tubiana Battle sur le port ' + PORT + (ADMIN ? '' : ' · admin verrouillé (ADMIN_PASSWORD absent)')));
+server.listen(PORT, () => console.log('Génère & Joue sur le port ' + PORT + (ADMIN ? '' : ' · admin verrouillé (ADMIN_PASSWORD absent)')));
