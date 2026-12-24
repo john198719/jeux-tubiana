@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v221';
+const APP_VER='Version 24/12 · v222';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1573,8 +1573,8 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2};
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️'};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1};
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -1582,7 +1582,7 @@ function selMusicSync(){const want=audioUnlocked&&!muted&&!pageAway&&phase==='lo
  try{if(want){if(!selMus){selMus=new Audio('/musique-selection.mp3');selMus.loop=true;selMus.volume=.28}if(selMus.paused)selMus.play().catch(()=>{})}
  else if(selMus&&!selMus.paused)selMus.pause()}catch(e){}}
 document.addEventListener('pointerdown',()=>{audioUnlocked=true;selMusicSync()},{passive:true});
-const WZ_GROUPS=[['🧠 Culture & images','avec thèmes',['quiz','liste','blur','cases']],['🎉 Ambiance','',['intrus','draw','imit','grim']],['⚔️ Duels & réflexes','sans thème',['morpion','bataille','pfc','reflex','tapfast','memory','nombre','qui']]];
+const WZ_GROUPS=[['🧠 Culture & images','avec thèmes',['quiz','liste','blur','cases']],['🎉 Ambiance','',['intrus','draw','imit','grim']],['⚔️ Duels & réflexes','sans thème',['morpion','bataille','pfc','reflex','tapfast','memory','nombre','qui','mots']]];
 function wzGamesHtml(tiles){const known=WZ_GROUPS.flatMap(g=>g[2]),rest=Object.keys(tiles).filter(k=>!known.includes(k));
  return '<div class="wzgames">'+WZ_GROUPS.concat(rest.length?[['🎮 Autres','',rest]]:[]).map(g=>'<div class="wzgrp">'+g[0]+'<small>'+g[1]+'</small></div><div class="wtiles" style="flex:'+Math.ceil(g[2].length/4)+' 1 0">'+g[2].map(id=>tiles[id]||'').join('')+'</div>').join('')+'</div>'}
 const wzAllBar='<div class="wzbar wzall"><button class="pubchip" data-wzg="all">✔ Tout sélectionner</button><button class="pubchip" data-wzg="none">✖ Tout désélectionner</button></div>';
@@ -3152,10 +3152,10 @@ function mgRender(c){
   if(ctl.robotQ&&window._quiQ!==ctl.id){window._quiQ=ctl.id;try{const u=new SpeechSynthesisUtterance(ctl.robotQ);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);}catch(e){}}
   let act='';
   if(ctl.phase==='ask'){const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?','🟤 Brun ?','💇 Cheveux longs ?','👴 Âgé ?','🧑 Jeune ?','👁️ Yeux bleus ?','🌀 Bouclés ?','💇 Frange ?','🤨 Gros sourcils ?','👂 Boucles oreilles ?','🔴 Haut rouge ?','🔵 Haut bleu ?','🟢 Haut vert ?','🟡 Haut jaune ?','🟣 Haut violet ?','⚫ Haut noir/gris ?','😁 Dents visibles ?','👁️ Yeux marrons ?','✂️ Cheveux courts ?','⭕ Lunettes rondes ?','⬛ Lunettes carrées ?','👒 Chapeau paille ?','🧢 Casquette ?','🧔 Barbe complète ?'];
-   act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Puis touche la catégorie, les visages s’élimineront tout seuls :</small></div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question au jeu</button><div class="quiheard" id="quiheard"></div>';}
+   act='<div class="cmsg">🎤 Pose ta question À VOIX HAUTE à '+esc(ctl.foe)+'<br><small>Puis touche la catégorie, les visages s’élimineront tout seuls :</small></div><select id="quisel" class="quisel"><option value="">❓ Choisir la question posée…</option>'+QQ.map((q,k)=>'<option value="'+(10+k)+'">'+q+'</option>').join('')+'</select><button id="quitalk" class="quibtn3">🎤 ou dis ta question au jeu</button><div class="quiheard" id="quiheard"></div>';}
   else if(ctl.phase==='askrobot'){ /* v205 : questions en boutons (le micro reste possible) : plus de blocage si la reconnaissance vocale ne marche pas */
    const QQ=['🎩 Chapeau ?','👓 Lunettes ?','🧔 Barbe ?','👱 Blond ?','👩 Femme ?','👨‍🦲 Chauve ?','🦰 Roux ?','👴 Cheveux blancs ?','🟤 Brun ?','💇 Cheveux longs ?','👴 Âgé ?','🧑 Jeune ?','👁️ Yeux bleus ?','🌀 Bouclés ?','💇 Frange ?','🤨 Gros sourcils ?','👂 Boucles oreilles ?','🔴 Haut rouge ?','🔵 Haut bleu ?','🟢 Haut vert ?','🟡 Haut jaune ?','🟣 Haut violet ?','⚫ Haut noir/gris ?','😁 Dents visibles ?','👁️ Yeux marrons ?','✂️ Cheveux courts ?','⭕ Lunettes rondes ?','⬛ Lunettes carrées ?','👒 Chapeau paille ?','🧢 Casquette ?','🧔 Barbe complète ?'];
-   act='<div class="cmsg">❓ Touche la question à poser au robot</div><div class="quiqs">'+QQ.map((q,k)=>'<button data-b="'+(10+k)+'">'+q+'</button>').join('')+'</div><button id="quitalk" class="quibtn3">🎤 ou dis ta question</button><div class="quiheard" id="quiheard"></div>';}
+   act='<div class="cmsg">❓ Touche la question à poser au robot</div><select id="quisel" class="quisel"><option value="">❓ Choisir la question posée…</option>'+QQ.map((q,k)=>'<option value="'+(10+k)+'">'+q+'</option>').join('')+'</select><button id="quitalk" class="quibtn3">🎤 ou dis ta question</button><div class="quiheard" id="quiheard"></div>';}
   else if(ctl.phase==='answer')act=(ctl.robotQ?'<div class="quiq">🤖 « '+esc(ctl.robotQ)+' »</div><div class="cmsg">Réponds en touchant :</div>':'<div class="cmsg">🗣️ Réponds à voix haute, puis touche :</div>')+'<div class="quiyn"><button data-b="1" class="oui">✔ OUI</button><button data-b="2" class="non">✖ NON</button></div>';
   else if(ctl.phase==='elim')act='<div class="cmsg">'+esc(ctl.note||'')+'</div><div class="quiyn"><button id="quiguess" class="quibtn2">'+(Q.guess?'👆 Touche le visage que tu devines !':'🎯 DEVINER')+'</button><button data-b="3" class="quibtn2">✔ FINI, AU SUIVANT</button></div>';
   else act='<div class="cmsg">'+esc(ctl.note||'⏳ En attente…')+'</div>';
@@ -3163,6 +3163,32 @@ function mgRender(c){
   const qbar=duelBar(qmine,qp==='answer'?'RÉPONDS À '+qfoe.toUpperCase():qp==='end'?'FIN DE LA MANCHE':qmine?'À TOI DE JOUER':qfoe+' réfléchit…',qp==='ask'||qp==='askrobot'?'❓ Pose une question à '+qfoe:qp==='elim'?'🚫 Visages éliminés automatiquement, FINI ou DEVINER':qp==='answer'?'👆 Touche OUI ou NON':qp==='end'?(ctl.note||''):'À toi juste après',ctl.foe);
   h='<div class="quiwrap">'+qbar+'<div class="quisecret">🤫 Ton personnage secret'+face(ctl.secret)+'</div><div class="quiact">'+act+'</div>'
    +'<div class="quigrid">'+Array.from({length:24},(_,n)=>'<button data-qui="'+n+'" class="'+((ctl.cand?!ctl.cand.includes(n):Q.elim[n])?'elim':'')+(Q.guess&&ctl.phase==='elim'?' guess':'')+'">'+face(n)+'</button>').join('')+'</div></div>';
+ }
+ else if(k==='motschoice'){
+  const D=[[1,'🟢 Facile'],[2,'🟡 Moyen'],[3,'🔴 Difficile']],S=[[5,'Petit 5×5'],[9,'Moyen 9×9'],[13,'Grand 13×13']];
+  h='<div class="mcwrap"><div class="theme">✏️ MOTS CROISÉS</div>'
+   +'<div class="mclab">Difficulté</div><div class="mcrow">'+D.map(d=>'<button data-b="'+d[0]+'" class="mcbtn'+(ctl.diff===d[0]?' on':'')+'">'+d[1]+'</button>').join('')+'</div>'
+   +'<div class="mclab">Taille de la grille</div><div class="mcrow">'+S.map((s,n)=>'<button data-b="'+(11+n)+'" class="mcbtn'+(ctl.size===s[0]?' on':'')+'">'+s[1]+'</button>').join('')+'</div>'
+   +'<div class="mclab">Grille</div><div class="mcrow"><button data-b="20" class="mcbtn'+(ctl.source===0?' on':'')+'">📚 Classique (216 grilles)</button><button data-b="21" class="mcbtn'+(ctl.source===1?' on':'')+'">✨ Générée par IA</button></div>'
+   +'<button data-b="30" class="quibtn" style="margin-top:14px">▶ COMMENCER</button></div>';
+ }
+ else if(k==='mots'){
+  if(!window._mc||window._mc.label!==ctl.label+ctl.size)window._mc={label:ctl.label+ctl.size,sel:null,dir:1,entry:0};
+  const M=window._mc,size=ctl.size,blacks=new Set(ctl.blacks||[]),done=new Set(ctl.doneWords||[]);
+  if(M.entry>=(ctl.entries||[]).length)M.entry=0;
+  const ent=(ctl.entries||[])[M.entry];
+  const inEnt=(x,y)=>ent&&((ent.dx&&y===ent.y&&x>=ent.x&&x<ent.x+ent.len)||(ent.dy&&x===ent.x&&y>=ent.y&&y<ent.y+ent.len));
+  const doneCells=new Set();done.forEach(k=>{const e=ctl.entries[k];if(e)for(let j=0;j<e.len;j++)doneCells.add((e.y+e.dy*j)*size+e.x+e.dx*j)});
+  let cells='';
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const c=y*size+x;
+   if(blacks.has(c)){cells+='<div class="mccell black"></div>';continue}
+   const num=(ctl.nums||{})[x+','+y];
+   cells+='<button class="mccell'+(doneCells.has(c)?' ok':inEnt(x,y)?' word':'')+(M.sel===c?' sel':'')+'" data-mc="'+c+'">'+(num?'<small>'+num+'</small>':'')+esc((ctl.letters||{})[c]||'')+'</button>';}
+  h='<div class="mcwrap"><div class="mcscore">⭐ '+ctl.score+' pts · '+esc(ctl.label||'')+' · ⏱ '+Math.floor((ctl.secs||0)/60)+':'+String((ctl.secs||0)%60).padStart(2,'0')+'</div>'
+   +'<div class="mcgrid" style="grid-template-columns:repeat('+size+',1fr)">'+cells+'</div>'
+   +(ent?'<div class="mcdef"><b>'+ent.num+' '+(ent.dx?'→ Horizontal':'↓ Vertical')+' :</b> '+esc(ent.def)+' ('+ent.len+' lettres)</div>':'')
+   +'<div class="mckb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+'<button data-mcl="⌫">⌫</button></div>'
+   +'<div class="mcrow"><button id="mchint" class="mcbtn">💡 Indice (-15 pts)</button><button id="mcgive" class="mcbtn">🏳️ Abandonner</button></div></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -3186,6 +3212,24 @@ document.addEventListener('click',e=>{
   const n=+cell.dataset.qui;
   if(window._qui.guess&&ctl.phase==='elim'){send({t:'press',b:100+n,ms:0});window._qui.guess=false;return;}
   window._qui.elim[n]=!window._qui.elim[n];window._qui.v++;FX('tap');renderCtl();return;}
+
+ const mcc=e.target.closest&&e.target.closest('[data-mc]');
+ if(mcc&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc){
+  const c=+mcc.dataset.mc,size=ctl.size,x=c%size,y=Math.floor(c/size);
+  const cand=(ctl.entries||[]).map((en,k)=>({en,k})).filter(o=>(o.en.dx&&y===o.en.y&&x>=o.en.x&&x<o.en.x+o.en.len)||(o.en.dy&&x===o.en.x&&y>=o.en.y&&y<o.en.y+o.en.len));
+  if(window._mc.sel===c&&cand.length>1){const cur=cand.findIndex(o=>o.k===window._mc.entry);window._mc.entry=cand[(cur+1)%cand.length].k;}
+  else if(cand.length){const same=cand.find(o=>o.k===window._mc.entry);window._mc.entry=(same||cand[0]).k;}
+  window._mc.sel=c;renderCtl();return;}
+ const mcl=e.target.closest&&e.target.closest('[data-mcl]');
+ if(mcl&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc&&window._mc.sel!=null){
+  const l=mcl.dataset.mcl,c=window._mc.sel;
+  send({t:'press',b:1000+c*32+(l==='⌫'?26:l.charCodeAt(0)-65),ms:0});
+  if(l!=='⌫'){const ent=(ctl.entries||[])[window._mc.entry];
+   if(ent){const nx=c%ctl.size+ent.dx,ny=Math.floor(c/ctl.size)+ent.dy;
+    if(nx<ctl.size&&ny<ctl.size&&!(ctl.blacks||[]).includes(ny*ctl.size+nx))window._mc.sel=ny*ctl.size+nx;}}
+  return;}
+ if(e.target.closest&&e.target.closest('#mchint')){send({t:'press',b:900,ms:0});return;}
+ if(e.target.closest&&e.target.closest('#mcgive')){send({t:'press',b:901,ms:0});return;}
  const talk=e.target.closest&&e.target.closest('#quitalk');
  if(talk){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition,heard=document.getElementById('quiheard');
@@ -3201,6 +3245,9 @@ document.addEventListener('click',e=>{
   try{r.start();}catch(x){}
  }
 });
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='quisel'&&e.target.value){send({t:'press',b:+e.target.value,ms:0});}});
+document.addEventListener('keydown',e=>{if(typeof ctl==='undefined'||ctl.kind!=='mots'||!window._mc||window._mc.sel==null)return;
+ const l=e.key.toUpperCase();if(/^[A-Z]$/.test(l)||e.key==='Backspace'){const b=document.querySelector('[data-mcl="'+(e.key==='Backspace'?'⌫':l)+'"]');if(b)b.click();}});
 /* v206 : bandeau de tour commun aux duels (avatar + « À TOI DE JOUER » + consigne), même visuel que les dames / échecs */
 function duelBar(mine,title,sub,foeName){
  const meL=lanes.find(l=>l.i===you);let fo=null;
@@ -3211,7 +3258,7 @@ function duelBar(mine,title,sub,foeName){
  return '<div class="duelbar"><div class="bd-turn'+(mine?' mine':'')+'">'+av+'<div class="bd-turn-tx"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></div></div>';
 }
 /* ---------- boutons du joueur ---------- */
-function renderCtl(){try{document.body.classList.toggle('quimode',!!(typeof ctl!=='undefined'&&ctl.kind==='qui'))}catch(e){}
+function renderCtl(){try{document.body.classList.toggle('quimode',!!(typeof ctl!=='undefined'&&ctl.kind==='qui'));document.body.classList.toggle('mcmode',!!(typeof ctl!=='undefined'&&(ctl.kind==='mots'||ctl.kind==='motschoice')))}catch(e){}
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
@@ -3455,8 +3502,8 @@ function stGView(t){
 }
 function stAiBlock(){
  if(!stTheme&&studio.themes.length)stTheme=studio.themes[0].name;
- const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':k==='i'?'jeux':k==='d'?'mots':'questions';
- return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'<div class="hint">Crédit IA : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le crédit est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option><option value="m"${k==='m'?' selected':''}>🎭 Mime express (mots à mimer)</option><option value="c"${k==='c'?' selected':''}>🎵 Chanson fredonnée (titres connus)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+ const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':k==='i'?'jeux':k==='d'||k==='x'?'mots':'questions';
+ return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'<div class="hint">Crédit IA : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le crédit est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option><option value="m"${k==='m'?' selected':''}>🎭 Mime express (mots à mimer)</option><option value="c"${k==='c'?' selected':''}>🎵 Chanson fredonnée (titres connus)</option><option value="x"${k==='x'?' selected':''}>✏️ Mots croisés (mots + définitions)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
 }
 function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':k==='i'?' · l’IA invente des familles de mots : relis-les et supprime les jeux douteux':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
 async function stWikiThumbs(subs){
@@ -4490,6 +4537,27 @@ body.quimode .theme{font-size:20px;margin:2px 0}
 .quisecret{flex-direction:column;text-align:center;gap:2px;padding:8px}
 .quisecret .quiface{width:118px;height:118px;aspect-ratio:1;border-radius:14px;border:3px solid #ffd400;background-size:800% 300%}
 .quiface{background-size:800% 300%}
+
+.quisel{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:2px solid #b7a6f5;background:#1d1840;color:#fff;font-size:17px;font-weight:800;margin:6px 0}
+.quisecret{flex-direction:row!important;align-items:center;justify-content:center;gap:12px;text-align:left}
+.quisecret .quiface{width:74px!important;height:74px!important;aspect-ratio:1;margin:0!important;flex:none}
+.mcwrap{width:min(98vw,470px);margin:0 auto}
+.mclab{font-weight:900;margin:12px 0 6px;color:#cfc8ff}
+.mcrow{display:flex;gap:8px;margin:6px 0}
+.mcbtn{flex:1;border:2px solid #4a3f8f;border-radius:14px;padding:13px 6px;font-size:15px;font-weight:900;background:#2a2450;color:#cfc8ff;cursor:pointer}
+.mcbtn.on{background:linear-gradient(90deg,#2bff8a,#37c8ff);color:#062b16;border-color:transparent}
+.mcscore{text-align:center;font-weight:900;color:#ffd400;margin:4px 0;font-size:15px}
+.mcgrid{display:grid;gap:3px;max-width:min(94vw,430px);margin:6px auto}
+.mccell{aspect-ratio:1;background:#fff;color:#14102b;border:0;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:clamp(11px,4.5vw,22px);font-weight:900;position:relative;cursor:pointer;padding:0}
+.mccell small{position:absolute;top:1px;left:3px;font-size:9px;color:#888}
+.mccell.black{background:#241f45;cursor:default}
+.mccell.word{background:#fff3b0}.mccell.sel{background:#ffe45e;outline:3px solid #ffd400}
+.mccell.ok{background:#2bff8a}
+.mcdef{background:#1d1840;border:2px solid #b7a6f5;border-radius:14px;padding:10px;font-size:16px;text-align:center;margin:6px 0}
+.mckb{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:430px;margin:8px auto}
+.mckb button{border:0;border-radius:10px;padding:11px 0;font-size:16px;font-weight:900;background:#2a2450;color:#fff;cursor:pointer}
+body.mcmode #lanes{display:none!important}
+body.mcmode #stage{flex:none;padding:2px 8px}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
