@@ -1259,7 +1259,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v222';
+const APP_VER='Version 24/12 · v223';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3022,7 +3022,7 @@ function nvHtml(){
 }
 function mgRender(c){
  let h='';const k=ctl.kind;
- const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'')+((k==='dames'||k==='echecs')?'|sel'+window._bsel:'')+(k==='qui'?'|qui'+(window._qui?window._qui.v:0):'');
+ const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'')+((k==='dames'||k==='echecs')?'|sel'+window._bsel:'')+(k==='qui'?'|qui'+(window._qui?window._qui.v:0):'')+(k==='mots'?'|mc'+(window._mc?window._mc.sel+'/'+window._mc.entry:''):'');
  if(c.dataset.mg===key&&c.firstChild)return; /* rien n'a changé : on ne reconstruit pas (saisie et animations conservées) */
  if(k==='bataille'){
   if(ctl.view==='play'){if(!nvP)nvP={id:'',ships:[],sel:0,sent:true};if(nvSeen!==''+ctl.id){nvPeek=0;}}
@@ -3169,11 +3169,11 @@ function mgRender(c){
   h='<div class="mcwrap"><div class="theme">✏️ MOTS CROISÉS</div>'
    +'<div class="mclab">Difficulté</div><div class="mcrow">'+D.map(d=>'<button data-b="'+d[0]+'" class="mcbtn'+(ctl.diff===d[0]?' on':'')+'">'+d[1]+'</button>').join('')+'</div>'
    +'<div class="mclab">Taille de la grille</div><div class="mcrow">'+S.map((s,n)=>'<button data-b="'+(11+n)+'" class="mcbtn'+(ctl.size===s[0]?' on':'')+'">'+s[1]+'</button>').join('')+'</div>'
-   +'<div class="mclab">Grille</div><div class="mcrow"><button data-b="20" class="mcbtn'+(ctl.source===0?' on':'')+'">📚 Classique (216 grilles)</button><button data-b="21" class="mcbtn'+(ctl.source===1?' on':'')+'">✨ Générée par IA</button></div>'
+   +'<div class="mclab">Grille</div><div class="mcrow"><button data-b="20" class="mcbtn'+(ctl.source===0?' on':'')+'">📚 Classique (100 grilles)</button><button data-b="21" class="mcbtn'+(ctl.source===1?' on':'')+'">✨ Générée par IA</button></div>'
    +'<button data-b="30" class="quibtn" style="margin-top:14px">▶ COMMENCER</button></div>';
  }
  else if(k==='mots'){
-  if(!window._mc||window._mc.label!==ctl.label+ctl.size)window._mc={label:ctl.label+ctl.size,sel:null,dir:1,entry:0};
+  if(!window._mc||window._mc.label!==(ctl.gid||ctl.label)+ctl.size)window._mc={label:(ctl.gid||ctl.label)+ctl.size,sel:null,entry:0,tap:null};
   const M=window._mc,size=ctl.size,blacks=new Set(ctl.blacks||[]),done=new Set(ctl.doneWords||[]);
   if(M.entry>=(ctl.entries||[]).length)M.entry=0;
   const ent=(ctl.entries||[])[M.entry];
@@ -3188,7 +3188,11 @@ function mgRender(c){
    +'<div class="mcgrid" style="grid-template-columns:repeat('+size+',1fr)">'+cells+'</div>'
    +(ent?'<div class="mcdef"><b>'+ent.num+' '+(ent.dx?'→ Horizontal':'↓ Vertical')+' :</b> '+esc(ent.def)+' ('+ent.len+' lettres)</div>':'')
    +'<div class="mckb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+'<button data-mcl="⌫">⌫</button></div>'
-   +'<div class="mcrow"><button id="mchint" class="mcbtn">💡 Indice (-15 pts)</button><button id="mcgive" class="mcbtn">🏳️ Abandonner</button></div></div>';
+   +'<div class="mcrow"><button id="mchint" class="mcbtn">💡 Indice (-15 pts)</button><button id="mcgive" class="mcbtn">🏳️ Abandonner</button></div>'
+   +'<details class="mcdefs"><summary>📖 Toutes les définitions ('+(ctl.entries||[]).length+')</summary>'
+   +'<div class="mcdefh">→ Horizontaux</div>'+(ctl.entries||[]).map((e,k)=>e.dx?'<button data-mcd="'+k+'" class="mcdefi'+(M.entry===k?' on':'')+(done.has(k)?' ok':'')+'"><b>'+e.num+' →</b> '+esc(e.def)+' ('+e.len+')</button>':'').join('')
+   +'<div class="mcdefh">↓ Verticaux</div>'+(ctl.entries||[]).map((e,k)=>e.dy?'<button data-mcd="'+k+'" class="mcdefi'+(M.entry===k?' on':'')+(done.has(k)?' ok':'')+'"><b>'+e.num+' ↓</b> '+esc(e.def)+' ('+e.len+')</button>':'').join('')
+   +'</details></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -3217,16 +3221,30 @@ document.addEventListener('click',e=>{
  if(mcc&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc){
   const c=+mcc.dataset.mc,size=ctl.size,x=c%size,y=Math.floor(c/size);
   const cand=(ctl.entries||[]).map((en,k)=>({en,k})).filter(o=>(o.en.dx&&y===o.en.y&&x>=o.en.x&&x<o.en.x+o.en.len)||(o.en.dy&&x===o.en.x&&y>=o.en.y&&y<o.en.y+o.en.len));
-  if(window._mc.sel===c&&cand.length>1){const cur=cand.findIndex(o=>o.k===window._mc.entry);window._mc.entry=cand[(cur+1)%cand.length].k;}
-  else if(cand.length){const same=cand.find(o=>o.k===window._mc.entry);window._mc.entry=(same||cand[0]).k;}
-  window._mc.sel=c;renderCtl();return;}
+  if(cand.length){
+   if(window._mc.tap===c&&cand.length>1){const cur=cand.findIndex(o=>o.k===window._mc.entry);window._mc.entry=cand[(cur+1)%cand.length].k;}
+   else{const horiz=cand.find(o=>o.en.dx);window._mc.entry=(horiz||cand[0]).k;}
+   const ent=(ctl.entries||[])[window._mc.entry];
+   let sel=ent.y*size+ent.x;
+   for(let j=0;j<ent.len;j++){const cc=(ent.y+ent.dy*j)*size+ent.x+ent.dx*j;if(!(ctl.letters||{})[cc]){sel=cc;break;}}
+   window._mc.sel=sel;window._mc.tap=c;}
+  renderCtl();return;}
+
+ const mcd=e.target.closest&&e.target.closest('[data-mcd]');
+ if(mcd&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc){
+  const k=+mcd.dataset.mcd,ent=(ctl.entries||[])[k];
+  if(ent){window._mc.entry=k;window._mc.tap=null;let sel=ent.y*ctl.size+ent.x;
+   for(let j=0;j<ent.len;j++){const cc=(ent.y+ent.dy*j)*ctl.size+ent.x+ent.dx*j;if(!(ctl.letters||{})[cc]){sel=cc;break;}}
+   window._mc.sel=sel;renderCtl();}
+  return;}
  const mcl=e.target.closest&&e.target.closest('[data-mcl]');
  if(mcl&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc&&window._mc.sel!=null){
   const l=mcl.dataset.mcl,c=window._mc.sel;
   send({t:'press',b:1000+c*32+(l==='⌫'?26:l.charCodeAt(0)-65),ms:0});
   if(l!=='⌫'){const ent=(ctl.entries||[])[window._mc.entry];
-   if(ent){const nx=c%ctl.size+ent.dx,ny=Math.floor(c/ctl.size)+ent.dy;
-    if(nx<ctl.size&&ny<ctl.size&&!(ctl.blacks||[]).includes(ny*ctl.size+nx))window._mc.sel=ny*ctl.size+nx;}}
+   if(ent){const start=(Math.floor(c/ctl.size)-ent.y)*ent.dy+(c%ctl.size-ent.x)*ent.dx;
+    for(let j=start+1;j<ent.len;j++){const cc=(ent.y+ent.dy*j)*ctl.size+ent.x+ent.dx*j;
+     if(!(ctl.letters||{})[cc]||cc===c){window._mc.sel=cc;break;}}}}
   return;}
  if(e.target.closest&&e.target.closest('#mchint')){send({t:'press',b:900,ms:0});return;}
  if(e.target.closest&&e.target.closest('#mcgive')){send({t:'press',b:901,ms:0});return;}
@@ -4558,6 +4576,14 @@ body.quimode .theme{font-size:20px;margin:2px 0}
 .mckb button{border:0;border-radius:10px;padding:11px 0;font-size:16px;font-weight:900;background:#2a2450;color:#fff;cursor:pointer}
 body.mcmode #lanes{display:none!important}
 body.mcmode #stage{flex:none;padding:2px 8px}
+
+.mccell small{font-size:12px!important;font-weight:900;color:#6d28d9!important;top:1px;left:4px}
+.mcdefs{margin:8px 0;background:#1d1840;border:2px solid #4a3f8f;border-radius:14px;padding:10px 12px;text-align:left}
+.mcdefs summary{font-weight:900;font-size:16px;cursor:pointer;color:#fff}
+.mcdefh{font-weight:900;color:#ffd400;margin:10px 0 4px}
+.mcdefi{display:block;width:100%;text-align:left;border:0;border-radius:10px;padding:9px 10px;margin:3px 0;background:#2a2450;color:#fff;font-size:15px;cursor:pointer}
+.mcdefi.on{background:#ffe45e;color:#14102b;font-weight:800}
+.mcdefi.ok{opacity:.55;text-decoration:line-through}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
