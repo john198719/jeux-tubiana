@@ -388,7 +388,7 @@ function scheduleCloud() {
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
 const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LA LETTRE EN FOLIE' };
-const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v274 Dessine-moi : 60/90/120 s au choix de l'hôte
+const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v275 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
 try { const d0 = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); usedQ = new Set(d0.uq || []); } catch (e) {}
@@ -1000,7 +1000,7 @@ async function adminHttp(req, res, u) {
   return jsonRes(res, 404, { ok: false });
 }
 const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin Génère & Joue</title>
-<style>body{font-family:system-ui;background:#121016;color:#f5f2ea;margin:0;padding:16px}h1{font-size:22px}button{background:#ff8a3d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}button.alt{background:#262230;color:#f5f2ea}input,select{background:#1b1922;color:#f5f2ea;border:1px solid #2c2839;border-radius:10px;padding:10px}.card{background:#1b1922;border:1px solid #2c2839;border-radius:16px;padding:14px;margin:10px 0;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c2839;text-align:left}.tabs{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.big{font-size:26px;font-weight:900;color:#ffb454}pre{white-space:pre-wrap;font-size:12px;color:#c9c3d9}a{color:#ffb454}</style></head><body>
+<style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;margin:0;padding:16px}h1{font-size:22px}button{background:#ff8a3d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}button.alt{background:#262230;color:#f5f2ea}input,select{background:#1b1922;color:#f5f2ea;border:1px solid #2c2839;border-radius:10px;padding:10px}.card{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:14px;margin:10px 0;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c2839;text-align:left}.tabs{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.big{font-size:26px;font-weight:900;color:#ffb454}pre{white-space:pre-wrap;font-size:12px;color:#c9c3d9}a{color:#ffb454}</style></head><body>
 <h1>Admin Génère &amp; Joue</h1><div id="login" class="card"><p>Accès réservé. Lien e-mail admin, ou session joueur du compte autorisé.</p><input id="email" type="email" placeholder="e-mail admin"> <button id="loginBtn">Recevoir mon lien</button> <button class="alt" id="sessBtn">Utiliser ma session joueur</button><div id="loginMsg"></div></div>
 <div id="app" style="display:none"><div class="tabs"><button data-tab="overview">Vue d’ensemble</button><button data-tab="orders">Achats</button><button data-tab="accounts">Comptes</button><button data-tab="games">Jeux créés</button><button data-tab="queue">File de traitement</button><button data-tab="market">Marketplace</button></div>
 <div class="card"><input id="q" placeholder="Recherche e-mail, commande, produit…"> <button id="searchBtn">Chercher</button> <button class="alt" id="csvBtn">Export CSV commandes</button> <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Polar (net, frais, remboursements)</a></div><div id="out"></div></div>
@@ -1051,7 +1051,7 @@ const sellerPub = sv => sv ? { status: sv.status, legalName: sv.legalName, count
 const marketPrice = game => (game.items || []).length <= 3 ? 190 : (game.items || []).length <= 8 ? 290 : 490;
 const cleanSlug = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const marketSlug = (title, id) => String(title || 'jeu').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + String(id).slice(-6);
-const marketPub = l => ({ id: l.id, slug: l.slug, title: l.title, template: l.template, label: l.label, rules: l.rules, duration: l.duration, difficulty: l.difficulty, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), sales: GJ.market.sales.filter(x => x.listingId === l.id && x.status === 'paid').length, rating: (() => { const r = GJ.market.reviews.filter(x => x.listingId === l.id); return r.length ? Math.round(10 * r.reduce((a, x) => a + x.stars, 0) / r.length) / 10 : null; })(), reviews: GJ.market.reviews.filter(x => x.listingId === l.id).length, creator: l.creatorName || 'Créateur', category: l.category });
+const marketPub = l => ({ id: l.id, slug: l.slug, title: l.title, template: l.template, label: l.label, rules: l.rules, duration: l.duration, difficulty: l.difficulty, price: l.price, creatorShare: Math.round(l.price * 0.7), platformShare: l.price - Math.round(l.price * 0.7), sales: GJ.market.sales.filter(x => x.listingId === l.id && x.status === 'paid').length, rating: (() => { const r = GJ.market.reviews.filter(x => x.listingId === l.id); return r.length ? Math.round(10 * r.reduce((a, x) => a + x.stars, 0) / r.length) / 10 : null; })(), reviews: GJ.market.reviews.filter(x => x.listingId === l.id).length, creator: l.creatorName || 'Créateur', category: l.category, visual: l.visual || null, unitPaid: true });
 function creatorLedger(email) {
   const sales = GJ.market.sales.filter(x => x.creator === email);
   const now = Date.now(), hold = 48 * 3600000;
@@ -1076,7 +1076,16 @@ async function marketHttp(req, res, u) {
     const pub = marketPub(l); const demo = (l.items || [])[0] || {};
     const escH = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(pub.title) + ' — Génère & Joue</title><style>body{font-family:system-ui;background:#121016;color:#f5f2ea;padding:24px;max-width:640px;margin:auto}.card{background:#1b1922;border:1px solid #2c2839;border-radius:20px;padding:20px}b.price{color:#ffb454;font-size:28px}a{color:#ffb454}</style></head><body><div class="card"><h1>' + escH(pub.title) + '</h1><p>' + escH(pub.label) + ' · ' + escH(pub.duration) + ' · difficulté ' + escH(pub.difficulty) + '</p><p>' + escH(pub.rules) + '</p><p>Démo gratuite (1 manche) : ' + escH(demo.q || demo.w || demo.label || 'première manche dans le salon') + '</p><p><b class="price">' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</b> · ' + pub.sales + ' vente(s) réelle(s)' + (pub.rating ? ' · note ' + pub.rating + '/5 (' + pub.reviews + ' avis vérifiés)' : '') + '</p><p>Licence personnelle, invités gratuits pendant la partie, aucun export.</p><p><a href="/">Ouvrir Génère & Joue pour acheter</a></p></div></body></html>');
+    return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(pub.title) + ' — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;padding:24px;max-width:640px;margin:auto}.card{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:20px;padding:20px;box-shadow:0 12px 30px #0002}b.price{color:#C05A36;font-size:30px}.pay{display:block;text-align:center;background:#35573F;color:#fff;font-weight:900;font-size:19px;padding:16px;border-radius:999px;text-decoration:none;margin-top:16px}.vis{border-radius:18px;padding:14px}.vis img{width:100%;border-radius:14px;display:block}</style></head><body><div class="card">'
+      + '<div class="vis" style="background:' + ((l.visual && l.visual.hue) || '#35573F') + '"><img src="' + ((l.visual && l.visual.illus) || '/illus-qui.jpg') + '" alt=""></div>'
+      + '<p style="letter-spacing:2px;font-weight:900;color:#776857">CRÉATIONS DES UTILISATEURS</p><h1>' + escH(pub.title) + '</h1>'
+      + '<p><b>' + escH(pub.label) + '</b> · ' + escH(pub.duration) + ' · difficulté ' + escH(pub.difficulty) + ' · par ' + escH(pub.creator) + '</p>'
+      + '<p>' + escH(pub.rules) + '</p>'
+      + '<p>🎮 Démo gratuite limitée : ' + escH(demo.q || demo.w || demo.label || 'première manche dans le salon') + '</p>'
+      + '<p><b class="price">' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</b> · jeu payant à l’unité, hors premium · ' + pub.sales + ' vente(s) réelle(s)' + (pub.rating ? ' · ★ ' + pub.rating + '/5 (acheteurs vérifiés)' : '') + '</p>'
+      + '<p>70 % pour le créateur. Après paiement, le jeu entre dans ta bibliothèque personnelle, jouable en salon complet, invités gratuits.</p>'
+      + '<a class="pay" href="/?jeu=' + escH(pub.slug) + '">💳 Payer ' + (pub.price / 100).toFixed(2).replace('.', ',') + ' € et jouer</a>'
+      + '<p><a href="/">← Toutes les Créations des utilisateurs</a></p></div></body></html>');
   }
   const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
   const a = p && (accById(p.uid) || accGet(p.email));
@@ -1102,6 +1111,7 @@ async function marketHttp(req, res, u) {
     const want = cleanSlug(d.slug);
     if (want && (want.length < 3 || GJ.market.listings.some(x => x.slug === want && x.status !== 'removed'))) return jsonRes(res, 409, { ok: false, msg: 'Ce lien personnalisé est déjà pris ou trop court (3 caractères minimum) : choisis-en un autre.' });
     l.slug = want || marketSlug(l.title, l.id);
+    l.visual = { illus: '/illus-' + ({ quiz: 'qui', liste: 'poker', blur: 'grimaces', intrus: 'imite', draw: 'dessine' }[l.template] || 'qui') + '.jpg', hue: ['#35573F', '#C05A36', '#46604F'][l.title.length % 3], madeAt: Date.now() }; /* maquette visuelle générée une seule fois, conservée */
     GJ.market.listings.push(l); accSave(); adminAlert('Jeu marketplace à valider', a.email + ' — ' + l.title + ' — ' + (price / 100) + ' €');
     return jsonRes(res, 200, { ok: true, listing: { ...marketPub(l), status: l.status }, msg: '✔ Soumis à validation. Prix imposé ' + (price / 100).toFixed(2).replace('.', ',') + ' € : tu touches 70 % (' + (Math.round(price * 0.7) / 100).toFixed(2).replace('.', ',') + ' €) avant frais du prestataire et taxes, plateforme 30 %. Publication jamais automatique.' });
   }
@@ -1600,7 +1610,7 @@ wss.on('connection', (ws, req) => {
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
       }
-      case 'camoff': { // v274 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
+      case 'camoff': { // v275 : extinction caméra = tuile retirée tout de suite chez les autres, pas de doublon au rallumage
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' });
         break;
@@ -1755,7 +1765,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => { const c = conns.get(ws); revokeFamToken(c);
-    if (c && c.pid) { // v274 : départ/déconnexion = tuile caméra retirée partout tout de suite
+    if (c && c.pid) { // v275 : départ/déconnexion = tuile caméra retirée partout tout de suite
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
@@ -2586,7 +2596,7 @@ async function roundDraw(n) {
         const tm = []; let fin = false;
         const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
-          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v274 reset/départ pendant dessin
+          if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v275 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
           found[i] = { pts, ms }; tot[i].pts += pts; tot[i].ms += ms; tot[d].pts += Math.round(pts * .35);
           players[i].done = true; players[i].ls = tot[i].pts + ' pts'; players[d].ls = tot[d].pts + ' pts';
@@ -2839,7 +2849,7 @@ function pubLeave(ws, disconnected) {
   else if (p && disconnected) p.off = true;
   if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
-  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v274 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
+  else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v275 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
   pubPushList();
 }
@@ -3130,7 +3140,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'cam', rid: me.rid, name: me.name, img: m.img });
       break;
     }
-    case 'camoff': { /* v274 public : tuile retirée tout de suite dans le salon */
+    case 'camoff': { /* v275 public : tuile retirée tout de suite dans le salon */
       if (!r) return;
       const me = r.players.find(p => p.pid === c.pid && !p.kicked); if (!me) return;
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) send(w, { t: 'camoff', rid: me.rid, name: me.name });
