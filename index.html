@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v292';
+const APP_VER='Version 25/12 · v293';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1968,7 +1968,7 @@ const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur apr�
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
- try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(gjAccount){try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
@@ -2476,7 +2476,7 @@ function buildLobby(){
  const camBox=el('div');camBox.style.cssText='margin-top:10px;border:2px solid #b7a6f5;border-radius:16px;padding:12px;background:#17142b';
  camBox.innerHTML='<div style="font-weight:900;font-size:16px">📷 Ma webcam</div>'
   +'<div id="camstate" style="margin:6px 0;font-weight:800;color:#cfc8ff">État : COUPÉE — personne ne te voit.</div>'
-  +'<video id="camprev" muted playsinline style="display:none;width:min(72vw,260px);height:auto;max-height:260px;object-fit:cover;border-radius:12px;border:3px solid #2bff8a;margin:6px auto"></video>'
+  +'<video id="camprev" muted playsinline style="display:none;transform:scaleX(-1);width:min(72vw,260px);height:auto;max-height:260px;object-fit:cover;border-radius:12px;border:3px solid #2bff8a;margin:6px auto"></video>'
   +'<button class="btn alt" id="camtoggle2" style="display:block;width:100%;margin-top:6px">📷 ACTIVER MA WEBCAM</button>'
   +'<div class="hint" style="margin-top:6px">Quand elle est activée, les autres joueurs te voient en direct, en petit en haut de leur écran. Touche le bouton pour la couper quand tu veux.</div>';
  pm.append(camBox);const auBox2=el('div');auBox2.innerHTML=auHtml();pm.append(auBox2);auBind(auBox2);
