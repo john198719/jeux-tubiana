@@ -1,9 +1,9 @@
 'use strict';
-/* Tubiana Battle — service worker PWA prudent.
+/* Génère & Joue — service worker PWA prudent.
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'tubiana-pwa-v126';
+const CACHE = 'genere-et-joue-pwa-v309';
 const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
 
 self.addEventListener('install', e => {
@@ -55,7 +55,7 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Tubiana Battle', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Génère & Joue', {
     body: d.body || 'Quelqu’un vient de se connecter, tu n’es pas seul !',
     icon: '/icon-game-512.png?v=123', data: { url: d.url || '/' }
   }));
