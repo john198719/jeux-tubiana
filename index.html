@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v305';
+const APP_VER='Version 25/12 · v307';
 /* v305 : connexion serveur jamais figee, delai max 8s, reconnexion auto, bouton Reessayer */
 /* v304 : camera publique salon+partie+parametres, son salon par l'hote, micro individuel jamais rallume tout seul */
 /* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
@@ -2038,7 +2038,7 @@ const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur apr�
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
- try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
@@ -2103,7 +2103,7 @@ function gjServiceForm(kind){
 }
 
 function gjAccountHtml(){
- if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjAccount.credits} génération${gjAccount.credits>1?'s':''}</small></div>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Dashboard admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div>`;
+ if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjAccount.credits} génération${gjAccount.credits>1?'s':''}</small></div>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Dashboard admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div><button class="btn gjwide" id="gjDash">👤 Mon espace</button><div id="gjDashOut"></div>`;
  const cfg=gjCfg||{google:false,emailLogin:false},known=!!gjCfg;
  const emailForm=cfg.emailLogin?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><input id="gjWebsite" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien de connexion</button></div>`:'';
  const googleBtn=cfg.google?`<a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>`
@@ -2121,12 +2121,12 @@ function gjAccountHtml(){
 function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <div class="gjmore gjlocked"><div class="gjmorebody" style="text-align:center">
   <div style="font-size:34px">🔐</div><b style="font-size:19px">Crée ton jeu avec l’IA</b>
-  <p class="gjmsg">Connecte-toi d’abord : ton jeu, tes crédits et tes ventes restent attachés à ton compte. 2 générations offertes après connexion.</p>
+  <p class="gjmsg">Connecte-toi : 2 générations offertes.</p>
   <button class="btn gjwide" id="gjLockLogin">Se connecter pour créer mon jeu</button>
  </div></div>
- <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Les gens créent leurs jeux avec leur prompt IA et les vendent ici — 70 % pour le créateur. Choisis, paie, le jeu entre dans ta bibliothèque personnelle.</small></summary>
+ <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
  <div class="gjmorebody">
-  <p class="gjmarketintro"><b>L’atelier de création :</b> crée ton jeu avec l’IA, vends-le, garde 70 % de chaque vente. Un jeu à 4,90 € te rapporte 3,43 € par acheteur.<br><small>Paiement Polar, 70 % reversés au créateur par virement sous 48 h. Vente et espace créateur après connexion.</small></p>
+  <p class="gjmarketintro"><b>L’atelier :</b> crée ton jeu, vends-le, garde 70 %.</p>
   <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
   <div id="gjMarketOut"></div>
  </div></details>
@@ -2144,11 +2144,11 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
   ${(gjAccount&&gjAccount.games&&gjAccount.games.length)?'<div class="gjmygames"><b>Mes jeux privés</b>'+gjAccount.games.map(g=>'<div class="gjmygame"><span>'+pubEsc(g.title)+'</span><span><button class="gjtextlink" data-retouche="'+g.id+'">Retoucher</button> <button class="gjtextlink" data-sell="'+g.id+'">Vendre · 70 % pour toi</button></span></div>').join('')+'</div>':''}
   <button class="gjtextlink gjcenter" id="gjBug">Signaler un bug</button>
  </div></details>
- <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Les gens créent leurs jeux avec leur prompt IA et les vendent ici — 70 % pour le créateur. Choisis, paie, le jeu entre dans ta bibliothèque personnelle.</small></summary>
+ <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
  <div class="gjmorebody">
-  <p class="gjmarketintro"><b>L’atelier de création :</b> crée ton jeu avec l’IA, vends-le, garde 70 % de chaque vente. Un jeu à 4,90 € te rapporte 3,43 € par acheteur.<br><small>Ouverture des ventes très bientôt.</small></p>
+  <p class="gjmarketintro"><b>L’atelier :</b> crée ton jeu, vends-le, garde 70 %.</p>
   <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
-  <button class="btn alt gjwide" id="gjDash">📊 Mon dashboard</button><div id="gjDashOut"></div><button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
+  <button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
   <div id="gjMarketOut"></div>
  </div></details>
 </section>`}
@@ -2248,41 +2248,34 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  const premium=[['illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['illus-grimaces.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel.'],['illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent.']];
- const offers=[['Tous les jeux premium','Les 9 jeux premium + les jeux à venir, une seule fois, pour toujours','12,90 €','7,90 €','premium',''],['20 générations IA','Tes thèmes et tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations, le meilleur des deux','16,90 €','9,90 €','pack','Meilleur choix']];
- const services=[['Retouche humaine','Une règle ou une mécanique sur ta copie privée','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
+ const offers=[['Tous les jeux premium','9 jeux premium + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 générations IA','Crée tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations','16,90 €','9,90 €','pack','Meilleur choix']];
+ const services=[['Retouche humaine','On retouche ton jeu','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
-  <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b></div>
+  <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjAccount?`<span class="gjprofil"><span class="gjavatar">${pubEsc((gjAccount.name||gjAccount.email||'J').slice(0,1).toUpperCase())}</span>Mon profil</span>`:``}</div>
+  <div class="gjkicker">GÉNÈRE &amp; JOUE</div>
   <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
-  <p class="gjlead">22 mini-jeux en webcam et en vocal, entre amis ou en famille.<br>Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70&nbsp;%.</p>
+  <p class="gjlead">22 mini-jeux. Webcam et vocal.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
-  <section class="gjsection"><h2>Les jeux premium</h2><p>Tu paies une fois, tu débloques tout. Pour toujours.</p>
-   <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-buy="premium" style="cursor:pointer"><img src="/${x[0]}" alt=""><div><small>PREMIUM</small><h3>${x[1]}</h3><p>${x[2]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>De nouveaux jeux arrivent prochainement, avec des mises à jour régulières. En premium, tu en profites sans payer plus.</p></div></article></div>
+  <button class="btn gjstart gjjouer" id="goPublic">▶ JOUER<small>Ton salon, tes proches, c’est parti</small></button>
+  <section class="gjsection"><h2>Les jeux premium</h2><p>Un paiement. Tout débloqué.</p>
+   <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-buy="premium" style="cursor:pointer"><img src="/${x[0]}" alt=""><div><small>PREMIUM</small><h3>${x[1]}</h3><p>${x[2]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
-  <section class="gjsection"><h2>Ton salon, tes gens</h2><p>Crée ton salon, invite qui tu veux, protège-le par mot de passe si c’est la famille.</p>
-   <div class="gjsaloncard"><div class="gjsalonhead"><b>Ton salon</b><span>🔐 privé si tu veux</span></div><div class="gjfaces"><span>🦊</span><span>🐼</span><span>🦁</span><span>🐸</span><span class="gjplus">+</span></div><small>Chacun met sa photo ou son avatar, et on joue en vocal.</small></div>
+  <section class="gjsection"><h2>Créations des utilisateurs</h2><p>Créés par les joueurs. 70 % pour le créateur.</p>
+   <a class="gjnewgame" href="/jeu/la-lettre-en-folie"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/illus-lettre.jpg" alt=""><span class="gjnewbody"><b>Le plus de mots en 1 minute</b><small>Une lettre. 1 minute. Le plus de mots !</small><span class="gjnewprice">2,90 €</span></span></a>
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
    <div class="gjservices">${services.map(offerRow).join('')}</div>
-   <section class="gjsection"><h2>Comment ça marche</h2><p style="line-height:1.7;font-weight:700">
-1️⃣ <b>Jeux de base gratuits</b> pour tout le monde.<br>
-2️⃣ <b>Pack premium</b> : les très bons jeux, 7,90 € une seule fois.<br>
-3️⃣ <b>Retouches et sur-mesure</b> par un humain.<br>
-4️⃣ <b>Crée ton propre jeu</b> avec 20 générations IA, joue-le et vends-le dans les Créations des utilisateurs (70 % pour toi).<br>
-5️⃣ <b>Achète les jeux des autres à l’unité</b> dans ta bibliothèque personnelle. Un jeu acheté ne peut pas être revendu : seul son créateur peut le vendre.</p></section>
 <div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé<br>Service clients : <a href="mailto:serviceclients@genereetjoue.fr" style="color:inherit;text-decoration:underline">serviceclients@genereetjoue.fr</a> · <button class="gjtextlink" id="gjBugFoot" style="display:inline">Signaler un bug</button><br><a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
   </section>
   <section class="gjsection gjatelier"><h2>L’atelier de création</h2>
    <div class="gjatelier-card">
-    <p class="gjatelier-lead">Crée ton jeu avec l’IA. Vends-le. <span>Gagne de l’argent.</span></p>
-    <p>Tu décris ton idée, l’IA crée ton jeu. Tu peux le mettre en vente et garder <b>70 % de chaque vente</b>.</p>
-    <p>Exemple : ton jeu vendu 4,90 € te rapporte <b>3,43 € par acheteur</b>. Avec seulement 3 ventes, tu récupères <b>10,29 €</b> — plus que le prix du pack complet à 9,90 €.</p>
-    <small>Ouverture des ventes très bientôt.</small>
+    <p class="gjatelier-lead">Crée ton jeu. Vends-le. <span>Garde 70 %.</span></p>
+    <p>4,90 € vendu = <b>3,43 € pour toi</b>, par acheteur.</p>
    </div>
   </section>
-  <button class="btn gjstart" id="goPublic">▶ COMMENCER À JOUER</button>
   ${gjPromptHtml()}
   ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
   <div class="appver">${APP_VER} · ${NAV.label}</div>
@@ -5809,6 +5802,23 @@ body.pub .pktable{border-color:#5B3A24!important;outline-color:#C9A227!important
 .gjbrand{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
 .gjbrand img{width:44px;height:44px;border-radius:12px;box-shadow:0 4px 14px #241b1226}
 .gjbrand b{font-size:22px;color:#241B12;letter-spacing:.2px}
+
+/* maquette validée : Jouer en haut, nouveau jeu, contrastes */
+.gjprofil{margin-left:auto;display:flex;align-items:center;gap:8px;background:#FFFBF1;border:2px solid #E2D2B8;border-radius:999px;padding:7px 14px 7px 8px;font-weight:800;font-size:14px;color:#241B12}
+.gjavatar{width:30px;height:30px;border-radius:50%;background:#46604F;color:#fff;display:grid;place-items:center;font-size:15px}
+.gjkicker{text-align:center;letter-spacing:.35em;font-size:12px;font-weight:800;color:#6E5C42;margin:18px 0 10px}
+body.pub .gjjouer{background:#46604F!important;color:#fff!important;font-size:26px;padding:22px;border-radius:24px;box-shadow:0 8px 0 #33473A,0 18px 30px rgba(70,96,79,.35)!important;margin-top:16px;width:100%}
+.gjjouer small{display:block;font-size:14px;font-weight:700;margin-top:5px;color:#EAF2EC}
+.gjnewgame{position:relative;display:block;background:#FFFBF1;border:2px solid #E2D2B8;border-radius:24px;overflow:hidden;text-decoration:none;color:#241B12;box-shadow:0 6px 18px rgba(90,65,35,.12)}
+.gjnewgame img{width:100%;height:230px;object-fit:cover;display:block}
+.gjnewbadge{position:absolute;top:14px;left:14px;z-index:2;background:#A8431F;color:#fff;font-size:17px;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:9px 18px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.gjnewbody{display:block;padding:14px 16px 18px}.gjnewbody b{font-size:21px}.gjnewbody small{display:block;color:#57493A;font-size:15px;margin-top:5px}
+.gjnewprice{display:block;font-weight:900;color:#46604F;margin-top:10px;font-size:17px}
+body.pub .gjlead,body.pub .gjsection>p,body.pub .gjprem p,body.pub .gjoffer-tx small,body.pub .gjtrust,body.pub .gjmore summary small,body.pub .gjmsg,body.pub .gjempty,body.pub .gjlisting small,body.pub .gjstats small,body.pub .help,body.pub .hint,body.pub .gjatelier-card p,body.pub .gjmarketintro,body.pub .gjlogged small,body.pub .pubme small,body.pub .appver{color:#57493A!important}
+body.pub .gjoffer-price s{color:#6E5C42!important}
+body.pub input::placeholder,body.pub textarea::placeholder{color:#6E5C42!important;opacity:1}
+body.pub .btn:disabled{background:#D8CFC0!important;color:#57493A!important}
+.lettre-words span,.lettre-words i{color:#57493A!important}
 </style>
 <style>
 #wzpub .wtile.illus{background-size:cover!important;background-position:center!important;color:#FFFBF1!important;min-height:104px}
