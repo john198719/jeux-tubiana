@@ -3,8 +3,8 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'tubiana-pwa-v129';
-const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/qui-faces.jpg?v=1'];
+const CACHE = 'tubiana-pwa-v123';
+const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -25,6 +25,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return; // polices externes : réseau direct
 
   // Page du jeu : réseau d'abord, copie de secours seulement si hors-ligne.
+  if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/auth')) return;
   if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
     e.respondWith(
       fetch(req).then(r => {
