@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v296';
+const APP_VER='Version 25/12 · v297';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1790,7 +1790,7 @@ function connect(){
 function onMsg(m){
  if(isLateGameMsg(m.t,phase))return; /* message de partie en retard : jamais repeint sur le menu/salon */
  switch(m.t){
-  case 'home':space='home';window._pubOnly=!!m.publicOnly;famCodePending='';famNeed=true;famLocked=!!m.familyLocked;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);you=-1;mk=-1;isMgr=false;role=null;pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildHome();break;
+  case 'home':space='home';window._pubOnly=!!m.publicOnly;famCodePending='';famNeed=true;famLocked=false;famTok='';voiceOn=false;isAdmin=!!m.admin;if(!isAdmin)ADMIN_TOK='';pubErr=m.famErr||'';setChars(m.chars);you=-1;mk=-1;isMgr=false;role=null;pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildHome();break;
   case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';admLoginSync('✔ Admin connecté.');admPushSync();roleUi();break;
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;admLoginSync('Mode admin quitté.');admPushSync();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
@@ -1805,7 +1805,7 @@ function onMsg(m){
   case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
   case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
-  case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=!!m.familyLocked;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
+  case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=false;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'cam':camShow(m);break;
   case 'camoff':if(typeof camHide==='function')camHide(m);break;
   case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
@@ -1958,7 +1958,7 @@ function goMenu(){const ovEl=$('#ov'),ended=ovEl&&ovEl.classList.contains('show'
  setTimeout(()=>{const st=$('#stage');if(space==='home'&&st&&!st.innerText.trim())buildHome()},600)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='menub')goMenu()});
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='pkjoin')send({t:'pkJoin',k:mk})});
-window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr='';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;famTok='';space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}); /* retour navigateur (bfcache) : menu propre, code famille redemandé */
+window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr='';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;famTok='';space='home';you=-1;mk=-1;isMgr=false;role=null;voiceOn=false;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}); /* retour navigateur (bfcache) : menu propre, retour direct en famille, aucun code demandé */
 
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
@@ -2212,23 +2212,14 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   ${gjPromptHtml()}
   ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
   <div class="appver">${APP_VER} · ${NAV.label}</div>
- </div>`:famLocked?`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
- ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
- <div class="help">Mot de passe famille pour entrer.</div>
- <input class="nin2 secretin" data-secret="fam" name="tb-${secSuffix}-a" type="password" value="" readonly placeholder="🔐 Mot de passe famille" aria-label="Mot de passe famille" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="display:block">
- <button class="btn alt pubbig" id="goFamily">👨‍👩‍👧 ENTRER EN FAMILLE</button>
- <div class="help">Admin : après l’entrée, dans ⚙️ Paramètres.</div>
- <div class="appver">${APP_VER} · ${NAV.label}</div>`
- :`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
+ </div>`:`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
  <div class="help">Entrée directe en famille…</div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  gjBindAccount();gjBindPrompt();
  const gp=$('#goPublic');if(gp)gp.onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
- if(!window._pubOnly&&!famLocked)send({t:'choose',space:'family'}); /* v247 : service famille = entrée directe, aucun choix public/famille */
- secretBind('fam');secretBind('adm');
+ if(!window._pubOnly)send({t:'choose',space:'family'}); /* v297 : service famille = accès libre, entrée directe, aucun mot de passe famille */
+ secretBind('adm');
  const ax=$('#admOut');if(ax)ax.onclick=()=>{ADMIN_TOK='';isAdmin=false;secretClearAll();send({t:'adminLogout'});buildHome()};
- const fc=secretInput('fam');if(fc)fc.addEventListener('keydown',e=>{if(e.key==='Enter')$('#goFamily').click()});
- const gf=$('#goFamily');if(gf)gf.onclick=()=>{const v=secretTake('fam',true)||'';famCodePending='';pubErr='';send({t:'choose',space:'family',code:v})};
  menuSync();pttUpdate();
 }
 
@@ -2636,7 +2627,7 @@ function buildLobby(){
  window.__tstMicBg=()=>{const was=!!tstMicTm;tstStopMic();if(was)tstSay('🎤 Micro coupé (arrière-plan). Réactivation au retour.')};
  window.__tstMicBack=()=>{if(!tstMicTm)tstSay('🎤 Micro prêt ✔')};
  pm.append(tst);
- const lk=el('button','btn alt',famLocked?'🔒 VERROUILLER LA FAMILLE':'← RETOUR AU SALON FAMILLE');lk.style.cssText='display:block;width:100%;margin-top:8px';
+ const lk=el('button','btn alt','← RETOUR AU SALON FAMILLE');lk.style.cssText='display:block;width:100%;margin-top:8px';
  lk.onclick=goMenu;
  pm.append(lk);
  pm.append(sh);pm.append(el('div','appver',APP_VER+' · '+NAV.label));
