@@ -386,7 +386,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 30 SECONDES' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v281 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -782,7 +782,7 @@ async function authHttp(req, res, u) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
     const admin = isAdminAcc(a), premium = !!a.premium || admin;
-    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 30 secondes (à l’unité)' };
+    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)' };
     const stats = Object.entries(a.stats || {}).map(([kind, v]) => ({ kind, name: NAMES[kind] || kind, wins: v.w | 0, losses: v.l | 0, score: v.score | 0 })).sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
     return jsonRes(res, 200, { ok: true, account: accPub(a), isAdmin: admin, prefs: a.prefs || {},
       library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k) && k !== 'lettre').map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
@@ -1246,12 +1246,12 @@ setTimeout(()=>{if($('#checking').style.display!=='none'&&$('#app').style.displa
    virement manuel par Jonathan via IBAN sous 48 h, jamais automatique. */
 GJ.market = GJ.market || { listings: [], sales: [], payouts: [], reports: [], reviews: [] };
 GJ.market.sellers = GJ.market.sellers || {};
-function ensureLettreListing() { /* Le plus de mots en 30 secondes : jeu à l'unité 2,90 € visible dans les Créations des utilisateurs */
+function ensureLettreListing() { /* Le plus de mots en 1 minute : jeu à l'unité 2,90 € visible dans les Créations des utilisateurs */
   GJ.market = GJ.market || { listings: [], sales: [], payouts: [], reports: [], reviews: [] }; GJ.market.listings = GJ.market.listings || []; GJ.market.sales = GJ.market.sales || []; GJ.market.reviews = GJ.market.reviews || [];
   const adminMail = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)[0] || 'plateforme@genereetjoue.fr';
   let lf = GJ.market.listings.find(l => l.id === 'lettre-en-folie');
-  if (!lf) { lf = { id: 'lettre-en-folie', slug: 'la-lettre-en-folie', gameId: 'lettre', creator: adminMail, creatorName: 'Génère & Joue', title: 'Le plus de mots en 30 secondes', template: 'lettre', kind: 'lettre', label: 'La roue s’arrête sur une lettre : 30 secondes pour dire ou écrire un maximum de mots commençant par cette lettre !', rules: 'La roue tourne et s’arrête sur une lettre. Pendant 30 secondes, chaque joueur dit à la voix ou écrit le plus de mots possibles commençant par cette lettre. Validation par le dictionnaire français, doublons refusés, classement en direct. 3 manches, le plus de mots gagne. Jouable en salon complet après achat, invités gratuits.', duration: '3 manches de 30 secondes', difficulty: 'Facile', items: [{ q: 'Exemple : lettre M — dis ou écris un maximum de mots en M en 30 secondes (maison, musique, melon…)' }], price: 290, category: 'Mots', status: 'approved', hash: 'officiel-lettre-en-folie', tests: { ok: true }, visual: { illus: '/illus-mots.jpg', hue: '#C05A36', madeAt: Date.now() }, created: Date.now() }; GJ.market.listings.unshift(lf); }
-  lf.status = 'approved'; lf.price = 290; lf.slug = 'la-lettre-en-folie'; lf.title = 'Le plus de mots en 30 secondes'; lf.label = 'La roue s’arrête sur une lettre : 30 secondes pour dire ou écrire le plus de mots commençant par cette lettre !'; lf.rules = 'La roue tourne une fois et s’arrête sur une lettre. Pendant 30 secondes, chaque joueur dit à la voix ou écrit le plus de mots possibles commençant par cette lettre. Validation par le dictionnaire français complet, doublons refusés, classement en direct. 3 manches, le plus de mots gagne. Jouable en salon complet après achat, invités gratuits.';
+  if (!lf) { lf = { id: 'lettre-en-folie', slug: 'la-lettre-en-folie', gameId: 'lettre', creator: adminMail, creatorName: 'Génère & Joue', title: 'Le plus de mots en 1 minute', template: 'lettre', kind: 'lettre', label: 'La roue s’arrête sur une lettre : 1 minute pour dire ou écrire un maximum de mots commençant par cette lettre !', rules: 'La roue tourne et s’arrête sur une lettre. Pendant 1 minute, chaque joueur dit à la voix ou écrit le plus de mots possibles commençant par cette lettre. Validation par le dictionnaire français, doublons refusés, classement en direct. 3 manches, le plus de mots gagne. Jouable en salon complet après achat, invités gratuits.', duration: '3 manches de 1 minute', difficulty: 'Facile', items: [{ q: 'Exemple : lettre M — dis ou écris un maximum de mots en M en 1 minute (maison, musique, melon…)' }], price: 290, category: 'Mots', status: 'approved', hash: 'officiel-lettre-en-folie', tests: { ok: true }, visual: { illus: '/illus-mots.jpg', hue: '#C05A36', madeAt: Date.now() }, created: Date.now() }; GJ.market.listings.unshift(lf); }
+  lf.status = 'approved'; lf.price = 290; lf.slug = 'la-lettre-en-folie'; lf.title = 'Le plus de mots en 1 minute'; lf.label = 'La roue s’arrête sur une lettre : 1 minute pour dire ou écrire le plus de mots commençant par cette lettre !'; lf.rules = 'La roue tourne une fois et s’arrête sur une lettre. Pendant 1 minute, chaque joueur dit à la voix ou écrit le plus de mots possibles commençant par cette lettre. Validation par le dictionnaire français complet, doublons refusés, classement en direct. 3 manches, le plus de mots gagne. Jouable en salon complet après achat, invités gratuits.';
 }
 ensureLettreListing();
 const ibanKey = () => crypto.createHash('sha256').update(String(process.env.AUTH_SECRET || 'gj-local-dev-secret') + '|iban').digest();
@@ -2986,7 +2986,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 30 secondes' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, drawDur: 60, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -4608,7 +4608,7 @@ const normWord = w => String(w||'').normalize('NFD').replace(/[\u0300-\u036f]/g,
 try { Object.keys((typeof MC_DATA !== 'undefined' && MC_DATA.defs) || {}).forEach(w => DICT_FR.add(normWord(w))); } catch (e) {}
 const dictOk = w => { if (DICT_FR.has(w)) return true; const c = [w.replace(/(s|x)$/, ''), w.replace(/es$/, ''), w.replace(/e$/, ''), w.replace(/aux$/, 'al'), w.replace(/aux$/, 'ail'), w.replace(/eaux$/, 'eau'), w.replace(/ere$/, 'er'), w.replace(/euse$/, 'eur'), w.replace(/ive$/, 'if'), w.replace(/elle$/, 'el'), w.replace(/ette$/, 'et'), w + 'e', w + 's', w.replace(/s$/, 'e')]; return c.some(x => x.length >= 2 && DICT_FR.has(x)); };
 async function miniLettre(ctx) {
-  await ctx.announce('LE PLUS DE MOTS EN 30 SECONDES', 'La roue tourne… Dis ou écris le plus de mots commençant par la lettre, en 30 secondes. Doublons refusés, dictionnaire français, plus de mots gagne !', '🎡');
+  await ctx.announce('LE PLUS DE MOTS EN 1 MINUTE', 'La roue tourne… Dis ou écris le plus de mots commençant par la lettre, en 1 minute. Doublons refusés, dictionnaire français, plus de mots gagne !', '🎡');
   const al = ctx.al, scores = {}; al.forEach(i => { scores[i] = 0; ctx.ls(i, '0 pt'); });
   for (let manche = 0; manche < 3; manche++) {
     const letter = pick('ABCDEFGHLMNPRSTV'.split(''));
@@ -4617,17 +4617,17 @@ async function miniLettre(ctx) {
     const rank = () => al.slice().sort((a, b) => scores[b] - scores[a]).map((i, k) => (k + 1) + '. ' + ctx.name(i) + ' — ' + scores[i] + ' pts').join('<br>');
     let t0 = 0;
     const render = (msg) => { /* v298 : aucun re-spin, barre au temps restant reel */
-      const left = Math.max(0, 30000 - (Date.now() - t0)), pct = Math.round(left / 300);
-      ctx.stage('<div class="lettre-game"><div class="lettre-title">Le plus de mots<br><span>en 30 secondes</span></div><div class="lettre-wheel"><div class="lettre-center">' + letter + '<small>LA LETTRE DU TOUR</small></div><div class="lettre-timer">⏱ ' + Math.ceil(left / 1000) + ' s</div></div><div class="lettre-ask">Manche ' + (manche + 1) + '/3 · Dis ou écris le plus de mots en <b>' + letter + '</b> !</div><div class=\"lettre-bar\"><i style=\"width:' + pct + '%\"></i></div>' + (msg ? '<div class="lettre-msg">' + msg + '</div>' : '') + '<div class="lettre-rank">🏆 Classement en direct<br>' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 30 SECONDES');
+      const left = Math.max(0, 60000 - (Date.now() - t0)), pct = Math.round(left / 600);
+      ctx.stage('<div class="lettre-game"><div class="lettre-title">Le plus de mots<br><span>en 1 minute</span></div><div class="lettre-wheel"><div class="lettre-center">' + letter + '<small>LA LETTRE DU TOUR</small></div><div class="lettre-timer">⏱ ' + Math.ceil(left / 1000) + ' s</div></div><div class="lettre-ask">Manche ' + (manche + 1) + '/3 · Dis ou écris le plus de mots en <b>' + letter + '</b> !</div><div class=\"lettre-bar\"><i style=\"width:' + pct + '%\"></i></div>' + (msg ? '<div class="lettre-msg">' + msg + '</div>' : '') + '<div class="lettre-rank">🏆 Classement en direct<br>' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 1 MINUTE');
       al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'lettre', letter, words: found[i], score: scores[i], id: 'let' + manche, secs: Math.ceil(left / 1000) }));
       ctx.push();
     };
-    /* v298 : la roue tourne UNE fois (2,4 s, cliquetis qui ralentit), s'arrete sur la lettre, puis 30 s */
-    ctx.stage('<div class="lettre-game"><div class="lettre-title">Le plus de mots<br><span>en 30 secondes</span></div><div class="lettre-wheel spin"><div class="lettre-center">?<small>LA ROUE TOURNE…</small></div></div><div class="lettre-ask">Manche ' + (manche + 1) + '/3 · La roue tourne…</div><div class="lettre-rank">🏆 Classement en direct<br>' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 30 SECONDES');
+    /* v298 : la roue tourne UNE fois (2,4 s, cliquetis qui ralentit), s'arrete sur la lettre, puis 60 s */
+    ctx.stage('<div class="lettre-game"><div class="lettre-title">Le plus de mots<br><span>en 1 minute</span></div><div class="lettre-wheel spin"><div class="lettre-center">?<small>LA ROUE TOURNE…</small></div></div><div class="lettre-ask">Manche ' + (manche + 1) + '/3 · La roue tourne…</div><div class="lettre-rank">🏆 Classement en direct<br>' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 1 MINUTE');
     ctx.noCtl(); ctx.push(); if (ctx.sfx) ctx.sfx('wheel');
     await ctx.sleep(2400);
-    t0 = Date.now(); render('🎡 Lettre ' + letter + ' ! À toi, 30 secondes !');
-    await ctx.collectMulti(al, 30000, (i, b, m) => {
+    t0 = Date.now(); render('🎡 Lettre ' + letter + ' ! À toi, 1 minute !');
+    await ctx.collectMulti(al, 60000, (i, b, m) => {
       let w = normWord(m && m.text); if (!w && ctx.bot && ctx.bot(i)) { const pool=[...DICT_FR].filter(x=>x[0]===letter.toLowerCase()&&!used.has(x)); w=pool.length?pick(pool):''; }
       if (!w || w.length < 2) return;
       if (w[0] !== letter.toLowerCase()) { render('❌ ' + esc(ctx.name(i)) + ' : le mot doit commencer par ' + letter); return; }
@@ -4637,7 +4637,7 @@ async function miniLettre(ctx) {
       render('✔ ' + esc(ctx.name(i)) + ' : ' + esc(w) + ' (+10 pts)');
     }, (i, emit) => { const pool = [...DICT_FR].filter(w => w[0] === letter.toLowerCase()); let k = 0; const iv = setInterval(() => { if (k >= 4 || !pool.length) { clearInterval(iv); return; } emit(0, 100); k++; }, 4000); return () => clearInterval(iv); }, () => false);
     ctx.noCtl(); ctx.push();
-    ctx.stage('<div class="lettre-game"><div class="lettre-title">Manche ' + (manche + 1) + '/3 terminée</div><div class="lettre-rank">🏆 ' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 30 SECONDES');
+    ctx.stage('<div class="lettre-game"><div class="lettre-title">Manche ' + (manche + 1) + '/3 terminée</div><div class="lettre-rank">🏆 ' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 1 MINUTE');
     await sleep(3000 / TS);
   }
   const sorted = al.slice().sort((a, b) => scores[b] - scores[a]);
