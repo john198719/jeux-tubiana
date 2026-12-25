@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 24/12 · v281';
+const APP_VER='Version 25/12 · v282';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1796,7 +1796,7 @@ function onMsg(m){
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
   case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'snap':try{sessionStorage.setItem('tb_snap',JSON.stringify(m.snap))}catch(e){}break;
-  case 'pubRoom':space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game');pttUpdate();}menuSync();break;
+  case 'pubRoom':{const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game');pttUpdate();}menuSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'account':gjAccount=m.account||null;if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
@@ -1972,11 +1972,11 @@ async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
-async function gjBuy(kind){ if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
+async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||kind==='pack')&&gjAccount&&gjAccount.premium){gjAuthMsg='✔ Premium déjà débloqué sur ton compte.';if(space==='home')buildHome();return} if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
  if(!gjAccount){localStorage.setItem('gj_pending_buy',kind);gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu seras redirigé vers le paiement.';space='home';buildHome();gjScrollLogin();return}
- try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
-  if(j.ok){window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}}catch(e){}
- window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(gjAccount.email),'_blank');}
+ window._gjBuying=true;try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
+  if(j.ok){window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}
+  gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie, ton achat doit rester rattaché à ton compte.';space='home';buildHome();gjScrollLogin();}catch(e){gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie.';space='home';buildHome();gjScrollLogin()}finally{window._gjBuying=false}}
 function gjServiceForm(kind){
  if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ta demande sera attachée à ton compte.';buildHome();gjScrollLogin();return}
  const games=(gjAccount.games||[]),price=kind==='retouche'?'19 €':'59 €',title=kind==='retouche'?'Retouche humaine':'Sur-mesure événementiel';
@@ -2270,7 +2270,7 @@ function gjPassPopup(id,profile){
   +'<div id="gjpasserr" style="color:#B3261E;font-weight:800;min-height:20px;margin:8px 0"></div>'
   +'<button id="gjpassgo" class="btn" style="width:100%">REJOINDRE LE SALON</button></div>';
  document.body.append(ov);
- const close=()=>ov.remove();
+ const close=()=>{window._passPopup=null;ov.remove()};ov._close=close;document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',esc)}});
  ov.querySelector('#gjpassx').onclick=close;
  ov.addEventListener('click',e=>{if(e.target===ov)close()});
  const go=()=>{const pass=ov.querySelector('#gjpassin').value.trim();
