@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Génère & Joue</title><meta name="description" content="Génère & Joue : 22 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="22 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
+<meta name="robots" content="index,follow"><link rel="canonical" href="https://genereetjoue.fr/">
 <link rel="manifest" href="/manifest.webmanifest?v=28">
 <meta name="theme-color" content="#17142b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1294,7 +1295,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v312';
+const APP_VER='Version 25/12 · v315';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1891,7 +1892,7 @@ function onMsg(m){
   case 'pubRoom':{const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
-  case 'account':gjAccount=m.account||null;if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
+  case 'account':gjAccount=m.account||null;gjTestBanner();if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
   case 'pubGenStatus':pcGenMsg=m.msg||'';pcGenBusy=!!m.busy;{const e=document.getElementById('pcGenMsg');if(e)e.textContent=pcGenMsg;const b=document.getElementById('pcGen');if(b){b.disabled=pcGenBusy;b.textContent=pcGenBusy?'⏳ CRÉATION EN COURS…':'✨ CRÉER 10 QUESTIONS DE QUIZ POUR CE SALON'}}break;
   case 'pubErr':pubErr=m.msg;if(window._passPopup&&/mot de passe/i.test(m.msg||'')){window._passPopup.err.textContent='❌ Mot de passe incorrect, réessaie.';break} if(window._passPopup&&m.msg){} if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}else if(m.msg)alert(m.msg);break;
   case 'pubKicked':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg;you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
@@ -1925,7 +1926,7 @@ function onMsg(m){
   /* bouton s'asseoir au poker : délégation globale */
   case 'role':applyRole(m.role);break;
   case 'lmneed':lmResolve(m);break;
-  case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}if(m.cfg&&m.cfg.step!==undefined&&!isMgr)wzF=m.cfg.step;setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
+  case 'lobby':if(phase!=='lobby'){wzF=0;wzP=0}if(m.cfg&&m.cfg.step!==undefined&&!isMgr)wzF=m.cfg.step;setChars(m.chars);lobby=m;if(m.role){role=m.role;isAdmin=!!m.role.admin;isMgr=!!m.role.mgr;roleUi()}gjTestBanner();if(m.cfg&&m.cfg.vm!==undefined)setVol(m.cfg.vm,m.cfg.vv);if(m.cfg){const vv=m.cfg.rounds.find(x=>x.id==='voice');if(vv){voiceOn=vv.on;if(!voiceOn)try{micManualCut()}catch(e){}}}if(phase==='lobby'&&space==='family'){if(!lobbyBuilt)buildLobby();updateLobby();pttUpdate()}break;
   case 'stage':setStage(m.html,m.title);break;
   case 'lanes':lanes=m.lanes;renderLanes();updRv();renderCtl();break;
   case 'grack':grAck(m);break;
@@ -2059,9 +2060,40 @@ const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','
 const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg',lettre:'illus-lettre.jpg'};
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
+function gjTestBanner(){const on=!!((typeof gjAccount!=='undefined'&&gjAccount&&gjAccount.testMode)||(typeof lobby!=='undefined'&&lobby&&lobby.cfg&&lobby.cfg.testMode));let b=document.getElementById('gjTestMode');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='gjTestMode';b.textContent='🧪 Mode test admin — IA simulée';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;background:#7c2d12;color:#fff;padding:6px 14px;border-radius:999px;font:700 13px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap';document.body.appendChild(b)}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
+/* v314 intention achat /jeu/<slug> : reprise apres connexion, bouton Payer pret (geste utilisateur, checkout non bloque) */
+async function gjMarketResume(pending){
+ if(!pending||document.getElementById('gjGamePage'))return;
+ if(pending==='lettre-en-folie'||pending==='la-lettre-en-folie'){gjGamePage('lettre');return}
+ let l=null;
+ try{const j=await(await fetch('/market/catalog')).json();l=(j.listings||[]).find(x=>x.id===pending||x.slug===pending)}catch(e){}
+ if(!l){gjAuthMsg='Ce jeu n’est plus en vente.';if(space==='home')buildHome();return}
+ if(gjAccount&&(gjAccount.licences||[]).includes(l.id)){gjAuthMsg='✔ « '+l.title+' » est déjà débloqué dans ta bibliothèque.';if(space==='home')buildHome();return}
+ const price=(l.price/100).toFixed(2).replace('.',',')+' €';
+ const o=document.createElement('div');o.id='gjGamePage';o.setAttribute('role','dialog');o.setAttribute('aria-label',l.title);
+ o.innerHTML='<div class="gjgametop"><button class="gjgameback" id="gjGameBack">← Retour</button><div class="gjgameprice"><b>'+price+'</b><small>une fois, hors premium</small></div><button class="gjgamepay" id="gjGamePayTop">💳 Payer '+price+'</button></div>'
+  +'<div class="gjgamebody"><span class="gjgamebadge">CRÉATION D’UTILISATEUR · À L’UNITÉ</span>'
+  +'<h1>'+pubEsc(l.title)+'</h1><p class="gjgamedesc">'+pubEsc(l.label||'')+'</p>'
+  +'<p class="gjgamenote">'+pubEsc(l.rules||'')+'</p>'
+  +'<p class="gjgamenote">Après paiement : jeu débloqué dans ton salon et ta bibliothèque, invités gratuits. Connexion requise avant de payer, achat rattaché à ton compte. 70 % pour le créateur.</p>'
+  +'<div class="gjmsg" id="gjGameMsg" role="status">'+(gjAccount?'':'🔐 Connecte-toi d’abord : ton intention d’achat est gardée, tu reviendras directement ici.')+'</div>'
+  +'<button class="gjgamepay big" id="gjGamePayBottom">💳 Payer '+price+' et débloquer</button>'
+  +'<button class="gjgameret" id="gjGameRet">← Retour</button></div>';
+ document.body.append(o);o.scrollTop=0;
+ const back=()=>{o.remove();if(pubRoom)buildPublicRoom();else if(space==='home')buildHome()};
+ o.querySelector('#gjGameBack').onclick=back;o.querySelector('#gjGameRet').onclick=back;
+ const pay=async()=>{
+  if(!gjAccount){try{localStorage.setItem('gj_pending_market',l.id)}catch(e){}o.remove();gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu reviendras directement sur ce jeu.';space='home';buildHome();gjScrollLogin();return}
+  const m=document.getElementById('gjGameMsg');if(m)m.textContent='Ouverture du paiement…';
+  try{const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:l.id})});const j=await r.json();
+   if(j.checkoutUrl){if(m)m.textContent='💳 Paiement ouvert : après paiement, le jeu se débloque dans ton salon et ta bibliothèque.';window.open(j.checkoutUrl,'_blank');return}
+   if(m)m.textContent=j.msg||'Réessaie.';if(/Licence|déjà|admin/i.test(j.msg||''))await gjRefreshAccount();
+  }catch(e){if(m)m.textContent='Paiement impossible, réessaie.'}};
+ o.querySelector('#gjGamePayTop').onclick=pay;o.querySelector('#gjGamePayBottom').onclick=pay;
+}
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
- try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');if(pm==='lettre-en-folie'){setTimeout(()=>gjGamePage('lettre'),700)}else gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;gjTestBanner();if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');setTimeout(()=>gjMarketResume(pm),700)}}catch(e){} /* v314 reprise achat apres connexion, tout slug */try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
@@ -2244,7 +2276,7 @@ function gjBindPrompt(){
  const cr=$('#gjCreate');if(cr)cr.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();const ownKey=(($('#gjPromptKey')||{}).value||'').trim();
   if(!gjAccount){msg('Connecte-toi d’abord : ton jeu restera privé dans ton compte.');return}
   let payload={prompt};
-  if(ownKey){msg('Vérification de ta clé puis génération dans ton navigateur…');
+  if(ownKey&&!(gjAccount&&gjAccount.testMode)){msg('Vérification de ta clé puis génération dans ton navigateur…');
    try{const pv=await(await fetch('/prompt/preview',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})})).json();
     if(!pv.ok){msg(pv.msg||'Idée refusée.');return}
     const tpl=pv.preview.template;
@@ -2305,7 +2337,12 @@ function gjBindPrompt(){
 
 function gjBindAccount(){
  const et=$('#gjEmailToggle');if(et)et.onclick=()=>{gjEmailOpen=!gjEmailOpen;if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();else buildPublic();const e=$('#gjEmail');if(e)e.focus()};
- const out=$('#gjOut');if(out)out.onclick=()=>{try{localStorage.removeItem('gj_auth')}catch(e){}gjAccount=null;send({t:'auth',token:''});if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();else buildPublic()};
+ const out=$('#gjOut');if(out)out.onclick=async()=>{ /* v314 logout : cookies serveur + jeton + profil local + intentions effaces */
+  try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
+  try{['gj_auth','gj_pending_buy','gj_pending_market','fnb_pub_profile'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('gj_auth')}catch(e){}
+  gjAccount=null;pubProfile=null;pubDraft={name:'',avatar:'🦊',photo:''};try{ADMIN_TOK=''}catch(e){}
+  gjAuthMsg='✔ Déconnecté : session, cookies et profil local effacés sur cet appareil.';
+  send({t:'auth',token:''});if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();else buildPublic()};
  const mb=$('#gjMailBtn');if(mb)mb.onclick=async()=>{const email=(($('#gjEmail')||{}).value||'').trim();mb.textContent='Envoi…';
   try{const r=await fetch('/auth/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,website:(($('#gjWebsite')||{}).value||''),turnstile:window._turnstileToken||''})});const j=await r.json();
    if(j.devLink){location.href=j.devLink;return}
@@ -2315,8 +2352,9 @@ function gjBindAccount(){
 (function(){const m=location.hash.match(/auth=([^&]+)/);if(m){try{localStorage.setItem('gj_auth',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search);gjAuthMsg='✔ Connecté ! Ton compte garde tes jeux et tes crédits.'}
  if(/autherr/.test(location.hash)){gjAuthMsg='Connexion refusée ou expirée, réessaie.';history.replaceState(null,'',location.pathname+location.search)}
  if(/[?&]merci=1/.test(location.search)){gjAuthMsg='✔ Merci ! Ton achat s’active sur ton compte dans quelques secondes.';setTimeout(gjRefreshAccount,4000)}
- gjRefreshAccount();
- if(new URLSearchParams(location.search).get('jeu')==='la-lettre-en-folie'){setTimeout(()=>gjGamePage('lettre'),900)} /* v311 arrivee depuis la page /jeu : page dediee avec Payer en haut */
+ const _jeuSlug=new URLSearchParams(location.search).get('jeu');
+ if(_jeuSlug&&/^[a-z0-9-]{3,60}$/.test(_jeuSlug)){try{localStorage.setItem('gj_pending_market',_jeuSlug)}catch(e){}} /* v314 intention achat gardee pendant la connexion */
+ gjRefreshAccount().then(()=>{if(_jeuSlug&&/^[a-z0-9-]{3,60}$/.test(_jeuSlug)&&!gjAccount)setTimeout(()=>gjMarketResume(_jeuSlug),500)}); /* connecte : reprise dans gjRefreshAccount ; invite : page du jeu avec Payer -> connexion -> reprise */
 })();
 
 function pubEsc(s){return esc(String(s||''))}
@@ -2628,7 +2666,7 @@ function buildPublicRoom(){
   const gm=document.getElementById('pcGenMsg');
   if(!th){pcGenMsg='⚠ Écris d’abord le thème du quiz, par exemple « Cinéma des années 80 ».';if(gm)gm.textContent=pcGenMsg;$('#pcGenTheme').focus();return}
   pcGenBusy=true;pcGenMsg='⏳ Création des 10 questions de quiz sur « '+th+' »…';if(gm)gm.textContent=pcGenMsg;cg.disabled=true;cg.textContent='⏳ CRÉATION EN COURS…';
-  if(!k){send({t:'pubGen',theme:th});return}
+  if(!k||(gjAccount&&gjAccount.testMode)){send({t:'pubGen',theme:th});return}
   const m=document.getElementById('pcGenKeyMsg');if(m)m.textContent='Vérification puis génération dans ton navigateur…';cg.disabled=true;
   try{const gen=await gjAiGenerate(k,'Tu écris des questions de quiz en français pour un jeu familial. Thème : « '+th+' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].');
    if(m)m.textContent='✔ Généré avec ta clé '+gen.provider+' dans ton navigateur, envoi des questions seules au salon…';
@@ -6041,4 +6079,88 @@ body.pub input::placeholder,body.pub textarea::placeholder,.pubsheet input::plac
 body.pub .cmsg,body.pub .pfcrule,body.pub .nbwhy,body.pub .nbh,body.pub .tag{color:#57493A!important}
 body.pub #ctl [style*="color:#fff"],body.pub #stage [style*="color:#fff"],body.pub #ctl [style*="color:#ffffff"],body.pub #stage [style*="color:#ffffff"]{color:#241B12!important}
 body.pub #ctl [style*="color:#ff3b5c"],body.pub #stage [style*="color:#ff3b5c"]{color:#9C3320!important}
+</style>
+<style>
+/* v313 contrastes fond/ecriture partout (audit calcule, toutes pages + tous jeux) :
+   atelier vert texte clair (etait #57493A sur #2E4F3A = 1,05:1), intro jeux
+   texte clair sur fond violet fonce (etait #241B12 = 1:1), badge verrouille
+   fond plein, bouton volume fond plein, placeholder famille clair. */
+body.pub .gjatelier-card p{color:#EAF2EC!important}
+body.pub .gjatelier-card .gjatelier-lead{color:#FFFBF1!important}
+body.pub .gjatelier-card p b,body.pub .gjatelier-card .gjatelier-lead span{color:#F5B08F!important}
+body.pub .gjatelier-card small{color:#D8E8D6!important}
+.ann{color:#FFFBF1!important}
+.ann p,.ann .ic{color:#FFFBF1!important}
+#wzpub .gjtiles .wtile.illus .why{background:#241B12!important;color:#FFD98A!important}
+#wzpub .gjtiles .wtile.illus .nm{background:#241B12!important;color:#FFFBF1!important}
+#volb{background:#2E4F3A!important;color:#FFFBF1!important;border-color:#FFFBF1!important;opacity:1!important}
+body:not(.pub) .nin2::placeholder{color:#CFC8FF!important;opacity:1}
+body.pub .gjpremprice s{opacity:1;color:#EAF2EC!important}
+#conn{background:#B00030!important;color:#fff!important}
+#wzpub .wzsub,body.pub .wzsub{color:#57493A!important}
+.bd-turn{background:#241B12!important}
+body.pub .pknote{color:#FFFBF1!important}
+body.pub .imstep{color:#241B12!important}
+body.pub .bd-cap-lb{color:#57493A!important}
+
+</style>
+<style>/* mc-mobile-fit (sans changement de version) : Mots croisés tient en entier sans
+   défilement sur téléphone (grille + définition + clavier AZERTY visibles),
+   en-tête de jeu en icônes compactes, aucun libellé tronqué.
+   Cause du bug : grille dimensionnée en vw seulement (94vw de large = aussi
+   haute) + définition/clavier/boutons = contenu plus haut que l'écran, centré
+   dans #ctl en overflow:hidden, donc première rangée coupée en haut. */
+/* --- en-tête pendant les jeux : icônes seules, état ✓/✕, titre/aria conservés --- */
+body.game #top{flex-wrap:nowrap}
+body.game #pubvoiceb,body.game #cambtn{font-size:0!important;width:38px;min-width:38px;max-width:38px;height:32px;min-height:32px;padding:0!important;white-space:nowrap;overflow:hidden;flex:0 0 auto}
+body.game #pubvoiceb::before{content:"🎤";font-size:16px;line-height:1}
+body.game #cambtn::before{content:"📷";font-size:16px;line-height:1}
+body.game #pubvoiceb::after,body.game #cambtn::after{content:"✕";font-size:10px;font-weight:900;line-height:1;vertical-align:top}
+body.game #pubvoiceb.on::after,body.game #cambtn.on::after{content:"✓"}
+body.game #menub{white-space:nowrap;flex:0 0 auto}
+/* --- Mots croisés : tout l'écran utile pour la grille --- */
+/* le stage ne contient que le titre déjà dans l'en-tête/score : il rend sa place
+   (même principe que body.pk #stage) ; les lanes sont déjà masquées en mcmode */
+body.mcmode #stage{display:none!important}
+body.game.mcmode #ctl{flex:1 1 auto;min-height:0;justify-content:flex-start;overflow:hidden;padding:2px 8px calc(6px + env(safe-area-inset-bottom))}
+body.mcmode #ptt{padding:2px 8px}
+body.mcmode #ptt .pt,body.mcmode #ptt .pm{height:32px;min-height:32px}
+body.mcmode .mcwrap{width:min(100%,470px);box-sizing:border-box;margin:0 auto}
+body.mcmode .mcscore{margin:0 0 4px;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* grille bornée en largeur ET en hauteur : la place restante après en-tête,
+   définition, clavier et boutons (réserve ~374px) ; plancher pour le paysage */
+body.mcmode .mcgrid{width:max(170px,min(94vw,430px,calc(100dvh - 374px)));max-width:100%;gap:2px;margin:0 auto;container-type:inline-size}
+body.mcmode .mccell{min-width:0;min-height:0;box-sizing:border-box;font-size:clamp(10px,3.8vw,20px);font-size:clamp(10px,5cqw,22px)}
+body.mcmode .mccell small{font-size:8px!important;font-size:clamp(7px,2.6cqw,11px)!important;top:0;left:2px}
+body.mcmode .mcdef{margin:6px auto 0;padding:7px 9px;font-size:14.5px;line-height:1.3}
+body.mcmode .mckb{gap:4px;max-width:430px;margin:5px auto 0}
+/* rangée WXCVBN+⌫ = 7 touches déclarées en 6 colonnes : ⌫ passait à la ligne */
+body.mcmode .mckb:has(>button:nth-child(7):last-child){grid-template-columns:repeat(7,1fr)!important}
+body.mcmode .mckb button{height:36px;min-height:36px;padding:0;font-size:15px}
+body.mcmode .mcrow{max-width:430px;margin:6px auto 0;gap:6px}
+body.mcmode .mcbtn{padding:8px 6px;font-size:14px}
+body.mcmode .mcdefs{max-width:430px;box-sizing:border-box;margin:6px auto 0;padding:6px 10px}
+body.mcmode .mcdefs summary{font-size:15px}
+body.mcmode .mcdefs[open]{max-height:40dvh;overflow-y:auto}
+/* petit écran : titre du jeu masqué (déjà dans le score), boutons resserrés */
+@media (max-width:700px){
+ body.game.mcmode #ttl{display:none}
+ body.game #menub{padding:0 6px!important;font-size:13px}
+ body.game #top>div:last-child{gap:3px}
+}
+@media (max-height:820px){
+ body.mcmode .mckb button{height:34px;min-height:34px}
+ body.mcmode .mcbtn{padding:7px 6px}
+ body.mcmode .mcdefs{padding:5px 10px}
+}
+@media (max-height:700px){
+ body.mcmode .mckb button{height:31px;min-height:31px}
+ body.mcmode .mcbtn{padding:5px 6px}
+ body.mcmode .mcdef{padding:5px 8px;font-size:13.5px;line-height:1.25}
+ body.mcmode .mcscore{margin-bottom:2px}
+ body.mcmode .mcdefs{padding:4px 10px}
+ body.mcmode .mcdefs summary{font-size:14px}
+ body.mcmode #ptt .pt,body.mcmode #ptt .pm{height:30px;min-height:30px}
+ body.game.mcmode #ctl{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+}
 </style>
