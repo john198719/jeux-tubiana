@@ -3233,7 +3233,7 @@ function pubHandle(ws, c, m) {
       } else pubJoin(ws, c, room);
       break; }
     case 'pubLeave': pubLeave(ws, false); send(ws, pubListMsg()); break;
-    case 'pubMic': c.pubMic = !!m.on && !!r && r.phase === 'playing' && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
+    case 'pubMic': c.pubMic = !!m.on && !!r && (r.phase === 'playing' || r.phase === 'lobby') && !!r.cfg.voice && r.players.some(p => p.pid === c.pid && !p.kicked); send(ws, { t: 'pubMic', on: c.pubMic }); break;
     case 'pubCfg': {
       if (!r) return;
       if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut modifier le salon.' }); return; }
@@ -3360,7 +3360,7 @@ function pubHandle(ws, c, m) {
       break;
     }
     case 'va': {
-      if (!r || r.phase !== 'playing' || !r.cfg.voice || !c.pubMic) return;
+      if (!r || (r.phase !== 'playing' && r.phase !== 'lobby') || !r.cfg.voice || !c.pubMic) return; // v304 : vocal salon d'attente + partie
       const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
       const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 60) return;
       const me = r.players.findIndex(p => p.pid === c.pid && !p.kicked);
