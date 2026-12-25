@@ -501,7 +501,7 @@ function accApply(txt) {
 async function neonSql(query, params) {
   const url = String(process.env.DATABASE_URL || ''); if (!url) return null;
   const host = new URL(url.replace(/^postgres(ql)?:\/\//, 'https://')).hostname;
-  const r = await fetch('https://' + host + '/sql', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': url }, body: JSON.stringify({ query, params: params || [] }) });
+  const r = await fetch('https://' + host + '/sql', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': url }, body: JSON.stringify({ query, params: params || [] }), signal: AbortSignal.timeout(8000) }); /* v316 timeout Neon : accLoad attendu ne bloque jamais l'ecoute indefiniment */
   if (!r.ok) throw new Error('neon ' + r.status);
   return r.json();
 }
@@ -576,7 +576,7 @@ function accSave() {
   return accSaveQueue;
 }
 process.on('SIGTERM', () => { accFlush().catch(() => {}).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });
-process.on('unhandledRejection', e => { console.error('Rejet async non gere (filet v314) :', String(e && e.message || e)); });
+process.on('unhandledRejection', e => { if (typeof Abort !== 'undefined' && e instanceof Abort) return; console.error('Rejet async non gere (filet v314) :', String(e && e.message || e)); });
 process.on('SIGINT', () => { accFlush().catch(() => {}).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });
 GJ.audit = GJ.audit || [];
 function audit(action, email, data) {
@@ -1418,7 +1418,7 @@ async function marketHttp(req, res, u) {
     const escH = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(pub.title) + ' — Génère & Joue</title><meta name="description" content="' + escH(pub.label) + '"><meta name="robots" content="index,follow"><link rel="canonical" href="https://genereetjoue.fr/jeu/' + escH(pub.slug) + '"><meta property="og:title" content="' + escH(pub.title) + ' — Génère & Joue"><meta property="og:description" content="' + escH(pub.label) + '"><meta property="og:type" content="product"><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;padding:0 16px 32px;max-width:640px;margin:auto}.top{position:sticky;top:0;background:#FFFBF1;border-bottom:2px solid #E2D2B8;display:flex;align-items:center;gap:10px;padding:12px 4px;z-index:2}.top a.back{color:#241B12;font-weight:900;text-decoration:none;border:2px solid #E2D2B8;border-radius:999px;padding:10px 14px}.price{flex:1;text-align:center}.price b{color:#B44A28;font-size:26px}.price small{display:block;color:#57493A;font-weight:700}.pay{background:#35573F;color:#fff;font-weight:900;font-size:18px;padding:14px 18px;border-radius:999px;text-decoration:none;box-shadow:0 6px 16px rgba(53,87,63,.35)}.card{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:20px;padding:20px;box-shadow:0 12px 30px #0002;margin-top:16px}.badge{display:inline-block;background:#C05A36;color:#fff;font-weight:900;letter-spacing:1px;font-size:14px;padding:7px 14px;border-radius:999px}.vis img{width:100%;border-radius:18px;display:block;margin-top:12px}h1{font-size:32px;margin:16px 0 8px}.desc{font-size:19px;line-height:1.45;font-weight:600}.note{color:#57493A;font-weight:600;line-height:1.45}.paybig{display:block;text-align:center;background:#35573F;color:#fff;font-weight:900;font-size:20px;padding:18px;border-radius:999px;text-decoration:none;margin-top:16px}</style></head><body>'
-      + '<div class="top"><a class="back" href="/">← Retour</a><div class="price"><b>' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</b><small>une fois, hors premium</small></div><a class="pay" href="/?jeu=' + escH(pub.slug) + '">💳 Payer ' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</a></div>'
+      + '<div class="top"><a class="back" href="/">← Retour</a><div class="price"><b>' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</b><small>une fois, hors premium</small></div><a class="pay" href="/?jeu=' + escH(pub.slug) + '&buy=1">💳 Payer ' + (pub.price / 100).toFixed(2).replace('.', ',') + ' €</a></div>'
       + '<div class="card"><span class="badge">NOUVEAU JEU · À L’UNITÉ</span>'
       + '<div class="vis"><img src="' + ((l.visual && l.visual.illus) || '/illus-qui.jpg') + '" alt=""></div>'
       + '<h1>' + escH(pub.title) + '</h1>'
@@ -1426,7 +1426,7 @@ async function marketHttp(req, res, u) {
       + '<p class="note">' + escH(pub.rules) + '</p>'
       + '<p class="note">🎮 Exemple : ' + escH(demo.q || demo.w || demo.label || 'première manche dans le salon') + '<br>⏱ ' + escH(pub.duration) + ' · difficulté ' + escH(pub.difficulty) + ' · par ' + escH(pub.creator) + (pub.sales ? ' · ' + pub.sales + ' vente(s) réelle(s)' : '') + (pub.rating ? ' · ★ ' + pub.rating + '/5' : '') + '</p>'
       + '<p class="note">Après paiement : jeu débloqué dans ton salon et ta bibliothèque, invités gratuits. Connexion requise avant de payer, achat rattaché à ton compte. 70 % pour le créateur.</p>'
-      + '<a class="paybig" href="/?jeu=' + escH(pub.slug) + '">💳 Payer ' + (pub.price / 100).toFixed(2).replace('.', ',') + ' € et débloquer</a>'
+      + '<a class="paybig" href="/?jeu=' + escH(pub.slug) + '&buy=1">💳 Payer ' + (pub.price / 100).toFixed(2).replace('.', ',') + ' € et débloquer</a>'
       + '<p><a href="/">← Toutes les Créations des utilisateurs</a></p></div></body></html>');
   }
   const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
@@ -1719,7 +1719,7 @@ wss.on('connection', (ws, req) => {
           setStage('<div class="theme">🏆 '+esc(players[res.winner].name)+' GAGNE</div>','FIN');
           await sleep(3000);
         }catch(e){ if(!(e instanceof Abort))console.error('reprise famille',e); }
-        backToLobby(); })();
+        backToLobby(); })().catch(e => { if (!(e instanceof Abort)) console.error('reprise famille', e); });
         break; }
       case 'pick': {
         if (phase !== 'lobby') return;
@@ -2027,7 +2027,7 @@ wss.on('connection', (ws, req) => {
         while (claims.filter(Boolean).length < need) { const k = claims.findIndex(x => !x); if (k < 0) break; claims[k] = { pid: 'bot' + k, name: CH[k].nick, bot: true }; }
         if (claims.filter(Boolean).length < need) { send(ws, { t: 'pubErr', msg: 'Pas assez de personnages disponibles.' }); break; }
         pushLobby();
-        startGame(); break;
+        guardAbort(startGame()); break;
       }
       case 'reset': if (isMgr(c)) backToLobby(); break;
       case 'host': { // un joueur se déclare chef de partie (le premier qui coche)
@@ -2137,7 +2137,13 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.termin
 
 /* ---------- outils de jeu ---------- */
 class Abort extends Error { }
-const sleep = ms => { const g = gameId; return new Promise(r => setTimeout(r, ms / TS)).then(() => { if (g !== gameId) throw new Abort(); }); };
+/* Handler muet attache des la creation de chaque promesse d'attente : une attente
+   abandonnee (reset pendant qu'une promesse parallele rejette, ex. le done de
+   Reflexe jamais await si sleep rejette d'abord) ne produit jamais
+   d'unhandledRejection ; l'appelant qui await voit toujours l'Abort. */
+const guardAbort = p => { if (p && typeof p.catch === 'function') p.catch(() => {}); return p; };
+const sleep = ms => { const g = gameId; return guardAbort(new Promise(r => setTimeout(r, ms / TS)).then(() => { if (g !== gameId) throw new Abort(); })); };
+const famNextWait = () => guardAbort(new Promise((res, rej) => { const g = gameId; let done = false; const fin = () => { if (done) return; done = true; clearInterval(iv); if (laneH === h) laneH = null; g !== gameId ? rej(new Abort()) : res(); }; const h = (i, b) => { if (b === 0) fin(); }; laneH = h; const iv = setInterval(() => { if (g !== gameId) fin(); }, 400); setTimeout(fin, 150000 / TS); }));
 const aliveIdx = () => players.map((p, i) => i).filter(i => players[i].alive);
 const portrait = i => { const c = CH[players[i].k]; return c.img ? 'c/' + c.id + '.jpg?v=' + c.v + '&ft=__FAMTOK__' : 'chars/' + c.id + '.jpg?ft=__FAMTOK__'; };
 const colorOf = i => CH[players[i].k].color;
@@ -2162,11 +2168,11 @@ function bubble(i, text) { bc({ t: 'bub', i, text }); }
 function setOv(ov) { V.ov = ov; bc({ t: 'ov', ov }); }
 
 function collect({ who, dur, botFn, onLock, other, max = 3, valid }) {
-  return new Promise((res, rej) => {
+  return guardAbort(new Promise((res, rej) => {
     const g = gameId, ans = {}, t0 = Date.now(), tm = []; let done = false;
-    const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); laneH = null; g !== gameId ? rej(new Abort()) : res(ans); };
-    laneH = (i, b, m) => {
-      if (done) return;
+    const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); if (laneH === h) laneH = null; g !== gameId ? rej(new Abort()) : res(ans); };
+    const h = (i, b, m) => {
+      if (done || g !== gameId || !players[i]) return;
       if (b < 0 || b > max || (valid && !valid(i, b))) return;
       if (!who.includes(i)) { other && other(i, b); return; }
       if (ans[i]) return;
@@ -2178,9 +2184,10 @@ function collect({ who, dur, botFn, onLock, other, max = 3, valid }) {
       pushLanes();
       if (who.every(k => ans[k])) tm.push(setTimeout(finish, 600 / TS));
     };
-    who.forEach(i => { if (players[i] && players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { laneH && laneH(i, d.b, null); } catch (e) {} }, d.t / TS)); } });
+    laneH = h;
+    who.forEach(i => { if (players[i] && players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { h(i, d.b, null); } catch (e) {} }, d.t / TS)); } });
     tm.push(setTimeout(finish, (dur + 900) / TS));
-  });
+  }));
 }
 
 function recap(list, title, tie) {
@@ -2190,11 +2197,11 @@ function recap(list, title, tie) {
 }
 let explained = new Set();
 function announce(n, title, rule, ic, durMs) {
-  if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return sleep(1200).then(() => setOv(null)); }
+  if (explained.has(title)) { setOv({ k: 'ann', n, title, rule: '', ic: ic || '🎮', short: true }); return guardAbort(sleep(1200).then(() => setOv(null))); }
   explained.add(title);
   const dur = durMs || Math.min(8000, Math.max(4200, 1800 + String(rule).length * 52));
   setOv({ k: 'ann', n, title, rule, ic: ic || '🎮', dur });
-  return sleep(dur).then(() => setOv(null));
+  return guardAbort(sleep(dur).then(() => setOv(null)));
 }
 let lastTie = []; // derniers ex æquo en dernière place (pour le tirage au sort après deux égalités de suite)
 const tieLoser = (al, score) => { const low = Math.min(...al.map(score)), lows = al.filter(i => score(i) === low); lastTie = lows; return lows.length > 1 ? null : lows[0]; }; // égalité en dernière place : personne n'est éliminé
@@ -2957,9 +2964,9 @@ async function roundDraw(n) {
       bc({ t: 'dsync', strokes: [] });
       setStage(`<div class="theme">🎨 ${esc(X.cat.toUpperCase())}</div><div class="turnb" style="--c:${colorOf(d)}"><img src="${portrait(d)}" alt=""><span>${esc(players[d].name)} DESSINE !</span></div><canvas id="dcv" width="1000" height="750"></canvas><div class="dhint" id="dh">${esc(drawState.hint)}</div><div class="bar" data-dur="${DUR}"><i></i></div>`, `ÉTAPE ${n} · DESSIN ${ti + 1}/${drawers.length}`);
       al.forEach(i => setCtl(i, i === d ? { mode: 'draw', word: X.w.toUpperCase() } : { mode: 'dguess', found: false }));
-      await new Promise((res, rej) => {
+      await guardAbort(new Promise((res, rej) => {
         const tm = []; let fin = false;
-        const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
+        const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (dgH === h) dgH = null; g0 !== gameId ? rej(new Abort()) : res(); };
         const win = (i) => {
           if (found[i] || g0 !== gameId || !players[i] || !players[d]) return; // v281 reset/départ pendant dessin
           const ms = (Date.now() - t0) * TS, pts = Math.max(100, Math.round(100 + 900 * (1 - Math.min(1, ms / DUR))));
@@ -2968,15 +2975,16 @@ async function roundDraw(n) {
           setCtl(i, { mode: 'dguess', found: true, pts, word: X.w.toUpperCase() }); bubble(i, '✔ TROUVÉ ! +' + pts); bc({ t: 'sfx', n: 'found' }); pushLanes();
           if (guessers.every(k => found[k])) tm.push(setTimeout(end, 1200 / TS));
         };
-        dgH = (i, text) => {
+        const h = (i, text) => {
           if (i === d || found[i] || g0 !== gameId || !players[i]) return; const p = players[i], now = Date.now(); if (now - (p.lg || 0) < 400) return; p.lg = now;
           if (dMatch(text, X)) win(i); else bubble(i, String(text).replace(/[<>&"'`]/g, '').slice(0, 22));
         };
         guessers.forEach(i => { if (players[i].bot && Math.random() < .6) tm.push(setTimeout(() => win(i), rnd(.3, .85) * DUR / TS)); });
         tm.push(setTimeout(() => { drawState.hint = dHint(X.w, 1); bc({ t: 'dhint', h: drawState.hint }); }, DUR * .45 / TS));
         tm.push(setTimeout(() => { drawState.hint = dHint(X.w, 2); bc({ t: 'dhint', h: drawState.hint }); }, DUR * .75 / TS));
+        dgH = h;
         tm.push(setTimeout(end, (DUR + 800) / TS));
-      });
+      }));
       drawState.active = false; noCtl(); players.forEach(p => { p.turn = false; });
       const fl = guessers.filter(k => found[k]), nf = guessers.filter(k => !found[k]);
       al.forEach(i => { players[i].ls = tot[i].pts + ' pts'; }); pushLanes();
@@ -3011,10 +3019,10 @@ async function roundImit(n) {
     // 2) chacun imite de son côté : « tu es prêt ? 3, 2, 1, c’est à toi ! » puis 4 s d’enregistrement
     stg('À TOI !', '🎤 ÉTAPE 2/3 · IMITE', '🤫 À toi, en secret.');
     const got = new Set(); let fin = false;
-    await new Promise((resolve, reject) => {
-      const tm = []; let iv = null; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
-      imH = (i, m) => {
-        if (got.has(i) || players[i].bot) return; got.add(i);
+    await guardAbort(new Promise((resolve, reject) => {
+      const tm = []; let iv = null; const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); if (imH === h) imH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+      const h = (i, m) => {
+        if (got.has(i) || g0 !== gameId || !players[i] || players[i].bot) return; got.add(i);
         const sc = Math.max(0, Math.min(100, Math.round(+m.score || 0)));
         const a = typeof m.a === 'string' && /^[A-Za-z0-9+/=]*$/.test(m.a) && m.a.length < 120000 ? m.a : '';
         const pk = Array.isArray(m.pk) ? m.pk.slice(0, 100).map(v => Math.max(0, Math.min(100, Math.round(+v || 0)))) : [];
@@ -3023,9 +3031,10 @@ async function roundImit(n) {
         if (humans.every(h => got.has(h))) tm.push(setTimeout(end, 900));
       };
       al.forEach(i => { if (players[i].bot) res[i] = { sc: Math.round(rnd(22, 78)), a: '', ar: 8000, pk: [], bot: true }; else setCtl(i, { mode: 'imit', ph: 'rec', s: X.id, l: X.l, e: X.e }); });
-      iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } const on = onlinePids(); if (humans.filter(h => players[h] && on.has(players[h].pid)).every(h => got.has(h))) end(); }, 500); // un déconnecté ne bloque pas
+      imH = h;
+      iv = setInterval(() => { if (g0 !== gameId) { end(); return; } try { const on = onlinePids(); if (humans.filter(h => players[h] && on.has(players[h].pid)).every(h => got.has(h))) end(); } catch (e) { end(); } }, 500); // un déconnecté ne bloque pas
       tm.push(setTimeout(end, 25000)); // autorisation micro + tap déblocage + prêt + 3-2-1 + 4 s d’enregistrement + marge
-    });
+    }));
     humans.forEach(i => { if (!res[i]) res[i] = { sc: 0, a: '', ar: 8000, pk: [], bot: false }; });
     noCtl();
     // 3) sur scène, chacun son tour : annonce, l’avatar avance, tout le monde écoute et compare
@@ -3075,13 +3084,14 @@ async function roundGrim(n) {
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div>${big(false)}<div class="qtxt" style="font-size:32px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
-  const wait = (ms, doneFn, handler) => new Promise((resolve, reject) => {
+  const wait = (ms, doneFn, handler) => guardAbort(new Promise((resolve, reject) => {
     let fin = false; const tm = []; let iv = null;
-    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
-    grH = (i, m) => { handler(i, m); if (doneFn()) end(); }; // fin immédiate dès que tout le monde a fini, jamais d'attente du timer
-    tm.push(setTimeout(end, ms / TS)); if (doneFn()) tm.push(setTimeout(end, 300 / TS));
-    iv = setInterval(() => { if (g0 !== gameId) { clearInterval(iv); return; } if (doneFn()) end(); }, 500); // un déconnecté ne bloque plus la fin anticipée
-  });
+    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); if (iv) clearInterval(iv); if (grH === h) grH = null; g0 !== gameId ? reject(new Abort()) : resolve(); };
+    const h = (i, m) => { if (g0 !== gameId) return; handler(i, m); try { if (doneFn()) end(); } catch (e) { end(); } }; // fin immédiate dès que tout le monde a fini, jamais d'attente du timer
+    grH = h;
+    tm.push(setTimeout(end, ms / TS)); try { if (doneFn()) tm.push(setTimeout(end, 300 / TS)); } catch (e) { tm.push(setTimeout(end, 300 / TS)); }
+    iv = setInterval(() => { if (g0 !== gameId) { end(); return; } try { if (doneFn()) end(); } catch (e) { end(); } }, 500); // un déconnecté ne bloque plus la fin anticipée
+  }));
   try {
     for (let kk = 0; kk < 4; kk++) { /* v208 : 4 grimaces enchaînées, 3-2-1 à chaque fois */
     if (kk) X = pickGrim();
@@ -3172,8 +3182,13 @@ function pubProfile(m) {
   return { name, avatar, photo };
 }
 const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
+/* Salon fantome : abandonne en partie, les joueurs restent dans r.players mais
+   plus personne n'est connecte. Il disparait de la liste tout de suite et est
+   supprime apres ce delai (grace reconnexion) sans aucun joueur connecte. */
+const PUB_EMPTY_TTL_MS = Math.max(500, +process.env.PUB_EMPTY_TTL_MS || 60000);
+const pubConnectedHumans = r => { const pids = new Set(pubHumans(r).map(x => x.pid)); return [...conns].filter(([ws, c]) => ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && pids.has(c.pid)).length; };
 const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES });
-const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) }); /* v196 : joueurs en ligne */
+const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubConnectedHumans(r) > 0).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
 const pubBanned = (r, c) => !!r && ((r.bannedPids && r.bannedPids.has(c.pid)) || (c.account && c.account.email && r.bannedEmails && r.bannedEmails.has(String(c.account.email).toLowerCase())));
@@ -3204,7 +3219,7 @@ function pubOv(r, ov) { r.ov = ov; pubSendRoom(r, { t: 'ov', ov }); }
 function pubPushLanes(r) { pubSendRoom(r, { t: 'lanes', lanes: pubLanes(r) }); }
 function pubCtl(r, i, ctl) { const p = r.players[i]; if (!p) return; p.ctl = ctl; if (!p.bot) for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === p.pid && !pubBanned(r, c)) send(ws, Object.assign({ t: 'ctl' }, ctl)); }
 function pubNoCtl(r) { r.players.forEach((p, i) => { p.done = false; pubCtl(r, i, { mode: 'none' }); }); }
-const pubSleep = (r, ms) => { const g = r.gid; return new Promise(res => setTimeout(res, ms / TS)).then(() => { if (g !== r.gid || !pubRooms.has(r.id)) throw new Abort(); }); };
+const pubSleep = (r, ms) => { const g = r.gid; return guardAbort(new Promise(res => setTimeout(res, ms / TS)).then(() => { if (g !== r.gid || !pubRooms.has(r.id)) throw new Abort(); })); };
 function pubLeave(ws, disconnected) {
   const c = conns.get(ws); if (!c || !c.roomId) return;
   const r = pubRooms.get(c.roomId);
@@ -3218,8 +3233,20 @@ function pubLeave(ws, disconnected) {
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); }
   else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v281 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
   else pubSyncRoom(r);
+  if (pubRooms.has(r.id)) { if (pubConnectedHumans(r) > 0) r.emptySince = 0; else if (!r.emptySince) r.emptySince = Date.now(); }
   pubPushList();
 }
+function pubSweepEmptyRooms() {
+  const now = Date.now(); let changed = false;
+  for (const r of [...pubRooms.values()]) {
+    if (pubConnectedHumans(r) > 0) { r.emptySince = 0; continue; }
+    if (!pubHumans(r).length) { r.gid++; r.handler = null; pubRooms.delete(r.id); changed = true; continue; }
+    if (!r.emptySince) { r.emptySince = now; continue; }
+    if (now - r.emptySince >= PUB_EMPTY_TTL_MS) { r.gid++; r.handler = null; r.phase = 'deleted'; pubRooms.delete(r.id); changed = true; }
+  }
+  if (changed) pubPushList();
+}
+setInterval(pubSweepEmptyRooms, Math.max(250, Math.min(5000, PUB_EMPTY_TTL_MS / 2))).unref();
 function pubDeleteRoom(r, why) {
   if (!r || !pubRooms.has(r.id)) return false;
   const name = r.name;
@@ -3251,17 +3278,18 @@ function pubKick(r, target, why) {
 }
 function pubJoin(ws, c, r) {
   if (r && (pubBanned(r, c) || r.players.some(p => p.pid === c.pid && p.kicked))) { send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); return false; }
-  if (!r || r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
+  if (!r) { send(ws, { t: 'pubErr', msg: 'Salon introuvable : il a peut-être été fermé. Choisis-en un autre dans la liste.' }); return false; }
+  if (r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
   if (pubHumans(r).length >= 8 && !r.players.some(p => p.pid === c.pid)) { send(ws, { t: 'pubErr', msg: 'Salon plein (8 joueurs).' }); return false; }
   pubLeave(ws, false);
   if (!r.players.some(p => p.pid === c.pid)) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
-  c.roomId = r.id; c.pubMic = false;
+  c.roomId = r.id; c.pubMic = false; r.emptySince = 0;
   pubSyncRoom(r); return true;
 }
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3385,7 +3413,7 @@ function pubHandle(ws, c, m) {
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
         pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
-        pubResumeGame(room, m.snap);
+        guardAbort(pubResumeGame(room, m.snap));
         break;
       }
       room = room && room.phase === 'lobby' ? room : null;
@@ -3608,14 +3636,16 @@ function pubStart(r) {
   pubGame(r).catch(e => { if (!(e instanceof Abort)) console.error('erreur partie publique', e && e.stack || e); });
 }
 const pubAlive = r => r.players.map((p, i) => i).filter(i => r.players[i].alive && !r.players[i].kicked);
-async function pubCollect(r, dur, handler, doneFn) {
+function pubCollect(r, dur, handler, doneFn) {
   const g = r.gid;
-  await new Promise((resolve, reject) => {
-    let fin = false; const tm = [], iv = setInterval(() => { if (g !== r.gid) { clearInterval(iv); reject(new Abort()); } else if (doneFn()) end(); }, 400);
-    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); clearInterval(iv); r.handler = null; g !== r.gid ? reject(new Abort()) : resolve(); };
-    r.handler = (i, m) => { handler(i, m); if (doneFn()) setTimeout(end, 250 / TS); };
+  return guardAbort(new Promise((resolve, reject) => {
+    let fin = false; const tm = [];
+    const end = () => { if (fin) return; fin = true; tm.forEach(clearTimeout); clearInterval(iv); if (r.handler === h) r.handler = null; g !== r.gid ? reject(new Abort()) : resolve(); };
+    const h = (i, m) => { if (fin || g !== r.gid) return; handler(i, m); try { if (doneFn()) setTimeout(end, 250 / TS); } catch (e) { end(); } };
+    const iv = setInterval(() => { if (g !== r.gid) { end(); return; } try { if (doneFn()) end(); } catch (e) { end(); } }, 400);
+    r.handler = h;
     tm.push(setTimeout(end, dur / TS));
-  });
+  }));
 }
 async function pubRoundQuiz(r, n) {
   const al = pubAlive(r), tot = {}; al.forEach(i => { tot[i] = 0; r.players[i].ls = '0 pt'; });
@@ -3727,7 +3757,7 @@ function pubRank(r, al, score, fmt) {
   return rank;
 }
 const pubOnline = (r, i) => [...conns.values()].some(c => c.pid === r.players[i].pid && c.roomId === r.id);
-async function pubAnn(r, n, title, rule, ic) { r._explained = r._explained || new Set(); if (r._explained.has(title)) { pubOv(r, { k: 'ann', n, title, rule: '', ic, short: true, dur: 1200 }); await pubSleep(r, 1200); pubOv(r, null); return; } r._explained.add(title); pubOv(r, { k: 'ann', n, title, rule, ic, dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null); }
+function pubAnn(r, n, title, rule, ic) { return guardAbort((async () => { r._explained = r._explained || new Set(); if (r._explained.has(title)) { pubOv(r, { k: 'ann', n, title, rule: '', ic, short: true, dur: 1200 }); await pubSleep(r, 1200); pubOv(r, null); return; } r._explained.add(title); pubOv(r, { k: 'ann', n, title, rule, ic, dur: 2600 }); await pubSleep(r, 2600); pubOv(r, null); })()); }
 async function pubRoundListe(r, n) {
   await pubAnn(r, n, 'LES 12 COUPS', '9 bonnes réponses, 1 piège. Chacun son tour.', '🎯');
   const al = shuffle(pubAlive(r)), found = {}; al.forEach(i => { found[i] = 0; r.players[i].ls = '✔ 0'; });
@@ -3929,19 +3959,20 @@ function famCtx(n) {
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => { if (players[i]) setCtl(i, players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
-    champ: async (w, l, title) => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); },
-    duel: async (a, b, title) => { const key=[players[a].pid,players[b].pid].sort().join('|'); if(globalThis.__lastVs&&globalThis.__lastVs.key===key&&Date.now()-globalThis.__lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs, l'intro vient de l'afficher */ globalThis.__lastVs={key,at:Date.now()}; bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); },
+    champ: (w, l, title) => guardAbort((async () => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); })()),
+    duel: (a, b, title) => guardAbort((async () => { const key=[players[a].pid,players[b].pid].sort().join('|'); if(globalThis.__lastVs&&globalThis.__lastVs.key===key&&Date.now()-globalThis.__lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs, l'intro vient de l'afficher */ globalThis.__lastVs={key,at:Date.now()}; bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); })()),
     announce: (title, rule, ic) => announce(n, title, rule, ic, 2600), sfx: nm => bc({ t: 'sfx', n: nm }),
     ls: (i, v) => { if (players[i]) players[i].ls = v; }, push: () => pushLanes(),
-    rank: async (al, score, fmt) => { const rank = al.slice().sort((a, b) => score(b) - score(a)); rank.forEach(i => { players[i].ls = fmt(i); }); pushLanes(); bc({ t: 'sfx', n: 'rank' }); await recap(rank.map(i => [i, fmt(i)]), 'CLASSEMENT', tieLoser(al, score) === null); },
+    rank: (al, score, fmt) => guardAbort((async () => { const rank = al.slice().sort((a, b) => score(b) - score(a)); rank.forEach(i => { players[i].ls = fmt(i); }); pushLanes(); bc({ t: 'sfx', n: 'rank' }); await recap(rank.map(i => [i, fmt(i)]), 'CLASSEMENT', tieLoser(al, score) === null); })()),
     collect: (who, dur, max, botFn, valid) => collect({ who, dur, max, botFn, valid }),
-    collectMulti: (who, dur, onAns, botEvents, isDone) => new Promise((res, rej) => {
+    collectMulti: (who, dur, onAns, botEvents, isDone) => guardAbort(new Promise((res, rej) => {
       const g = gameId, tm = []; let done = false;
-      const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); laneH = null; res(); }; // v89 : reset pendant collecte ne plante plus le serveur
-      laneH = (i, b, m) => { if (done || !who.includes(i)) return; onAns(i, b | 0, m); if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); laneH = null; setTimeout(() => res(), 500 / TS); } };
-      const cleanups = []; who.forEach(i => { if (players[i] && players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { laneH && laneH(i, b, null); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } }); tm.push(setTimeout(() => cleanups.forEach(f => { try { f(); } catch (e) {} }), dur / TS));
+      const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); if (laneH === h) laneH = null; res(); }; // v89 : reset pendant collecte ne plante plus le serveur
+      const h = (i, b, m) => { if (done || g !== gameId || !who.includes(i)) return; onAns(i, b | 0, m); try { if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); if (laneH === h) laneH = null; setTimeout(() => res(), 500 / TS); } } catch (e) { finish(); } };
+      laneH = h;
+      const cleanups = []; who.forEach(i => { if (players[i] && players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { h(i, b, null); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } }); tm.push(setTimeout(() => cleanups.forEach(f => { try { f(); } catch (e) {} }), dur / TS));
       tm.push(setTimeout(finish, dur / TS));
-    })
+    }))
   };
 }
 function pubCtx(r, n) {
@@ -3952,14 +3983,14 @@ function pubCtx(r, n) {
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => { if (r.players[i]) pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
-    champ: async (w, l, title) => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); },
-    duel: async (a, b, title) => { const key=[r.players[a].pid,r.players[b].pid].sort().join('|'); if(r._lastVs&&r._lastVs.key===key&&Date.now()-r._lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs */ r._lastVs={key,at:Date.now()}; pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); },
+    champ: (w, l, title) => guardAbort((async () => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); })()),
+    duel: (a, b, title) => guardAbort((async () => { const key=[r.players[a].pid,r.players[b].pid].sort().join('|'); if(r._lastVs&&r._lastVs.key===key&&Date.now()-r._lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs */ r._lastVs={key,at:Date.now()}; pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); })()),
     announce: (title, rule, ic) => pubAnn(r, n, title, rule, ic), sfx: nm => pubSendRoom(r, { t: 'sfx', n: nm }),
     ls: (i, v) => { if (r.players[i]) r.players[i].ls = v; }, push: () => pubPushLanes(r),
-    rank: async (al, score, fmt) => { pubSendRoom(r, { t: 'sfx', n: 'rank' }); pubRank(r, al, score, fmt); await pubSleep(r, 4500); },
-    collect: async (who, dur, max, botFn, valid) => {
-      const ans = {}, t0 = Date.now(), tm = [];
-      who.forEach(i => { if (r.players[i] && r.players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { if (r.handler) r.handler(i, { t: 'press', b: d.b, ms: d.t }); } catch (e) {} }, d.t / TS)); } });
+    rank: (al, score, fmt) => guardAbort((async () => { pubSendRoom(r, { t: 'sfx', n: 'rank' }); pubRank(r, al, score, fmt); await pubSleep(r, 4500); })()),
+    collect: (who, dur, max, botFn, valid) => guardAbort((async () => {
+      const ans = {}, t0 = Date.now(), tm = [], g0 = r.gid;
+      who.forEach(i => { if (r.players[i] && r.players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { if (g0 === r.gid && r.handler) r.handler(i, { t: 'press', b: d.b, ms: d.t }); } catch (e) {} }, d.t / TS)); } });
       await pubCollect(r, dur + 900, (i, m) => {
         if (!who.includes(i) || ans[i] || m.t !== 'press') return;
         const b = m.b | 0; if (b < 0 || b > max || (valid && !valid(i, b))) return;
@@ -3967,12 +3998,12 @@ function pubCtx(r, n) {
         r.players[i].done = true; pubPushLanes(r);
       }, () => who.every(k => ans[k]));
       tm.forEach(clearTimeout); return ans;
-    },
-    collectMulti: async (who, dur, onAns, botEvents, isDone) => {
-      const tm = [];
-      const cleanups = []; who.forEach(i => { if (r.players[i] && r.players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { if (r.handler) r.handler(i, { t: 'press', b }); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } });
+    })()),
+    collectMulti: (who, dur, onAns, botEvents, isDone) => guardAbort((async () => {
+      const tm = [], g0 = r.gid;
+      const cleanups = []; who.forEach(i => { if (r.players[i] && r.players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { if (g0 === r.gid && r.handler) r.handler(i, { t: 'press', b }); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } });
       try { await pubCollect(r, dur, (i, m) => { if (who.includes(i) && m.t === 'press') onAns(i, m.b | 0, m); }, isDone || (() => false)); } finally { cleanups.forEach(f => { try { f(); } catch (e) {} }); tm.forEach(clearTimeout); }
-    }
+    })())
   };
 }
 const miniRows = (ctx, al, fmt) => `<div class="list">${al.map(i => `<div class="row" style="--c:${ctx.color(i)}"><span class="n">${esc(ctx.name(i))}</span><span class="v">${esc(fmt(i))}</span></div>`).join('')}</div>`;
@@ -4010,12 +4041,12 @@ async function miniReflex(ctx) {
     ctx.stage('<div class="rz wait"><div class="big">ATTENDS…</div><div class="sm">Ne touche pas avant le GO !</div></div>', 'RÉFLEXE ' + m + '/3');
     al.forEach(i => ctx.ctl(i, { mode: 'tap' }));
     const res = {}, wait = rnd(2200, 4800); let go = false, tgo = 0;
-    const done = ctx.collectMulti(al, wait + 3200, (i, b, msg) => {
+    const done = guardAbort(ctx.collectMulti(al, wait + 3200, (i, b, msg) => {
       if (res[i] !== undefined) return;
       if (!go || (msg && msg.early)) res[i] = 2000;
       else { const el = Math.round((Date.now() - tgo) * TS); res[i] = msg && Number.isFinite(+msg.ms) ? Math.round(Math.max(60, Math.min(+msg.ms, el + 400))) : el; }
       ctx.ctl(i, { mode: 'tap', locked: true, fb: { text: res[i] === 2000 ? 'FAUX DÉPART !' : res[i] + ' ms', bad: res[i] === 2000 } });
-    }, (i, emit) => { if (Math.random() < .06) emit(0, rnd(600, wait * .8)); else emit(0, wait + rnd(260, 650)); });
+    }, (i, emit) => { if (Math.random() < .06) emit(0, rnd(600, wait * .8)); else emit(0, wait + rnd(260, 650)); })); // si reset pendant le sleep ci-dessous, done rejette Abort sans jamais etre await : handler deja attache, aucun crash
     await ctx.sleep(wait); go = true; tgo = Date.now();
     ctx.stage('<div class="rz go"><div class="big">GO !</div></div>', 'GO !');
     await done;
@@ -5007,7 +5038,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im }))); /* personne par personne, toutes ses photos, puis la suivante, en boucle */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;laneH=null;res()}};laneH=(i,b)=>{if(b===0)fin()};setTimeout(fin,150000/TS)}); noCtl(); }
+          await famNextWait(); noCtl(); }
         const finalRank = players.map((p, i) => i).sort((a, b) => points[b] - points[a] || wins[b] - wins[a] || (b === w) - (a === w));
         const champ = finalRank[0];
         const order = finalRank.map(i => players[i].name + ' · ' + points[i] + ' pts');
@@ -5016,7 +5047,7 @@ async function startGame() {
         const alb = globalThis.__grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im }))); /* personne par personne, toutes ses photos, puis la suivante, en boucle */
         if (allImgs.length) { bc({ t: 'sfx', n: 'grimusic' }); setStage('<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0;animation:gsfade linear infinite;animation-delay:${k}s;animation-duration:${Math.max(1, allImgs.length)}s"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
           players.forEach((p, i) => { if (!p.bot) setCtl(i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 60 }); }); pushLanes();
-          await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;laneH=null;res()}};laneH=(i,b)=>{if(b===0)fin()};setTimeout(fin,150000/TS)}); noCtl(); }
+          await famNextWait(); noCtl(); }
         const order = ranking.map(i => players[i].name);
         setOv({ k: 'win', id: CH[players[w].k].id, name: players[w].name, order, say: CH[players[w].k].win, party, parties });
       }
