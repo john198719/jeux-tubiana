@@ -1259,7 +1259,7 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
   <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">GÉNÈRE & JOUE</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="cambtn" aria-label="Ma caméra" title="Activer ou couper ma propre caméra" style="display:none">📷 CAMÉRA</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
-  <main id="stage"><div class="cmsg" style="margin-top:38dvh">⏳ Connexion au serveur…<br><small>Si ça dure, le serveur se réveille, attends quelques secondes.</small></div></main>
+  <main id="stage"><div class="cmsg" style="margin-top:34dvh">⏳ Connexion au serveur…<br><small>Si ça dure plus de 8 secondes, la reconnexion automatique prend le relais.</small><br><button onclick="location.reload()" style="margin-top:14px;padding:13px 26px;border:0;border-radius:14px;background:#C05A36;color:#fff;font-size:17px;font-weight:900;cursor:pointer">Réessayer</button></div></main>
   <footer id="lanes"></footer>
   <div id="ptt"></div>
   <div id="ctl"></div>
@@ -1275,7 +1275,8 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v304';
+const APP_VER='Version 25/12 · v305';
+/* v305 : connexion serveur jamais figee, delai max 8s, reconnexion auto, bouton Reessayer */
 /* v304 : camera publique salon+partie+parametres, son salon par l'hote, micro individuel jamais rallume tout seul */
 /* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
 setInterval(()=>{const g=document.querySelector('.lettre-game[data-left]');if(!g)return;
@@ -1809,19 +1810,53 @@ let stageT0=0,goSeen=false,blurRAF=0,tapQueue=0,lobbyBuilt=false;
 const myColor=()=>mk>=0?CH[mk].color:'#ffffff';
 const send=m=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(m));return true}return false};
 
-function connect(){
+let wsGen=0,wsTry=0,wsTimer=null;
+function connShow(msg){
+ const c=$('#conn');
+ if(c){c.innerHTML='';c.append(document.createTextNode(msg+' '));
+  const b=document.createElement('button');b.textContent='Réessayer';
+  b.style.cssText='margin:2px 0;padding:5px 16px;border:0;border-radius:99px;background:#fff;color:#c2183f;font-weight:900;cursor:pointer';
+  b.onclick=()=>connect(true);c.append(b);c.classList.add('on');}
+ if(!window._wsMsgOnce){const st=$('#stage');
+  if(st)st.innerHTML='<div class="cmsg" style="margin-top:30dvh">⏳ '+msg+'<br><small>Reconnexion automatique en cours, tu n\'as rien à faire.</small><br><button onclick="connect(true)" style="margin-top:14px;padding:13px 26px;border:0;border-radius:14px;background:#C05A36;color:#fff;font-size:17px;font-weight:900;cursor:pointer">Réessayer</button></div>';}
+}
+function connect(manual){
+ const gen=++wsGen;
+ clearTimeout(wsTimer);
+ if(manual)wsTry=0;
+ if(ws){try{ws.onopen=ws.onmessage=ws.onclose=ws.onerror=null;ws.close()}catch(e){}ws=null}
+ if(window._wsOnce||wsTry>0||manual)connShow('Connexion au serveur…');
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host;
- ws=new WebSocket(url);
- ws.onopen=()=>{$('#conn').classList.remove('on');if(window._wsOnce){lobbyBuilt=false;wzF=0;wzP=0;try{cleanGameUi(true)}catch(e){}}window._wsOnce=1;send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home')});setTimeout(gjSendAuth,350);
-  /* v203 : déploiement pendant une partie = retour automatique dans son salon, pas l'accueil */
+ let sock;try{sock=new WebSocket(url)}catch(e){wsSchedule(gen,'Connexion impossible.');return}
+ ws=sock;let scheduled=false,gotMsg=false;
+ const fail=msg=>{if(gen!==wsGen||scheduled)return;scheduled=true;clearTimeout(hsT);clearTimeout(helloT);
+  try{sock.onopen=sock.onmessage=sock.onclose=sock.onerror=null;sock.close()}catch(e){}
+  if(ws===sock)ws=null;wsSchedule(gen,msg)};
+ /* v305 : delai maximum 8 s sur la poignee de main, jamais d'ecran fige */
+ const hsT=setTimeout(()=>{if(sock.readyState!==1)fail('Le serveur met trop de temps à répondre.')},8000);
+ let helloT=null;
+ sock.onopen=()=>{if(gen!==wsGen)return;clearTimeout(hsT);
+  /* v305 : si le serveur ne repond pas au hello sous 8 s, on reconnecte */
+  helloT=setTimeout(()=>{if(!gotMsg)fail('Le serveur ne répond pas.')},8000);
+  if(window._wsOnce){lobbyBuilt=false;wzF=0;wzP=0;try{cleanGameUi(true)}catch(e){}}window._wsOnce=1;send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home')});setTimeout(gjSendAuth,350);
   try{const ses=JSON.parse(sessionStorage.getItem('tb_session')||'null');
    if(ses&&ses.space==='public'&&ses.name&&pubProfile){setTimeout(()=>{if(space!=='public'||!pubRoom){send({t:'choose',space:'public'});setTimeout(()=>send({t:'pubResume',name:ses.name,games:ses.games||[],voice:ses.voice,profile:pubProfile,snap:(()=>{try{return JSON.parse(sessionStorage.getItem('tb_snap')||'null')}catch(e){return null}})()}),350);}},600);}
    else if(ses&&ses.space==='family'&&space!=='family'){setTimeout(()=>{if(space!=='family'){send({t:'choose',space:'family'});setTimeout(()=>{try{const snap=JSON.parse(sessionStorage.getItem('tb_snap')||'null');if(snap&&snap.space==='family')send({t:'famResume',snap})}catch(e){}},700);}},600);}
-  }catch(e){}}; /* v125 : reconnexion = retour direct dans la partie famille en cours, pas menu principal */
- ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}onMsg(m)};
- ws.onclose=()=>{$('#conn').classList.add('on');setTimeout(connect,1200)};
- ws.onerror=()=>{try{ws.close()}catch(e){}};
+  }catch(e){}};
+ sock.onmessage=e=>{if(gen!==wsGen)return;gotMsg=true;window._wsMsgOnce=1;wsTry=0;clearTimeout(helloT);
+  const c=$('#conn');if(c)c.classList.remove('on');
+  let m;try{m=JSON.parse(e.data)}catch(x){return}onMsg(m)};
+ sock.onclose=()=>fail('Connexion au serveur perdue.');
+ sock.onerror=()=>{try{sock.close()}catch(e){fail('Connexion au serveur impossible.')}};
 }
+function wsSchedule(gen,msg){
+ if(gen!==wsGen)return;
+ const d=Math.min(8000,1000*Math.pow(2,Math.min(wsTry,3)));wsTry++;
+ connShow(msg+' Nouvel essai automatique dans '+Math.round(d/1000)+' s.');
+ clearTimeout(wsTimer);wsTimer=setTimeout(()=>{if(gen===wsGen)connect()},d);
+}
+addEventListener('online',()=>{if(!ws||ws.readyState>1)connect(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect(true)});
 function onMsg(m){
  if(isLateGameMsg(m.t,phase))return; /* message de partie en retard : jamais repeint sur le menu/salon */
  switch(m.t){
