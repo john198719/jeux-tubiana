@@ -12,10 +12,9 @@ let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 
 
 const PORT = +process.env.PORT || 3000;
 const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || '');
-const FAMPASS = String(process.env.FAMILY_PASSWORD || process.env.FAMILY_CODE || ''); // v289 fail-closed : sans code défini, AUCUNE entrée famille anonyme
-const PUBLIC_ONLY = process.env.PUBLIC_ONLY === '1'; // service public séparé : aucune entrée famille, même client modifié // si défini sur Render : entrée famille par mot de passe, admin accepté aussi // fail-closed : aucun mot de passe admin par défaut
+const PUBLIC_ONLY = process.env.PUBLIC_ONLY === '1'; // v297 : service public séparé, aucune entrée famille ; service famille = accès libre direct (décision Jonathan), seul l'admin reste protégé par mot de passe
 const adminFails = new Map(); // ip -> {n, until, at}
-const famTokens = new Map(); // jeton éphémère par connexion famille authentifiée -> {pid, exp}
+const famTokens = new Map(); // jeton de session famille émis automatiquement à l'entrée libre -> {pid, exp} ; aucun mot de passe famille
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
 const ipOf = req => { const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
 const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
@@ -234,14 +233,14 @@ const server = http.createServer((req, res) => {
   }
   if (u === '/photos-test') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } wikiBadUntil = 0; lmFail.delete('Tour_Eiffel'); return landmarkImg('Tour_Eiffel').then(x => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }); res.end('Banque intégrée : ' + POOL.length + ' photos' + (POOL.length ? '' : ' (ABSENTE : ' + POOLERR + ')') + '\n' + (x ? 'OK : photos internet disponibles\n' + x : 'ECHEC : ce serveur ne peut pas récupérer de photos sur Wikipédia\nCause : ' + (wikiErr || 'inconnue') + '\nLes navigateurs des joueurs prennent le relais (adresses déjà trouvées : ' + [...lmCache.values()].filter(Boolean).length + ').')); }); }
   const ms = /^\/imit\/(s[a-z0-9]{4,20})\.mp3$/.exec(u);
-  if (ms) { const sn = studioS.get(ms[1]); if (!sn || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(sn.wav, 'base64')); }
+  if (ms) { const sn = studioS.get(ms[1]); if (!sn || PUBLIC_ONLY) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
-  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
-  { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) { res.writeHead(404); return res.end('Introuvable'); } }
+  if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || PUBLIC_ONLY) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
+  { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
   { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
   { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
-  if (/^\/(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(u) && !famTokenOk(new URLSearchParams((req.url.split('?')[1]) || '').get('ft'))) u = '/icon-public.png'; // v289 : icône à visage famille jamais servie sans jeton famille
+  if (/^\/(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(u) && PUBLIC_ONLY) u = '/icon-public.png'; // v297 : icône famille libre sur le service famille, jamais sur le service public
   if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 22 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
@@ -1469,10 +1468,10 @@ function youIndex(pid) {
 }
 function syncTo(ws) {
   const c = conns.get(ws); if (!c) return;
-  if (c.space === 'home') { send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: !!FAMPASS, familyLocked: !PUBLIC_ONLY, admin: !!c.admin, chars: pubChars() }); return; }
+  if (c.space === 'home') { send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: false, familyLocked: false, admin: !!c.admin, chars: pubChars() }); return; }
   if (c.space === 'public') { send(ws, { t: 'hi', space: 'public', voice: false, chars: pubChars(), admin: false, role: { admin: false, mgr: false, host: '', hostMe: false, hold: false }, you: -1, phase: 'lobby', mk: -1 }); pubSync(ws); return; }
   const you = youIndex(c.pid);
-  send(ws, { t: 'hi', space: 'family', familyLocked: true, ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
+  send(ws, { t: 'hi', space: 'family', familyLocked: false, ft: c.famTok || issueFamToken(c), voice: cfg.voice, chars: CH.map(x => charPub(x, c.famTok)), admin: c.admin, at: c.admin ? (c.admTok || '') : '', role: roleFor(c), you, phase, mk: phase === 'lobby' ? you : (you >= 0 ? players[you].k : -1) });
   if (phase === 'lobby') send(ws, lobbyFor(c));
   else {
     send(ws, { t: 'stage', html: String(V.stage).split('__FAMTOK__').join(c.famTok || ''), title: V.title });
@@ -1511,8 +1510,8 @@ wss.on('connection', (ws, req) => {
       const ip = ipOf(req), adm = !!m.at && adminTokenOk(m.at, pid); // ?admin= retiré : plus aucun mot de passe accepté en hello/URL
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       if (PUBLIC_ONLY) { if (space === 'family') space = 'home'; }
-      else space = 'home'; // v289 fail-closed : service famille = écran mot de passe d'abord, jamais d'entrée directe (même sans FAMILY_PASSWORD défini)
-      const famAuth = false; // l'entrée famille passe uniquement par choose + code famille/admin vérifié
+      else space = 'family'; // v297 : accès famille libre, entrée directe, aucun mot de passe famille (décision Jonathan)
+      const famAuth = !PUBLIC_ONLY; // session famille émise automatiquement, seul l'admin demande un mot de passe
       conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
       if (famAuth) issueFamToken(conns.get(ws));
       if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
@@ -1539,24 +1538,18 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'choose') {
       const sp = String(m.space || '');
       if (sp === 'public') { revokeFamToken(c); revokeAdminToken(c); pubLeave(ws, false); c.space = 'public'; c.pubMic = false; syncTo(ws); } // hôte public : aucun droit admin
-      else if (sp === 'family') {
-        /* v289 fail-closed : entrée famille uniquement avec le code famille
-           (FAMILY_PASSWORD/FAMILY_CODE) ou le mot de passe admin.
-           Aucun code défini sur le serveur = famille verrouillée pour tout le monde. */
+      else if (sp === 'family' || !PUBLIC_ONLY) {
+        /* v297 : accès famille libre, aucun mot de passe famille, entrée directe.
+           Seul l'admin reste protégé : mot de passe admin via les Paramètres
+           (adminLogin), ou code admin fourni ici par compatibilité. */
         if (PUBLIC_ONLY) { c.space = 'public'; syncTo(ws); return; }
         const code = typeof m.code === 'string' ? m.code.slice(0, 200) : '';
         const isAdm = !!code && !!ADMIN && safeEq(code, ADMIN);
-        const famOk = !!code && !!FAMPASS && safeEq(code, FAMPASS);
-        if (!isAdm && !famOk) {
-          if (code && !codeBlocked(adminFails, c.ip)) codeFail(adminFails, c.ip);
-          revokeFamToken(c); revokeAdminToken(c); c.space = 'home';
-          send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: !!FAMPASS, familyLocked: true, famErr: (!FAMPASS && !ADMIN) ? 'Accès famille verrouillé : aucun code famille n’est configuré sur le serveur.' : 'Mot de passe famille incorrect ou temporairement bloqué.', chars: pubChars() }); return;
-        }
-        adminFails.delete(c.ip);
+        if (isAdm) adminFails.delete(c.ip);
         const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam&&!isAdm)notifyPush(c.pid);
-        if (isAdm) { issueAdminToken(c); c.admin = true; } else revokeAdminToken(c);
+        if (isAdm) { issueAdminToken(c); c.admin = true; } else if (!c.admin) revokeAdminToken(c);
         syncTo(ws); pushLobby(); pushRole();
-      } // v289 : aucun autre chemin d'entrée famille
+      }
       else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
     }
@@ -1565,7 +1558,7 @@ wss.on('connection', (ws, req) => {
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
     if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'cam', 'camoff', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
-    if (!famTokenOk(c.famTok)) { revokeFamToken(c); c.space = 'home'; send(ws, { t: 'home', publicOnly: PUBLIC_ONLY, familyCode: !!FAMPASS, familyLocked: !PUBLIC_ONLY, chars: pubChars() }); return; }
+    if (!famTokenOk(c.famTok)) { if (PUBLIC_ONLY) { c.space = 'home'; syncTo(ws); return; } issueFamToken(c); } // v297 : session famille libre renouvelée, jamais d'écran mot de passe
     switch (m.t) {
 
       case 'famResume': { /* v203 reprise partie famille après déploiement */
