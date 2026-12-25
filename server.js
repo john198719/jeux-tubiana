@@ -9,15 +9,16 @@ const CH0 = [{id:'mamie',nick:'MAMIE',color:'#ffd400'},{id:'mini',nick:'MINI',co
 const PUB_CHARS = [{id:'pubfox',nick:'Renard',color:'#ffd400',avatar:'🦊'},{id:'pubpanda',nick:'Panda',color:'#7cff00',avatar:'🐼'},{id:'pubbot',nick:'Robot',color:'#00e5ff',avatar:'🤖'},{id:'publion',nick:'Lion',color:'#ff7a1a',avatar:'🦁'},{id:'pubfrog',nick:'Grenouille',color:'#22c55e',avatar:'🐸'},{id:'pubuni',nick:'Licorne',color:'#ff2bd6',avatar:'🦄'},{id:'pubocto',nick:'Poulpe',color:'#b46bff',avatar:'🐙'},{id:'pubowl',nick:'Hibou',color:'#38bdf8',avatar:'🦉'}];
 const FAM_FILES = new Set(CH0.map(c=>c.id+'.jpg'));
 /* v309 allowlist publique : seuls ces fichiers sortent sur le service public,
-   tout le reste (photos famille g_*, voix v_t/v_w, captures, maquettes,
+   tout le reste (photos personnages famille, voix v_t/v_w, captures, maquettes,
    icônes famille, dict-fr.js…) répond 404 en URL directe. */
 const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.webmanifest','icon-public.png','cartes.png','tomate.png','tomate-splat.png',
   'dam-coup.mp3','ech-coup.mp3','ech-prise.mp3','pk-carte.mp3','pk-jetons.mp3','pk-retourne.mp3','pk-toque.mp3',
   'son-defaite.mp3','son-ovation.mp3','son-podium.mp3','son-splat.mp3','son-victoire.mp3','feux-artifice.mp3',
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3']);
+/* g_*.jpg = photos modèles grimaces du jeu public premium, pas la famille */
 const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo'].map(n => 'snd/' + n + '.mp3'));
-const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
+const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|g_[a-z]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
