@@ -3031,7 +3031,7 @@ function pubSync(ws) {
   const r = pubRoomOf(c);
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
     players: r.players.filter(p => !p.kicked).map(p => ({ rid: p.rid, me: p.pid === c.pid, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, avatar: p.bot ? '🤖' : p.avatar, photo: p.bot ? '' : (p.photo || ''), bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) }); // rid = étiquette de salon, pas un identifiant de connexion
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
