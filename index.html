@@ -1254,6 +1254,25 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 .lettre-words{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:12px;margin-top:10px;text-align:left;font-weight:800;color:#241B12}
 .lettre-bar{height:10px;background:#E2D2B8;border-radius:99px;overflow:hidden;margin:10px auto;max-width:420px}.lettre-bar i{display:block;height:100%;background:#C05A36;border-radius:99px;transition:width .3s linear}.lettre-words span{float:right;color:#776857}.lettre-words i{display:inline-block;background:#E7EFE2;border-radius:10px;padding:6px 10px;margin:4px;font-style:normal}
 </style>
+<style id="gjgamepage-css">
+#gjGamePage{position:fixed;inset:0;z-index:9999;background:#FBF5DC;color:#241B12;overflow-y:auto;font-family:inherit}
+.gjgametop{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 14px;background:#FFFBF1;border-bottom:2px solid #E2D2B8}
+.gjgameback{border:2px solid #E2D2B8;background:#FFFBF1;color:#241B12;font-weight:900;border-radius:999px;padding:10px 14px;cursor:pointer;font-size:15px}
+.gjgameprice{flex:1;text-align:center;line-height:1.1}.gjgameprice b{font-size:24px;color:#B44A28}.gjgameprice s{color:#776857;font-weight:700}
+.gjgameprice small{display:block;color:#57493A;font-weight:700;font-size:12px}
+.gjgamepay{border:0;background:#35573F;color:#fff;font-weight:900;font-size:16px;padding:14px 16px;white-space:nowrap;border-radius:999px;cursor:pointer;box-shadow:0 6px 16px rgba(53,87,63,.35)}
+.gjgamepay s{opacity:.75;font-weight:700}.gjgamepay.ok{background:#2E7D4F}
+.gjgamepay.big{display:block;width:100%;font-size:20px;padding:18px;margin:16px 0 10px}
+.gjgamebody{max-width:640px;margin:0 auto;padding:18px 18px 40px}
+.gjgamebadge{display:inline-block;background:#C05A36;color:#fff;font-weight:900;letter-spacing:1px;font-size:14px;padding:7px 14px;border-radius:999px;margin-bottom:12px}
+.gjgameimg{display:block;width:100%;border-radius:22px;border:2px solid #E2D2B8;box-shadow:0 12px 30px rgba(90,65,35,.18)}
+.gjgamebody h1{font-size:34px;margin:18px 0 8px;line-height:1.1}
+.gjgamedesc{font-size:19px;line-height:1.45;font-weight:600;color:#3A2C1C;margin:0 0 14px}
+.gjgamepts{list-style:none;padding:0;margin:0 0 16px}.gjgamepts li{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:14px;padding:12px 14px;margin:8px 0;font-weight:700;font-size:16px}
+.gjgamenote{color:#57493A;font-weight:600;line-height:1.45}
+.gjgameret{display:block;width:100%;border:2px solid #E2D2B8;background:#FFFBF1;color:#241B12;font-weight:900;border-radius:999px;padding:14px;cursor:pointer;font-size:16px;margin-top:8px}
+@media(max-width:420px){.gjgametop{flex-wrap:wrap}.gjgamepay{flex:1}.gjgamebody h1{font-size:29px}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -1275,7 +1294,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v310';
+const APP_VER='Version 25/12 · v311';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2042,7 +2061,7 @@ const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur apr�
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
- try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');if(pm==='lettre-en-folie'){setTimeout(()=>gjGamePage('lettre'),700)}else gjAuthMsg='✔ Connecté : rouvre les Créations des utilisateurs et clique Acheter, le paiement Polar sera rattaché à ton compte.'}}catch(e){}try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
@@ -2085,6 +2104,63 @@ async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||ki
  window._gjBuying=true;try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
   if(j.ok&&j.links&&j.links[kind]){window.open((j.links&&j.links[kind])+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}
   gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie, ton achat doit rester rattaché à ton compte.';space='home';buildHome();gjScrollLogin();}catch(e){gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie.';space='home';buildHome();gjScrollLogin()}finally{window._gjBuying=false}}
+
+/* v311 page dediee par jeu : grande vignette, explications courtes, prix et
+   bouton Payer en haut, connexion avant paiement, deblocage salon + bibliotheque */
+const GJ_GAME_INFO={
+ lettre:{t:'Le plus de mots en 1 minute',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,
+  d:'La roue s’arrête sur une lettre. Tu as 1 minute pour dire ou écrire le plus de mots possibles commençant par cette lettre.',
+  pts:['🎡 Une lettre tirée par la roue','🎤 À la voix, micro automatique, ou au clavier','📚 Dictionnaire français complet, doublons refusés','🏆 3 manches, classement en direct']},
+ qui:{t:'Qui est-ce ?',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'24 visages, un personnage secret. Pose les bonnes questions et trouve avant l’autre.',pts:['👥 Duel 2 joueurs','🎤 Questions à la voix ou en liste']},
+ echecs:{t:'Échecs',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les échecs classiques en duel, pendule continue, pièces prises affichées.',pts:['👥 Duel 2 joueurs','⏱ Pendule en direct']},
+ dames:{t:'Jeu de dames',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les dames classiques : prise obligatoire, rafle, dame couronnée. Sans chrono.',pts:['👥 Duel 2 joueurs']},
+ poker:{t:'Poker Texas',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Vraies cartes françaises, 1 000 € chacun, blindes qui montent. Bluff entre amis.',pts:['👥 Jusqu’à 10 joueurs','🃏 Dernier champion gagne']},
+ bataille:{t:'Bataille navale',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Place tes bateaux, tire, coule la flotte adverse avant qu’elle coule la tienne.',pts:['👥 Duel 2 joueurs']},
+ p4:{t:'Puissance 4',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Aligne quatre jetons avant ton adversaire, à l’horizontale, verticale ou diagonale.',pts:['👥 Duel 2 joueurs']},
+ grim:{t:'Grimaces',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Ta plus belle grimace en webcam, tout le monde vote, diaporama final.',pts:['📷 Webcam','🗳 Vote de tout le salon']},
+ imit:{t:'Imite le son',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Imite l’animal ou le bruit demandé, les autres devinent.',pts:['🎤 Micro']},
+ draw:{t:'Dessine-moi',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Dessine le mot secret, les autres trouvent avant la fin du temps.',pts:['🎨 1 minute, 1 minute 30 ou 2 minutes, au choix de l’hôte']}
+};
+function gjGameOwned(id){
+ if(id==='lettre')return !!((pubRoom&&pubRoom.hostUnit&&pubRoom.hostUnit.lettre)||(gjAccount&&(gjAccount.licences||[]).includes('lettre-en-folie')));
+ return !!((pubRoom&&pubRoom.hostPremium)||(gjAccount&&gjAccount.premium));}
+async function gjBuyUnit(){
+ if(!gjAccount){try{localStorage.setItem('gj_pending_market','lettre-en-folie')}catch(e){}
+  gjCloseGamePage();gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu pourras payer.';
+  space='home';buildHome();gjScrollLogin();return}
+ const m=document.getElementById('gjGameMsg');if(m)m.textContent='Ouverture du paiement…';
+ try{const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:'lettre-en-folie'})});
+  const j=await r.json();
+  if(j.checkoutUrl){if(m)m.textContent='💳 Paiement ouvert : après paiement, le jeu se débloque dans ton salon et ta bibliothèque.';window.open(j.checkoutUrl,'_blank');return}
+  if(m)m.textContent=j.msg||'Réessaie.';
+  if(/Licence|déjà|admin/i.test(j.msg||'')){await gjRefreshAccount();gjGamePage('lettre')}
+ }catch(e){if(m)m.textContent='Paiement impossible, réessaie.'}}
+function gjCloseGamePage(){const o=document.getElementById('gjGamePage');if(o)o.remove()}
+function gjGamePage(id){
+ const g=GJ_GAME_INFO[id];if(!g)return;gjCloseGamePage();
+ const owned=gjGameOwned(id);
+ const payBtn=owned?'<button class="gjgamepay ok" id="gjGameBackTop">✔ Débloqué — retour au salon</button>'
+  :'<button class="gjgamepay" id="gjGamePayTop">💳 Payer '+(g.old?'<s>'+g.old+'</s> ':'')+g.price+'</button>';
+ const o=document.createElement('div');o.id='gjGamePage';o.setAttribute('role','dialog');o.setAttribute('aria-label',g.t);
+ o.innerHTML='<div class="gjgametop"><button class="gjgameback" id="gjGameBack">← Retour</button><div class="gjgameprice">'+(g.old?'<s>'+g.old+'</s> ':'')+'<b>'+g.price+'</b><small>'+(g.unit?'une fois, hors premium':'une fois, tous les premium')+'</small></div>'+payBtn+'</div>'
+  +'<div class="gjgamebody"><span class="gjgamebadge">'+g.badge+'</span>'
+  +'<img class="gjgameimg" src="/'+(GJ_ILLUS[id]||'illus-qui.jpg')+'" alt="">'
+  +'<h1>'+g.t+'</h1><p class="gjgamedesc">'+g.d+'</p>'
+  +'<ul class="gjgamepts">'+g.pts.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
+  +(owned?'<p class="gjgamenote">✔ Ce jeu est débloqué pour ton salon. Tes invités jouent gratuitement.</p>'
+    :'<p class="gjgamenote">Après paiement : jeu débloqué dans ton salon et ta bibliothèque. Tes invités jouent gratuitement. Connexion requise avant de payer, achat rattaché à ton compte.</p>')
+  +'<div class="gjmsg" id="gjGameMsg" role="status"></div>'
+  +(owned?'':'<button class="gjgamepay big" id="gjGamePayBottom">💳 Payer '+g.price+' et débloquer</button>')
+  +'<button class="gjgameret" id="gjGameRet">← Retour au salon</button></div>';
+ document.body.append(o);o.scrollTop=0;
+ const back=()=>{gjCloseGamePage();if(pubRoom)buildPublicRoom();else if(space==='home')buildHome()};
+ o.querySelector('#gjGameBack').onclick=back;
+ o.querySelector('#gjGameRet').onclick=back;
+ const bt=o.querySelector('#gjGameBackTop');if(bt)bt.onclick=back;
+ const pay=()=>{if(g.unit)gjBuyUnit();else gjBuy('premium')};
+ const pt=o.querySelector('#gjGamePayTop');if(pt&&!owned)pt.onclick=pay;
+ const pb=o.querySelector('#gjGamePayBottom');if(pb)pb.onclick=pay;
+}
 function gjServiceForm(kind){
  if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ta demande sera attachée à ton compte.';buildHome();gjScrollLogin();return}
  const games=(gjAccount.games||[]),price=kind==='retouche'?'19 €':'59 €',title=kind==='retouche'?'Retouche humaine':'Sur-mesure événementiel';
@@ -2239,7 +2315,9 @@ function gjBindAccount(){
 (function(){const m=location.hash.match(/auth=([^&]+)/);if(m){try{localStorage.setItem('gj_auth',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search);gjAuthMsg='✔ Connecté ! Ton compte garde tes jeux et tes crédits.'}
  if(/autherr/.test(location.hash)){gjAuthMsg='Connexion refusée ou expirée, réessaie.';history.replaceState(null,'',location.pathname+location.search)}
  if(/[?&]merci=1/.test(location.search)){gjAuthMsg='✔ Merci ! Ton achat s’active sur ton compte dans quelques secondes.';setTimeout(gjRefreshAccount,4000)}
- gjRefreshAccount();})();
+ gjRefreshAccount();
+ if(new URLSearchParams(location.search).get('jeu')==='la-lettre-en-folie'){setTimeout(()=>gjGamePage('lettre'),900)} /* v311 arrivee depuis la page /jeu : page dediee avec Payer en haut */
+})();
 
 function pubEsc(s){return esc(String(s||''))}
 function buildHome(){document.body.classList.remove('wiz');document.body.classList.toggle('pub',!!window._pubOnly);wzF=0;wzP=0;wzRoomId=null;selMusicSync();
@@ -2251,7 +2329,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='GÉNÈRE & JOUE';
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
- const premium=[['illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['illus-grimaces.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel.'],['illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent.']];
+ const premium=[['qui','illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['poker','illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['grim','illus-grimaces.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['echecs','illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel.'],['bataille','illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['p4','illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['imit','illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['draw','illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent.']];
  const offers=[['Tous les jeux premium','9 jeux premium + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 générations IA','Crée tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations','16,90 €','9,90 €','pack','Meilleur choix']];
  const services=[['Retouche humaine','On retouche ton jeu','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
@@ -2264,10 +2342,10 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   ${gjAccountHtml()}
   <button class="btn gjstart gjjouer" id="goPublic">▶ JOUER<small>Ton salon, tes proches, c’est parti</small></button>
   <section class="gjsection"><h2>Les jeux premium</h2><p>Un paiement. Tout débloqué.</p>
-   <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-buy="premium" style="cursor:pointer"><img src="/${x[0]}" alt=""><div><small>PREMIUM</small><h3>${x[1]}</h3><p>${x[2]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
+   <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-gjgame="${x[0]}" style="cursor:pointer"><img src="/${x[1]}" alt=""><div><small>PREMIUM</small><h3>${x[2]}</h3><p>${x[3]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
   <section class="gjsection"><h2>Créations des utilisateurs</h2><p>Créés par les joueurs. 70 % pour le créateur.</p>
-   <a class="gjnewgame" href="/jeu/la-lettre-en-folie"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/illus-lettre.jpg" alt=""><span class="gjnewbody"><b>Le plus de mots en 1 minute</b><small>Une lettre. 1 minute. Le plus de mots !</small><span class="gjnewprice">2,90 €</span></span></a>
+   <a class="gjnewgame" href="/jeu/la-lettre-en-folie" data-gjgame="lettre"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/illus-lettre.jpg" alt=""><span class="gjnewbody"><b>Le plus de mots en 1 minute</b><small>Une lettre. 1 minute. Le plus de mots !</small><span class="gjnewprice">2,90 €</span></span></a>
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
@@ -2287,6 +2365,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  <div class="help">Entrée directe en famille…</div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  gjBindAccount();gjBindPrompt();
+ document.querySelectorAll('[data-gjgame]').forEach(b=>b.onclick=e=>{e.preventDefault();gjGamePage(b.dataset.gjgame)});
  const gp=$('#goPublic');if(gp)gp.onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  if(!window._pubOnly)send({t:'choose',space:'family'}); /* v297 : service famille = accès libre, entrée directe, aucun mot de passe famille */
  secretBind('adm');
@@ -2525,7 +2604,7 @@ function buildPublicRoom(){
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
  document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
  document.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>send({t:'pubCfg',[b.dataset.wzg==='all'?'allGames':'noGames']:true}));
- document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=e=>{e.preventDefault();gjBuy(b.dataset.buy)});document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){pubErr=b.dataset.pgame==='lettre'?'🔒 Le plus de mots en 1 minute : 2,90 € à l’unité (hors premium), dans les Créations des utilisateurs sur l’accueil. L’hôte l’achète une fois, tout son salon en profite.':'🔒 Tous les jeux premium + les jeux à venir : 7,90 € une seule fois pour l’hôte, tout le salon en profite. '+(gjAccount&&gjAccount.premium?'Tu es premium : deviens hôte du salon pour en profiter.':gjAccount?'Touche « Jeux premium » sur l’accueil pour débloquer.':'Connecte-toi sur l’accueil, puis débloque le premium.');buildPublicRoom();return}b.classList.toggle('sel');send({t:'pubCfg',game:b.dataset.pgame})});
+ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=e=>{e.preventDefault();gjBuy(b.dataset.buy)});document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){gjGamePage(b.dataset.pgame);return}b.classList.toggle('sel');send({t:'pubCfg',game:b.dataset.pgame})});
  document.querySelectorAll('[data-ptheme]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('sel');if(!on&&document.querySelectorAll('[data-ptheme].sel').length<=1)return;b.classList.toggle('sel',on);send({t:'pubCfg',theme:b.dataset.ptheme})});
  const pat=$('#pubAllThemes');if(pat)pat.onclick=()=>send({t:'pubCfg',allThemes:true});
  const pnt=$('#pubNoneThemes');if(pnt)pnt.onclick=()=>send({t:'pubCfg',noneThemes:true});
