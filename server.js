@@ -414,7 +414,7 @@ const refIndex = new Map(); // reference_id Polar -> email
 const POLAR_MARKET_LINKS = { 190: process.env.POLAR_LINK_MARKET_190 || '', 290: process.env.POLAR_LINK_MARKET_290 || '', 490: process.env.POLAR_LINK_MARKET_490 || '' }; // produits Polar à l'unité, compte de Jonathan
 let accLoaded = false, accSaveTm = null;
 const isAdminAcc = a => !!(a && String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).includes(String(a.email || '').toLowerCase()));
-const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
+const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
 function accGet(email, name) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
@@ -3153,10 +3153,12 @@ function pubCustomAdd(r, c, m) {
   if (!it || pubBad(JSON.stringify(it).replace(/data:image[^"]+/g, '').replace(/"wav":"[^"]+"/g, ''))) return 'Création refusée : pas de lien ni d’insulte.';
   arr.push(it); return '';
 }
+function accProfileApply(c){if(!c.profile&&c.account&&c.account.prefs&&c.account.prefs.profile&&c.account.prefs.profile.name){const pr=pubProfile(c.account.prefs.profile);if(pr)c.profile=pr}return c.profile}
 function pubSetProfile(ws, c, rawProfile) {
   const pr = pubProfile(rawProfile || {});
   if (!pr) { send(ws, { t: 'pubErr', msg: 'Pseudo refusé : 2 lettres minimum, sans lien ni insulte.' }); return false; }
   c.profile = pr;
+  if(c.account){c.account.prefs=c.account.prefs||{};c.account.prefs.profile={name:pr.name,avatar:pr.avatar,photo:pr.photo||''};if(pr.name)c.account.name=pr.name;accSave()}
   send(ws, { t: 'pubProfileOk', profile: pr });
   const r = pubRoomOf(c);
   if (r) { const p = r.players.find(x => x.pid === c.pid); if (p) Object.assign(p, pr); }
@@ -3191,7 +3193,7 @@ function pubHandle(ws, c, m) {
       if (pubRooms.size >= 100 || c.createLog.length >= 3) return send(ws, { t: 'pubErr', msg: 'Trop de salons créés, attends une minute.' });
       c.createLog.push(nowC);
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
-      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       pubCreate(ws, c, m);
       { const r2 = pubRoomOf(c); if (r2 && c.account) { const inject = (kind, items) => { for (const it of items || []) if ((r2.custom[kind] || []).length < 20) r2.custom[kind].push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); };
         for (const g of (c.account.games || [])) inject(g.kind, g.items);
@@ -3200,20 +3202,20 @@ function pubHandle(ws, c, m) {
       break; }
     case 'pubJoin':
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
-      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       { const room = pubRooms.get(String(m.id || ''));
         if (room && room.pass && room.hostPid !== c.pid && String(m.pass || '') !== room.pass) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : mot de passe incorrect.' });
         pubJoin(ws, c, room); } break;
     case 'pubQuick': {
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
-      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && !x.pass && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
       if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });
       break;
     }
     case 'pubResume': { /* v202 : après un déploiement, retour automatique dans son salon */
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
-      if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
+      accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
       let room = [...pubRooms.values()].find(x => x.name === name); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
