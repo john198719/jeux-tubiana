@@ -1258,7 +1258,7 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
-  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">GÉNÈRE & JOUE</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
+  <header id="top"><button class="ib menub" id="menub" style="display:none">← MENU</button><div class="brand">GÉNÈRE & JOUE</div><div id="ttl">SALON</div><div><button class="ib" id="takeb" aria-label="Prendre la main" title="Prendre la main (retirer le chef de partie)" style="display:none">👑</button> <button class="ib hostvoiceb" id="pubvoiceb" aria-label="Micro jeu hôte" title="Hôte : activer/couper le chat vocal pendant le jeu" style="display:none">🎤 MICRO JEU : COUPÉ</button> <button class="ib" id="pubdelb" aria-label="Supprimer le salon public" title="Supprimer le salon" style="display:none">🗑️</button> <button class="ib" id="stopg" aria-label="Arrêter la partie" style="display:none">⏹</button> <button class="ib" id="cambtn" aria-label="Ma caméra" title="Activer ou couper ma propre caméra" style="display:none">📷 CAMÉRA</button> <button class="ib gearb" id="gear" aria-label="Paramètres" title="Paramètres">⚙️</button> <button class="ib" id="mute" aria-label="Son">🔊</button> <button class="ib" id="fs" aria-label="Plein écran">⛶</button></div></header>
   <main id="stage"><div class="cmsg" style="margin-top:38dvh">⏳ Connexion au serveur…<br><small>Si ça dure, le serveur se réveille, attends quelques secondes.</small></div></main>
   <footer id="lanes"></footer>
   <div id="ptt"></div>
@@ -1275,7 +1275,8 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v303';
+const APP_VER='Version 25/12 · v304';
+/* v304 : camera publique salon+partie+parametres, son salon par l'hote, micro individuel jamais rallume tout seul */
 /* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
 setInterval(()=>{const g=document.querySelector('.lettre-game[data-left]');if(!g)return;
  if(g._letBase==null){g._letBase=+g.dataset.left||60000;g._letT0=performance.now()}
@@ -1748,10 +1749,37 @@ function admLoginSync(msg){document.querySelectorAll('.admloginbox').forEach(d=>
  if(msg!==undefined&&m)m.textContent=msg})}
 function admPushSync(){const ok=isAdmin&&space==='family';['wzsheetadm','admpush2'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=ok?'':'none'})}
 setInterval(()=>{try{admPushSync()}catch(e){}},1000);
+function mediaSettingsSync(){try{
+ const camOn=typeof camStream!=='undefined'&&!!camStream;
+ const inSalon=space==='family'||(space==='public'&&!!pubRoom);
+ const cb=$('#cambtn');if(cb){cb.style.display=inSalon?'':'none';cb.textContent=camOn?'📷 CAMÉRA ON':'📷 CAMÉRA';cb.classList.toggle('on',camOn)}
+ const st=$('#wzcamstate'),tg=$('#wzcamtoggle'),pv=$('#wzcamprev');
+ if(st)st.textContent=!inSalon?'Rejoins d’abord un salon pour activer ta caméra.':camOn?'Caméra en direct — les joueurs du salon te voient.':'Caméra coupée — personne ne te voit.';
+ if(tg){tg.textContent=camOn?'⏹ COUPER MA CAMÉRA':'📷 ACTIVER MA CAMÉRA';tg.disabled=!inSalon}
+ if(pv){if(camOn){if(pv.srcObject!==camStream)pv.srcObject=camStream;pv.style.display='block';pv.play().catch(()=>{})}else{pv.style.display='none';pv.srcObject=null}}
+ const host=(space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr);
+ const hr=$('#wzhostvoicerow'),hb=$('#wzhostvoice');
+ if(hr)hr.style.display=host?'':'none';
+ if(hb)hb.textContent=voiceOn?'🔇 COUPER LE SON DU SALON':'🎤 ACTIVER LE SON DU SALON';
+ const mb=$('#wzownmic');
+ if(mb){mb.disabled=!inSalon||!voiceOn;mb.textContent=!voiceOn?'🎤 SON DU SALON COUPÉ PAR L’HÔTE':micStreamOn()?'🔇 COUPER MON MICRO':'🎤 ACTIVER MON MICRO'}
+}catch(e){}}
 function wzGear(){let sheet=$('#wzsheet');
  if(!sheet){sheet=el('div');sheet.id='wzsheet';sheet.innerHTML='<div class="wzt">⚙️ Paramètres</div><div class="wzsub">'+APP_VER+' · '+NAV.label+'</div><button class="btn alt" id="wzsheetmute" style="width:100%">🔊 Son : '+(muted?'coupé':'activé')+'</button>';document.body.append(sheet);
   sheet.querySelector('#wzsheetmute').onclick=()=>{const m=$('#mute');if(m)m.click();const b=sheet.querySelector('#wzsheetmute');if(b)b.textContent='🔊 Son : '+(muted?'coupé':'activé')};
   const auBox=el('div');auBox.innerHTML=auHtml();sheet.append(auBox);auBind(auBox);
+   const medBox=el('div');medBox.id='wzmedia';medBox.style.cssText='margin-top:12px;border:2px solid #E2D2B8;border-radius:16px;padding:12px;background:#FFFBF1;color:#241B12';
+   medBox.innerHTML='<div style="font-weight:900;font-size:16px">📷 Ma caméra · 🎤 Mon micro</div>'
+    +'<div id="wzcamstate" style="margin:6px 0;font-weight:800">Caméra coupée — personne ne te voit.</div>'
+    +'<video id="wzcamprev" muted playsinline style="display:none;transform:scaleX(-1);width:min(72vw,260px);height:auto;max-height:260px;object-fit:cover;border-radius:12px;border:3px solid #35573F;margin:6px auto"></video>'
+    +'<button class="btn alt" id="wzcamtoggle" style="display:block;width:100%;margin-top:6px">📷 ACTIVER MA CAMÉRA</button>'
+    +'<div id="wzhostvoicerow" style="margin-top:12px"><div style="font-weight:900">🎤 Son du salon (hôte)</div><div class="hint">L’hôte ouvre ou ferme le son pour tout le monde. Rouvrir ne rallume jamais les micros : chacun active ensuite le sien.</div><button class="btn alt" id="wzhostvoice" style="display:block;width:100%;margin-top:6px">ACTIVER LE SON DU SALON</button></div>'
+    +'<button class="btn alt" id="wzownmic" style="display:block;width:100%;margin-top:10px">🎤 ACTIVER MON MICRO</button>'
+    +'<div class="hint" style="margin-top:6px">Ta caméra et ton micro sont volontaires : personne d’autre ne peut les allumer à ta place.</div>';
+   sheet.append(medBox);
+   medBox.querySelector('#wzcamtoggle').onclick=()=>{if(typeof camToggle==='function')camToggle();setTimeout(()=>{try{mediaSettingsSync()}catch(e){}},350)};
+   medBox.querySelector('#wzhostvoice').onclick=()=>{if(space==='public'){if(pubRoom&&pubRoom.hostMe)send({t:'pubCfg',voice:!(pubRoom.cfg&&pubRoom.cfg.voice)})}else if(space==='family'&&isMgr)send({t:'cfg',round:'voice'});setTimeout(()=>{try{mediaSettingsSync()}catch(e){}},350)};
+   medBox.querySelector('#wzownmic').onclick=()=>{initAudio();if(!voiceOn)return;if(micManualOff||!micStreamOn()){micManualOff=false;micAutoFailed=false;vMic=true;if(space==='public')send({t:'pubMic',on:true});vOpen()}else{if(space==='public')send({t:'pubMic',on:false});micManualCut()}setTimeout(()=>{try{mediaSettingsSync()}catch(e){}},350)};
   const pb=el('button','btn alt','🔔 Tester la notification');pb.style.cssText='width:100%;margin-top:8px';
   pb.onclick=async()=>{pb.textContent='🔔 Test en cours…';try{
     if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();
@@ -1773,7 +1801,7 @@ function wzGear(){let sheet=$('#wzsheet');
     btn.textContent=r.ok?('📣 Envoyée à '+r.sent+' appareil(s) sur '+r.total):'📣 Refusé : connecte-toi en admin d’abord';
    }catch(err){btn.textContent='📣 Échec : '+err.message}};}
  if(!sheet.querySelector('#wzsheetclose')){const x=el('button','btn alt','✕ FERMER');x.id='wzsheetclose';x.style.cssText='position:sticky;top:0;z-index:2;width:100%;margin-bottom:8px';x.onclick=()=>sheet.classList.remove('on');sheet.prepend(x)}
- admPushSync();admLoginSync();sheet.classList.toggle('on')}
+ admPushSync();admLoginSync();mediaSettingsSync();sheet.classList.toggle('on')}
 
 /* ---------- état ---------- */
 let lastSay=0,VM=10,VV=150,robotOn=false,duckUntil=0,nmEdited=false,nmLast=-2,ws=null,isAdmin=false,isMgr=false,role=null,you=-1,mk=-1,phase='lobby',lobby=null,lanes=[],ctl={mode:'none'};
@@ -1803,7 +1831,7 @@ function onMsg(m){
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
   case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'snap':try{sessionStorage.setItem('tb_snap',JSON.stringify(m.snap))}catch(e){}break;
-  case 'pubRoom':{const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice&&m.room.phase==='playing');if(!voiceOn)try{(m.cfg&&m.cfg.voice)?micSoftCut():micManualCut()}catch(e){} /* v43 : salon d'attente = coupure douce, l'envie micro repart en jeu, Grimace comprise */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game');pttUpdate();}menuSync();break;
+  case 'pubRoom':{const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'account':gjAccount=m.account||null;if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
@@ -1815,7 +1843,7 @@ function onMsg(m){
   case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=false;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'cam':camShow(m);break;
   case 'camoff':if(typeof camHide==='function')camHide(m);break;
-  case 'va':if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
+  case 'va':if(voiceOn&&(phase==='game'||phase==='lobby')&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
   case 'sfx':if(m.n==='wheel')wheelSfx();else if(m.n==='grimusic'){try{const a=window._grimusic||(window._grimusic=new Audio('/grimaces-musique-complete.mp3'));a.volume=.9*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}else if(m.n==='found')splay('found',1);else FX(m.n);break;
@@ -1946,7 +1974,7 @@ function setPhase(p){
 }
 
 /* ---------- accueil + mode public ---------- */
-function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none';const v=$('#pubvoiceb');if(v){const host=phase==='game'&&((space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr));const on=space==='public'?!!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice):!!voiceOn;v.style.display=host?'':'none';v.textContent='🎤 MICRO : '+(on?'ACTIVÉ':'COUPÉ');v.classList.toggle('on',on);v.style.opacity='1'}}
+function menuSync(){const b=$('#menub');if(b)b.style.display=space==='home'?'none':'';const d=$('#pubdelb');if(d)d.style.display=space==='public'&&pubRoom&&pubRoom.hostMe&&phase==='game'?'':'none';const v=$('#pubvoiceb');if(v){const host=(space==='public'&&pubRoom&&pubRoom.hostMe)||(space==='family'&&isMgr);const on=space==='public'?!!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice):!!voiceOn;v.style.display=host?'':'none';v.textContent='🎤 SON SALON : '+(on?'ACTIVÉ':'COUPÉ');v.classList.toggle('on',on);v.style.opacity='1'}try{mediaSettingsSync()}catch(e){}}
 function showWatchChoice(){if(phase!=='game'||you>=0)return;let o=$('#watchchoice');if(o)return;o=el('div');o.id='watchchoice';
  o.style.cssText='position:fixed;inset:0;background:#0d0a26ee;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:22px;text-align:center';
  o.innerHTML='<div style="font-size:52px">🎮</div><div style="color:#fff;font-size:25px;font-weight:900">Un jeu est en cours</div><div style="color:#cfc8ff;font-size:16px">Voulez-vous rejoindre la partie ?</div>'
@@ -2178,7 +2206,7 @@ function pubEsc(s){return esc(String(s||''))}
 function buildHome(){document.body.classList.remove('wiz');document.body.classList.toggle('pub',!!window._pubOnly);wzF=0;wzP=0;wzRoomId=null;selMusicSync();
  /* v303 lien d'invitation : entrée directe dans le salon, jamais l'accueil marketing */
  const _invId=window._pubOnly?new URLSearchParams(location.search).get('salon'):null;
- if(_invId&&!window._inviteDone){const st0=$('#stage');if(st0)st0.innerHTML='<div class="gjpage"><div class="gjeyebrow">GÉNÈRE &amp; JOUE</div><h1 class="gjpagetitle">Tu rejoins<br><span>le salon…</span></h1><p>Un instant, on t'emmène directement dans le salon de tes proches.</p></div>';
+ if(_invId&&!window._inviteDone){const st0=$('#stage');if(st0)st0.innerHTML='<div class="gjpage"><div class="gjeyebrow">GÉNÈRE &amp; JOUE</div><h1 class="gjpagetitle">Tu rejoins<br><span>le salon…</span></h1><p>Un instant, on t’emmène directement dans le salon de tes proches.</p></div>';
   if(!window._inviteGo){window._inviteGo=true;send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})}return}
  pubRoomShownId=null;cleanGameUi(false);
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='GÉNÈRE & JOUE';
@@ -2425,11 +2453,12 @@ function buildPublicRoom(){
  ${pubRoom.hostMe?`
  <button class="btn alt gjinvite" id="pubInvite">🔗 Inviter mes proches</button>
  ${r.locked?`<div class="wzbar"><div style="flex:1"><b>🔐 Salon protégé</b><small>Mot de passe à donner à tes invités : <b>${pubEsc(pubRoom.roomPass||'')}</b></small></div></div>`:'<div class="wzbar"><div style="flex:1"><b>Salon ouvert</b><small>Toute personne avec le lien entre directement, sans mot de passe.</small></div></div>'}
- <div class="wzbar"><div style="flex:1"><b>🎤 Vocal pendant le jeu</b><small>Coupé dans ce salon d’attente</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
+ <div class="wzbar"><div style="flex:1"><b>🎤 Son du salon</b><small>Tu ouvres/fermes pour tout le monde · chacun active ensuite son propre micro</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
  <div class="gjhostlinks"><button id="pubRoomEditBtn">Modifier</button><span>·</span><button id="pcOpen">Studio</button><span>·</span><button class="danger" id="pubRoomDelete">Supprimer</button></div>
  ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block"><button class="btn" id="pubRoomSave">✔ ENREGISTRER</button>`:''}`
  :`<div class="wait">⏳ L’hôte prépare la partie…</div>`}
  <div class="wzbar"><div style="flex:1"><b>📷 Ma caméra</b><small>Volontaire : toi seul peux l’activer, jamais l’hôte</small></div><button class="chatbtn" id="pubCam">ACTIVER</button></div>
+  <div class="wzbar"><div style="flex:1"><b>🎤 Mon micro</b><small>${cfg.voice?'Son du salon ouvert : à toi de choisir':'Son du salon coupé par l’hôte'}</small></div><button class="chatbtn" id="pubMicBtn" ${cfg.voice?'':'disabled'}>ACTIVER</button></div>
  ${made}
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
  const ptiles={};Object.entries(games).forEach(([id,l])=>{const min=WZ_MIN[id]||2,few=((id==='dames'||id==='echecs')&&pubTotal>2)||(id==='poker'&&pubTotal>10)||(id==='mots'&&pubTotal>1),on=(cfg.games||[]).includes(id);
@@ -2470,6 +2499,7 @@ function buildPublicRoom(){
  
  const pv=$('#pubVoice');if(pv)pv.onclick=()=>{const on=!cfg.voice;pv.classList.toggle('on',on);pv.textContent=on?'COUPER':'ACTIVER';send({t:'pubCfg',voice:on})};
  const pcam=$('#pubCam');if(pcam){pcam.textContent=(typeof camStream!=='undefined'&&camStream)?'COUPER':'ACTIVER';pcam.classList.toggle('on',!!(typeof camStream!=='undefined'&&camStream));pcam.onclick=()=>{if(typeof camToggle==='function')camToggle()}};
+  const pmb=$('#pubMicBtn');if(pmb){const on=typeof micStreamOn==='function'&&micStreamOn();pmb.textContent=on?'COUPER':'ACTIVER';pmb.classList.toggle('on',!!on);pmb.onclick=()=>{initAudio();if(!voiceOn)return;if(micManualOff||!micStreamOn()){micManualOff=false;micAutoFailed=false;vMic=true;send({t:'pubMic',on:true});vOpen()}else{send({t:'pubMic',on:false});micManualCut()}setTimeout(()=>{try{buildPublicRoom()}catch(e){}},400)}};
  gjBindAccount();
  const co=$('#pcOpen');if(co)co.onclick=()=>{pubCustomOpen=!pubCustomOpen;buildPublicRoom()};
  const cc=$('#pcClose');if(cc)cc.onclick=()=>{pubCustomOpen=false;buildPublicRoom()};
@@ -2902,7 +2932,7 @@ function mediaMicAllowed(){try{
  if(ctl&&ctl.mode==='imit')return true;
  if(ctl&&ctl.mode==='grim')return !!(voiceOn&&phase==='game'); /* Grimace : étude/photo/vote/résultats, chat vocal jamais exclu */
  if(space==='family')return !!(voiceOn&&(phase==='game'||phase==='lobby')); /* salon famille : parler pendant le choix des jeux */
- if(space==='public')return !!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice&&pubRoom.room&&pubRoom.room.phase==='playing'&&phase==='game');
+ if(space==='public')return !!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice&&pubRoom.room&&(pubRoom.room.phase==='playing'||pubRoom.room.phase==='lobby')&&(phase==='game'||phase==='lobby'));
  return false}catch(e){return false}}
 function mediaCamAllowed(){try{return !!window.__tstCamOn||!!(ctl&&ctl.mode==='grim'&&(ctl.ph==='study'||ctl.ph==='shoot'))}catch(e){return false}}
 function mediaCutAll(){try{micManualCut()}catch(e){}
@@ -2915,13 +2945,13 @@ setInterval(()=>{try{
  /* Caméra Grimace : elle peut suspendre l'audio ou tuer la piste micro sur
     certains téléphones. On reprend le contexte et on rouvre le micro voulu,
     sans jamais forcer un micro coupé manuellement ou par l'hôte. */
- if(!pageAway&&voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))&&micWant&&!micManualOff&&!micAutoFailed&&!document.hidden){
+ if(!pageAway&&voiceOn&&(phase==='game'||phase==='lobby')&&micWant&&!micManualOff&&!micAutoFailed&&!document.hidden){
   try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
   const tr=vStream&&vStream.getAudioTracks&&vStream.getAudioTracks()[0];
   if(!vProc||!tr||tr.readyState!=='live'){if(vProc||vStream)vClose(true);if(space==='public')send({t:'pubMic',on:true});vOpen()}
  }
  if(camOn&&!mediaCamAllowed())grStop();
- try{if(voiceOn&&(phase==='game'||(space==='family'&&phase==='lobby'))){if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();vBar()}}catch(e){}
+ try{if(voiceOn&&(phase==='game'||phase==='lobby')){if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();vBar()}}catch(e){}
  let b=document.querySelector('#mediabadge');
  const show=(micStreamOn()||(typeof grLive==='function'&&grLive()));
  if(!show){if(b)b.style.display='none';return}
@@ -4074,7 +4104,7 @@ function stChange(e){
 
 (()=>{const tb=$('#takeb');if(tb)tb.onclick=()=>send({t:'take'})})();
 (()=>{let tm=0;const sg=$('#stopg');if(sg)sg.onclick=()=>{if(!sg.classList.contains('arm')){sg.classList.add('arm');sg.textContent='⏹ ARRÊTER ?';tm=setTimeout(()=>{sg.classList.remove('arm');sg.textContent='⏹'},3500);return}clearTimeout(tm);sg.classList.remove('arm');sg.textContent='⏹';send({t:'reset'})}})();
-(()=>{const v=$('#pubvoiceb');if(v)v.onclick=()=>{if(space==='public'){if(!pubRoom||!pubRoom.hostMe)return;send({t:'pubCfg',voice:!(pubRoom.cfg&&pubRoom.cfg.voice)})}else if(space==='family'&&isMgr)send({t:'cfg',round:'voice'})};const d=$('#pubdelb');if(d)d.onclick=()=>{if(space!=='public'||!pubRoom||!pubRoom.hostMe)return;if(!confirm('Supprimer ce salon pendant la partie ?'))return;if(!confirm('Confirmer : tous les joueurs seront renvoyés au menu public.'))return;send({t:'pubDelete'})}})();
+(()=>{const cb=$('#cambtn');if(cb)cb.onclick=()=>{if(space==='public'&&!pubRoom){alert('Rejoins d’abord un salon pour activer ta caméra.');return}if(typeof camToggle==='function')camToggle()};const v=$('#pubvoiceb');if(v)v.onclick=()=>{if(space==='public'){if(!pubRoom||!pubRoom.hostMe)return;send({t:'pubCfg',voice:!(pubRoom.cfg&&pubRoom.cfg.voice)})}else if(space==='family'&&isMgr)send({t:'cfg',round:'voice'})};const d=$('#pubdelb');if(d)d.onclick=()=>{if(space!=='public'||!pubRoom||!pubRoom.hostMe)return;if(!confirm('Supprimer ce salon pendant la partie ?'))return;if(!confirm('Confirmer : tous les joueurs seront renvoyés au menu public.'))return;send({t:'pubDelete'})}})();
 let sq=[];
 let robotP=null,robotSrc=null;
 function robotLoad(){if(window.ROBOT)return Promise.resolve();if(!robotP)robotP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='robot.js';s.onload=res;s.onerror=rej;document.head.append(s)});return robotP}
@@ -4539,10 +4569,10 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 <style>/* v90 : aucun saut d'affichage */#lanes .lane .ln{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:12px;line-height:12px}#lanes .ls{height:12px;min-height:12px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmsg{min-height:24px}.theme,.nv-banner{min-height:30px;display:flex;align-items:center;justify-content:center}</style>
 
 <style>/* v281 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
-#cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));right:6px;z-index:45;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;max-height:calc(100dvh - 170px)}
+#cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));left:6px;right:6px;z-index:45;display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;align-items:flex-start;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;pointer-events:none;scrollbar-width:none;-webkit-overflow-scrolling:touch}#cambox::-webkit-scrollbar{display:none}.cam-tile,#camhead{flex:0 0 auto}
 #cambox:empty{display:none}
 #camhead{pointer-events:auto;border:2px solid #b7a6f5;background:#17142bee;color:#fff;border-radius:999px;font-weight:900;font-size:11px;padding:3px 9px;cursor:pointer;touch-action:none}
-.cam-tile{pointer-events:auto;cursor:grab;text-align:right;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
+.cam-tile{pointer-events:auto;cursor:grab;text-align:center;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
 .cam-tile:active{cursor:grabbing}
 .cam-tile img{width:clamp(54px,17vw,84px);height:auto;max-height:96px;object-fit:cover;display:block;border-radius:10px;border:2px solid #b7a6f5;background:#000;pointer-events:none}
 #cambox.many .cam-tile img{width:clamp(44px,13vw,64px);max-height:72px}
@@ -4576,12 +4606,12 @@ function camUi(){camBox();
  const st=document.getElementById('camstate'),tg=document.getElementById('camtoggle2'),pv=document.getElementById('camprev');
  if(st)st.innerHTML=camStream?'État : <span style="color:#2bff8a">EN DIRECT</span> — les autres joueurs te voient.':'État : COUPÉE — personne ne te voit.';
  if(tg)tg.textContent=camStream?'⏹ COUPER MA WEBCAM':'📷 ACTIVER MA WEBCAM';
- const pc=document.getElementById('pubCam');if(pc){pc.textContent=camStream?'COUPER':'ACTIVER';pc.classList.toggle('on',!!camStream)}
+ const pc=document.getElementById('pubCam');if(pc){pc.textContent=camStream?'COUPER':'ACTIVER';pc.classList.toggle('on',!!camStream)}try{mediaSettingsSync()}catch(e){}
  if(pv){if(camStream){if(pv.srcObject!==camStream)pv.srcObject=camStream;pv.style.display='block';pv.play().catch(()=>{})}else{pv.style.display='none';pv.srcObject=null}}
  camHeadSync()}
-async function camToggle(){if(camStream){camStop();return}
+async function camToggle(){if(camStream){camStop();return}if(space==='public'&&!pubRoom){const st=document.getElementById('wzcamstate');if(st)st.textContent='Rejoins d’abord un salon pour activer ta caméra.';return}
  try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})}
- catch(e){const st=document.getElementById('camstate');if(st)st.textContent='État : REFUSÉE — autorise la caméra dans ton navigateur, puis réessaie.';return}
+ catch(e){['camstate','wzcamstate'].forEach(id=>{const st=document.getElementById(id);if(st)st.textContent='Caméra refusée — autorise-la dans ton navigateur, puis réessaie.'});return}
  if(!camVid){camVid=document.createElement('video');camVid.id='camvid';camVid.muted=true;camVid.playsInline=true;camVid.setAttribute('playsinline','');
   camVid.style.cssText='position:fixed;left:0;bottom:0;width:4px;height:3px;opacity:.01;pointer-events:none;z-index:1';document.body.append(camVid)}
  camVid.srcObject=camStream;try{await camVid.play()}catch(e){}
@@ -4607,13 +4637,11 @@ function camDragBind(d){
   d.addEventListener('pointermove',mv);d.addEventListener('pointerup',up);d.addEventListener('pointercancel',up);
   e.preventDefault()})}
 function camRemove(pid){const d=camSeen[pid];if(!d)return;clearTimeout(d._t);d.remove();delete camSeen[pid];camHeadSync()}
-function camHide(m){if(!m)return;const k=m.rid||m.pid;if(k&&camSeen[k]){camRemove(k);return}
- const nk=camNameKey(m.name);if(nk)for(const pid of Object.keys(camSeen))if(camNameKey(camSeen[pid].dataset.name)===nk)camRemove(pid)}
+function camHide(m){if(!m)return;const k=m.rid||m.pid;if(k&&camSeen[k])camRemove(k)}
 function camClearAll(){for(const pid of Object.keys(camSeen))camRemove(pid)}
 function camShow(m){const key=m&&(m.rid||m.pid);if(!m||!key||!m.img)return;m={...m,pid:key};const box=camBox();camHead();
  /* anti-doublon : même personne = une seule tuile, même après reconnexion/nouveau pid */
- const nk=camNameKey(m.name);
- for(const pid of Object.keys(camSeen))if(pid!==m.pid&&nk&&camNameKey(camSeen[pid].dataset.name)===nk)camRemove(pid);
+ /* anti-doublon par rid/pid stable : deux joueurs de meme nom gardent chacun leur tuile */
  let d=camSeen[m.pid];
  if(!d||!d.isConnected){if(d)delete camSeen[m.pid];
   d=document.createElement('div');d.className='cam-tile';d.title='Glisse pour déplacer · touche pour replier/déplier';
