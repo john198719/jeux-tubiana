@@ -109,14 +109,14 @@ for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche
 }
 console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
-const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'X-Robots-Tag': 'noindex' };
+const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com https://api.mistral.ai https://openrouter.ai https://api.groq.com; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'X-Robots-Tag': 'noindex' };
 const server = http.createServer((req, res) => {
   for (const [k, v] of Object.entries(SEC_H)) res.setHeader(k, v);
   if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   if ((req.url || '').length > 2048) { res.writeHead(414); return res.end(); }
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/me/prefs', '/market/submit', '/market/slug', '/market/seller', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/me/prefs', '/market/submit', '/market/slug', '/market/seller', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request', '/service/revision', '/service/cancel'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u === '/service/request' || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
+  if (u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u.startsWith('/service/') || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(PUBLIC_ONLY ? 'User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://genereetjoue.fr/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n'); }
   if (u === '/sitemap.xml') { res.writeHead(200, { 'Content-Type': 'application/xml' }); const urls = ['/', '/confidentialite', '/conditions']; return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.map(x => '<url><loc>https://genereetjoue.fr' + x + '</loc></url>').join('') + '</urlset>'); }
   if (u === '/llms.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n22 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
@@ -443,6 +443,10 @@ function accClaimFree(a, req, method) { // 2 crédits gratuits, une seule fois p
   if (GJ.freeClaims[key] && GJ.freeClaims[key] !== a.email) { a.freeClaimed = true; a.freeDenied = true; GJ.promptLog.push({ at: Date.now(), email: a.email, type: 'free-denied', msg: 'Signal IP/appareil déjà utilisé pour les crédits gratuits' }); accSave(); return; }
   GJ.freeClaims[key] = a.email; a.freeClaimed = true; creditMove(a, 2, '2 générations offertes (compte vérifié)', 'free');
 }
+async function mailTo(email, subject, text) { /* v295 : e-mails client services */
+  if (!email || !process.env.RESEND_API_KEY) return;
+  try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [email], subject: '[Génère & Joue] ' + subject, text }) }); } catch (e) { }
+}
 async function adminAlert(subject, text) {
   console.log('ALERTE ADMIN', subject);
   const to = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -630,19 +634,18 @@ async function aiCall(key, ask) {
     const j = await r.json(); return { text: j.content.map(x => x.text || '').join(''), provider: prov };
   } catch (e) { return { err: 'Fournisseur IA injoignable, réessaie.' }; }
 }
-async function promptGenerate(prompt, ownKey, useCredit, tplForce) {
+async function promptGenerate(prompt, ownItems, useCredit, tplForce) { /* v295 : ownItems = contenu genere dans le navigateur du joueur avec SA cle, la cle ne vient jamais ici */
   const tpl = PROMPT_TEMPLATES[tplForce] ? tplForce : promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
   let items = null;
-  if (ownKey || (useCredit && GKEY)) {
+  if (Array.isArray(ownItems) && ownItems.length) { items = promptCleanItems(tpl, ownItems); if (!items.length) return { error: 'Contenu genere avec ta cle non utilisable : reformule ou regenere.' }; }
+  else if (useCredit && GKEY) {
     const ask = 'Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : ' + meta.label + '. Idée du joueur : « ' + prompt + ' ». Réponds uniquement avec un tableau JSON. ' +
       (tpl === 'quiz' ? 'Format : [{"q":"question ?","good":"bonne","bad":["a","b","c"]}] exactement 10 questions.' :
        tpl === 'liste' ? 'Format : [{"q":"Cite…","good":["9 à 12 bonnes réponses"],"bad":["pièges"]}] exactement 3 listes.' :
        tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
        'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
     const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-    if (ownKey && !useCredit) { const r = await aiCall(ownKey, ask); if (r.err) return { error: r.err };
-      try { const parsed = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim()); items = promptCleanItems(tpl, Array.isArray(parsed) ? parsed : (parsed.items || parsed.questions || [])); } catch (e) {} }
-    else for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
+    for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
     if (!items || !items.length) return null;
   } else if (process.env.AUTH_DEV === '1') items = promptCleanItems(tpl, promptFallbackItems(tpl, prompt));
   else return null;
@@ -850,14 +853,14 @@ async function authHttp(req, res, u) {
   if (u === '/prompt/create' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord : ton jeu restera privé dans ton compte.' });
-    const raw = await readBody(req, 8000); let prompt = '', ownKey = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 501); ownKey = String(d.ownKey || '').trim().slice(0, 200); } catch (e) { }
+    const raw = await readBody(req, 60000); let prompt = '', ownItems = null, ownProvider = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 501); if (d.ownKey) return jsonRes(res, 400, { ok: false, msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); ownItems = Array.isArray(d.ownItems) ? d.ownItems.slice(0, 12) : null; ownProvider = String(d.ownProvider || '').slice(0, 20); } catch (e) { }
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots.' });
     if ((a.games || []).length >= 20) return jsonRes(res, 403, { ok: false, msg: 'Maximum 20 jeux privés sauvegardés par compte. Aucun crédit consommé.' });
     const guard = promptGuard(a, prompt, ipOf(req), ''); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
     try {
-    const useCredit = !ownKey && (a.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
-    if (!ownKey && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' });
-    const game = await promptGenerate(prompt, ownKey, useCredit);
+    const useCredit = !ownItems && (a.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
+    if (!ownItems && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq) : elle reste dans ton navigateur.' });
+    const game = await promptGenerate(prompt, ownItems, useCredit); if (game && ownItems) game.source = 'cle perso (' + (ownProvider || 'fournisseur verifie dans le navigateur') + ')';
     if (!game || game.error || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable'); return jsonRes(res, 502, { ok: false, msg: (game && game.error) || 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' }); }
     if (useCredit) creditMove(a, -1, 'Création jeu par prompt', guard.creditType);
     a.games = a.games || []; a.games.unshift(game); promptDone(a, true, game.title);
@@ -895,10 +898,33 @@ async function authHttp(req, res, u) {
     let game = null;
     if (kind === 'retouche') { game = (a.games || []).find(g => g.id === d.gameId); if (!game) return jsonRes(res, 400, { ok: false, msg: 'Choisis un jeu de ton compte.' }); }
     const price = kind === 'retouche' ? 1900 : 5900;
-    const sv = { id: 'sv' + crypto.randomBytes(6).toString('hex'), kind, gameId: game ? game.id : '', gameTitle: game ? game.title : '', description: desc, price, at: Date.now(), status: isAdminAcc(a) ? 'à traiter' : 'en attente de paiement', payment: isAdminAcc(a) ? 'gratuit (admin)' : 'non payé', revisions: 0 };
-    a.services = a.services || []; a.services.push(sv); accSave();
-    adminAlert('Demande ' + kind + ' (non payée)', a.email + ' — ' + (sv.gameTitle || 'sur-mesure') + ' : ' + desc.slice(0, 200));
-    return jsonRes(res, 200, { ok: true, service: sv, msg: isAdminAcc(a) ? 'Demande admin enregistrée, gratuite pour toi : elle est dans la file du dashboard.' : 'Demande enregistrée. Le paiement en ligne de ce service arrive très bientôt : rien n’est débité, on te préviendra par e-mail pour payer et lancer le travail.' });
+    a.services = a.services || [];
+    if (a.services.some(s => s.kind === kind && s.description === desc && !['livrée', 'refusée', 'annulée'].includes(s.status))) return jsonRes(res, 409, { ok: false, msg: 'Cette demande est déjà enregistrée : suis son statut dans ton dashboard.' });
+    const sv = { id: 'sv' + crypto.randomBytes(6).toString('hex'), kind, gameId: game ? game.id : '', gameTitle: game ? game.title : '', description: desc, price, at: Date.now(), status: isAdminAcc(a) ? 'payée — en cours' : 'demande reçue', payment: isAdminAcc(a) ? 'gratuit (admin)' : 'à régler hors Polar après validation', revisions: 0, history: [{ at: Date.now(), status: isAdminAcc(a) ? 'payée — en cours' : 'demande reçue', note: 'Demande enregistrée' }] };
+    a.services.push(sv); accSave(); try { audit('service', a.email, { id: sv.id, kind, price }); } catch (e) {}
+    adminAlert('Demande ' + kind + ' ' + (price / 100) + ' €', a.email + ' — ' + (sv.gameTitle || 'sur-mesure') + ' : ' + desc.slice(0, 300) + '\nFile admin : valider, puis paiement hors Polar, marquer payée, livrer.');
+    mailTo(a.email, 'Ta demande ' + (kind === 'retouche' ? 'de retouche' : 'sur-mesure') + ' est reçue', 'Bonjour,\n\nTa demande est bien enregistrée (' + (price / 100).toFixed(2).replace('.', ',') + ' €, 1 demande cadrée, 1 révision incluse).\n\nÉtapes : 1) validation de ta demande, 2) tu reçois par e-mail comment régler (hors Polar, rien n’est débité avant), 3) le travail commence après règlement, 4) livraison dans ton compte Génère & Joue, 5) 1 révision incluse.\n\nSuis le statut dans ton dashboard sur https://genereetjoue.fr\n\nGénère & Joue — serviceclients@genereetjoue.fr');
+    return jsonRes(res, 200, { ok: true, service: sv, msg: isAdminAcc(a) ? 'Demande admin enregistrée, gratuite pour toi : elle est dans la file du dashboard, statut « payée — en cours ».' : '✔ Demande enregistrée, rien n’est débité. Étapes : validation, e-mail pour régler hors Polar, travail après règlement, livraison dans ton compte, 1 révision incluse. Statut visible dans ton dashboard.' });
+  }
+  if ((u === '/service/revision' || u === '/service/cancel') && req.method === 'POST') {
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session'); const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord.' });
+    const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
+    const sv = (a.services || []).find(s => s.id === String(d.serviceId || '')); if (!sv) return jsonRes(res, 404, { ok: false, msg: 'Demande introuvable dans ton compte.' });
+    if (u === '/service/cancel') {
+      if (!['demande reçue', 'validée — paiement à régler'].includes(sv.status)) return jsonRes(res, 409, { ok: false, msg: 'Annulation impossible à ce stade : écris à serviceclients@genereetjoue.fr.' });
+      sv.status = 'annulée'; sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: 'annulée', note: 'Annulée par le client avant règlement' }); accSave();
+      adminAlert('Demande ' + sv.kind + ' annulée', a.email + ' — ' + sv.id);
+      return jsonRes(res, 200, { ok: true, service: sv, msg: 'Demande annulée. Rien n’a été débité.' });
+    }
+    const desc = String(d.description || '').trim().slice(0, 1000);
+    if (sv.status !== 'livrée') return jsonRes(res, 409, { ok: false, msg: 'La révision incluse se demande après la livraison.' });
+    if ((sv.revisions | 0) >= 1) return jsonRes(res, 409, { ok: false, msg: 'Révision incluse déjà utilisée : une nouvelle retouche se demande comme une nouvelle demande.' });
+    if (desc.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris la révision en quelques mots.' });
+    sv.revisions = (sv.revisions | 0) + 1; sv.status = 'révision demandée'; sv.revisionDesc = desc;
+    sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: 'révision demandée', note: desc.slice(0, 200) }); accSave();
+    adminAlert('Révision ' + sv.kind + ' demandée', a.email + ' — ' + (sv.gameTitle || 'sur-mesure') + ' : ' + desc.slice(0, 300));
+    mailTo(a.email, 'Ta révision incluse est demandée', 'Ta révision incluse est bien enregistrée, sans frais. Tu seras prévenu par e-mail à la nouvelle livraison, et le statut est dans ton dashboard https://genereetjoue.fr\n\nGénère & Joue');
+    return jsonRes(res, 200, { ok: true, service: sv, msg: '✔ Révision incluse enregistrée, sans frais. Statut dans ton dashboard.' });
   }
   if (u === '/bug/report' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
@@ -986,7 +1012,7 @@ async function adminHttp(req, res, u) {
     return jsonRes(res, 200, { ok: true, games: arr.sort((x, y) => y.created - x.created).slice(0, 200) });
   }
   if (u === '/admin/api/queue') {
-    const services = []; for (const a of accounts.values()) for (const [i, sv] of (a.services || []).entries()) if (sv.status !== 'livré') services.push({ email: a.email, index: i, ...sv });
+    const services = []; for (const a of accounts.values()) for (const [i, sv] of (a.services || []).entries()) if (!['livrée','refusée','annulée'].includes(sv.status)) services.push({ email: a.email, index: i, ...sv });
     return jsonRes(res, 200, { ok: true, bugs: GJ.bugs.filter(b => b.status === 'ouvert').slice().reverse(), services, ordersBloquees: GJ.orders.filter(o => !o.applied), refus: GJ.promptLog.filter(x => ['refused', 'rate', 'quota', 'free-denied'].includes(x.type)).slice(-50).reverse(), audit: GJ.audit.slice(-50).reverse() });
   }
   if (u === '/admin/api/audit') {
@@ -997,7 +1023,7 @@ async function adminHttp(req, res, u) {
   if (u === '/admin/api/market') {
     GJ.market.sales.forEach(x => { const due = x.dueAt || x.at + 48 * 3600000; if (x.status === 'paid' && x.payoutStatus !== 'reversé' && due - Date.now() < 6 * 3600000 && !x.alerted) { x.alerted = true; adminAlert('Reversement créateur à échéance', x.creator + ' — ' + (x.creatorShare / 100) + ' € dus avant ' + new Date(due).toISOString()); } });
     const creators = [...new Set(GJ.market.sales.map(x => x.creator))].map(email => ({ email, ...creatorLedger(email) }));
-    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.map(l => ({ ...marketPub(l), status: l.status, creator: l.creator, reason: l.reason || '', testsOk: !!(l.tests && l.tests.ok) })).reverse(), sales: GJ.market.sales.slice().reverse().map(x => ({ ...x, dueAt: x.dueAt || x.at + 48 * 3600000, late: x.status === 'paid' && x.payoutStatus !== 'reversé' && Date.now() > (x.dueAt || x.at + 48 * 3600000), sellerIbanMasked: (GJ.market.sellers[x.creator] || {}).ibanMasked || 'non renseigné' })), creators, sellers: Object.entries(GJ.market.sellers || {}).map(([email, sv]) => ({ email, ...sellerPub(sv) })), payouts: GJ.market.payouts.slice().reverse(), reports: GJ.market.reports.slice().reverse() });
+    return jsonRes(res, 200, { ok: true, listings: GJ.market.listings.map(l => ({ ...marketPub(l), status: l.status, creator: l.creator, reason: l.reason || '', testsOk: !!(l.tests && l.tests.ok) })).reverse(), sales: GJ.market.sales.slice().reverse().map(x => ({ ...x, dueAt: x.dueAt || x.at + 48 * 3600000, late: x.status === 'paid' && x.payoutStatus !== 'reversé' && Date.now() > (x.dueAt || x.at + 48 * 3600000), sellerIbanMasked: ((GJ.market.sellers || {})[x.creator] || {}).ibanMasked || 'non renseigné' })), creators, sellers: Object.entries(GJ.market.sellers || {}).map(([email, sv]) => ({ email, ...sellerPub(sv) })), payouts: (GJ.market.payouts || []).slice().reverse(), reports: (GJ.market.reports || []).slice().reverse() });
   }
   if (u === '/admin/action' && req.method === 'POST') {
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
@@ -1017,7 +1043,21 @@ async function adminHttp(req, res, u) {
     if (d.action === 'sellerValidate' || d.action === 'sellerRefuse') { const sv = (GJ.market.sellers || {})[String(d.email || '')]; if (!sv) return jsonRes(res, 404, { ok: false }); sv.status = d.action === 'sellerValidate' ? 'validé' : 'refusé'; sv.validatedAt = Date.now(); accSave(); return jsonRes(res, 200, { ok: true, status: sv.status }); }
     if (d.action === 'payoutDone') { const pay = GJ.market.payouts.find(x => x.id === d.payoutId); if (!pay) return jsonRes(res, 404, { ok: false }); pay.status = 'payé'; pay.paidAt = Date.now(); GJ.market.sales.forEach(x => { if (x.creator === pay.email && x.status === 'paid' && x.payoutStatus !== 'reversé' && x.at <= pay.at) x.payoutStatus = 'reversé'; }); pay.reference = String(d.reference || ('VIR-' + pay.id)).slice(0, 60); accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
-    if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'livrée'; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'serviceStatus' && a) { const sv = (a.services || []).find(s => s.id === String(d.serviceId || '')); if (!sv) return jsonRes(res, 404, { ok: false, msg: 'Demande introuvable.' });
+      const allowed = ['validée — paiement à régler', 'payée — en cours', 'livrée', 'refusée'];
+      if (!allowed.includes(d.status)) return jsonRes(res, 400, { ok: false, msg: 'Statut inconnu.' });
+      sv.status = d.status; const note = String(d.note || '').slice(0, 500);
+      if (d.status === 'payée — en cours') sv.payment = 'réglé hors Polar' + (note ? ' · réf ' + note : '');
+      if (d.status === 'livrée') sv.deliveredAt = Date.now();
+      sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: d.status, note }); accSave();
+      try { audit('service-status', a.email, { id: sv.id, status: d.status }); } catch (e) {}
+      const label = sv.kind === 'retouche' ? 'retouche' : 'sur-mesure';
+      if (d.status === 'validée — paiement à régler') mailTo(a.email, 'Ta demande ' + label + ' est validée : règlement', 'Ta demande est validée (' + (sv.price / 100).toFixed(2).replace('.', ',') + ' €).\n\n' + (note || 'Réponds à cet e-mail ou écris à serviceclients@genereetjoue.fr pour recevoir les instructions de règlement (hors Polar).') + '\n\nLe travail commence dès le règlement reçu. Statut dans ton dashboard https://genereetjoue.fr\n\nGénère & Joue');
+      if (d.status === 'payée — en cours') mailTo(a.email, 'Règlement reçu : ton ' + label + ' est en cours', 'Règlement bien reçu, merci. Le travail est en cours, livraison dans ton compte Génère & Joue, 1 révision incluse après livraison.\n\nGénère & Joue');
+      if (d.status === 'livrée') mailTo(a.email, 'Ton ' + label + ' est livré', 'C’est livré dans ton compte Génère & Joue : https://genereetjoue.fr\n' + (note ? '\n' + note + '\n' : '') + '\n1 révision incluse : demande-la depuis ton dashboard si besoin.\n\nGénère & Joue');
+      if (d.status === 'refusée') mailTo(a.email, 'Ta demande ' + label + ' ne peut pas être faite', 'Nous ne pouvons pas réaliser cette demande.' + (note ? '\n\n' + note : '') + '\n\nRien n’a été débité.\n\nGénère & Joue — serviceclients@genereetjoue.fr');
+      return jsonRes(res, 200, { ok: true, status: sv.status, msg: 'Statut mis à jour, client prévenu par e-mail.' }); }
     if (d.action === 'resendLogin' && a) {
       GJ.magicUsed = GJ.magicUsed || {}; const nonce = crypto.randomBytes(12).toString('hex'); GJ.magicUsed[nonce] = 0; const link = siteOrigin(req) + '/auth/verify?token=' + signTok({ kind: 'magic', email: a.email, nonce }, 15 * 60000);
       if (process.env.RESEND_API_KEY) { try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.RESEND_API_KEY }, body: JSON.stringify({ from: process.env.AUTH_FROM || 'Génère & Joue <onboarding@resend.dev>', to: [a.email], subject: 'Ton lien de connexion Génère & Joue', html: '<p><a href="' + link + '">Me connecter</a></p>' }) }); } catch (e) { } }
@@ -1027,47 +1067,177 @@ async function adminHttp(req, res, u) {
   }
   return jsonRes(res, 404, { ok: false });
 }
-const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin Génère & Joue</title>
-<style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;margin:0;padding:16px}h1{font-size:22px}button{background:#ff8a3d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}button.alt{background:#262230;color:#f5f2ea}input,select{background:#1b1922;color:#f5f2ea;border:1px solid #2c2839;border-radius:10px;padding:10px}.card{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:14px;margin:10px 0;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px;border-bottom:1px solid #2c2839;text-align:left}.tabs{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.big{font-size:26px;font-weight:900;color:#ffb454}pre{white-space:pre-wrap;font-size:12px;color:#c9c3d9}a{color:#ffb454}</style></head><body>
-<h1>Admin Génère &amp; Joue</h1><p style="color:#776857;font-weight:700;margin:0 0 8px">Version 25/12 · v294</p><div id="checking" class="card"><p id="checkMsg">Vérification de ta session…</p><p><button id="retryBtn">Réessayer</button> <a href="/auth/google?next=admin"><button class="alt" type="button">Se connecter avec Google</button></a></p></div><div id="login" class="card" style="display:none"><p>Accès réservé. Connecte-toi avec Google sur l’accueil avec ton compte admin : l’accès au dashboard est ensuite direct et automatique. Lien e-mail seulement si Resend est configuré.</p><p id="admStatus"></p><p><a href="/auth/google?next=admin"><button type="button">Se connecter avec Google (compte admin)</button></a> <button class="alt" id="sessBtn">Réessayer ma session</button></p><div id="loginMsg"></div></div>
-<div id="app" style="display:none"><div class="tabs"><button data-tab="overview">Vue d’ensemble</button><button data-tab="orders">Achats</button><button data-tab="accounts">Comptes</button><button data-tab="games">Jeux créés</button><button data-tab="queue">File de traitement</button><button data-tab="market">Marketplace</button></div>
-<div class="card"><input id="q" placeholder="Recherche e-mail, commande, produit…"> <button id="searchBtn">Chercher</button> <button class="alt" id="csvBtn">Export CSV commandes</button> <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Polar (net, frais, remboursements)</a></div><div id="out"></div></div>
+const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin Génère &amp; Joue</title>
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Noto Sans",system-ui,sans-serif;background:#F6EBCE;color:#241B12}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 110px}
+.eyebrow{letter-spacing:.28em;font-size:11px;font-weight:800;color:#A0522D}
+h1{font-size:34px;font-weight:900;letter-spacing:-.02em;margin:6px 0 4px}
+.sub{color:#776857;font-weight:600;font-size:15px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.badge{background:#2F5D46;color:#FFF8E7;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;box-shadow:0 3px 0 #1E4030}
+.backsite{display:inline-block;background:#FFFBF1;border:2px solid #2F5D46;color:#2F5D46;border-radius:14px;padding:11px 18px;font-weight:900;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #2F5D46;margin-bottom:16px}
+.topright{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.search{margin:18px 0 4px;width:100%;background:#FFFBF1;border:2px solid #E8D9B8;border-radius:16px;padding:13px 16px;color:#241B12;font-weight:600;font-size:15px;font-family:inherit}
+.search::placeholder{color:#9A8A72}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}
+.kpi{background:#FFFBF1;border:2px solid #E8D9B8;border-radius:20px;padding:16px}
+.kpi .lab{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#776857}
+.kpi .val{font-size:30px;font-weight:900;margin:4px 0 2px}
+.kpi .det{font-size:13px;color:#776857;font-weight:600}
+.kpi.alert{background:#2F5D46;border-color:#2F5D46;color:#FFF8E7}.kpi.alert .lab,.kpi.alert .det{color:#CFE3D4}
+h2{font-size:21px;font-weight:900;margin:26px 0 12px}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.act{background:#FFFBF1;border:2px solid #E8D9B8;border-radius:20px;padding:16px;text-align:left;font-family:inherit;cursor:pointer;color:#241B12}
+.act .n{display:inline-flex;min-width:30px;height:30px;border-radius:999px;background:#C65D2E;color:#fff;font-weight:900;align-items:center;justify-content:center;padding:0 8px}
+.act .n.zero{background:#DDEBD9;color:#2F5D46}
+.act b{display:block;font-size:17px;margin:10px 0 3px}.act span{color:#776857;font-weight:600;font-size:13.5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card{background:#FFFBF1;border:2px solid #E8D9B8;border-radius:22px;padding:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1.5px solid #F0E2C2;flex-wrap:wrap}
+.row:last-child{border-bottom:0;padding-bottom:2px}.row:first-of-type{padding-top:2px}
+.row b{font-size:15.5px}.row small{display:block;color:#776857;font-weight:600;margin-top:2px;font-size:13px}
+.price{font-weight:900;font-size:16px;white-space:nowrap;text-align:right}
+.price small{color:#2F5D46}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;margin-top:4px}
+.pill.ok{background:#DDEBD9;color:#2F5D46}.pill.wait{background:#FBE3C8;color:#A0522D}.pill.late{background:#F8D7CE;color:#9C3320}
+.btn{border:0;border-radius:14px;padding:11px 18px;font-weight:900;font-size:14.5px;cursor:pointer;font-family:inherit}
+.btn.go{background:#2F5D46;color:#FFF8E7;box-shadow:0 4px 0 #1E4030}
+.btn.pay{background:#C65D2E;color:#fff;box-shadow:0 4px 0 #8F3F1B}
+.btn.ghost{background:#F3E7C8;color:#5C4B33}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.empty{color:#776857;font-weight:600;padding:8px 0}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#241B12;color:#FFF3D6;border-radius:999px;display:flex;gap:4px;padding:7px;box-shadow:0 10px 30px rgba(36,27,18,.35);z-index:5}
+nav a{color:#FFF3D6;text-decoration:none;font-weight:800;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer}
+nav a.on{background:#C65D2E;color:#fff}
+nav .cnt{background:#FFF3D6;color:#241B12;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:5px}
+.foot{color:#9A8A72;font-weight:600;font-size:12.5px;margin-top:26px;text-align:center}
+.foot a{color:#A0522D;font-weight:800}
+.loginbox{max-width:560px;margin:40px auto}
+.msg{font-weight:700;margin:12px 0;color:#9C3320}
+@media(max-width:820px){.kpis{grid-template-columns:1fr 1fr}.kpi.alert{grid-column:span 2}.actions{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}h1{font-size:29px}nav{width:calc(100% - 20px);justify-content:space-around}nav a{padding:9px 7px;font-size:12.5px;white-space:nowrap}.topright{align-items:flex-start}}
+</style></head><body><div class="wrap">
+<a class="backsite" href="/">← Retour au site</a>
+<div id="checking" class="card loginbox"><h1>Admin Génère &amp; Joue</h1><p class="sub" id="checkMsg">Vérification de ta session…</p><p style="margin-top:16px" class="btns"><button class="btn ghost" id="retryBtn">Réessayer</button><a href="/auth/google?next=admin"><button class="btn go" type="button">Se connecter avec Google</button></a></p></div>
+<div id="login" class="card loginbox" style="display:none"><h1>Admin Génère &amp; Joue</h1><p class="sub">Accès réservé. Connecte-toi avec ton Gmail admin : l’accès au dashboard est ensuite direct.</p><p class="msg" id="loginMsg"></p><p class="btns"><a href="/auth/google?next=admin"><button class="btn go" type="button">Se connecter avec Google</button></a><button class="btn ghost" id="sessBtn">Réessayer ma session</button></p></div>
+<div id="app" style="display:none">
+<div class="top"><div><div class="eyebrow">GÉNÈRE &amp; JOUE · ADMIN</div><h1>Bonjour Jonathan</h1><div class="sub" id="subline">Chargement…</div></div><div class="topright"><div class="badge" id="verBadge">● Site en ligne</div></div></div>
+<input class="search" id="q" placeholder="🔍&nbsp; Chercher un client, une commande, un jeu…">
+<div id="out"></div>
+<div class="foot">Données réelles de ton site · <a href="#" id="csvBtn">Exporter les commandes (CSV)</a> · <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Voir Polar (frais et net)</a></div>
+</div>
+</div>
+<nav id="mainnav" style="display:none"><a data-tab="accueil" class="on">Accueil</a><a data-tab="ventes">Ventes</a><a data-tab="comptes">Comptes</a><a data-tab="jeux">Jeux</a><a data-tab="traiter">À traiter<span class="cnt" id="navCnt">0</span></a></nav>
 <script>
-fetch('/admin/status').then(r=>r.json()).then(j=>{document.querySelector('#admStatus').textContent='État serveur : admin '+(j.adminConfigured?'configuré':'NON configuré (ADMIN_EMAILS manquant sur Render)')+' · e-mail '+(j.emailConfigured?'configuré':'non configuré')+' · Google '+(j.googleConfigured?'configuré':'non configuré')}).catch(()=>{});const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};let tok=store.get('gj_admin');let hashErr='';try{const hp=new URLSearchParams(location.hash.slice(1));if(hp.get('auth'))store.set('gj_auth',hp.get('auth'));if(hp.get('admintok')){tok=hp.get('admintok');store.set('gj_admin',tok)}if(hp.get('notadmin'))hashErr='Tu es connecté avec '+hp.get('notadmin')+', qui n’est pas le compte admin. Clique « Se connecter avec Google » et choisis ton Gmail admin.';if(hp.get('autherr'))hashErr='La connexion Google a échoué. Clique « Se connecter avec Google » et choisis ton Gmail admin.';if(location.hash)history.replaceState(null,'','/admin')}catch(e){}
-const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let lastErr='';async function trySession(){const t=store.get('gj_auth');try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),6000);const r=await fetch('/admin/session',{method:'POST',headers:t?{Authorization:'Bearer '+t}:{},signal:ctl.signal});clearTimeout(tm);const j=await r.json().catch(()=>({}));if(j.ok&&j.token){tok=j.token;store.set('gj_admin',tok);return true}lastErr=(j.msg||('Refus serveur '+r.status))+' Clique « Se connecter avec Google » avec ton Gmail admin.';if(j.code==='invalid_session')store.del('gj_auth')}catch(e){lastErr='Serveur injoignable ou trop lent : vérifie ta connexion, puis Réessayer.'}return false}
-async function api(path,opts,retried){let r;try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),8000);r=await fetch(path,{...(opts||{}),signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok}});clearTimeout(tm)}catch(e){lastErr='Serveur trop lent ou injoignable : clique « Se connecter avec Google » ou Réessayer.';return{ok:false,msg:lastErr}}const j=await r.json().catch(()=>({}));if(r.status===403&&!retried&&await trySession())return api(path,opts,true);if(r.status===403){tok='';store.del('gj_admin');$('#app').style.display='none';$('#checking').style.display='none';$('#login').style.display='block';$('#loginMsg').textContent=lastErr||j.msg||'Session admin refusée : reconnecte-toi avec Google.'}return j}
-function table(rows,cols){if(!rows.length)return '<p>Rien.</p>';return '<table><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[1](r))+'</td>').join('')+'</tr>').join('')+'</table>'}
-async function show(tab){const q=encodeURIComponent($('#q').value||'');let h='';
- if(tab==='overview'){const j=await api('/admin/api/overview');if(!j||!j.ok){$('#out').innerHTML='<div class="card">Dashboard inaccessible : '+(esc((j&&j.msg)||lastErr||'session refusée'))+'</div>';return}const o=j;h='<div class="grid">'+[['Version',o.version],['Comptes',o.comptes.total],['Nouveaux 7j',o.comptes.nouveaux7j],['Actifs 7j',o.comptes.actifs7j],['Conversion %',o.comptes.conversion],['Salons actifs',o.salonsActifs],['Joueurs en ligne',o.joueursEnLigne],['Revenus 30j €',(o.revenus.j30.brut/100)],['Remboursements €',(o.revenus.total.remboursements/100)],['Crédits restants',o.credits.restants],['Quota IA %',o.quota.pct]].map(x=>'<div class="card"><div>'+x[0]+'</div><div class="big">'+esc(x[1])+'</div></div>').join('')+'</div><div class="card"><pre>'+esc(JSON.stringify(o,null,2))+'</pre></div>'}
- if(tab==='orders'){const j=await api('/admin/api/orders?q='+q);h='<div class="card">'+table(j.orders,[['Date',r=>new Date(r.at).toLocaleString('fr-FR')],['E-mail',r=>r.email],['Commande',r=>r.id],['Produit',r=>r.kind],['Montant €',r=>(r.amount/100)],['Statut',r=>r.status],['Appliqué',r=>r.applied?'oui':'NON'],['Crédits',r=>r.creditsGranted]])+'</div>'}
- if(tab==='accounts'){const j=await api('/admin/api/accounts?q='+q);h='<div class="card">'+table(j.accounts,[['E-mail',r=>r.email],['Inscription',r=>new Date(r.created).toLocaleDateString('fr-FR')],['Méthode',r=>r.method],['Premium',r=>r.premium?'oui':'non'],['Crédits',r=>r.credits],['Jeux',r=>r.jeux],['Achats',r=>r.achats],['Suspendu',r=>r.suspendu?'oui':'non']])+'<p>Clique un e-mail dans la recherche puis Chercher pour la fiche complète ci-dessous.</p></div>';if($('#q').value.includes('@')){const d=await api('/admin/api/account?email='+q);h+='<div class="card"><h3>Fiche client</h3><pre>'+esc(JSON.stringify(d,null,2))+'</pre><button onclick="act(\\'credit\\',1)">+1 crédit</button> <button onclick="act(\\'credit\\',-1)">-1 crédit</button> <button onclick="act(\\'unlock\\')">Débloquer premium</button> <button onclick="act(\\'resendLogin\\')">Renvoyer e-mail connexion</button> <button onclick="act(\\'suspend\\')">Suspendre</button> <button onclick="act(\\'reactivate\\')">Réactiver</button></div>'}}
- if(tab==='games'){const j=await api('/admin/api/games');h='<div class="card">'+table(j.games,[['Propriétaire',r=>r.owner],['Titre',r=>r.title],['Modèle',r=>r.template],['Prompt',r=>r.prompt],['Tests',r=>r.testsOk?'OK':'ÉCHEC'],['Retouches',r=>r.retouches],['Parties',r=>r.plays],['Bugs',r=>r.bugs]])+'</div>'}
- if(tab==='market'){const j=await api('/admin/api/market');const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
-  h='<div class="card"><h3>Vendeurs (IBAN masqué)</h3>'+(j.sellers.length?j.sellers.map(x=>'<p><b>'+esc(x.email)+'</b> — '+esc(x.legalName)+' — IBAN '+esc(x.ibanMasked)+' — '+esc(x.status)+' <button onclick="sact(\\'sellerValidate\\',\\''+x.email+'\\')">Valider</button> <button onclick="sact(\\'sellerRefuse\\',\\''+x.email+'\\')">Refuser</button></p>').join(''):'<p>Aucun vendeur.</p>')
-  +'<h3>Validation des jeux</h3>'+j.listings.map(l=>'<p><b>'+esc(l.title)+'</b> — '+esc(l.creator)+' — '+eur(l.price)+' — '+esc(l.status)+' — tests '+(l.testsOk?'OK':'ÉCHEC')+' <button onclick="mact(\\'marketApprove\\',\\''+l.id+'\\')">Approuver</button> <button onclick="mact(\\'marketRefuse\\',\\''+l.id+'\\')">Refuser</button> <button onclick="mact(\\'marketRemove\\',\\''+l.id+'\\')">Retirer</button></p>').join('')
-  +'<h3>Ventes et sommes dues (70 %, échéance 48 h, virement manuel par toi)</h3>'+(j.sales.length?j.sales.map(x=>'<p>'+new Date(x.at).toLocaleString('fr-FR')+' — <b>'+eur(x.price)+'</b> — créateur '+esc(x.creator)+' — dû <b>'+eur(x.creatorShare)+'</b> — échéance '+new Date(x.dueAt).toLocaleString('fr-FR')+(x.late?' <b>EN RETARD</b>':'')+' — IBAN '+esc(x.sellerIbanMasked)+' — '+esc(x.payoutStatus||'')+(x.status==='paid'&&x.payoutStatus!=='reversé'?' <button onclick="payc(\\''+x.id+'\\',\\''+x.creator+'\\','+(x.creatorShare/100)+')">PAYER</button>':'')+'</p>').join(''):'<p>Aucune vente.</p>')
-  +'<h3>Soldes par créateur</h3>'+(j.creators.length?j.creators.map(c=>'<p><b>'+esc(c.email)+'</b> — '+c.sales+' vente(s) — dû '+eur(c.due)+' — disponible '+eur(c.available)+' — déjà versé '+eur(c.paidOut)+(c.nextDueAt?' — prochaine échéance '+new Date(c.nextDueAt).toLocaleString('fr-FR'):'')+'</p>').join(''):'<p>Aucun créateur.</p>')
-  +'<h3>Versements faits</h3>'+(j.payouts.length?j.payouts.map(x=>'<p>'+esc(x.email)+' '+eur(x.amount)+' '+esc(x.status)+(x.reference?' · réf '+esc(x.reference):'')+'</p>').join(''):'<p>Aucun.</p>')
-  +'<h3>Signalements</h3><pre>'+esc(JSON.stringify(j.reports,null,2))+'</pre></div>'}
- if(tab==='queue'){const j=await api('/admin/api/queue');h='<div class="card"><h3>Bugs ouverts</h3>'+j.bugs.map(b=>'<p>'+esc(b.email)+' — '+esc(b.text)+' <button onclick="bugDone(\\''+b.id+'\\')">Traité</button></p>').join('')+'<h3>Retouches / sur-mesure</h3><pre>'+esc(JSON.stringify(j.services,null,2))+'</pre><h3>Commandes bloquées</h3><pre>'+esc(JSON.stringify(j.ordersBloquees,null,2))+'</pre><h3>Refus / abus</h3><pre>'+esc(JSON.stringify(j.refus,null,2))+'</pre><h3>Audit</h3><pre>'+esc(JSON.stringify(j.audit,null,2))+'</pre></div>'}
- $('#out').innerHTML=h}
-async function act(action,amount){if(!confirm('Confirmer cette action admin ?'))return;const j=await api('/admin/action',{method:'POST',body:JSON.stringify({action,amount,email:$('#q').value.trim()})});alert(j.ok?'Fait.':(j.msg||'Refusé'));show('accounts')}
-async function mact(action,id){const reason=action==='marketApprove'?'':(prompt('Motif :')||'');await api('/admin/action',{method:'POST',body:JSON.stringify({action,listingId:id,reason})});show('market')}
-async function payc(saleId,email,amount){const r=await api('/admin/action',{method:'POST',body:JSON.stringify({action:'ibanReveal',email})});if(!r.ok){alert('IBAN introuvable');return}
- if(!confirm('Payer '+amount.toFixed(2)+' € (70 %) à '+r.legalName+'\\nIBAN : '+r.iban+'\\n\\nFais le virement depuis ta banque, puis OK pour marquer le versement fait.'))return;
- const ref=prompt('Référence du virement (justificatif) :','VIR-'+saleId)||('VIR-'+saleId);
- const r2=await api('/admin/action',{method:'POST',body:JSON.stringify({action:'payCreator',saleId,reference:ref})});alert(r2.msg||'Fait');show('market')}
-async function sact(action,email){await api('/admin/action',{method:'POST',body:JSON.stringify({action,email})});show('market')}
-async function pact(id){if(!confirm('Versement effectué hors application ?'))return;await api('/admin/action',{method:'POST',body:JSON.stringify({action:'payoutDone',payoutId:id})});show('market')}
-async function bugDone(id){await api('/admin/action',{method:'POST',body:JSON.stringify({action:'bugDone',bugId:id})});show('queue')}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
-$('#searchBtn').onclick=()=>show('accounts');
-$('#csvBtn').onclick=async()=>{const r=await fetch('/admin/api/orders?format=csv&q='+encodeURIComponent($('#q').value||''),{headers:{Authorization:'Bearer '+tok}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='commandes.csv';a.click()};
-async function retry(){const m=$('#loginMsg'),c=$('#checkMsg');if(m)m.textContent='Vérification en cours…';if(c)c.textContent='Vérification en cours…';if(await trySession()){start();return}$('#checking').style.display='none';$('#login').style.display='block';$('#loginMsg').textContent=lastErr||'Session refusée.'}$('#sessBtn').onclick=retry;$('#retryBtn').onclick=retry;
-function start(){$('#checking').style.display='none';$('#login').style.display='none';$('#app').style.display='block';show('overview')}
-setTimeout(()=>{if($('#checking').style.display!=='none'&&$('#app').style.display!=='block'){$('#checking').style.display='none';$('#login').style.display='block';$('#loginMsg').textContent=lastErr||'Vérification trop longue : clique « Se connecter avec Google » avec ton Gmail admin.'}},8000);
-(async()=>{try{if(await trySession()){start();return}}catch(e){}if(tok){const j=await api('/admin/api/overview');if(j&&j.ok){start();return}}$('#checking').style.display='none';$('#login').style.display='block';$('#loginMsg').textContent=hashErr||lastErr||'Clique « Se connecter avec Google » avec ton Gmail admin.'})();
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let tok=store.get('gj_admin'),hashErr='';
+try{const hp=new URLSearchParams(location.hash.slice(1));if(hp.get('auth'))store.set('gj_auth',hp.get('auth'));if(hp.get('admintok')){tok=hp.get('admintok');store.set('gj_admin',tok)}if(hp.get('notadmin'))hashErr='Tu es connecté avec '+hp.get('notadmin')+', qui n’est pas le compte admin. Clique « Se connecter avec Google » et choisis ton Gmail admin.';if(hp.get('autherr'))hashErr='La connexion Google a échoué. Clique « Se connecter avec Google » et choisis ton Gmail admin.';if(location.hash)history.replaceState(null,'','/admin')}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
+const jour=ts=>new Date(ts).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const quand=ts=>{const d=new Date(ts),n=new Date();const hm=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return 'Aujourd’hui '+hm;const h=new Date(n-86400000);if(d.toDateString()===h.toDateString())return 'Hier '+hm;return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' '+hm};
+const echeance=ts=>{const diff=ts-Date.now();if(diff<0)return ['En retard','late'];if(diff<86400000)return ['Échéance aujourd’hui','wait'];if(diff<2*86400000)return ['Échéance demain','wait'];return ['Échéance '+new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),'wait']};
+const KIND={premium:'Jeux premium',pack:'Pack complet',generations:'20 générations IA',retouche:'Retouche',surmesure:'Sur-mesure',market:'Jeu d’un créateur'};
+let lastErr='',D=null,tab='accueil';
+async function trySession(){const t=store.get('gj_auth');try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),6000);const r=await fetch('/admin/session',{method:'POST',headers:t?{Authorization:'Bearer '+t}:{},signal:ctl.signal});clearTimeout(tm);const j=await r.json().catch(()=>({}));if(j.ok&&j.token){tok=j.token;store.set('gj_admin',tok);return true}lastErr=(j.msg||('Refus serveur '+r.status))+' Clique « Se connecter avec Google » avec ton Gmail admin.';if(j.code==='invalid_session')store.del('gj_auth')}catch(e){lastErr='Serveur injoignable ou trop lent : vérifie ta connexion, puis Réessayer.'}return false}
+async function api(path,opts,retried){let r;try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),8000);r=await fetch(path,{...(opts||{}),signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok}});clearTimeout(tm)}catch(e){lastErr='Serveur trop lent ou injoignable : clique « Se connecter avec Google » ou Réessayer.';return{ok:false,msg:lastErr}}const j=await r.json().catch(()=>({}));if(r.status===403&&!retried&&await trySession())return api(path,opts,true);if(r.status===403){tok='';store.del('gj_admin');showLogin(lastErr||j.msg||'Session admin refusée : reconnecte-toi avec Google.')}return j}
+function showLogin(m){$('#app').style.display='none';$('#mainnav').style.display='none';$('#checking').style.display='none';$('#login').style.display='block';$('#loginMsg').textContent=m||''}
+async function load(){const [ov,od,ac,gm,qu,mk]=await Promise.all([api('/admin/api/overview'),api('/admin/api/orders'),api('/admin/api/accounts'),api('/admin/api/games'),api('/admin/api/queue'),api('/admin/api/market')]);
+ if(!ov||!ov.ok){$('#out').innerHTML='<div class="card">Dashboard inaccessible : '+esc((ov&&ov.msg)||lastErr||'session refusée')+'</div>';return}
+ D={ov:ov,orders:od.orders||[],accounts:ac.accounts||[],games:gm.games||[],bugs:qu.bugs||[],services:qu.services||[],blocked:qu.ordersBloquees||[],listings:mk.listings||[],sales:mk.sales||[],creators:mk.creators||[],sellers:mk.sellers||[],payouts:mk.payouts||[],reports:mk.reports||[]};
+ render()}
+function pending(){return{jeux:D.listings.filter(l=>l.status==='pending'),payer:D.sales.filter(x=>x.status==='paid'&&x.payoutStatus!=='reversé'),bugs:D.bugs,services:D.services,vendeurs:D.sellers.filter(s=>s.status!=='validé'&&s.status!=='refusé')}}
+function totalTodo(){const p=pending();return p.jeux.length+p.payer.length+p.bugs.length+p.services.length+p.vendeurs.length}
+function matchQ(txt){const q=($('#q').value||'').trim().toLowerCase();return !q||String(txt).toLowerCase().includes(q)}
+function rowGame(l){return '<div class="row"><div><b>'+esc(l.title)+'</b><small>par '+esc(l.creator)+' · '+eur(l.price)+' · tests '+(l.testsOk?'réussis':'à vérifier')+'</small></div><div class="btns"><button class="btn go" data-act="approve" data-id="'+esc(l.id)+'">Approuver</button><button class="btn ghost" data-act="refuse" data-id="'+esc(l.id)+'">Refuser</button></div></div>'}
+function rowPay(x){const e=echeance(x.dueAt);return '<div class="row"><div><b>'+esc(x.creator)+'</b><small>vente de '+eur(x.price)+' · IBAN '+esc(x.sellerIbanMasked)+'</small><span class="pill '+e[1]+'">'+e[0]+'</span></div><div class="price">'+eur(x.creatorShare)+'<small>70 % de '+eur(x.price)+'</small></div><button class="btn pay" data-act="pay" data-id="'+esc(x.id)+'" data-email="'+esc(x.creator)+'" data-amount="'+(x.creatorShare/100)+'">PAYER</button></div>'}
+function rowSale(o){const nom=KIND[o.kind]||o.kind||'Achat';const sub=quand(o.at)+(o.email?' · '+o.email:'')+(o.applied?'':' · pas encore appliqué');return '<div class="row"><div><b>'+esc(nom)+'</b><small>'+esc(sub)+'</small>'+(o.status&&o.status!=='paid'?'<span class="pill wait">'+esc(o.status)+'</span>':'')+'</div><div class="price">'+eur(o.amount)+'</div></div>'}
+function rowBug(b){return '<div class="row"><div><b>« '+esc(b.text||'Bug signalé')+' »</b><small>Signalé '+quand(b.at)+(b.email?' · '+esc(b.email):'')+(b.gameId?' · jeu '+esc(b.gameId):'')+'</small></div><button class="btn ghost" data-act="bugdone" data-id="'+esc(b.id)+'">Traité</button></div>'}
+function rowService(s){const nom=s.kind==='retouche'?'Retouche':'Sur-mesure';return '<div class="row"><div><b>'+nom+' : '+esc(s.description||s.gameTitle||'demande')+'</b><small>'+esc(s.email)+' · '+quand(s.at)+' · '+esc(s.payment||'')+' · <b>'+esc(s.status)+'</b>'+(s.revisionDesc?'<br>Révision : '+esc(s.revisionDesc):'')+'</small></div><div class="price">'+eur(s.price)+'<small>hors Polar</small></div><div class="btns"><button class="btn go" data-act="svvalidate" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Valider + e-mail règlement</button><button class="btn ghost" data-act="svpaid" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Payée / en cours</button><button class="btn go" data-act="svdeliver" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Livrer</button><button class="btn ghost" data-act="svrefuse" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Refuser</button></div></div>'}
+function card(title,rows,empty){return '<h2>'+title+'</h2><div class="card">'+(rows.length?rows.join(''):'<p class="empty">'+empty+'</p>')+'</div>'}
+function render(){if(!D)return;const p=pending(),todo=totalTodo();
+ $('#navCnt').textContent=todo;
+ const ver=(D.ov.version||'').match(/v\\d+/);$('#verBadge').textContent='● Site en ligne'+(ver?' · '+ver[0]:'');
+ $('#subline').textContent=jour(Date.now()).replace(/^./,c=>c.toUpperCase())+' · '+(todo?todo+' chose'+(todo>1?'s':'')+' t’attend'+(todo>1?'ent':'')+'.':'tout est en ordre, rien à traiter.');
+ document.querySelectorAll('#mainnav a').forEach(a=>a.classList.toggle('on',a.dataset.tab===tab));
+ let h='';
+ if(tab==='accueil'){
+  const now=new Date(),mois=D.orders.filter(o=>{const d=new Date(o.at);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  const revMois=mois.reduce((a,o)=>a+(o.amount||0),0);
+  const ventesJour=D.orders.filter(o=>new Date(o.at).toDateString()===now.toDateString()).length;
+  const du=p.payer.reduce((a,x)=>a+(x.creatorShare||0),0);
+  const prochaine=p.payer.length?echeance(Math.min.apply(null,p.payer.map(x=>x.dueAt)))[0].toLowerCase():'rien à payer';
+  h='<div class="kpis">'
+  +'<div class="kpi"><div class="lab">Revenus</div><div class="val">'+eur(revMois)+'</div><div class="det">ce mois-ci</div></div>'
+  +'<div class="kpi"><div class="lab">Ventes</div><div class="val">'+D.orders.length+'</div><div class="det">dont '+ventesJour+' aujourd’hui</div></div>'
+  +'<div class="kpi"><div class="lab">Comptes</div><div class="val">'+D.ov.comptes.total+'</div><div class="det">+'+D.ov.comptes.nouveaux7j+' cette semaine</div></div>'
+  +'<div class="kpi"><div class="lab">Jeux créés</div><div class="val">'+D.games.length+'</div><div class="det">par les utilisateurs</div></div>'
+  +'<div class="kpi alert"><div class="lab">À payer aux créateurs</div><div class="val">'+eur(du)+'</div><div class="det">'+p.payer.length+' virement'+(p.payer.length>1?'s':'')+', '+prochaine+'</div></div></div>'
+  +'<h2>À faire maintenant</h2><div class="actions">'
+  +'<button class="act" data-goto="traiter"><span class="n'+(p.jeux.length?'':' zero')+'">'+p.jeux.length+'</span><b>Valider des jeux</b><span>En attente de ton accord</span></button>'
+  +'<button class="act" data-goto="traiter"><span class="n'+(p.payer.length?'':' zero')+'">'+p.payer.length+'</span><b>Payer un créateur</b><span>'+eur(du)+' · '+prochaine+'</span></button>'
+  +'<button class="act" data-goto="traiter"><span class="n'+(p.bugs.length?'':' zero')+'">'+p.bugs.length+'</span><b>Bugs signalés</b><span>Par les joueurs</span></button>'
+  +'<button class="act" data-goto="traiter"><span class="n'+(p.services.length?'':' zero')+'">'+p.services.length+'</span><b>Retouches demandées</b><span>À livrer</span></button></div>'
+  +'<div class="cols"><div>'
+  +card('Jeux en attente de validation',p.jeux.filter(l=>matchQ(l.title+' '+l.creator)).map(rowGame),'Aucun jeu en attente. Tout est validé.')
+  +card('Créateurs à payer',p.payer.map(rowPay).concat(D.creators.filter(c=>!c.due).map(c=>'<div class="row"><div><b>'+esc(c.email)+'</b><small>'+c.sales+' vente(s) · déjà versé '+eur(c.paidOut)+'</small><span class="pill ok">À jour</span></div><div class="price">0,00 €<small>rien à payer</small></div></div>')),'Aucun créateur à payer.')
+  +'</div><div>'
+  +card('Dernières ventes',D.orders.filter(o=>matchQ((KIND[o.kind]||o.kind)+' '+o.email)).slice(0,6).map(rowSale),'Aucune vente pour le moment.')
+  +card('Bugs et retouches',p.bugs.map(rowBug).concat(p.services.map(rowService)),'Rien à traiter. Tout va bien.')
+  +'</div></div>';
+ }
+ if(tab==='ventes'){
+  h=card('Toutes les ventes',D.orders.filter(o=>matchQ((KIND[o.kind]||o.kind)+' '+o.email+' '+o.id)).map(rowSale),'Aucune vente pour le moment.')
+  +card('Ventes de jeux créateurs (70 % au créateur)',D.sales.map(x=>'<div class="row"><div><b>'+eur(x.price)+'</b><small>'+quand(x.at)+' · créateur '+esc(x.creator)+' · acheteur '+esc(x.buyer||'')+'</small>'+(x.payoutStatus==='reversé'?'<span class="pill ok">Créateur payé</span>':'<span class="pill wait">'+eur(x.creatorShare)+' dus au créateur</span>')+'</div></div>'),'Aucune vente de jeu créateur.')
+  +card('Versements faits aux créateurs',D.payouts.map(x=>'<div class="row"><div><b>'+esc(x.email)+'</b><small>'+quand(x.paidAt||x.at)+(x.reference?' · référence '+esc(x.reference):'')+'</small></div><div class="price">'+eur(x.amount)+'</div></div>'),'Aucun versement pour le moment.');
+ }
+ if(tab==='comptes'){
+  h=card('Comptes ('+D.accounts.length+')',D.accounts.filter(a=>matchQ(a.email+' '+(a.name||''))).map(a=>'<div class="row"><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+' · inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+' · '+a.jeux+' jeu(x) · '+a.achats+' achat(s)</small>'+(a.premium?'<span class="pill ok">Premium</span> ':'')+(a.suspendu?'<span class="pill late">Suspendu</span>':'')+'</div><div class="price">'+a.credits+'<small>crédits</small></div><div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 crédit</button><button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>'+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'),'Aucun compte.');
+ }
+ if(tab==='jeux'){
+  h=card('Jeux des créateurs en vente',D.listings.filter(l=>matchQ(l.title+' '+l.creator)).map(l=>'<div class="row"><div><b>'+esc(l.title)+'</b><small>par '+esc(l.creator)+' · '+l.sales+' vente(s) · '+eur(l.creatorEarnings)+' gagnés par le créateur</small>'+(l.status==='approved'?'<span class="pill ok">En vente</span>':l.status==='pending'?'<span class="pill wait">En attente de validation</span>':'<span class="pill late">'+esc(l.status)+'</span>')+'</div><div class="price">'+eur(l.price)+'</div>'+(l.status==='pending'?'<div class="btns"><button class="btn go" data-act="approve" data-id="'+esc(l.id)+'">Approuver</button><button class="btn ghost" data-act="refuse" data-id="'+esc(l.id)+'">Refuser</button></div>':'')+'</div>'),'Aucun jeu de créateur.')
+  +card('Jeux créés par les utilisateurs',D.games.filter(g=>matchQ(g.title+' '+g.owner)).map(g=>'<div class="row"><div><b>'+esc(g.title||'Jeu sans titre')+'</b><small>par '+esc(g.owner)+' · '+g.plays+' partie(s) · tests '+(g.testsOk?'réussis':'à vérifier')+'</small></div></div>'),'Aucun jeu créé pour le moment.');
+ }
+ if(tab==='traiter'){
+  h=card('Jeux en attente de validation',p.jeux.map(rowGame),'Aucun jeu en attente.')
+  +card('Créateurs à payer',p.payer.map(rowPay),'Aucun créateur à payer.')
+  +card('Vendeurs à valider',p.vendeurs.map(s=>'<div class="row"><div><b>'+esc(s.legalName||s.email)+'</b><small>'+esc(s.email)+' · IBAN '+esc(s.ibanMasked)+'</small></div><div class="btns"><button class="btn go" data-act="sellervalidate" data-email="'+esc(s.email)+'">Valider</button><button class="btn ghost" data-act="sellerrefuse" data-email="'+esc(s.email)+'">Refuser</button></div></div>'),'Aucun vendeur en attente.')
+  +card('Bugs signalés',p.bugs.map(rowBug),'Aucun bug ouvert.')
+  +card('Retouches et sur-mesure',p.services.map(rowService),'Aucune demande en cours.')
+  +card('Commandes à vérifier',D.blocked.map(o=>'<div class="row"><div><b>'+esc(KIND[o.kind]||o.kind||'Commande')+'</b><small>'+quand(o.at)+' · '+esc(o.email||'')+' · pas encore appliquée au compte</small></div><div class="price">'+eur(o.amount)+'</div></div>'),'Aucune commande bloquée.')
+  +card('Signalements',D.reports.map(r=>'<div class="row"><div><b>'+esc(r.text||'Signalement')+'</b><small>'+quand(r.at)+(r.email?' · '+esc(r.email):'')+'</small></div></div>'),'Aucun signalement.');
+ }
+ $('#out').innerHTML=h;
+}
+async function action(body){const j=await api('/admin/action',{method:'POST',body:JSON.stringify(body)});if(j&&j.ok){await load()}else{alert((j&&j.msg)||'Refusé')}return j}
+document.addEventListener('click',async e=>{
+ const g=e.target.closest('[data-goto]');if(g){tab=g.dataset.goto;render();window.scrollTo(0,0);return}
+ const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.id,email=b.dataset.email;
+ if(act==='approve')await action({action:'marketApprove',listingId:id});
+ if(act==='refuse'){const reason=prompt('Motif du refus :')||'';await action({action:'marketRefuse',listingId:id,reason:reason})}
+ if(act==='bugdone')await action({action:'bugDone',bugId:id});
+ if(act==='servicedone')await action({action:'serviceDone',email:email,index:+b.dataset.index});
+ if(act&&act.indexOf('sv')===0){const map={svvalidate:'validée — paiement à régler',svpaid:'payée — en cours',svdeliver:'livrée',svrefuse:'refusée'};const note=prompt(act==='svvalidate'?'Instructions de règlement à envoyer au client par e-mail (hors Polar) :':act==='svpaid'?'Référence du règlement reçu :':act==='svdeliver'?'Note de livraison (optionnel) :':'Motif du refus :')||'';const j=await action({action:'serviceStatus',email:email,serviceId:id,status:map[act],note:note});if(j&&j.ok)alert(j.msg||'Client prévenu par e-mail.')}
+ if(act==='sellervalidate')await action({action:'sellerValidate',email:email});
+ if(act==='sellerrefuse')await action({action:'sellerRefuse',email:email});
+ if(act==='credit'){if(confirm('Ajouter 1 crédit à '+email+' ?'))await action({action:'credit',amount:1,email:email})}
+ if(act==='unlock'){if(confirm('Offrir le premium à '+email+' ?'))await action({action:'unlock',email:email})}
+ if(act==='suspend'){if(confirm('Suspendre '+email+' 7 jours ?'))await action({action:'suspend',email:email})}
+ if(act==='reactivate')await action({action:'reactivate',email:email});
+ if(act==='pay'){const amount=+b.dataset.amount;const r=await api('/admin/action',{method:'POST',body:JSON.stringify({action:'ibanReveal',email:email})});if(!r.ok){alert('IBAN introuvable');return}
+  if(!confirm('Payer '+amount.toFixed(2).replace('.',',')+' € (70 %) à '+r.legalName+'\\nIBAN : '+r.iban+'\\n\\nFais le virement depuis ta banque, puis OK pour marquer le versement fait.'))return;
+  const ref=prompt('Référence du virement (justificatif) :','VIR-'+id)||('VIR-'+id);
+  const r2=await action({action:'payCreator',saleId:id,reference:ref});if(r2&&r2.ok)alert(r2.msg||'Versement marqué fait.')}
+});
+document.querySelectorAll('#mainnav a').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render();window.scrollTo(0,0)});
+$('#q').addEventListener('input',()=>render());
+$('#csvBtn').onclick=async e=>{e.preventDefault();const r=await fetch('/admin/api/orders?format=csv',{headers:{Authorization:'Bearer '+tok}});const bl=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='commandes.csv';a.click()};
+async function retry(){const m=$('#loginMsg'),c=$('#checkMsg');if(m)m.textContent='Vérification en cours…';if(c)c.textContent='Vérification en cours…';if(await trySession()){start();return}showLogin(lastErr||'Session refusée.')}
+$('#sessBtn').onclick=retry;$('#retryBtn').onclick=retry;
+function start(){$('#checking').style.display='none';$('#login').style.display='none';$('#app').style.display='block';$('#mainnav').style.display='flex';load()}
+setTimeout(()=>{if($('#checking').style.display!=='none'&&$('#app').style.display!=='block')showLogin(lastErr||'Vérification trop longue : clique « Se connecter avec Google » avec ton Gmail admin.')},8000);
+(async()=>{try{if(await trySession()){start();return}}catch(e){}if(tok){const j=await api('/admin/api/overview');if(j&&j.ok){start();return}}showLogin(hashErr||lastErr||'Clique « Se connecter avec Google » avec ton Gmail admin.')})();
 </script></body></html>`;
 
 
@@ -3095,11 +3265,12 @@ function pubHandle(ws, c, m) {
       pubSyncRoom(r); break;
     }
     case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
-    case 'pubGen': { // génération publique : clé IA du joueur uniquement, jamais celle de la famille, jamais stockée
+    case 'pubGen': { // v295 : credit serveur, ou items generes dans le navigateur avec la cle perso (jamais envoyee ici)
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut générer dans le Studio du salon.' }); return; }
-      const ownKey = String(m.ownKey || '').trim().slice(0, 200), theme = pubTxt(m.theme, 60);
-      const useCredit = !ownKey && c.account && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral) (elle reste dans ton navigateur).' }); return; }
+      if (m.ownKey) { send(ws, { t: 'pubErr', msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); return; }
+      const ownItems = Array.isArray(m.ownItems) ? m.ownItems.slice(0, 12) : null, theme = pubTxt(m.theme, 60);
+      const useCredit = !ownItems && c.account && (c.account.credits | 0) > 0 && !!GKEY;
+      if (!ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé IA (elle reste dans ton navigateur).' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé IA (elle reste dans ton navigateur).' }); return; }
       if (!theme) { send(ws, { t: 'pubErr', msg: 'Écris un thème à générer.' }); return; }
       if (r.custom.q.length >= 20) { send(ws, { t: 'pubErr', msg: 'Limite atteinte pour ce salon (20 créations).' }); return; }
       send(ws, { t: 'pubErr', msg: useCredit ? '⏳ Génération avec 1 crédit…' : '⏳ Génération avec ta clé…' });
@@ -3107,8 +3278,9 @@ function pubHandle(ws, c, m) {
         const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
         const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
         let items = null, status = 0;
-        for (const model of GMODELS) { const rr = await gPost(model, body, useCredit ? '' : ownKey); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
-        if (!items) { send(ws, { t: 'pubErr', msg: status === 400 || status === 403 ? 'Ta clé IA est refusée par Google : vérifie-la dans AI Studio.' : 'Génération sans réponse, réessaie.' }); return; }
+        if (ownItems) items = ownItems;
+        else for (const model of GMODELS) { const rr = await gPost(model, body, ''); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
+        if (!items) { send(ws, { t: 'pubErr', msg: 'Génération sans réponse, réessaie.' }); return; }
         let added = 0;
         for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
         if (added && useCredit) { creditMove(c.account, -1, 'génération salon'); send(ws, { t: 'account', account: accPub(c.account) }); }
@@ -3136,15 +3308,15 @@ function pubHandle(ws, c, m) {
     case 'pubPromptGame': {
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut créer un jeu dans ce salon.' }); return; }
       if (!c.account) { send(ws, { t: 'pubErr', msg: 'Connecte-toi : ton jeu restera privé dans ton compte et ton salon.' }); return; }
-      const prompt = String(m.prompt || '').trim().slice(0, 501), ownKey = String(m.ownKey || '').trim().slice(0, 200);
+      const prompt = String(m.prompt || '').trim().slice(0, 501); const ownItems = Array.isArray(m.ownItems) ? m.ownItems.slice(0, 12) : null;
       if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
-      const useCredit = !ownKey && (c.account.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
-      if (!ownKey && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic ou Mistral).' }); return; }
+      const useCredit = !ownItems && (c.account.credits | 0) > 0 && (!!GKEY || process.env.AUTH_DEV === '1');
+      if (!ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou crée ton jeu avec ta clé IA depuis l’accueil (elle reste dans ton navigateur).' }); return; }
       if ((c.account.games || []).length >= 20) { send(ws, { t: 'pubErr', msg: 'Maximum 20 jeux privés sauvegardés par compte.' }); return; }
       const guard = promptGuard(c.account, prompt, c.ip, r.id); if (guard.err) { send(ws, { t: 'pubErr', msg: guard.err }); return; }
       send(ws, { t: 'pubErr', msg: '⏳ Création + partie simulée de test…' });
       (async () => { try {
-        const game = await promptGenerate(prompt, ownKey, useCredit);
+        const game = await promptGenerate(prompt, ownItems, useCredit);
         if (!game || game.error) { promptDone(c.account, false, 'salon génération échouée'); send(ws, { t: 'pubErr', msg: (game && game.error) || 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
         if (useCredit) creditMove(c.account, -1, 'Création jeu par prompt (salon)', guard.creditType);
         c.account.games = c.account.games || []; c.account.games.unshift(game); promptDone(c.account, true, game.title);
@@ -3571,7 +3743,7 @@ function famCtx(n) {
     ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
     champ: async (w, l, title) => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); },
-    duel: async (a, b, title) => { bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); },
+    duel: async (a, b, title) => { const key=[players[a].pid,players[b].pid].sort().join('|'); if(globalThis.__lastVs&&globalThis.__lastVs.key===key&&Date.now()-globalThis.__lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs, l'intro vient de l'afficher */ globalThis.__lastVs={key,at:Date.now()}; bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); },
     announce: (title, rule, ic) => announce(n, title, rule, ic, 2600),
     ls: (i, v) => { players[i].ls = v; }, push: () => pushLanes(),
     rank: async (al, score, fmt) => { const rank = al.slice().sort((a, b) => score(b) - score(a)); rank.forEach(i => { players[i].ls = fmt(i); }); pushLanes(); bc({ t: 'sfx', n: 'rank' }); await recap(rank.map(i => [i, fmt(i)]), 'CLASSEMENT', tieLoser(al, score) === null); },
@@ -3594,7 +3766,7 @@ function pubCtx(r, n) {
     ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
     champ: async (w, l, title) => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); },
-    duel: async (a, b, title) => { pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); },
+    duel: async (a, b, title) => { const key=[r.players[a].pid,r.players[b].pid].sort().join('|'); if(r._lastVs&&r._lastVs.key===key&&Date.now()-r._lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs */ r._lastVs={key,at:Date.now()}; pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); },
     announce: (title, rule, ic) => pubAnn(r, n, title, rule, ic),
     ls: (i, v) => { r.players[i].ls = v; }, push: () => pubPushLanes(r),
     rank: async (al, score, fmt) => { pubSendRoom(r, { t: 'sfx', n: 'rank' }); pubRank(r, al, score, fmt); await pubSleep(r, 4500); },
@@ -4472,7 +4644,16 @@ async function miniLettre(ctx) {
   return sorted[sorted.length - 1];
 }
 const PUB_RFN = { lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
+async function pubGrimSlideshow(r) { /* v295 : diaporama personne par personne, en boucle, SUIVANT pour tous (elimines compris) */
+  const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
+  if (!allImgs.length) return;
+  pubSendRoom(r, { t: 'sfx', n: 'grimusic' });
+  pubStage(r, '<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map(x => `<figure style="position:absolute;inset:0;margin:0;opacity:0"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
+  r.players.forEach((p2, i) => { if (!p2.bot && !p2.kicked) pubCtl(r, i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 150 }); }); pubPushLanes(r);
+  let nextClicked = false; await pubCollect(r, 150000, (i, m) => { if (m.t === 'press') nextClicked = true; }, () => nextClicked).catch(() => {}); pubNoCtl(r);
+}
 async function pubGame(r) {
+  r.grimAlbum = {}; /* v295 : album de cette partie seulement, garde entre les jeux d'une partie multi-jeux */
   const elim = [], points = {}, wins = {};
   r.players.forEach((p, i) => { points[i] = 0; wins[i] = 0; });
   try {
@@ -4480,7 +4661,7 @@ async function pubGame(r) {
     for (let party = 1; party <= schedule.length; party++) {
       r.players.forEach(p => { if (!p.kicked) { p.alive = true; p.ls = ''; p.done = false; p.turn = false; } });
       elim.length = 0;
-      r.curKind = schedule[party - 1] || r.curKind || ''; pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
+      r.curKind = schedule[party - 1] || r.curKind || ''; { const act=r.players.filter(p=>!p.kicked); if(act.length===2)r._lastVs={key:act.map(p=>p.pid).sort().join('|'),at:Date.now()}; } /* v295 */ pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
       await pubSleep(r, 5400);
       let n = 0, bag = [], last = null, ties = 0;
       while (pubAlive(r).length > 1 && (schedule.length === 1 || n < 1)) {
@@ -4527,13 +4708,10 @@ async function pubGame(r) {
           const champ = finalRank[0];
           const order = finalRank.map(i => r.players[i].name + ' · ' + points[i] + ' pts');
           const winOv = { k: 'win', id: PUB_CHARS[r.players[champ].k % PUB_CHARS.length].id, avatar: r.players[champ].bot ? '🤖' : (r.players[champ].avatar || '🦊'), photo: r.players[champ].bot ? '' : (r.players[champ].photo || ''), name: r.players[champ].name, order, say: '', party, parties: r.cfg.parties };
+          await pubGrimSlideshow(r); /* v295 : diaporama aussi en multi-jeux public */
           winOv.grand = true; pubOv(r, winOv); await pubSleep(r, 13000); pubOv(r, null);
         } else {
-          const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im }))); /* personne par personne, toutes ses photos, puis la suivante, en boucle */
-          if (allImgs.length) { pubSendRoom(r, { t: 'sfx', n: 'grimusic' });
-            pubStage(r, '<div class="theme">🤪 TOUTES LES GRIMACES</div><div class="grimbig">' + allImgs.map((x, k) => `<figure style="position:absolute;inset:0;margin:0;opacity:0"><img src="${x.im}" style="width:100%;height:100%;object-fit:cover;display:block"><figcaption style="position:absolute;left:0;right:0;bottom:0;padding:14px;background:#000a;font-size:24px;font-weight:900;text-align:center;color:#fff">${esc(x.n)}</figcaption></figure>`).join('') + '</div>', 'GRIMACES');
-            r.players.forEach((p2, i) => { if (!p2.bot) pubCtl(r, i, { mode: 'mini', kind: 'next', secret: '', options: ['SUIVANT ➜'], secs: 150 }); }); pubPushLanes(r);
-            let nextClicked = false; await pubCollect(r, 150000, (i, m) => { if (m.t === 'press') nextClicked = true; }, () => nextClicked).catch(() => {}); pubNoCtl(r); }
+          await pubGrimSlideshow(r);
           pubOv(r, { k: 'win', id: PUB_CHARS[r.players[w].k % PUB_CHARS.length].id, avatar: r.players[w].bot ? '🤖' : (r.players[w].avatar || '🦊'), photo: r.players[w].bot ? '' : (r.players[w].photo || ''), name: r.players[w].name, order: ranking.map(i => r.players[i].name), say: '', party, parties: r.cfg.parties });
           await pubSleep(r, 9000); pubOv(r, null);
         }
@@ -4568,6 +4746,7 @@ async function startGame() {
     const schedule = []; for (let r = 0; r < parties; r++) schedule.push(...shuffle(enabled.slice()));
     globalThis.__curKind = schedule[0] || '';
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
+    if(players.length===2)globalThis.__lastVs={key:players.map(p=>p.pid).sort().join('|'),at:Date.now()}; /* v295 */
     bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => { const st=statOf(p,globalThis.__curKind||''); return { n: p.name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: introMs });
     setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
