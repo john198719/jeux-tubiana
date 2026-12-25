@@ -1275,7 +1275,14 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v300';
+const APP_VER='Version 25/12 · v301';
+/* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
+setInterval(()=>{const g=document.querySelector('.lettre-game[data-left]');if(!g)return;
+ if(g._letBase==null){g._letBase=+g.dataset.left||60000;g._letT0=performance.now()}
+ const left=Math.max(0,g._letBase-(performance.now()-g._letT0)),total=+g.dataset.total||60000;
+ const t=g.querySelector('.lettre-timer');if(t)t.textContent='⏱ '+Math.ceil(left/1000)+' s';
+ const b=g.querySelector('.lettre-bar i');if(b)b.style.width=(left/total*100)+'%';},200);
+
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -3406,20 +3413,23 @@ function mgRender(c){
   setTimeout(()=>{const inp=document.getElementById('letIn'),go=document.getElementById('letGo'),talk=document.getElementById('letTalk');
    const submit=()=>{const v=(inp.value||'').trim();if(!v)return;inp.value='';window._letFocus=true;send({t:'press',b:0,text:v});inp.focus()};if(window._letFocus&&inp)inp.focus();if(inp)inp.onfocus=()=>window._letFocus=true;
    if(go)go.onclick=submit;if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit()};
-   /* v300 : voix automatique des la fin de la roue, aucun bouton, redemarrage seul */
+   /* v301 : voix automatique des la fin de la roue, aucun bouton, redemarrage seul */
    const startRec=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){if(talk)talk.textContent='🎤 Voix non dispo sur ce navigateur : écris tes mots';return}
     if(window._letRec)return;
     const rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=5;window._letRec=rec;
     if(talk)talk.textContent='🎤 Je t’écoute… dis tes mots !';
-    const sentI={},seenI={};const L=(ctl.letter||'').toLowerCase();
+    const sentI={},pendT={};const L=(ctl.letter||'').toLowerCase();
     const norm=w=>w.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
     rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
      const altWords=[];for(let a=0;a<r.length;a++)altWords.push(r[a].transcript.trim().split(/\s+/).filter(Boolean));
      let best=altWords[0]||[],bestScore=-1;altWords.forEach(ws=>{const sc=ws.filter(w=>norm(w).startsWith(L)).length;if(sc>bestScore){bestScore=sc;best=ws}});
-     const key=best.join(' ');seenI[i]=(seenI[i]===key)?2:1;if(seenI[i]!==2)seenI[i]=key;
-     const done=(r.isFinal||seenI[i]===2)?best:best.slice(0,-1); /* interim : mots termines envoyes immediatement, dernier mot des qu'il est stable */
-     sentI[i]=sentI[i]||0;for(let k=sentI[i];k<done.length;k++){const alts=altWords.map(ws=>ws[k]).filter(Boolean);send({t:'press',b:0,text:done[k],alts})}sentI[i]=Math.max(sentI[i],done.length)}};
+     if(talk&&best.length)talk.textContent='🎤 Entendu : '+best[best.length-1]+'…';
+     const flush=n=>{sentI[i]=sentI[i]||0;for(let k=sentI[i];k<n&&k<best.length;k++){const alts=altWords.map(ws=>ws[k]).filter(Boolean);send({t:'press',b:0,text:best[k],alts})}sentI[i]=Math.max(sentI[i],Math.min(n,best.length))};
+     flush(r.isFinal?best.length:best.length-1); /* mots termines : envoi immediat */
+     clearTimeout(pendT[i]);
+     if(!r.isFinal&&best.length)pendT[i]=setTimeout(()=>flush(best.length),300); /* dernier mot : des 300 ms sans changement, sans attendre la fin de phrase */
+    }};
     rec.onerror=e=>{if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){window._letRec=null;if(talk){talk.textContent='🎤 Touche ici une fois pour autoriser le micro';talk.onclick=()=>{talk.onclick=null;startRec()}}}};
     rec.onend=()=>{if(window._letRec===rec){window._letRec=null;setTimeout(()=>{if(document.getElementById('letTalk'))startRec()},250)}};
     try{rec.start()}catch(e){window._letRec=null;setTimeout(()=>{if(document.getElementById('letTalk'))startRec()},600)}};
