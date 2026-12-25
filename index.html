@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v301';
+const APP_VER='Version 25/12 · v302';
 /* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
 setInterval(()=>{const g=document.querySelector('.lettre-game[data-left]');if(!g)return;
  if(g._letBase==null){g._letBase=+g.dataset.left||60000;g._letT0=performance.now()}
@@ -1620,7 +1620,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️'};
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡'};
 const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1};
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
@@ -1970,7 +1970,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
-const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg'};
+const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg',lettre:'illus-lettre.jpg'};
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
@@ -5205,6 +5205,7 @@ body.pub input::placeholder,.pubsheet input::placeholder,body.pub textarea::plac
 #wzpub .wtile[data-pgame="p4"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-puissance4.jpg)}
 #wzpub .wtile[data-pgame="imit"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-imite.jpg)}
 #wzpub .wtile[data-pgame="draw"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-dessine.jpg)}
+#wzpub .wtile[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-lettre.jpg)}
 #wzpub .wtile[data-pgame="qui"] .av,#wzpub .wtile[data-pgame="poker"] .av,
 #wzpub .wtile[data-pgame="grim"] .av,#wzpub .wtile[data-pgame="echecs"] .av,
 #wzpub .wtile[data-pgame="dames"] .av,#wzpub .wtile[data-pgame="bataille"] .av,
@@ -5759,6 +5760,7 @@ body.pub .pktable{border-color:#5B3A24!important;outline-color:#C9A227!important
 #wzpub .gjtiles .wtile.illus[data-pgame="memory"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-memory.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="nombre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-nombre.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="mots"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-mots.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-lettre.jpg)!important}
 </style>
 <style>
 #wzpub .gjtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:118px!important;overflow:hidden}
