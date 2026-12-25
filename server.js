@@ -407,7 +407,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', chanson: '🎵 CHANSON FREDONNÉE', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v281 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -423,6 +423,11 @@ const pubRooms = new Map(); const pubReports = [];
 
 /* ---------- v239 comptes, premium, crédits, Polar ---------- */
 const PREMIUM_GAMES = new Set(['qui', 'echecs', 'dames', 'poker', 'bataille', 'p4', 'grim', 'imit', 'draw']);
+/* v312 bornes joueurs serveur (min/max) : appliquées au lancement famille + public, jamais seulement côté client */
+const GAME_MIN = { mots: 1, intrus: 3, draw: 3, grim: 3 };
+const GAME_MAX = { mots: 1, dames: 2, echecs: 2, poker: 10 };
+const gameMin = g => GAME_MIN[g] || 2, gameMax = g => GAME_MAX[g] || 12;
+const gamesForCount = (games, total) => games.filter(g => total <= gameMax(g));
 const POLAR_LINKS = {
   premium: 'https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh',
   credits: 'https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ',
@@ -1484,6 +1489,13 @@ function lobbyFor(c) {
   };
 }
 function autoHost() { if (phase !== 'lobby' || (adminHold && adminOnline())) return; const on = [...onlinePids()]; if (on.length === 1 && hostPid !== on[0]) hostPid = on[0]; } /* seul connecté = chef automatiquement */
+function transferHostIfGone() { /* v312 : hôte famille déconnecté (salon OU partie) -> premier humain connecté de la partie/du salon */
+  if (!hostPid || (adminHold && adminOnline()) || onlinePids().has(hostPid)) return;
+  const on = onlinePids();
+  const cand = (phase !== 'lobby' ? players.filter(p => !p.bot && on.has(p.pid)) : claims.filter(x => x && !x.bot && on.has(x.pid)))[0]
+    || [...conns.values()].find(c => c.space === 'family' && c.pid && on.has(c.pid));
+  if (cand) { hostPid = cand.pid; pushRole(); if (phase === 'lobby') pushLobby(); }
+}
 function pushLobby() { autoHost(); if (phase !== 'lobby') return; for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, lobbyFor(c)); }
 function youIndex(pid) {
   return phase === 'lobby' ? claims.findIndex(x => x && x.pid === pid) : players.findIndex(p => p.pid === pid);
@@ -1501,7 +1513,7 @@ function syncTo(ws) {
     if (drawState.active) { send(ws, { t: 'dsync', strokes: drawState.strokes }); send(ws, { t: 'dhint', h: drawState.hint }); }
     send(ws, { t: 'ov', ov: V.ov });
     if (you >= 0) send(ws, Object.assign({ t: 'ctl' }, players[you].ctl));
-    else { const src = players.find(pl => pl.ctl && pl.ctl.mode === 'mini'); if (src) { const w = Object.assign({}, src.ctl, { watch: true, turn: false, hole: [], moves: [], act: false }); if (Array.isArray(src.ctl.seats)) w.seats = src.ctl.seats.map(o => Object.assign({}, o, { me: false })); send(ws, Object.assign({ t: 'ctl' }, JSON.parse(JSON.stringify(w).split('__FAMTOK__').join(c.famTok || '')))); } }
+    else { const src = players.find(pl => pl.ctl && pl.ctl.mode === 'mini'); if (src) { const w = watchCtl(src.ctl); send(ws, Object.assign({ t: 'ctl' }, JSON.parse(JSON.stringify(w).split('__FAMTOK__').join(c.famTok || '')))); } }
   }
 }
 function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) syncTo(ws); }
@@ -1893,10 +1905,15 @@ wss.on('connection', (ws, req) => {
       case 'start': {
         if (!isMgr(c)) { send(ws, { t: 'pubErr', msg: 'Seul le chef ou l’admin peut lancer.' }); break; }
         if (phase !== 'lobby') backToLobby(); /* le chef/admin qui lance remplace toujours l’ancienne partie, même si des connexions fantômes traînent */
-        const av = roundAvail(), en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
+        const av = roundAvail(); let en = Object.keys(RDEF).filter(id => cfg.rounds.has(id) && av[id]);
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Choisis au moins un jeu (et un thème compatible).' }); break; }
         claims.forEach((x, k) => { if (x && x.bot) claims[k] = null; }); // v79 : robots automatiques seulement, juste avant le VS
-        const need = Math.max(...en.map(id => (id === 'intrus' || id === 'draw' || id === 'grim') ? 3 : 2));
+        const humansN = claims.filter(Boolean).length;
+        if (en.length === 1 && en[0] === 'mots' && humansN > 1) { send(ws, { t: 'pubErr', msg: 'Mots croisés : jeu solo, 1 joueur seulement.' }); break; }
+        const need = Math.max(...en.map(gameMin)); /* v312 : mots seul -> need=1, aucun robot ajouté */
+        en = gamesForCount(en, Math.max(humansN, need)); /* v312 max serveur : dames/échecs 2, mots 1, poker 10 */
+        if (!en.length) { send(ws, { t: 'pubErr', msg: 'Trop de joueurs pour les jeux choisis.' }); break; }
+        cfg.rounds = new Set(en);
         while (claims.filter(Boolean).length < need) { const k = claims.findIndex(x => !x); if (k < 0) break; claims[k] = { pid: 'bot' + k, name: CH[k].nick, bot: true }; }
         if (claims.filter(Boolean).length < need) { send(ws, { t: 'pubErr', msg: 'Pas assez de personnages disponibles.' }); break; }
         pushLobby();
@@ -2002,7 +2019,7 @@ wss.on('connection', (ws, req) => {
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
-    if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); }
+    if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); if (c.pid && c.pid === hostPid) setTimeout(transferHostIfGone, 4000); /* v312 transfert hôte, grâce reconnexion 4 s */ }
     if (phase !== 'lobby' && onlinePids().size === 0) { const g = gameId; setTimeout(() => { if (phase !== 'lobby' && gameId === g && onlinePids().size === 0) backToLobby(); }, 15000); } });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
@@ -2020,10 +2037,14 @@ function pushLanes() {
   V.lanes = players.map((p, i) => ({ i, id: CH[p.k].id, color: CH[p.k].color, name: p.name, alive: p.alive, ls: p.ls, turn: !!p.turn, done: !!p.done, bot: p.bot, off: !p.bot && !on.has(p.pid) }));
   bc({ t: 'lanes', lanes: V.lanes });
 }
-function setCtl(i, st) { const p = players[i]; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
-  /* spectateur famille : il regarde la partie en cours, sans les cartes cachées des joueurs */
-  if (st && st.mode === 'mini') { const w = Object.assign({}, st, { watch: true, turn: false, hole: [], moves: [], act: false });
-    if (Array.isArray(st.seats)) w.seats = st.seats.map(o => Object.assign({}, o, { me: false, hole: o.hole || null }));
+function watchCtl(st) { /* v312 spectateur : jamais secret (mime/qui), mine (bataille), letters/locked (mots), hole/cand */
+  const w = Object.assign({}, st, { watch: true, turn: false, hole: [], moves: [], act: false, secret: '', mine: null, letters: {}, locked: {}, cand: [], options: [] });
+  if (Array.isArray(st.seats)) w.seats = st.seats.map(o => Object.assign({}, o, { me: false, hole: null }));
+  if (w.win) w.win = Object.assign({}, w.win, { cards: [] });
+  return w; }
+function setCtl(i, st) { const p = players[i]; if (!p) return; p.ctl = st; if (!p.bot) sendPid(p.pid, Object.assign({ t: 'ctl' }, st));
+  /* spectateur famille : il regarde la partie en cours, sans les secrets des joueurs */
+  if (st && st.mode === 'mini') { const w = watchCtl(st);
     for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok) && !players.some(pl => pl.pid === c.pid)) { const ww = JSON.parse(JSON.stringify(w).split('__FAMTOK__').join(c.famTok || '')); send(ws, Object.assign({ t: 'ctl' }, ww)); } } }
 function noCtl() { players.forEach((p, i) => { p.done = false; setCtl(i, { mode: 'none' }); }); }
 function bubble(i, text) { bc({ t: 'bub', i, text }); }
@@ -2046,7 +2067,7 @@ function collect({ who, dur, botFn, onLock, other, max = 3, valid }) {
       pushLanes();
       if (who.every(k => ans[k])) tm.push(setTimeout(finish, 600 / TS));
     };
-    who.forEach(i => { if (players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => laneH && laneH(i, d.b, null), d.t / TS)); } });
+    who.forEach(i => { if (players[i] && players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { laneH && laneH(i, d.b, null); } catch (e) {} }, d.t / TS)); } });
     tm.push(setTimeout(finish, (dur + 900) / TS));
   });
 }
@@ -3008,7 +3029,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mime: 'Mime express', quidit: 'Qui a dit ça ?', chanson: 'Chanson fredonnée', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, drawDur: 60, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -3437,7 +3458,10 @@ function pubStart(r) {
     pubSyncRoom(r); return;
   }
   r.players = r.players.filter(p => !p.bot); // v79 : robots automatiques seulement, juste avant le VS
-  const need = Math.max(...r.cfg.games.map(g => (g === 'intrus' || g === 'draw' || g === 'grim') ? 3 : 2));
+  if (r.cfg.games.length === 1 && r.cfg.games[0] === 'mots' && r.players.length > 1) { for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid) send(ws, { t: 'pubErr', msg: 'Mots croisés : jeu solo, 1 joueur seulement.' }); pubSyncRoom(r); return; }
+  const need = Math.max(...r.cfg.games.map(gameMin)); /* v312 mots seul -> need=1 */
+  r.cfg.games = gamesForCount(r.cfg.games, Math.max(r.players.length, need));
+  if (!r.cfg.games.length) { pubSyncRoom(r); return; }
   while (r.players.length < need) r.players.push({ pid: 'pubbot' + Math.random().toString(36).slice(2), name: 'Robot', avatar: '🤖', photo: '', bot: true, alive: true, ls: '', done: false, ctl: { mode: 'none' } });
   r.players.forEach((p, i) => { p.alive = true; p.ls = ''; p.done = false; p.k = i; });
   for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id) c.pubMic = false;
@@ -3762,22 +3786,22 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i].name, player: i => players[i], curKind: globalThis.__curKind||'', color: i => colorOf(i), bot: i => !!players[i].bot, online: i => !!players[i].bot || onlinePids().has(players[i].pid), pid: i => players[i].pid, face: i => ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}),
+    name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
-    ctl: (i, o) => setCtl(i, players[i].bot ? { mode: 'none' } : o),
+    ctl: (i, o) => { if (players[i]) setCtl(i, players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
     champ: async (w, l, title) => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); },
     duel: async (a, b, title) => { const key=[players[a].pid,players[b].pid].sort().join('|'); if(globalThis.__lastVs&&globalThis.__lastVs.key===key&&Date.now()-globalThis.__lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs, l'intro vient de l'afficher */ globalThis.__lastVs={key,at:Date.now()}; bc({ t: 'vs', title, vs: [a, b].map(i => { const st=statOf(players[i],globalThis.__curKind||''); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: 3000 }); await sleep(3300); },
     announce: (title, rule, ic) => announce(n, title, rule, ic, 2600), sfx: nm => bc({ t: 'sfx', n: nm }),
-    ls: (i, v) => { players[i].ls = v; }, push: () => pushLanes(),
+    ls: (i, v) => { if (players[i]) players[i].ls = v; }, push: () => pushLanes(),
     rank: async (al, score, fmt) => { const rank = al.slice().sort((a, b) => score(b) - score(a)); rank.forEach(i => { players[i].ls = fmt(i); }); pushLanes(); bc({ t: 'sfx', n: 'rank' }); await recap(rank.map(i => [i, fmt(i)]), 'CLASSEMENT', tieLoser(al, score) === null); },
     collect: (who, dur, max, botFn, valid) => collect({ who, dur, max, botFn, valid }),
     collectMulti: (who, dur, onAns, botEvents, isDone) => new Promise((res, rej) => {
       const g = gameId, tm = []; let done = false;
       const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); laneH = null; res(); }; // v89 : reset pendant collecte ne plante plus le serveur
       laneH = (i, b, m) => { if (done || !who.includes(i)) return; onAns(i, b | 0, m); if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); laneH = null; setTimeout(() => res(), 500 / TS); } };
-      who.forEach(i => { if (players[i].bot && botEvents) botEvents(i, (b, delay) => tm.push(setTimeout(() => laneH && laneH(i, b, null), delay / TS))); });
+      const cleanups = []; who.forEach(i => { if (players[i] && players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { laneH && laneH(i, b, null); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } }); tm.push(setTimeout(() => cleanups.forEach(f => { try { f(); } catch (e) {} }), dur / TS));
       tm.push(setTimeout(finish, dur / TS));
     })
   };
@@ -3785,19 +3809,19 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i].name, player: i => r.players[i], curKind: r.curKind||'', color: i => pubColor(r, i), bot: i => !!r.players[i].bot, online: i => !!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1) /* v190 : un joueur public n'a pas de .ws, on cherche sa vraie connexion */, pid: i => r.players[i].pid || '', face: i => { const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
-    ctl: (i, o) => pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o),
+    ctl: (i, o) => { if (r.players[i]) pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
     champ: async (w, l, title) => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); },
     duel: async (a, b, title) => { const key=[r.players[a].pid,r.players[b].pid].sort().join('|'); if(r._lastVs&&r._lastVs.key===key&&Date.now()-r._lastVs.at<20000)return; /* v295 : pas de doublon VS a 2 joueurs */ r._lastVs={key,at:Date.now()}; pubSendRoom(r, { t: 'vs', title, vs: pubVs(r, [a, b]), ms: 3000 }); await pubSleep(r, 3300); },
     announce: (title, rule, ic) => pubAnn(r, n, title, rule, ic), sfx: nm => pubSendRoom(r, { t: 'sfx', n: nm }),
-    ls: (i, v) => { r.players[i].ls = v; }, push: () => pubPushLanes(r),
+    ls: (i, v) => { if (r.players[i]) r.players[i].ls = v; }, push: () => pubPushLanes(r),
     rank: async (al, score, fmt) => { pubSendRoom(r, { t: 'sfx', n: 'rank' }); pubRank(r, al, score, fmt); await pubSleep(r, 4500); },
     collect: async (who, dur, max, botFn, valid) => {
       const ans = {}, t0 = Date.now(), tm = [];
-      who.forEach(i => { if (r.players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b: d.b, ms: d.t }); }, d.t / TS)); } });
+      who.forEach(i => { if (r.players[i] && r.players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { if (r.handler) r.handler(i, { t: 'press', b: d.b, ms: d.t }); } catch (e) {} }, d.t / TS)); } });
       await pubCollect(r, dur + 900, (i, m) => {
         if (!who.includes(i) || ans[i] || m.t !== 'press') return;
         const b = m.b | 0; if (b < 0 || b > max || (valid && !valid(i, b))) return;
@@ -3808,9 +3832,8 @@ function pubCtx(r, n) {
     },
     collectMulti: async (who, dur, onAns, botEvents, isDone) => {
       const tm = [];
-      who.forEach(i => { if (r.players[i].bot && botEvents) botEvents(i, (b, delay) => tm.push(setTimeout(() => { if (r.handler) r.handler(i, { t: 'press', b }); }, delay / TS))); });
-      await pubCollect(r, dur, (i, m) => { if (who.includes(i) && m.t === 'press') onAns(i, m.b | 0, m); }, isDone || (() => false));
-      tm.forEach(clearTimeout);
+      const cleanups = []; who.forEach(i => { if (r.players[i] && r.players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { if (r.handler) r.handler(i, { t: 'press', b }); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } });
+      try { await pubCollect(r, dur, (i, m) => { if (who.includes(i) && m.t === 'press') onAns(i, m.b | 0, m); }, isDone || (() => false)); } finally { cleanups.forEach(f => { try { f(); } catch (e) {} }); tm.forEach(clearTimeout); }
     }
   };
 }
@@ -4167,9 +4190,8 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
     ctx.stage(`<div class="theme">${title}</div><div class="qtxt">✔ C’était : ${esc(kind === 'quidit' ? ctx.name(performer) : secret)}<br>${found} joueur(s) ont trouvé</div>`, title);
     ctx.noCtl(); ctx.push(); await ctx.sleep(3200);
   }
-  const sorted = al.slice().sort((a, b) => score[a] - score[b]);
   await ctx.rank(al, i => score[i], i => score[i] + ' pts');
-  return score[sorted[0]] === score[sorted[1]] ? null : sorted[0];
+  return tieLoser(al, i => score[i]);
 }
 const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Active ta webcam, mime ton mot secret sans parler.\\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
 const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
@@ -4431,7 +4453,7 @@ async function miniMots(ctx) {
   ctx.noCtl();
   const score = i => state[i].score;
   await ctx.rank([chooser], score, i => score(i) + ' pts' + (state[i].finished ? ' ✔' : ''));
-  return null;
+  return { solo: chooser }; /* v312 fin solo : aucun éliminé, aucun robot vainqueur */
 }
 
 async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'QUI EST-CE ?','🕵️');}
@@ -4555,15 +4577,16 @@ function pokerEval(cards){
   if(counts[0][1]===3&&counts[1][1]>=2)return[6,counts[0][0],counts[1][0]];
   if(flushSuit!=null)return[5,...flushRanks.slice(0,5)];
   if(straight)return[4,straight];
-  if(counts[0][1]===3)return[3,counts[0][0],...counts.slice(1).map(c=>c[0])];
+  if(counts[0][1]===3)return[3,counts[0][0],...counts.slice(1).map(c=>c[0]).slice(0,2)]; /* v312 kickers : 5 cartes exactement */
   if(counts[0][1]===2&&counts[1][1]===2)return[2,counts[0][0],counts[1][0],counts[2][0]];
-  if(counts[0][1]===2)return[1,counts[0][0],...counts.slice(1).map(c=>c[0])];
-  return[0,...ranks.slice(0,5)];
+  if(counts[0][1]===2)return[1,counts[0][0],...counts.slice(1).map(c=>c[0]).slice(0,3)];
+  return[0,...ranks.filter(r=>r>1).slice(0,5)];
 }
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
+const pokerCmp=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d;}return 0;}; /* v312 comparaison numérique, jamais join(',') */
 async function miniPoker(ctx){
   await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
-  const players=ctx.al.slice(), chips={}, gone=new Set();players.forEach(i=>{chips[i]=1000;if(ctx.pid)pkGone.delete(ctx.pid(i));}); /* v190 : nouvelle partie, personne n'est « parti » d'avance */
+  const players=(ctx.al||[]).slice(), chips={}, gone=new Set(); if(players.length<2)return null;players.forEach(i=>{chips[i]=1000;if(ctx.pid)pkGone.delete(ctx.pid(i));}); /* v190 : nouvelle partie, personne n'est « parti » d'avance */
   let dealer=0,hand=0;
   while(players.filter(i=>chips[i]>0&&!gone.has(i)).length>=2||pkPending.length){hand++;
     while(pkPending.length&&players.length<10){const j=pkPending.shift();if(players.some(i=>globalThis.__pl[i]&&globalThis.__pl[i].pid===j.pid))continue;const idx=globalThis.__pl.push({k:j.k,pid:j.pid,name:CH[j.k].nick,bot:false,alive:true,ls:'',turn:false,done:false,ctl:{mode:'none'}})-1;claims[j.k]={pid:j.pid,name:CH[j.k].nick};players.push(idx);chips[idx]=1000;pushLanes();syncAll();}
@@ -4585,8 +4608,10 @@ async function miniPoker(ctx){
     for(const stageCards of [0,3,1,1]){
       for(let k=0;k<stageCards;k++)community.push(deck.pop());
       if(alive.filter(i=>!folded.has(i)).length<2)break;
-      for(const p of alive){
-        if(folded.has(p)||chips[p]<=0)continue;
+      const acted=new Set(); let raises=0, guard=0; /* v312 égalisation : on reparle jusqu'à mises égales (max 4 relances/rue) */
+      while(guard++<200){
+        const p=alive.find(i=>!folded.has(i)&&chips[i]>0&&(!acted.has(i)||bet[i]<Math.max(...alive.map(x=>bet[x]))));
+        if(p==null)break;
         if(alive.filter(i=>!folded.has(i)).length<2)break;
         const toCall=Math.max(...alive.map(i=>bet[i]))-bet[p];
         show(toCall>0?`À ${ctx.name(p)} : suivre ${toCall}, relancer ou se coucher`:`À ${ctx.name(p)} de parler`,p,false);
@@ -4597,30 +4622,34 @@ async function miniPoker(ctx){
           return{b:0,t:rnd(900,2200)};};
         if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){folded.add(p);gone.add(p);lastAct={type:'fold',by:ctx.name(p),n:Date.now()};continue;}
         const ans=await Promise.race([ctx.collect([p],15000,100000,strength,(i,v)=>[0,1,2].includes(v)||(v>=1000&&v<=100000)), /* 15 secondes maximum par coup */
-          new Promise(r=>{const iv=setInterval(()=>{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* parti pendant son tour : couché tout de suite, on n'attend pas */
+          new Promise(r=>{const iv=setInterval(()=>{try{if(!ctx.bot(p)&&((ctx.online&&!ctx.online(p))||(ctx.pid&&pkGone.has(ctx.pid(p))))){clearInterval(iv);gone.add(p);r({})}}catch(e){clearInterval(iv);r({})}},400);setTimeout(()=>clearInterval(iv),16000)})]); /* v312 stop/players vide : intervalle annulé, aucun crash */
         const act=ans[p]?ans[p].b:(toCall>0?0:1); /* pas de réponse : couché si mise à suivre, sinon parole */
         lastAct={type:act===0?'fold':(act===2||act>=1000)?'raise':toCall>0?'call':'check',by:ctx.name(p),n:Date.now()};
+        acted.add(p);
         if(act===0)folded.add(p); /* se coucher, c'est se coucher, même sans mise à suivre */
-        else if(act===2||act>=1000)put(p,toCall+(act>=1000?act-1000:50));
-        else put(p,toCall);
+        else if((act===2||act>=1000)&&raises<4){raises++;put(p,toCall+(act>=1000?act-1000:50));}
+        else put(p,toCall); /* relance au-delà du plafond de rue = suivre */
         if(alive.filter(i=>!folded.has(i)).length<2)break; /* il n'en reste qu'un : la main est finie tout de suite */
       }
     }
     const contenders=alive.filter(i=>!folded.has(i));
-    let winner=contenders[0],best=null,bestName='';
+    if(!contenders.length)break; /* v312 tous partis : main annulée, aucun crash */
+    let winners=[contenders[0]],best=null,bestName='';
     if(contenders.length>1){
       while(community.length<5)community.push(deck.pop());
       for(const p of contenders){const ev=pokerEval([...hole[p],...community]);
-        if(!best||ev.join(',')>best.join(',')){best=ev;winner=p;bestName=POKER_NAMES[ev[0]];}}
+        if(!best||pokerCmp(ev,best)>0){best=ev;winners=[p];bestName=POKER_NAMES[ev[0]];}
+        else if(pokerCmp(ev,best)===0)winners.push(p);}
     }
-    chips[winner]+=pot;
+    const winner=winners[0], share=Math.floor(pot/winners.length);
+    winners.forEach((p,k)=>{chips[p]+=share+(k===0?pot-share*winners.length:0);}); /* v312 split pot, reste au premier */
     const elim=alive.filter(i=>chips[i]<=0).map(i=>ctx.name(i));
-    show(`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true,
+    show(winners.length>1?`🤝 Pot partagé : ${winners.map(p=>ctx.name(p)).join(' et ')} (${share} € chacun)${bestName?' avec '+bestName:''} !`:`🏆 ${ctx.name(winner)} remporte ${pot} €${bestName?' avec '+bestName:''} !`,-1,true,
       {n:ctx.name(winner),u:ctx.face?ctx.face(winner).u:'',avatar:ctx.face?ctx.face(winner).avatar:'',pot,handName:bestName,cards:hole[winner],community,elim,left:players.filter(i=>chips[i]>0&&!gone.has(i)).length});
     await ctx.sleep(2800);
     dealer++;
   }
-  const sorted=players.slice().sort((a,b)=>chips[b]-chips[a]);
+  const sorted=players.slice().sort((a,b)=>chips[b]-chips[a]); if(!sorted.length)return null;
   ctx.stage(`<div class="theme">🃏 POKER</div><div class="qtxt">🏆 ${esc(ctx.name(sorted[0]))} : ${chips[sorted[0]]} €</div>`,'POKER');
   ctx.noCtl();ctx.push();await ctx.sleep(3000);
   return{champion:sorted[0],out:sorted.slice(1).reverse()};
@@ -4685,13 +4714,12 @@ async function miniLettre(ctx) {
       if (!dictOk(w)) { render('❌ Mot inconnu du dictionnaire : ' + esc(w)); return; }
       used.add(w); found[i].push(w); scores[i] += 10; ctx.ls(i, scores[i] + ' pts');
       render('✔ ' + esc(ctx.name(i)) + ' : ' + esc(w) + ' (+10 pts)');
-    }, (i, emit) => { const pool = [...DICT_FR].filter(w => w[0] === letter.toLowerCase()); let k = 0; const iv = setInterval(() => { if (k >= 4 || !pool.length) { clearInterval(iv); return; } emit(0, 100); k++; }, 4000); return () => clearInterval(iv); }, () => false);
+    }, (i, emit) => { const pool = [...DICT_FR].filter(w => w[0] === letter.toLowerCase()); let k = 0; const iv = setInterval(() => { try { if (k >= 4 || !pool.length) { clearInterval(iv); return; } emit(0, 100); k++; } catch (e) { clearInterval(iv); } }, 4000); return () => clearInterval(iv); }, () => false);
     ctx.noCtl(); ctx.push();
     ctx.stage('<div class="lettre-game"><div class="lettre-title">Manche ' + (manche + 1) + '/3 terminée</div><div class="lettre-rank">🏆 ' + rank() + '</div></div>', 'LE PLUS DE MOTS EN 1 MINUTE');
     await sleep(3000 / TS);
   }
-  const sorted = al.slice().sort((a, b) => scores[b] - scores[a]);
-  return sorted[sorted.length - 1];
+  return tieLoser(al, i => scores[i]); /* v312 égalité en dernière place : personne éliminé */
 }
 const PUB_RFN = { lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGrimSlideshow(r) { /* v295 : diaporama personne par personne, en boucle, SUIVANT pour tous (elimines compris) */
@@ -4713,8 +4741,8 @@ async function pubGame(r) {
       elim.length = 0;
       r.curKind = schedule[party - 1] || r.curKind || ''; { const act=r.players.filter(p=>!p.kicked); if(act.length===2)r._lastVs={key:act.map(p=>p.pid).sort().join('|'),at:Date.now()}; } /* v295 */ pubSendRoom(r, { t: 'intro', names: r.players.filter(p => !p.kicked).map(p => p.name), vs: pubVs(r, r.players.map((p, i) => i).filter(i => !r.players[i].kicked)), ms: 5200 });
       await pubSleep(r, 5400);
-      let n = 0, bag = [], last = null, ties = 0;
-      while (pubAlive(r).length > 1 && (schedule.length === 1 || n < 1)) {
+      let n = 0, bag = [], last = null, ties = 0, soloWinner = null;
+      while ((pubAlive(r).length > 1 || (schedule[party - 1] === 'mots' && soloWinner == null)) && (schedule.length === 1 || n < 1)) {
         n = party;
         r.players.forEach(p => { p.done = false; p.turn = false; if (p.alive) p.ls = ''; }); pubNoCtl(r); pubPushLanes(r); pubSyncRoom(r);
         const alN = pubAlive(r).length, hum = pubAlive(r).filter(i => !r.players[i].bot).length;
@@ -4726,6 +4754,7 @@ async function pubGame(r) {
         if (!r.cfg.games.includes(kind)) await pubAnn(r, n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs. On départage avec des questions.', '⚖️');
         if (n > 1 && pubAlive(r).length > 2) { pubSendRoom(r, { t: 'vs', vs: pubVs(r, pubAlive(r)), ms: 3800 }); await pubSleep(r, 4100); }
         const loser = await PUB_RFN[kind](r, n);
+        if (loser && loser.solo != null) { soloWinner = loser.solo; break; } /* v312 mots solo : fin, personne éliminé */
         ties = loser === null ? ties + 1 : 0;
         if (loser === null && ties >= 2) { // deux égalités de suite : tirage au sort entre les ex æquo
           const al = pubAlive(r), cand = lastTie.filter(i => al.includes(i)), x = pick(cand.length ? cand : al), p = r.players[x]; ties = 0;
@@ -4743,10 +4772,10 @@ async function pubGame(r) {
         }
         if (!pubHumans(r).some(p => p.alive) && pubAlive(r).length > 1) break;
       }
-      const w = pubAlive(r)[0];
+      const w = soloWinner != null ? soloWinner : pubAlive(r)[0];
       if (w != null) {
         wins[w]++; try{if(!TOURNEY_KINDS.has(r.curKind)){statOf(r.players[w],r.curKind||'').w++; elim.forEach(i=>statOf(r.players[i],r.curKind||'').l++)}}catch(e){}
-        const ranking = [...pubAlive(r), ...elim.slice().reverse()];
+        const ranking = soloWinner != null ? [soloWinner, ...r.players.map((p, i) => i).filter(i => i !== soloWinner && !p.kicked)] : [...pubAlive(r), ...elim.slice().reverse()];
         r.players.forEach((p,i)=>{ if (!p.kicked && !elim.includes(i)) points[i] += 10; });
         r.players.forEach((p, i) => p.ls = (points[i] || 0) + ' pts'); pubPushLanes(r);
         if (party < schedule.length) {
@@ -4779,11 +4808,11 @@ async function startGame() {
   clientWarm();
   const gid = ++gameId;
   players = []; CH.forEach((c, k) => { const x = claims[k]; if (x) players.push({ k, pid: x.pid, name: x.name, bot: !!x.bot, alive: true, ls: '', turn: false, done: false, ctl: { mode: 'none' } }); });
-  if (players.length < 2) { players = []; return; }
+  if (players.length < 1 || (players.length < 2 && ![...cfg.rounds].every(g => g === 'mots'))) { players = []; return; } /* v312 solo mots */
   if (!cfg.themes.size) allThemes().forEach(t => cfg.themes.add(t));
   const hasL = LS.some(l => cfg.themes.has(l.theme)) || [...studioL.values()].some(l => cfg.themes.has(tk(l.theme)));
   const av = roundAvail();
-  let enabled = Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]);
+  let enabled = gamesForCount(Object.keys(RDEF).filter(r => cfg.rounds.has(r) && av[r]), players.length);
   if (!enabled.length) enabled = Object.keys(RDEF).filter(r => av[r]);
   let bag = [], lastR = null;
   const nextRound = () => { const alN = aliveIdx().length, hum = aliveIdx().filter(i => !players[i].bot).length, P0 = enabled.filter(r => (r !== 'intrus' || alN >= 3) && (r !== 'draw' || (alN >= 3 && hum >= 1)) && (r !== 'imit' || hum >= 1) && (r !== 'grim' || (alN >= 2 && hum >= 1 && players.length >= 3))), P = P0.length ? P0 : (['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]).length ? ['quiz', 'liste', 'blur', 'cases'].filter(r => av[r]) : ['quiz']); bag = bag.filter(r => P.includes(r)); if (!bag.length) { bag = shuffle(P); if (bag.length > 1 && bag[bag.length - 1] === lastR) bag.reverse(); } lastR = bag.pop(); return RFN[lastR]; };
@@ -4808,14 +4837,15 @@ async function startGame() {
         setOv({ k: 'ann', n: party, title: 'JEU ' + party + '/' + schedule.length, rule: 'Tout le monde revient. Que le meilleur gagne !', ic: '🏁', dur: 3000 });
         await sleep(3000); setOv(null);
       }
-      pushLanes(); let ties = 0;
-      while (aliveIdx().length > 1 && (schedule.length === 1 || roundIdx < 1)) {
+      pushLanes(); let ties = 0, soloWinner = null;
+      while ((aliveIdx().length > 1 || (schedule[party - 1] === 'mots' && soloWinner == null)) && (schedule.length === 1 || roundIdx < 1)) {
         const n = party, a = aliveIdx().length;
         players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
         const kindS = schedule[party - 1]; globalThis.__curKind = kindS;
         if (roundIdx > 0 && aliveIdx().length > 2) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => { const st=statOf(players[i],kindS); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: vsMs }); await sleep(vsMs + 300); } const rf = RFN[kindS] || nextRound();
         if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
+        if (loser && loser.solo != null) { soloWinner = loser.solo; roundIdx++; break; }
         ties = loser === null ? ties + 1 : 0;
         if (loser === null && ties >= 2) { // deux égalités de suite : le sort tranche entre les ex æquo (sinon la partie ne finit jamais)
           const al = aliveIdx(), cand = lastTie.filter(i => al.includes(i)), x = pick(cand.length ? cand : al); ties = 0; noCtl();
@@ -4826,9 +4856,9 @@ async function startGame() {
         else await eliminate(loser, n);
         roundIdx++;
       }
-      const w = aliveIdx()[0] ?? players.map((p,i)=>i).sort((a,b)=>points[b]-points[a])[0];
+      const w = soloWinner != null ? soloWinner : (aliveIdx()[0] ?? players.map((p,i)=>i).sort((a,b)=>points[b]-points[a])[0]);
       if (w != null) { wins[w]++; try{if(!TOURNEY_KINDS.has(globalThis.__curKind)){statOf(players[w],globalThis.__curKind||'').w++; elimOrder.forEach(i=>statOf(players[i],globalThis.__curKind||'').l++)}}catch(e){} }
-      const ranking = [...aliveIdx(), ...elimOrder.slice().reverse()];
+      const ranking = soloWinner != null ? [soloWinner, ...players.map((p, i) => i).filter(i => i !== soloWinner)] : [...aliveIdx(), ...elimOrder.slice().reverse()];
       players.forEach((p,i)=>{ if (!elimOrder.includes(i)) points[i] += 10; });
       noCtl(); players.forEach((p, i) => p.ls = points[i] + ' pts'); pushLanes();
       if (party < schedule.length) {
