@@ -1294,7 +1294,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v311';
+const APP_VER='Version 25/12 · v312';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1645,7 +1645,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
 const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2};
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -4787,9 +4787,9 @@ window.addEventListener('popstate',()=>{
  if(studio&&studio.classList.contains('on')){studio.classList.remove('on');return}
  const sheet=document.getElementById('wzsheet');
  if(sheet&&sheet.classList.contains('on')){sheet.classList.remove('on');return}
+ if(phase==='game'||(space==='public'&&pubRoom&&pubRoom.room&&pubRoom.room.phase==='playing')){goMenu();return} /* v312 partie en cours prioritaire : retour ne rouvre jamais le salon */
  if(space==='family'&&phase==='lobby'&&wzF>0){wzNav('family','prev');return}
  if(space==='public'&&wzP>0){wzNav('public','prev');return}
- if(phase==='game'){goMenu();return}
  if(space!=='home'){const m=document.querySelector('[data-menu],#menuBtn,.menubtn,#menub');if(m)m.click();else goMenu()}
 });
 </script>
