@@ -8,11 +8,27 @@ const { SC, QS, THEMES, LS } = require(DATAJS);
 const CH0 = [{id:'mamie',nick:'MAMIE',color:'#ffd400'},{id:'mini',nick:'MINI',color:'#7cff00'},{id:'lunettes',nick:'LUNETTES',color:'#ff2bd6'},{id:'barbe',nick:'LE BARBU',color:'#00e5ff'},{id:'chapeau',nick:'CHAPEAU',color:'#ff7a1a'},{id:'sourire',nick:'SOURIRE',color:'#b46bff'}];
 const PUB_CHARS = [{id:'pubfox',nick:'Renard',color:'#ffd400',avatar:'🦊'},{id:'pubpanda',nick:'Panda',color:'#7cff00',avatar:'🐼'},{id:'pubbot',nick:'Robot',color:'#00e5ff',avatar:'🤖'},{id:'publion',nick:'Lion',color:'#ff7a1a',avatar:'🦁'},{id:'pubfrog',nick:'Grenouille',color:'#22c55e',avatar:'🐸'},{id:'pubuni',nick:'Licorne',color:'#ff2bd6',avatar:'🦄'},{id:'pubocto',nick:'Poulpe',color:'#b46bff',avatar:'🐙'},{id:'pubowl',nick:'Hibou',color:'#38bdf8',avatar:'🦉'}];
 const FAM_FILES = new Set(CH0.map(c=>c.id+'.jpg'));
+/* v309 allowlist publique : seuls ces fichiers sortent sur le service public,
+   tout le reste (photos famille g_*, voix v_t/v_w, captures, maquettes,
+   icônes famille, dict-fr.js…) répond 404 en URL directe. */
+const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.webmanifest','icon-public.png','cartes.png','tomate.png','tomate-splat.png',
+  'dam-coup.mp3','ech-coup.mp3','ech-prise.mp3','pk-carte.mp3','pk-jetons.mp3','pk-retourne.mp3','pk-toque.mp3',
+  'son-defaite.mp3','son-ovation.mp3','son-podium.mp3','son-splat.mp3','son-victoire.mp3','feux-artifice.mp3',
+  'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
+  'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3']);
+const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo'].map(n => 'snd/' + n + '.mp3'));
+const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
 const ADMIN = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_CODE || '');
-const PUBLIC_ONLY = process.env.PUBLIC_ONLY === '1'; // v297 : service public séparé, aucune entrée famille ; service famille = accès libre direct (décision Jonathan), seul l'admin reste protégé par mot de passe
+/* v309 fail-closed : famille UNIQUEMENT si FAMILY_ONLY=1 explicite ou service famille
+   configuré (nom/hostname Render jeux-tubiana) ; PUBLIC_ONLY=1 force le public.
+   Sans aucune variable : public, jamais famille par défaut. Accès famille libre
+   (choix du propriétaire), seul l'admin reste protégé. */
+const FAMILY_SERVICE = process.env.PUBLIC_ONLY !== '1' && (process.env.FAMILY_ONLY === '1' || process.env.RENDER_SERVICE_NAME === 'jeux-tubiana' || process.env.RENDER_EXTERNAL_HOSTNAME === 'jeux-tubiana.onrender.com');
+const PUBLIC_ONLY = !FAMILY_SERVICE;
+console.log('Mode service :', PUBLIC_ONLY ? 'PUBLIC (aucune entrée famille)' : 'FAMILLE (accès libre, admin protégé)');
 const adminFails = new Map(); // ip -> {n, until, at}
 const famTokens = new Map(); // jeton de session famille émis automatiquement à l'entrée libre -> {pid, exp} ; aucun mot de passe famille
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
@@ -198,10 +214,10 @@ const server = http.createServer((req, res) => {
   if (u === '/backup' || u === '/restore') {
     if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
     if (u === '/backup') {
-      const d = { app: 'tubiana-battle', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
+      const d = { app: 'genere-et-joue', v: 1, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] };
       logH('export-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
       d.hs = hist;
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="tubiana-battle-sauvegarde.json"' });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="genere-et-joue-sauvegarde.json"' });
       return res.end(JSON.stringify(d));
     }
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
@@ -210,7 +226,7 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       if (big) return;
       try {
-        const d = JSON.parse(body); if (!d || d.app !== 'tubiana-battle') throw new Error('format');
+        const d = JSON.parse(body); if (!d || !/^(genere-et-joue|.+-battle)$/.test(String(d.app || ''))) throw new Error('format');
         applyData(d); syncThemes(); saveStudio(); pushLobby(); logH('import-fichier', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages');
         res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }));
       } catch (e) { res.writeHead(400); res.end('Fichier invalide'); }
@@ -236,11 +252,15 @@ const server = http.createServer((req, res) => {
   if (ms) { const sn = studioS.get(ms[1]); if (!sn || PUBLIC_ONLY) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(sn.wav, 'base64')); }
   const mc = /^\/c\/([a-zA-Z0-9_-]+)\.jpg$/.exec(u);
   if (mc) { const ch = CH.find(x => x.id === mc[1]); if (!ch || !ch.img || PUBLIC_ONLY) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }); return res.end(Buffer.from(ch.img.split(',')[1], 'base64')); }
-  { const bnF = path.basename(u).toLowerCase(); if ((FAM_FILES.has(bnF) || /^v_[tw]\d\.mp3$/.test(bnF)) && PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } }
   if (u === '/') u = '/index.html';
-  { const bn0 = path.basename(u).toLowerCase(); if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); } }
-  { const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA); if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); } }
-  if (/^\/(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(u) && PUBLIC_ONLY) u = '/icon-public.png'; // v297 : icône famille libre sur le service famille, jamais sur le service public
+  if (/^\/(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(u) && PUBLIC_ONLY) u = '/icon-public.png'; // icône publique sur le service public, icône famille sur le service famille
+  if (PUBLIC_ONLY) { if (!pubFileOk(u)) { res.writeHead(404); return res.end('Introuvable'); } } // v309 : allowlist, tout le reste 404 en public
+  else {
+    const bn0 = path.basename(u).toLowerCase();
+    if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json', 'dict-fr.js'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); }
+    const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_]+\.mp3$/.test(u.slice(1));
+    if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
+  }
   if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 22 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
@@ -337,7 +357,7 @@ function ghReq(method, p, body, raw) {
   return new Promise(res => {
     try {
       const u = new URL(GH_API + p), mod = u.protocol === 'https:' ? require('https') : require('http'), pl = body ? JSON.stringify(body) : null;
-      const rq = mod.request({ method, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, headers: { 'User-Agent': 'tubiana-battle', Authorization: 'Bearer ' + GH_TOKEN, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', ...(pl ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(pl) } : {}) }, timeout: 60000 }, r => {
+      const rq = mod.request({ method, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, headers: { 'User-Agent': 'genere-et-joue', Authorization: 'Bearer ' + GH_TOKEN, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', ...(pl ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(pl) } : {}) }, timeout: 60000 }, r => {
         const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => res({ s: r.statusCode, b: Buffer.concat(ch).toString('utf8') }));
       });
       rq.on('error', e => res({ s: 0, b: String(e.message) })); rq.on('timeout', () => { rq.destroy(); res({ s: 0, b: 'timeout' }); });
@@ -345,9 +365,9 @@ function ghReq(method, p, body, raw) {
     } catch (e) { res({ s: 0, b: String(e.message) }); }
   });
 }
-const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt jeux-tubiana.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
+const ghMsg = r => { let m = ''; try { m = JSON.parse(r.b).message || ''; } catch (e) { } return r.s === 403 || r.s === 401 ? 'GitHub refuse (' + r.s + ') : le jeton n’a pas le droit d’écrire. Sur GitHub, dans le jeton, mets « Contents : Read and write » et choisis bien le dépôt du jeu.' + (m ? ' [' + m.slice(0, 80) + ']' : '') : '(' + r.s + ') ' + m.slice(0, 80); };
 const hashOf = () => { const d = backupData(); delete d.hs; return require('crypto').createHash('md5').update(JSON.stringify(d)).digest('hex'); };
-const backupData = () => ({ app: 'tubiana-battle', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
+const backupData = () => ({ app: 'genere-et-joue', v: 1, hs: hist, t: [...studioT.values()], q: [...studioQ.values()], p: [...studioP.values()], l: [...studioL.values()], g: [...studioG.values()], s: [...studioS.values()], m: [...studioM.values()], cc: [...chCustom.values()], co: chOv, ch: [...chHidden] });
 async function cloudSave(mode) {
   if (!ghOn()) return { ok: false, msg: 'Pas configuré (GITHUB_TOKEN et GITHUB_REPO manquent).' };
   const R = '/repos/' + GH_REPO, txt = JSON.stringify(backupData());
@@ -378,7 +398,7 @@ async function cloudLoad(mode, name) {
   const r = await ghReq('GET', '/repos/' + GH_REPO + '/contents/' + file + '?ref=backup', null, true);
   if (r.s === 404) return { ok: false, msg: 'Aucune sauvegarde trouvée.' };
   if (r.s !== 200) return { ok: false, msg: 'GitHub a refusé. ' + ghMsg(r) };
-  try { const d = JSON.parse(r.b); if (!d || d.app !== 'tubiana-battle') throw 0; applyData(d); syncThemes(); saveStudio(); pushLobby(); logH(mode === 'boot' ? 'import-cloud-auto' : 'import-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages'); return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }; }
+  try { const d = JSON.parse(r.b); if (!d || !/^(genere-et-joue|.+-battle)$/.test(String(d.app || ''))) throw 0; applyData(d); syncThemes(); saveStudio(); pushLobby(); logH(mode === 'boot' ? 'import-cloud-auto' : 'import-cloud', true, studioQ.size + ' questions, ' + studioL.size + ' listes, ' + studioP.size + ' photos, ' + chCustom.size + ' personnages'); return { ok: true, q: studioQ.size, l: studioL.size, p: studioP.size, c: chCustom.size }; }
   catch (e) { return { ok: false, msg: 'Sauvegarde illisible.' }; }
 }
 function scheduleCloud() {
@@ -411,7 +431,7 @@ const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash
 const accounts = new Map(); // email -> compte joueur
 const GJ = { orders: [], bugs: [], audit: [], promptLog: [], globalDay: '', globalGen: 0, quotaAlertDay: '', freeClaims: {} }; // état admin/anti-abus, persisté avec les comptes
 const refIndex = new Map(); // reference_id Polar -> email
-const POLAR_MARKET_LINKS = { 190: process.env.POLAR_LINK_MARKET_190 || '', 290: process.env.POLAR_LINK_MARKET_290 || '', 490: process.env.POLAR_LINK_MARKET_490 || '' }; // produits Polar à l'unité, compte de Jonathan
+const POLAR_MARKET_LINKS = { 190: process.env.POLAR_LINK_MARKET_190 || '', 290: process.env.POLAR_LINK_MARKET_290 || '', 490: process.env.POLAR_LINK_MARKET_490 || '' }; // produits Polar à l'unité, compte du propriétaire
 let accLoaded = false, accSaveTm = null;
 const isAdminAcc = a => !!(a && String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).includes(String(a.email || '').toLowerCase()));
 const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
@@ -946,7 +966,7 @@ async function authHttp(req, res, u) {
   return false;
 }
 
-/* ---------- v240 dashboard admin (Jonathan seul, /admin, non indexé) ---------- */
+/* ---------- v240 dashboard admin (propriétaire seul, /admin, non indexé) ---------- */
 const adminEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const adminLoginHits = new Map();
 function adminAudit(email, action, detail) { GJ.audit.push({ at: Date.now(), email, action, detail: String(detail || '').slice(0, 200) }); if (GJ.audit.length > 1000) GJ.audit.shift(); accSave(); }
@@ -954,7 +974,7 @@ function adminAccount(req) { const p = verifyTok(String(req.headers.authorizatio
 const csvEsc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
 async function adminHttp(req, res, u) {
   const qs = new URLSearchParams((req.url.split('?')[1]) || '');
-  if (u === '/admin/status' && req.method === 'GET') return jsonRes(res, 200, { ok: true, adminConfigured: adminEmails().length > 0, adminHints: adminEmails().map(e => ({ debut: e.slice(0, 2) + '…', domaine: e.split('@')[1] || '', longueur: e.length })), authSecretConfigured: !!process.env.AUTH_SECRET, emailConfigured: !!process.env.RESEND_API_KEY, googleConfigured: !!process.env.GOOGLE_CLIENT_ID, databaseConfigured: !!process.env.DATABASE_URL });
+  if (u === '/admin/status' && req.method === 'GET') return jsonRes(res, 200, { ok: true, adminConfigured: adminEmails().length > 0, authSecretConfigured: !!process.env.AUTH_SECRET, emailConfigured: !!process.env.RESEND_API_KEY, googleConfigured: !!process.env.GOOGLE_CLIENT_ID, databaseConfigured: !!process.env.DATABASE_URL });
   if (u === '/admin' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }); return res.end(ADMIN_HTML); }
   if (u === '/admin/login' && req.method === 'POST') {
     const ip = ipOf(req), now = Date.now(); const hits = (adminLoginHits.get(ip) || []).filter(x => now - x < 3600000);
@@ -1102,16 +1122,16 @@ h2{font-size:21px;font-weight:900;margin:26px 0 12px}
 .pill.ok{background:#DDEBD9;color:#2F5D46}.pill.wait{background:#FBE3C8;color:#A0522D}.pill.late{background:#F8D7CE;color:#9C3320}
 .btn{border:0;border-radius:14px;padding:11px 18px;font-weight:900;font-size:14.5px;cursor:pointer;font-family:inherit}
 .btn.go{background:#2F5D46;color:#FFF8E7;box-shadow:0 4px 0 #1E4030}
-.btn.pay{background:#C65D2E;color:#fff;box-shadow:0 4px 0 #8F3F1B}
+.btn.pay{background:#A8431F;color:#fff;box-shadow:0 4px 0 #8F3F1B}
 .btn.ghost{background:#F3E7C8;color:#5C4B33}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .empty{color:#776857;font-weight:600;padding:8px 0}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#241B12;color:#FFF3D6;border-radius:999px;display:flex;gap:4px;padding:7px;box-shadow:0 10px 30px rgba(36,27,18,.35);z-index:5}
 nav a{color:#FFF3D6;text-decoration:none;font-weight:800;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer}
-nav a.on{background:#C65D2E;color:#fff}
+nav a.on{background:#A8431F;color:#fff}
 nav .cnt{background:#FFF3D6;color:#241B12;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:5px}
-.foot{color:#9A8A72;font-weight:600;font-size:12.5px;margin-top:26px;text-align:center}
-.foot a{color:#A0522D;font-weight:800}
+.foot{color:#65543F;font-weight:600;font-size:12.5px;margin-top:26px;text-align:center}
+.foot a{color:#8F4520;font-weight:800}
 .loginbox{max-width:560px;margin:40px auto}
 .msg{font-weight:700;margin:12px 0;color:#9C3320}
 @media(max-width:820px){.kpis{grid-template-columns:1fr 1fr}.kpi.alert{grid-column:span 2}.actions{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}h1{font-size:29px}nav{width:calc(100% - 20px);justify-content:space-around}nav a{padding:9px 7px;font-size:12.5px;white-space:nowrap}.topright{align-items:flex-start}}
@@ -1120,7 +1140,7 @@ nav .cnt{background:#FFF3D6;color:#241B12;border-radius:999px;padding:1px 7px;fo
 <div id="checking" class="card loginbox"><h1>Admin Génère &amp; Joue</h1><p class="sub" id="checkMsg">Vérification de ta session…</p><p style="margin-top:16px" class="btns"><button class="btn ghost" id="retryBtn">Réessayer</button><a href="/auth/google?next=admin"><button class="btn go" type="button">Se connecter avec Google</button></a></p></div>
 <div id="login" class="card loginbox" style="display:none"><h1>Admin Génère &amp; Joue</h1><p class="sub">Accès réservé. Connecte-toi avec ton Gmail admin : l’accès au dashboard est ensuite direct.</p><p class="msg" id="loginMsg"></p><p class="btns"><a href="/auth/google?next=admin"><button class="btn go" type="button">Se connecter avec Google</button></a><button class="btn ghost" id="sessBtn">Réessayer ma session</button></p></div>
 <div id="app" style="display:none">
-<div class="top"><div><div class="eyebrow">GÉNÈRE &amp; JOUE · ADMIN</div><h1>Bonjour Jonathan</h1><div class="sub" id="subline">Chargement…</div></div><div class="topright"><div class="badge" id="verBadge">● Site en ligne</div></div></div>
+<div class="top"><div><div class="eyebrow">GÉNÈRE &amp; JOUE · ADMIN</div><h1>Tableau de bord</h1><div class="sub" id="subline">Chargement…</div></div><div class="topright"><div class="badge" id="verBadge">● Site en ligne</div></div></div>
 <input class="search" id="q" placeholder="🔍&nbsp; Chercher un client, une commande, un jeu…">
 <div id="out"></div>
 <div class="foot">Données réelles de ton site · <a href="#" id="csvBtn">Exporter les commandes (CSV)</a> · <a href="https://polar.sh/dashboard" target="_blank" rel="noopener">Voir Polar (frais et net)</a></div>
@@ -1240,10 +1260,10 @@ setTimeout(()=>{if($('#checking').style.display!=='none'&&$('#app').style.displa
 </script></body></html>`;
 
 
-/* ---------- marketplace créateurs (décision Jonathan) ----------
+/* ---------- marketplace créateurs (décision du propriétaire) ----------
    Achat à l'unité sur son compte Polar (produits par prix, liens en variables
    POLAR_LINK_MARKET_190/290/490), 100 % chez lui, 70 % dus au créateur,
-   virement manuel par Jonathan via IBAN sous 48 h, jamais automatique. */
+   virement manuel par le propriétaire via IBAN sous 48 h, jamais automatique. */
 GJ.market = GJ.market || { listings: [], sales: [], payouts: [], reports: [], reviews: [] };
 GJ.market.sellers = GJ.market.sellers || {};
 function ensureLettreListing() { /* Le plus de mots en 1 minute : jeu à l'unité 2,90 € visible dans les Créations des utilisateurs */
@@ -1510,7 +1530,7 @@ wss.on('connection', (ws, req) => {
       const ip = ipOf(req), adm = !!m.at && adminTokenOk(m.at, pid); // ?admin= retiré : plus aucun mot de passe accepté en hello/URL
       let space = ['home', 'family', 'public'].includes(m.space) ? m.space : 'home';
       if (PUBLIC_ONLY) { if (space === 'family') space = 'home'; }
-      else space = 'family'; // v297 : accès famille libre, entrée directe, aucun mot de passe famille (décision Jonathan)
+      else space = 'family'; // accès famille libre sur le service famille uniquement (v309 fail-closed)
       const famAuth = !PUBLIC_ONLY; // session famille émise automatiquement, seul l'admin demande un mot de passe
       conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
       if (famAuth) issueFamToken(conns.get(ws));
@@ -2114,7 +2134,7 @@ let wikiErr = '', wikiStreak = 0, wikiBadUntil = 0, wikiOk = 0; // diagnostic Wi
 const wikiBad = () => Date.now() < wikiBadUntil;
 const okWikiUrl = u => /^https:\/\/upload\.wikimedia\.org\/[\w%.\/()\-,'!~*]+$/.test(u) && u.length < 400;
 async function getJson(u, ms = 6000) { let r = await getJson1(u, ms); if (!r) { await new Promise(x => setTimeout(x, 800)); r = await getJson1(u, ms + 3000); } return r; }
-function getJson1(u, ms) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'TubianaBattle/1.0 (https://github.com/john198719/jeux-tubiana; jeu familial prive) node', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { wikiErr = 'HTTP ' + r.statusCode; r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { wikiErr = 'délai dépassé'; rq.destroy(); res(null); }); rq.on('error', e => { wikiErr = String(e && (e.code || e.message) || 'erreur réseau'); res(null); }); } catch (e) { res(null); } }); }
+function getJson1(u, ms) { return new Promise(res => { try { const mod = u.startsWith('https') ? require('https') : require('http'); const rq = mod.get(u, { headers: { 'User-Agent': 'GenereEtJoue/1.0 node', Accept: 'application/json' } }, r => { if (r.statusCode !== 200) { wikiErr = 'HTTP ' + r.statusCode; r.resume(); return res(null); } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; if (b.length > 200000) rq.destroy(); }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } }); }); rq.setTimeout(ms, () => { wikiErr = 'délai dépassé'; rq.destroy(); res(null); }); rq.on('error', e => { wikiErr = String(e && (e.code || e.message) || 'erreur réseau'); res(null); }); } catch (e) { res(null); } }); }
 async function landmarkImg(t) {
   if (t.startsWith('pool:')) return POOLIDX.has(t.slice(5)) ? 'pool/' + t.slice(5) + '.jpg' : '';
   if (lmCache.get(t)) return lmCache.get(t);
@@ -2838,7 +2858,7 @@ async function roundDraw(n) {
 }
 
 /* ---------- IMITE LE SON ---------- */
-/* Pack meme de Jonathan (v15) : 40 sons sélectionnés parmi ses 152 memes, coupés à 4 s max.
+/* Pack meme du propriétaire (v15) : 40 sons sélectionnés parmi ses 152 memes, coupés à 4 s max.
    Tirage : ses memes seuls + sons du Studio. */
 const IMIT = [['m2_letsgo', 'Let\'s go !', '🔥'], ['m2_huh', 'Huh ?', '🤨'], ['m2_aayein', 'Aayein ?!', '😳'], ['m2_huss', 'Huss huss huss', '🐍'], ['m2_bruh', 'Bruh…', '😐'], ['m2_coincoin', 'Coin coin', '🦆'], ['m2_getout', 'Get out !', '🚪'], ['m2_bing', 'Bing bing bing', '🔔'], ['m2_djstop', 'DJ stop', '🛑'], ['m2_crihorreur', 'Cri d\'horreur', '😱'], ['m2_choc', 'Choc !', '😲'], ['m2_what', 'What ?!', '🤯'], ['m2_ohmygod', 'Oh my god !', '🙀'], ['m2_legodie', 'Lego die', '🧱'], ['m2_patrick', 'Patrick', '⭐'], ['m2_tacobell', 'Taco Bell', '🔔'], ['m2_faaah', 'Faaah !', '📣'], ['m2_prout', 'Prout', '💨'], ['m2_chat', 'Pas aujourd\'hui, humain !', '🐱'], ['m2_kaiden', 'Cri Kaiden', '😱'], ['m2_wow', 'Wow anime', '✨'], ['m2_tesfou', 'T\'es fou ?!', '🤪'], ['m2_klaxon', 'Klaxon goofy', '📯'], ['m2_emotional', 'Emotional damage', '💔'], ['m2_nuagghh', 'Nuagghh !', '😱'], ['m2_rirechat', 'Rire de chat', '🐱'], ['m2_iloveyou', 'I love you baby', '💕'], ['m2_aww', 'Aww trop mignon', '🥺'], ['m2_nonowait', 'No no wait wait', '✋'], ['m2_grandrire', 'Grand rire', '😂'], ['m2_mimimi', 'Ronflement mimimi', '😴'], ['m2_oiia', 'Oiia oiia', '🐱'], ['m2_voila', 'Voilà comment on fait !', '🎙️'], ['m2_croiseau', 'Cri d\'oiseau', '🐦'], ['m2_sirene', 'Sirène social credit', '🚨'], ['m2_lutteur', 'Cri de lutteur', '💪'], ['m2_rirebebe', 'Rire de bébé', '👶'], ['m2_whatthehell', 'What the hell ?!', '🤯'], ['m2_ohnono', 'Oh no no no !', '😱'], ['m2_crihomme', 'Cri d\'homme', '😱']];
 let imH = null, usedImit = [];
@@ -2905,7 +2925,7 @@ let grH = null, usedGrim = [];
    vote 45 s, résultats 10 s. Photo/vote finissent dès que tout le monde
    a répondu, mais un joueur lent n'est jamais coupé avant la limite. */
 const GR_T = { ann: 5000, study: 6000, ready: 3000, shoot: 45000, photos: 8000, vote: 45000, results: 10000 };
-/* Photos grimaces fournies par Jonathan (v15, 26 photos), note dans SOURCES-GRIMACES.md.
+/* Photos grimaces fournies par le propriétaire (v15, 26 photos), note dans SOURCES-GRIMACES.md.
    Tirage : Studio prioritaire une fois sur deux, sinon photo prédéfinie, visages dessinés en secours quand le pool photo est épuisé. */
 const GR_PHOTOS = [['g_dentsyeux', 'Dents serrées, yeux fous'], ['g_souriregeant', 'Sourire géant, yeux fermés'], ['g_oreillestirees', 'Oreilles tirées, bouche de poisson'], ['g_degout', 'Dégoût, nez plissé'], ['g_visageecrase', 'Visage écrasé par les mains'], ['g_criafro', 'Cri bouche grande ouverte'], ['g_crifurieux', 'Cri furieux'], ['g_degoutprofil', 'Dégoût, dents serrées'], ['g_langueexorbite', 'Langue tirée, yeux exorbités'], ['g_languenez', 'Langue vers le nez'], ['g_mainstete', 'Mains sur la tête, cri'], ['g_dentsgeant', 'Dents serrées en gros plan'], ['g_travers', 'Bouche de travers'], ['g_boucheo', 'Bouche en O'], ['g_langueyeux', 'Langue tirée, yeux écarquillés'], ['g_languefermes', 'Langue tirée, yeux fermés'], ['g_langueecarquilles', 'Langue tirée, yeux écarquillés'], ['g_poisson', 'Bouche de poisson'], ['g_joues', 'Joues gonflées'], ['g_languecote', 'Langue de côté'], ['g_boucheouverte', 'Bouche grande ouverte'], ['g_yeuxcote', 'Regard de côté'], ['g_souriretravers', 'Sourire de travers'], ['g_oreilles', 'Mains sur les oreilles'], ['g_clindoeil', 'Clin d\'œil'], ['g_sourcils', 'Sourcils levés']];
 function pickGrim() {
@@ -3022,13 +3042,15 @@ const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cf
 const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubHumans(r).length).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
-function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(scrubPub(m)); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid) ws.send(s); }
+const pubBanned = (r, c) => !!r && ((r.bannedPids && r.bannedPids.has(c.pid)) || (c.account && c.account.email && r.bannedEmails && r.bannedEmails.has(String(c.account.email).toLowerCase())));
+function pubSendRoom(r, m, exceptPid) { const s = JSON.stringify(scrubPub(m)); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && c.pid !== exceptPid && !pubBanned(r, c)) ws.send(s); }
 function pubLanes(r) {
   return r.players.map((p, i) => ({ i, id: PUB_CHARS[p.k % PUB_CHARS.length].id, color: PUB_CHARS[p.k % PUB_CHARS.length].color, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, alive: p.alive && !p.kicked, ls: p.ls || '', turn: !!p.turn, done: !!p.done, bot: !!p.bot, off: !p.bot && ![...conns.values()].some(c => c.pid === p.pid && c.roomId === r.id), photo: p.bot ? '' : (p.photo || ''), avatar: p.bot ? '🤖' : (p.avatar || '🦊') }));
 }
 function pubSync(ws) {
   const c = conns.get(ws); if (!c || c.space !== 'public') return;
   const r = pubRoomOf(c);
+  if (r && pubBanned(r, c)) { c.roomId = ''; c.pubMic = false; send(ws, { t: 'pubKicked', msg: 'Tu as été exclu de ce salon.' }); send(ws, pubListMsg()); return; }
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
   send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
@@ -3046,7 +3068,7 @@ function pubSyncRoom(r) { for (const [ws, c] of conns) if (c.space === 'public' 
 function pubStage(r, html, title) { r.stage = html; if (title) r.title = title; pubSendRoom(r, { t: 'stage', html, title: r.title }); }
 function pubOv(r, ov) { r.ov = ov; pubSendRoom(r, { t: 'ov', ov }); }
 function pubPushLanes(r) { pubSendRoom(r, { t: 'lanes', lanes: pubLanes(r) }); }
-function pubCtl(r, i, ctl) { const p = r.players[i]; if (!p) return; p.ctl = ctl; if (!p.bot) for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === p.pid) send(ws, Object.assign({ t: 'ctl' }, ctl)); }
+function pubCtl(r, i, ctl) { const p = r.players[i]; if (!p) return; p.ctl = ctl; if (!p.bot) for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === p.pid && !pubBanned(r, c)) send(ws, Object.assign({ t: 'ctl' }, ctl)); }
 function pubNoCtl(r) { r.players.forEach((p, i) => { p.done = false; pubCtl(r, i, { mode: 'none' }); }); }
 const pubSleep = (r, ms) => { const g = r.gid; return new Promise(res => setTimeout(res, ms / TS)).then(() => { if (g !== r.gid || !pubRooms.has(r.id)) throw new Abort(); }); };
 function pubLeave(ws, disconnected) {
@@ -3084,13 +3106,17 @@ function pubDeleteRoom(r, why) {
 function pubKick(r, target, why) {
   const p = r.players.find(x => x.pid === target && !x.bot); if (!p || target === r.hostPid) return false;
   p.kicked = true; p.alive = false; p.ls = 'EXCLU';
-  for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === target) { send(ws, { t: 'pubKicked', msg: 'Tu as été exclu du salon.' }); c.roomId = ''; c.pubMic = false; send(ws, pubListMsg()); }
+  /* v309 : exclusion durable dans ce salon (pid + compte si connecté), retour et spectateur refusés */
+  if (!r.bannedPids) r.bannedPids = new Set(); if (!r.bannedEmails) r.bannedEmails = new Set();
+  r.bannedPids.add(target);
+  for (const [ws, c] of conns) if (c.space === 'public' && c.pid === target) { if (c.account && c.account.email) r.bannedEmails.add(String(c.account.email).toLowerCase()); if (c.roomId === r.id) { send(ws, { t: 'pubKicked', msg: 'Tu as été exclu du salon.' }); c.roomId = ''; c.pubMic = false; send(ws, pubListMsg()); } }
   if (r.hostPid === target) { const h = pubHumans(r)[0]; r.hostPid = h ? h.pid : ''; }
   logH('exclusion-public', true, why);
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); } else { pubSyncRoom(r); pubPushLanes(r); }
   pubPushList(); return true;
 }
 function pubJoin(ws, c, r) {
+  if (r && (pubBanned(r, c) || r.players.some(p => p.pid === c.pid && p.kicked))) { send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); return false; }
   if (!r || r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
   if (pubHumans(r).length >= 8 && !r.players.some(p => p.pid === c.pid)) { send(ws, { t: 'pubErr', msg: 'Salon plein (8 joueurs).' }); return false; }
   pubLeave(ws, false);
@@ -3101,7 +3127,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3180,6 +3206,7 @@ async function pubResumeGame(r,snap){
 }
 function pubHandle(ws, c, m) {
   const r = pubRoomOf(c);
+  if (r && pubBanned(r, c) && !['pubLeave', 'pubCreate', 'pubJoin', 'pubQuick', 'pubList', 'pubProfile', 'auth'].includes(m.t)) { c.roomId = ''; c.pubMic = false; send(ws, { t: 'pubKicked', msg: 'Tu as été exclu de ce salon.' }); send(ws, pubListMsg()); return; }
   switch (m.t) {
     case 'auth': { const p = verifyTok(m.token, 'session'); c.account = p ? (accById(p.uid) || accGet(p.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); if (r) pubSyncRoom(r); break; }
     case 'pubProfile': {
@@ -3209,7 +3236,7 @@ function pubHandle(ws, c, m) {
     case 'pubQuick': {
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
-      const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && !x.pass && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
+      const open = [...pubRooms.values()].filter(x => x.phase === 'lobby' && !x.pass && !pubBanned(x, c) && pubHumans(x).length && pubHumans(x).length < 8).sort((a, b) => pubHumans(b).length - pubHumans(a).length)[0];
       if (open) pubJoin(ws, c, open); else pubCreate(ws, c, { name: 'Salon de ' + c.profile.name, mode: 'mix' });
       break;
     }
@@ -3217,10 +3244,10 @@ function pubHandle(ws, c, m) {
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
-      let room = [...pubRooms.values()].find(x => x.name === name); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
+      let room = [...pubRooms.values()].find(x => x.name === name); if (room && pubBanned(room, c)) return send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
       if (!room && snapOk(m.snap) && (!PREMIUM_GAMES.has(m.snap.kind) || (c.account && (c.account.premium || isAdminAcc(c.account))))) { /* partie en cours restaurée telle quelle */
-        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
         pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
@@ -3262,25 +3289,25 @@ function pubHandle(ws, c, m) {
     }
     case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
     case 'pubGen': { // v295 : credit serveur, ou items generes dans le navigateur avec la cle perso (jamais envoyee ici)
-      if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut générer dans le Studio du salon.' }); return; }
+      if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Seul l’hôte peut créer des questions de quiz pour ce salon.' }); return; }
       if (m.ownKey) { send(ws, { t: 'pubErr', msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); return; }
       const ownItems = Array.isArray(m.ownItems) ? m.ownItems.slice(0, 12) : null, theme = pubTxt(m.theme, 60);
       const useCredit = !ownItems && c.account && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: c.account ? 'Plus de crédits de génération : 20 générations pour 4,90 €, ou colle ta propre clé IA (elle reste dans ton navigateur).' : 'Connecte-toi pour utiliser tes crédits de génération, ou colle ta propre clé IA (elle reste dans ton navigateur).' }); return; }
-      if (!theme) { send(ws, { t: 'pubErr', msg: 'Écris un thème à générer.' }); return; }
-      if (r.custom.q.length >= 20) { send(ws, { t: 'pubErr', msg: 'Limite atteinte pour ce salon (20 créations).' }); return; }
-      send(ws, { t: 'pubErr', msg: useCredit ? '⏳ Génération avec 1 crédit…' : '⏳ Génération avec ta clé…' });
+      if (!ownItems && !useCredit) { send(ws, { t: 'pubGenStatus', busy:false, msg: c.account ? '⚠ Plus de crédits : achète 20 générations (4,90 €) ou colle ta propre clé IA ci-dessus.' : '⚠ Connecte-toi pour utiliser tes crédits, ou colle ta propre clé IA ci-dessus.' }); return; }
+      if (!theme) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Écris d’abord le thème du quiz.' }); return; }
+      if (r.custom.q.length >= 20) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Limite atteinte pour ce salon (20 créations).' }); return; }
+      send(ws, { t: 'pubGenStatus', busy:true, msg: '⏳ Création des 10 questions de quiz sur « ' + theme + ' »…' });
       (async () => {
         const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
         const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
         let items = null, status = 0;
         if (ownItems) items = ownItems;
         else for (const model of GMODELS) { const rr = await gPost(model, body, ''); status = rr.status; if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
-        if (!items) { send(ws, { t: 'pubErr', msg: 'Génération sans réponse, réessaie.' }); return; }
+        if (!items) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ L’IA n’a pas répondu, aucun crédit consommé. Réessaie.' }); return; }
         let added = 0;
         for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
         if (added && useCredit) { creditMove(c.account, -1, 'génération salon'); send(ws, { t: 'account', account: accPub(c.account) }); }
-        send(ws, { t: 'pubErr', msg: added ? '✔ ' + added + ' questions générées' + (useCredit ? ' (1 crédit utilisé, reste ' + c.account.credits + ')' : ' avec ta clé') + ', pour ce salon seulement.' : 'Aucune question utilisable, réessaie.' });
+        send(ws, { t: 'pubGenStatus', busy:false, msg: added ? '✔ ' + added + ' questions de quiz ajoutées à ce salon' + (useCredit ? ' (1 crédit utilisé, reste ' + c.account.credits + ')' : ' avec ta clé') + '. Choisis « Questions éclair » pour jouer avec.' : '⚠ Aucune question utilisable, aucun crédit consommé. Réessaie.' });
         if (added) pubSyncRoom(r);
       })();
       break;
@@ -4622,7 +4649,7 @@ const PROPRES_FR = ("afrique europe asie amerique oceanie antarctique eurasie me
 +"pekin tokyo seoul delhi islamabad dacca katmandou thimphou colombo male kaboul teheran bagdad damas beyrouth amman jerusalem riyad sanaa mascate doha manama koweit aboudabi bangkok hanoi phnompenh vientiane naypyidaw kualalumpur singapour jakarta manille bandar oulanbator taipei astana tachkent achgabat douchanbe bichkek bakou tbilissi erevan "
 +"ottawa mexico guatemala belmopan tegucigalpa sansalvador managua sanjose panama havane portau prince kingston nassau santodomingo sanjuan saintgeorges bridgetown portofspain georgetown paramaribo brasilia buenosaires santiago lima lapaz asuncion montevideo bogota caracas quito canberra wellington suva apia nukualofa portvila honiara portmoresby "
 +"marseille lyon toulouse nice nantes montpellier strasbourg bordeaux lille rennes reims toulon grenoble dijon angers nimes villeurbanne clermontferrand aix aixenprovence brest tours amiens limoges annecy perpignan besancon orleans rouen mulhouse caen nancy argenteuil montreuil roubaix dunkerque avignon poitiers versailles creteil pau larochelle antibes beziers colmar bourges calais ajaccio bastia montauban quimper valence lorient cholet villeneuve saintetienne saintdenis saintnazaire saintquentin saintmalo saintbrieuc saintlo saintgermain saintouen saintcloud saintmaur saintpierre saintpaul saintlouis saintmichel saintjean saintmartin saintandre saintraphael sainttropez cannes frejus hyeres arles nimes ales sete narbonne carcassonne albi castres rodez auch agen montauban cahors brive perigueux angouleme niort poitiers chateauroux blois chartres evreux alencon cherbourg caen laval angers lemans tours bourges nevers auxerre troyes chaumont epinal nancy metz thionville forbach sarreguemines haguenau colmar mulhouse belfort besancon dole lons vesoul dijon macon chalon nevers moulins vichy clermont aurillac leroy lepuy valence gap digne nice cannes grasse menton monaco bastia ajaccio corte calvi "
-+"jean pierre paul jacques michel alain patrick nicolas christophe laurent stephane david frederic eric olivier philippe bruno daniel gerard bernard andre Muse francois christian serge pascal didier thierry brigitte martine isabelle sylvie catherine nathalie valerie christine sandrine veronique anne marie sophie celine julie emilie laura sarah lea emma jade louise chloe alice lina mia rose anna lucie agathe jeanne margaux camille manon inès ines lena zoe eva nina lola clea adele romy iris mael gabriel louis raphael jules adam arthur hugo liam noah ethan mael theo leo paul antoine maxime alexandre thomas matthieu julien romain kevin florian quentin bastien clement valentin adrien damien jeremy anthony jonathan samuel benjamin lucas nathan enzo gabin sacha tiago amir rayan mohamed yanis ibrahim ismael adam sofiane karim nadia fatima aicha khadija yasmine salma leila nour amina sara hana lina maya noor rania dounia "
++"jean pierre paul jacques michel alain patrick nicolas christophe laurent stephane david frederic eric olivier philippe bruno daniel gerard bernard andre Muse francois christian serge pascal didier thierry brigitte martine isabelle sylvie catherine nathalie valerie christine sandrine veronique anne marie sophie celine julie emilie laura sarah lea emma jade louise chloe alice lina mia rose anna lucie agathe jeanne margaux camille manon inès ines lena zoe eva nina lola clea adele romy iris mael gabriel louis raphael jules adam arthur hugo liam noah ethan mael theo leo paul antoine maxime alexandre thomas matthieu julien romain kevin florian quentin bastien clement valentin adrien damien jeremy anthony samuel benjamin lucas nathan enzo gabin sacha tiago amir rayan mohamed yanis ibrahim ismael adam sofiane karim nadia fatima aicha khadija yasmine salma leila nour amina sara hana lina maya noor rania dounia "
 +"noel paques ramadan hanouka toussaint pentecote ascension epiphanie chandeleur carnaval halloween saintvalentin "
 +"arcenciel pommedeterre choufleur chou-fleur portefeuille rendezvous grandmere grandpere petitfils petitefille beaufrere bellesoeur beaupere bellemere demiheure apresmidi avantveille surlendemain weekend week-end football basketball handball volleyball tennis rugby judo karate boxe natation cyclisme athletisme gymnastique equitation escrime aviron canoekayak ski snowboard surf skateboard trottinette patinage hockey baseball softball badminton squash pingpong petanque bowling billard echecs dames bridge poker tarot belote scrabble monopoly "
 +"smartphone ordinateur tablette television radio cinema theatre musique peinture sculpture photographie litterature poesie roman nouvelle conte legende mythologie histoire geographie mathematiques physique chimie biologie astronomie philosophie psychologie sociologie economie politique droit medecine pharmacie chirurgie pediatrie cardiologie neurologie dermatologie ophtalmologie dentiste veterinaire architecte ingenieur professeur instituteur journaliste avocat notaire comptable boulanger boucher charcutier poissonnier fleuriste coiffeur plombier electricien menuisier macon peintre chauffeur livreur facteur policier pompier militaire marin aviateur astronaute").split(' ');
