@@ -3012,9 +3012,9 @@ function pubHandle(ws, c, m) {
       if (m.profile && !pubSetProfile(ws, c, m.profile)) return;
       if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
-      let room = [...pubRooms.values()].find(x => x.name === name);
+      let room = [...pubRooms.values()].find(x => x.name === name); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
-      if (!room && snapOk(m.snap)) { /* partie en cours restaurée telle quelle */
+      if (!room && snapOk(m.snap) && (!PREMIUM_GAMES.has(m.snap.kind) || (c.account && (c.account.premium || isAdminAcc(c.account))))) { /* partie en cours restaurée telle quelle */
         room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
@@ -3071,7 +3071,7 @@ function pubHandle(ws, c, m) {
         if (!items) { send(ws, { t: 'pubErr', msg: status === 400 || status === 403 ? 'Ta clé IA est refusée par Google : vérifie-la dans AI Studio.' : 'Génération sans réponse, réessaie.' }); return; }
         let added = 0;
         for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
-        if (added && useCredit) { c.account.credits = Math.max(0, (c.account.credits | 0) - 1); accSave(); send(ws, { t: 'account', account: accPub(c.account) }); }
+        if (added && useCredit) { creditMove(c.account, -1, 'génération salon'); send(ws, { t: 'account', account: accPub(c.account) }); }
         send(ws, { t: 'pubErr', msg: added ? '✔ ' + added + ' questions générées' + (useCredit ? ' (1 crédit utilisé, reste ' + c.account.credits + ')' : ' avec ta clé') + ', pour ce salon seulement.' : 'Aucune question utilisable, réessaie.' });
         if (added) pubSyncRoom(r);
       })();
