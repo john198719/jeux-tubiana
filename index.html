@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 21 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="21 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
+<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 22 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="22 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
 <link rel="manifest" href="/manifest.webmanifest?v=28">
 <meta name="theme-color" content="#17142b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v282';
+const APP_VER='Version 25/12 · v283';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -2129,7 +2129,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  st.innerHTML=window._pubOnly?`<div class="gjhome">
   <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b></div>
   <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
-  <p class="gjlead">21 mini-jeux en webcam et en vocal, entre amis ou en famille.<br>Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70&nbsp;%.</p>
+  <p class="gjlead">22 mini-jeux en webcam et en vocal, entre amis ou en famille.<br>Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70&nbsp;%.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
   <section class="gjsection"><h2>Les jeux premium</h2><p>Tu paies une fois, tu débloques tout. Pour toujours.</p>
