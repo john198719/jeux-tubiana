@@ -3101,7 +3101,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: String(m.pass || '').slice(0, 40), phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {} };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3244,6 +3244,7 @@ function pubHandle(ws, c, m) {
         if (!name) { send(ws, { t: 'pubErr', msg: 'Nom refusé : 2 lettres minimum, sans lien ni insulte.' }); return; }
         r.name = name;
       }
+      if (m.pass !== undefined) { r.pass = String(m.pass || '').trim().slice(0, 40); send(ws, { t: 'pubErr', msg: r.pass ? '🔐 Mot de passe enregistré : tes invités devront le saisir pour entrer.' : '🔓 Mot de passe retiré : ton salon est ouvert.' }); pubSyncRoom(r); break; }
       if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
       if (m.game && Object.prototype.hasOwnProperty.call(PUB_GAMES, m.game)) { const g = r.cfg.games; if (g.includes(m.game)) r.cfg.games = g.filter(x => x !== m.game); else if (!gameAllowed(r, m.game)) { send(ws, { t: 'pubErr', msg: UNIT_GAMES[m.game] ? '🔒 ' + PUB_GAMES[m.game] + ' est un jeu à l’unité (2,90 €, hors premium) : l’hôte l’achète dans les Créations des utilisateurs, tout son salon en profite.' : '🔒 ' + PUB_GAMES[m.game] + ' est un jeu premium : l’hôte le débloque une fois (7,90 €), tout le salon en profite.' }); pubSyncRoom(r); break; } else g.push(m.game); }
