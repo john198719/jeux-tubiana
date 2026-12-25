@@ -763,7 +763,7 @@ async function authHttp(req, res, u) {
   if (u === '/auth/me') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email));
-    return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1') });
+    return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), prefs: a ? (a.prefs || {}) : {}, google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1') });
   }
   if (u === '/me/prefs' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
@@ -3205,7 +3205,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) w.send(out);
       break;
     }
-    case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); r.players.forEach(p => { if (!p.alive && p.pid !== c.pid && p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'tomato', i: ti })); }); break; }
+    case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); const deadPids = new Set(r.players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w, c2] of conns) if (w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && deadPids.has(c2.pid)) w.send(JSON.stringify({ t: 'tomato', i: ti })); break; }
     case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
       const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || r.players[i].kicked || (!r.players[i].alive && !(r.players[i].ctl && r.players[i].ctl.kind === 'next'))) return;
@@ -4431,7 +4431,7 @@ async function miniPoker(ctx){
 
 
 const GJ_STATS=globalThis.__gjStats||(globalThis.__gjStats=new Map());
-const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''); if(!GJ_STATS.has(key))GJ_STATS.set(key,{w:0,l:0});
+const statOf=(p,kind)=>{const key=String(p.pid||p.name||'?')+'|'+String(kind||''); if(!GJ_STATS.has(key)){let init={w:0,l:0};try{for(const c of conns.values())if(c.pid===p.pid&&c.account&&c.account.stats&&c.account.stats[kind]){init={w:c.account.stats[kind].w|0,l:c.account.stats[kind].l|0};break}}catch(e){}GJ_STATS.set(key,init)}
  const base=GJ_STATS.get(key);
  return new Proxy(base,{set(o,prop,val){o[prop]=val;
    try{for(const c of conns.values())if(c.pid===p.pid&&c.account&&kind){const a=c.account;a.stats=a.stats||{};a.stats[kind]=a.stats[kind]||{w:0,l:0,score:0};a.stats[kind][prop==='w'?'w':'l']=val;accSave();break}}catch(e){}
