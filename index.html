@@ -1275,7 +1275,8 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v307';
+const APP_VER='Version 25/12 · v308';
+/* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v305 : connexion serveur jamais figee, delai max 8s, reconnexion auto, bouton Reessayer */
 /* v304 : camera publique salon+partie+parametres, son salon par l'hote, micro individuel jamais rallume tout seul */
 /* v301 : compte a rebours lettre qui defile chaque seconde, jauge synchronisee, jamais figee */
@@ -2405,9 +2406,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
   ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><div class="pubroom-tx"><b>${r.locked?'🔐 ':''}${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''}</span></div><button class="btn pubjoin" data-join="${r.id}" data-locked="${r.locked?1:''}">REJOINDRE</button></div>`).join('')}</div>`
    :'<p>Crée le tien et invite tes proches.</p>'}
   <div class="gjcreatebox"><h3 style="margin:0 0 6px">Créer mon salon</h3>
-  <label for="pubPass" style="display:block;font-weight:900;margin:10px 0 4px">🔐 Mot de passe du salon (optionnel)</label>
-  <input class="nin2" id="pubPass" maxlength="40" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ex. famille2026 — ou laisse vide" style="display:block;width:100%;box-sizing:border-box;min-height:54px;padding:0 16px;font-size:16px">
-  <small style="display:block;margin-top:6px">Vide = salon ouvert à tous. Avec un mot de passe, tes invités devront le saisir pour entrer : donne-leur le lien + ce mot de passe.</small>
+  <small style="display:block;margin-top:6px">Tu pourras mettre un mot de passe dans ton salon, avec le bouton Inviter.</small>
   <button class="btn gjstart" id="pubCreateGo" style="margin-top:14px">＋ CRÉER MON SALON</button></div>
   ${gjAccount?'':'<button class="gjtextlink gjcenter" id="gjBackLogin">Se connecter pour garder mes jeux et mes crédits</button>'}
   </section>
@@ -2415,7 +2414,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
  </div>`;
  pubBindProfile();gjBindAccount();
  const bl=$('#gjBackLogin');if(bl)bl.onclick=()=>{space='home';buildHome()};
- const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubCreate',name:'Salon de '+profile.name,mode:'mix',pass:(($('#pubPass')||{}).value||'').trim(),profile})};
+ const cg=$('#pubCreateGo');if(cg)cg.onclick=async()=>{const profile=await pubEnsureProfile();if(profile)send({t:'pubCreate',name:'Salon de '+profile.name,mode:'mix',profile})};
  document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(!profile)return;
   if(b.dataset.locked){gjPassPopup(id,profile)}else send({t:'pubJoin',id,pass:'',profile})});
  const inviteId=new URLSearchParams(location.search).get('salon');
@@ -2480,7 +2479,7 @@ function buildPublicRoom(){
  ${!p.bot&&!p.me?`<span class="pubacts"><button data-report="${p.rid}">Signaler</button>${pubRoom.hostMe?`<button data-kick="${p.rid}">Exclure</button><button data-host="${p.rid}">Donner la main</button>`:''}</span>`:''}</div>`).join('')}</div>
  ${pubRoom.hostMe?`
  <button class="btn alt gjinvite" id="pubInvite">🔗 Inviter mes proches</button>
- ${r.locked?`<div class="wzbar"><div style="flex:1"><b>🔐 Salon protégé</b><small>Mot de passe à donner à tes invités : <b>${pubEsc(pubRoom.roomPass||'')}</b></small></div></div>`:'<div class="wzbar"><div style="flex:1"><b>Salon ouvert</b><small>Toute personne avec le lien entre directement, sans mot de passe.</small></div></div>'}
+ <div class="wzbar" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${r.locked?'🔐 Salon protégé':'🔓 Salon ouvert'}</b><span style="display:block;font-size:12px;opacity:.85">${r.locked?'Tes invités doivent saisir ce mot de passe pour entrer.':'Mets un mot de passe : tes invités devront le saisir pour entrer.'}</span></div><input class="nin2" id="pubRoomPass" maxlength="40" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${pubEsc(window._pubPassDraft!==undefined&&window._pubPassDraft!==null?window._pubPassDraft:(pubRoom.roomPass||''))}" placeholder="Mot de passe du salon" style="flex:1 1 160px;min-height:46px;padding:0 12px;font-size:16px;box-sizing:border-box"><button class="chatbtn on" id="pubPassSave" style="min-height:46px">ENREGISTRER</button>${r.locked?'<button class="chatbtn" id="pubPassClear" style="min-height:46px">RETIRER</button>':''}</div>
  <div class="wzbar"><div style="flex:1"><b>🎤 Son du salon</b><small>Tu ouvres/fermes pour tout le monde · chacun active ensuite son propre micro</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
  <div class="gjhostlinks"><button id="pubRoomEditBtn">Modifier</button><span>·</span><button id="pcOpen">Studio</button><span>·</span><button class="danger" id="pubRoomDelete">Supprimer</button></div>
  ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block"><button class="btn" id="pubRoomSave">✔ ENREGISTRER</button>`:''}`
@@ -2513,6 +2512,9 @@ function buildPublicRoom(){
  document.querySelectorAll('[data-report]').forEach(b=>b.onclick=()=>send({t:'pubReport',rid:b.dataset.report}));
  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(confirm('Exclure ce joueur du salon ?'))send({t:'pubKick',rid:b.dataset.kick})});
  const inv=$('#pubInvite');if(inv)inv.onclick=async()=>{const rid=pubRoom&&pubRoom.room&&pubRoom.room.id;if(!rid){alert('Salon pas encore prêt, réessaie dans une seconde.');return}const url=location.origin+location.pathname+'?salon='+encodeURIComponent(rid);try{if(navigator.share){await navigator.share({title:'Génère & Joue',text:'Viens jouer avec nous !',url});return}await navigator.clipboard.writeText(url);inv.textContent='✔ Lien copié'}catch(e){window.prompt('Copie ce lien :',url)}setTimeout(()=>inv.textContent='🔗 Inviter mes proches',2200)};
+ const ppi=$('#pubRoomPass');if(ppi)ppi.oninput=()=>{window._pubPassDraft=ppi.value};
+ const pps=$('#pubPassSave');if(pps)pps.onclick=()=>{const v=(($('#pubRoomPass')||{}).value||'').trim();if(!v){pubErr='Écris un mot de passe, puis Enregistrer. Pour ouvrir le salon, touche Retirer.';buildPublicRoom();return}window._pubPassDraft=null;send({t:'pubCfg',pass:v})};
+ const ppc=$('#pubPassClear');if(ppc)ppc.onclick=()=>{window._pubPassDraft=null;send({t:'pubCfg',pass:''})};
  const reb=$('#pubRoomEditBtn');if(reb)reb.onclick=()=>{pubRoomEdit=!pubRoomEdit;buildPublicRoom()};
  const rsv=$('#pubRoomSave');if(rsv)rsv.onclick=()=>{const n=(($('#pubEditName')||{}).value||'').trim();if(n.length<2){pubErr='Nom du salon : 2 lettres minimum.';buildPublicRoom();return}send({t:'pubCfg',name:n});pubRoomEdit=false};
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
