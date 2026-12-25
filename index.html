@@ -1252,7 +1252,7 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 .lettre-row{display:flex;gap:8px;margin-top:10px}.lettre-row input{flex:1;padding:13px;border-radius:14px;border:2px solid #E2D2B8;font-size:16px;background:#FFFBF1;color:#241B12}
 .lettre-row button{padding:13px 18px;border:0;border-radius:14px;background:#C05A36;color:#fff;font-weight:900;cursor:pointer}
 .lettre-words{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:12px;margin-top:10px;text-align:left;font-weight:800;color:#241B12}
-.lettre-words span{float:right;color:#776857}.lettre-words i{display:inline-block;background:#E7EFE2;border-radius:10px;padding:6px 10px;margin:4px;font-style:normal}
+.lettre-bar{height:10px;background:#E2D2B8;border-radius:99px;overflow:hidden;margin:10px auto;max-width:420px}.lettre-bar i{display:block;height:100%;background:#C05A36;border-radius:99px;animation:letbar 30s linear forwards}@keyframes letbar{from{width:100%}to{width:0%}}.lettre-words span{float:right;color:#776857}.lettre-words i{display:inline-block;background:#E7EFE2;border-radius:10px;padding:6px 10px;margin:4px;font-style:normal}
 </style>
 </head>
 <body>
@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v290';
+const APP_VER='Version 25/12 · v291';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1964,7 +1964,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
 const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg'};
-const GJ_POLAR={premium:'https://buy.polar.sh/polar_cl_g5niVHuYG159LcPPVpimxxPGUTgwSgeTZedyP4ZJjWh',credits:'https://buy.polar.sh/polar_cl_EO1ozDmbfsT28JJ1y7PFobkegGNKEUjLmEwQB1WzdPZ',pack:'https://buy.polar.sh/polar_cl_Qx30PfFr4sTK25gvRur7J8lrss6hW2KrmrlLN4BJ3eK'};
+const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
@@ -1975,7 +1975,7 @@ function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scro
 async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||kind==='pack')&&gjAccount&&gjAccount.premium){gjAuthMsg='✔ Premium déjà débloqué sur ton compte.';if(space==='home')buildHome();return} if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
  if(!gjAccount){localStorage.setItem('gj_pending_buy',kind);gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu seras redirigé vers le paiement.';space='home';buildHome();gjScrollLogin();return}
  window._gjBuying=true;try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
-  if(j.ok){window.open(GJ_POLAR[kind]+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}
+  if(j.ok&&j.links&&j.links[kind]){window.open((j.links&&j.links[kind])+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}
   gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie, ton achat doit rester rattaché à ton compte.';space='home';buildHome();gjScrollLogin();}catch(e){gjAuthMsg='Paiement non ouvert : reconnecte-toi puis réessaie.';space='home';buildHome();gjScrollLogin()}finally{window._gjBuying=false}}
 function gjServiceForm(kind){
  if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ta demande sera attachée à ton compte.';buildHome();gjScrollLogin();return}
@@ -2099,6 +2099,7 @@ function gjBindPrompt(){
    out.querySelectorAll('[data-slug]').forEach(b=>b.onclick=async()=>{const slug=(window.prompt('Nouveau lien : genereetjoue.fr/jeu/…')||'').trim();if(!slug)return;const r2=await fetch('/market/slug',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.slug,slug})});const j2=await r2.json();mmsg(j2.msg||'Réessaie.');if(j2.ok)mine.click()});
    const sb2=$('#gjSeller');if(sb2)sb2.onclick=async()=>{if(!confirm('Je déclare être majeur et accepter les conditions vendeur : 70 % des ventes, reversement 70 % sous 48 h, revenus à déclarer.'))return;const r2=await fetch('/market/seller',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({legalName:$('#gjLegal').value,country:$('#gjCountry').value,iban:$('#gjIban').value,adult:true,terms:true})});const j2=await r2.json();mmsg(j2.msg||'Réessaie.');if(j2.ok)mine.click()};
    const pb=$('#gjPayout');if(pb)pb.onclick=async()=>{const r2=await fetch('/market/payout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:'{}'});const j2=await r2.json();mmsg(j2.msg)};}catch(e){out.innerHTML='<div class="gjempty">Espace créateur impossible à charger.</div>'}};
+ const bgf=$('#gjBugFoot');if(bgf)bgf.onclick=async()=>{const text=prompt('Décris le bug :')||'';if(!text)return;try{const r=await fetch('/bug/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({text,log:navigator.userAgent})});const j=await r.json();alert(j.msg||'Signalement envoyé.')}catch(e){alert('Signalement impossible, réessaie.')}};
  const bg=$('#gjBug');if(bg)bg.onclick=async()=>{const text=prompt('Décris le bug :')||'';if(!text)return;
   try{const r=await fetch('/bug/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({text,log:navigator.userAgent,gameId:(gjAccount&&gjAccount.games&&gjAccount.games[0]&&gjAccount.games[0].id)||''})});const j=await r.json();if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg);}catch(e){msg('Signalement impossible, réessaie.')}};}
 
@@ -2147,7 +2148,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
 3️⃣ <b>Retouches et sur-mesure</b> par un humain.<br>
 4️⃣ <b>Crée ton propre jeu</b> avec 20 générations IA, joue-le et vends-le dans les Créations des utilisateurs (70 % pour toi).<br>
 5️⃣ <b>Achète les jeux des autres à l’unité</b> dans ta bibliothèque personnelle. Un jeu acheté ne peut pas être revendu : seul son créateur peut le vendre.</p></section>
-<div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé<br><a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
+<div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé<br>Service clients : <a href="mailto:serviceclients@genereetjoue.fr" style="color:inherit;text-decoration:underline">serviceclients@genereetjoue.fr</a> · <button class="gjtextlink" id="gjBugFoot" style="display:inline">Signaler un bug</button><br><a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
   </section>
   <section class="gjsection gjatelier"><h2>L’atelier de création</h2>
    <div class="gjatelier-card">
@@ -3354,9 +3355,12 @@ function mgRender(c){
    if(go)go.onclick=submit;if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit()};
    if(talk)talk.onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){talk.textContent='🎤 Voix non dispo : écris ton mot';return}
-    const rec=new SR();rec.lang='fr-FR';rec.interimResults=false;talk.textContent='🎤 Je t’écoute…';
-    rec.onresult=e=>{const txt=e.results[0][0].transcript.trim().split(/\s+/)[0];send({t:'press',b:0,text:txt});talk.textContent='🎤 Parler'};
-    rec.onerror=()=>talk.textContent='🎤 Parler';rec.onend=()=>talk.textContent='🎤 Parler';try{rec.start()}catch(e){}}},0);
+    if(window._letRec){window._letRec.stop();window._letRec=null;talk.textContent='🎤 Parler';return}
+    const rec=new SR();rec.lang='fr-FR';rec.interimResults=false;rec.continuous=true;window._letRec=rec;
+    talk.textContent='🎤 Je t’écoute… dis tes mots ! (touche pour arrêter)';
+    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;e.results[i][0].transcript.trim().split(/\s+/).forEach(w=>{if(w)send({t:'press',b:0,text:w})})}};
+    rec.onerror=()=>{};rec.onend=()=>{if(window._letRec===rec){try{rec.start()}catch(e){window._letRec=null;talk.textContent='🎤 Parler'}}};
+    try{rec.start()}catch(e){window._letRec=null;talk.textContent='🎤 Parler'}}},0);
  }else if(k==='nombre'){const lo=ctl.lo||1,hi=ctl.hi||100;if(nbSt.id!==ctl.id)nbSt={id:ctl.id,v:'',sent:false,t0:Date.now()};
   const n=+nbSt.v,ok=nbSt.v!==''&&n>=lo&&n<=hi;
   h='<div class="cmsg">'+esc(ctl.msg||'Choisis un nombre')+'</div>'+(nbSt.sent?'<div class="nbpad"><b class="nbval">'+n+'</b><div class="cmsg">✔ Envoyé</div></div>'
