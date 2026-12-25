@@ -1275,7 +1275,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v294';
+const APP_VER='Version 25/12 · v296';
 /* Mots de passe famille/admin : jamais stockés, jamais préremplis, saisie manuelle obligatoire à chaque écran.
    Le navigateur PC peut ignorer autocomplete="off" pour un champ password : nom aléatoire, readonly jusqu'au
    focus/tap, effacement de tout remplissage non tapé, et refus au clic si aucune frappe/collage manuel. */
@@ -1972,6 +1972,40 @@ async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
+/* v295 cle IA personnelle : verification et generation dans le navigateur seul,
+   jamais stockee (ni localStorage, ni serveur), envoyee uniquement au fournisseur choisi */
+try{localStorage.removeItem('tb_ownkey')}catch(e){}
+const GJ_AI={
+ gemini:{label:'Gemini',test:k=>/^AIza[\w-]{20,}$/.test(k),models:'https://generativelanguage.googleapis.com/v1beta/models',headers:k=>({'x-goog-api-key':k}),
+  call:async(k,ask)=>{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:ask}]}],generationConfig:{responseMimeType:'application/json'}})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.candidates[0].content.parts.map(x=>x.text||'').join('')}},
+ anthropic:{label:'Anthropic',test:k=>/^sk-ant-[\w-]{20,}$/.test(k),models:'https://api.anthropic.com/v1/models',headers:k=>({'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}),
+  call:async(k,ask)=>{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-4-5',max_tokens:2000,messages:[{role:'user',content:ask}]})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.content.map(x=>x.text||'').join('')}},
+ openrouter:{label:'OpenRouter',test:k=>/^sk-or-[\w-]{20,}$/.test(k),models:'https://openrouter.ai/api/v1/models',headers:k=>({Authorization:'Bearer '+k}),
+  call:async(k,ask)=>{const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'user',content:ask}]})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.choices[0].message.content}},
+ groq:{label:'Groq',test:k=>/^gsk_[\w-]{20,}$/.test(k),models:'https://api.groq.com/openai/v1/models',headers:k=>({Authorization:'Bearer '+k}),
+  call:async(k,ask)=>{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[{role:'user',content:ask}]})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.choices[0].message.content}},
+ openai:{label:'OpenAI',test:k=>/^sk-(proj-)?[\w-]{20,}$/.test(k),models:'https://api.openai.com/v1/models',headers:k=>({Authorization:'Bearer '+k}),
+  call:async(k,ask)=>{const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:ask}],response_format:{type:'json_object'}})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.choices[0].message.content}},
+ mistral:{label:'Mistral',test:k=>/^[A-Za-z0-9]{32}$/.test(k),models:'https://api.mistral.ai/v1/models',headers:k=>({Authorization:'Bearer '+k}),
+  call:async(k,ask)=>{const r=await fetch('https://api.mistral.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:'mistral-small-latest',messages:[{role:'user',content:ask}],response_format:{type:'json_object'}})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.choices[0].message.content}}
+};
+function gjAiProvider(key){for(const id of ['gemini','anthropic','openrouter','groq','openai','mistral'])if(GJ_AI[id].test(key))return id;return ''}
+async function gjAiVerify(key){const id=gjAiProvider(key);if(!id)return{ok:false,msg:'Clé non reconnue : fournisseurs supportés Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq.'};
+ try{const r=await fetch(GJ_AI[id].models,{headers:GJ_AI[id].headers(key)});
+  if(r.ok)return{ok:true,provider:id,msg:'✔ Clé '+GJ_AI[id].label+' vérifiée, directement depuis ton navigateur. Elle n’est ni stockée ni envoyée à Génère & Joue.'};
+  if([400,401,403].includes(r.status))return{ok:false,provider:id,msg:'Clé '+GJ_AI[id].label+' refusée par le fournisseur : vérifie-la chez lui.'};
+  return{ok:false,provider:id,msg:GJ_AI[id].label+' répond '+r.status+' : réessaie dans un moment.'};
+ }catch(e){return{ok:false,provider:id,msg:'Fournisseur injoignable depuis ton navigateur (réseau ou blocage navigateur). Ta clé n’a été envoyée nulle part d’autre.'}}}
+async function gjAiGenerate(key,ask){const v=await gjAiVerify(key);if(!v.ok)throw new Error(v.msg);
+ const text=await GJ_AI[v.provider].call(key,ask);
+ const parsed=JSON.parse(String(text).replace(/^```(?:json)?|```$/g,'').trim());
+ const items=Array.isArray(parsed)?parsed:(parsed.items||parsed.questions||[]);
+ if(!Array.isArray(items)||!items.length)throw new Error('Réponse IA illisible, régénère.');
+ return{provider:v.provider,items}}
+function gjAiBindVerify(inputId,btnId,msgId){const b=document.getElementById(btnId);if(!b)return;b.onclick=async()=>{const k=(document.getElementById(inputId)||{}).value.trim(),m=document.getElementById(msgId);
+ if(!k){if(m)m.textContent='Colle ta clé IA d’abord (elle reste dans ton navigateur, jamais stockée).';return}
+ b.disabled=true;if(m)m.textContent='Vérification chez le fournisseur, depuis ton navigateur…';
+ const v=await gjAiVerify(k);if(m)m.textContent=v.msg;b.disabled=false}}
 async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||kind==='pack')&&gjAccount&&gjAccount.premium){gjAuthMsg='✔ Premium déjà débloqué sur ton compte.';if(space==='home')buildHome();return} if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
  if(!gjAccount){localStorage.setItem('gj_pending_buy',kind);gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu seras redirigé vers le paiement.';space='home';buildHome();gjScrollLogin();return}
  window._gjBuying=true;try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
@@ -1985,7 +2019,7 @@ function gjServiceForm(kind){
  box.innerHTML='<b>'+title+' · '+price+'</b>'
   +(kind==='retouche'?(games.length?'<label>Quel jeu ?<select id="gjSvGame" class="nin2">'+games.map(g=>'<option value="'+g.id+'">'+pubEsc(g.title)+'</option>').join('')+'</select></label>':'<p class="gjmsg">Crée d’abord un jeu dans ton compte, puis demande sa retouche ici.</p>'):'')
   +'<label>'+(kind==='retouche'?'Quelle retouche veux-tu ?':'Décris ton événement et le jeu voulu')+'<textarea id="gjSvDesc" class="nin2" rows="3" maxlength="1000" placeholder="Ex : ajouter une manche bonus avec les prénoms des invités"></textarea></label>'
-  +'<p class="gjmsg">Récapitulatif : '+title+' · '+price+' · 1 demande cadrée, 1 révision incluse. Le paiement en ligne de ce service arrive très bientôt : tu enregistres ta demande, rien n’est débité, on te prévient par e-mail pour payer.</p>'
+  +'<p class="gjmsg">Récapitulatif : '+title+' · '+price+' · 1 demande cadrée, 1 révision incluse.<br>Étapes : 1) tu envoies ta demande, 2) validation puis e-mail pour régler hors Polar (rien n’est débité avant), 3) travail après règlement, 4) livraison dans ton compte, 5) 1 révision incluse depuis ton dashboard.</p>'
   +'<button class="btn gjwide" id="gjSvGo">Enregistrer ma demande</button><div class="gjmsg" id="gjSvMsg"></div>';
  box.scrollIntoView({behavior:'smooth',block:'center'});
  const go=document.getElementById('gjSvGo');
@@ -2031,7 +2065,10 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <details class="gjmore" id="gjCreateBox"><summary><span>✨ Crée ton jeu</span><small>Décris ton idée, on s’occupe du reste</small></summary>
  <div class="gjmorebody">
   <textarea class="nin2 gjprompt" id="gjPrompt" rows="3" maxlength="500" placeholder="Ex : un quiz sur les films des années 80 pour l’anniversaire de ma mère"></textarea>
-  <button class="btn gjwide" id="gjCreate">Créer mon jeu · 1 crédit</button>
+  <input class="nin2" id="gjPromptKey" type="password" autocomplete="off" placeholder="Ou ta clé IA perso : Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq (navigateur seul, jamais stockée)">
+  <button class="btn alt gjwide" id="gjPromptKeyVerify">Vérifier ma clé</button>
+  <div class="gjmsg" id="gjPromptKeyMsg"></div>
+  <button class="btn gjwide" id="gjCreate">Créer mon jeu · 1 crédit ou ta clé</button>
   <button class="gjtextlink gjcenter" id="gjPreview">Voir un aperçu gratuit</button>
   <div class="gjmsg" id="gjPromptMsg"></div>
   ${(gjAccount&&gjAccount.games&&gjAccount.games.length)?'<div class="gjmygames"><b>Mes jeux privés</b>'+gjAccount.games.map(g=>'<div class="gjmygame"><span>'+pubEsc(g.title)+'</span><span><button class="gjtextlink" data-retouche="'+g.id+'">Retoucher</button> <button class="gjtextlink" data-sell="'+g.id+'">Vendre · 70 % pour toi</button></span></div>').join('')+'</div>':''}
@@ -2053,10 +2090,20 @@ function gjBindPrompt(){
  const pv=$('#gjPreview');if(pv)pv.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();msg('Aperçu…');
   try{const r=await fetch('/prompt/preview',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})});const j=await r.json();
    msg(j.ok?('👁 Aperçu : '+j.preview.title+' · '+j.preview.label+' · '+(j.preview.players||'')+' · '+j.preview.duration+' · difficulté '+j.preview.difficulty.toLowerCase()+'. '+j.preview.rules+' '+(j.preview.sample||'')+' '+j.preview.note):j.msg);}catch(e){msg('Aperçu impossible, réessaie.')}};
- const cr=$('#gjCreate');if(cr)cr.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();
+ gjAiBindVerify('gjPromptKey','gjPromptKeyVerify','gjPromptKeyMsg');
+ const cr=$('#gjCreate');if(cr)cr.onclick=async()=>{const prompt=(($('#gjPrompt')||{}).value||'').trim();const ownKey=(($('#gjPromptKey')||{}).value||'').trim();
   if(!gjAccount){msg('Connecte-toi d’abord : ton jeu restera privé dans ton compte.');return}
-  msg('Création + partie simulée de test…');
-  try{const r=await fetch('/prompt/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})});const j=await r.json();
+  let payload={prompt};
+  if(ownKey){msg('Vérification de ta clé puis génération dans ton navigateur…');
+   try{const pv=await(await fetch('/prompt/preview',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({prompt})})).json();
+    if(!pv.ok){msg(pv.msg||'Idée refusée.');return}
+    const tpl=pv.preview.template;
+    const ask='Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : '+pv.preview.label+'. Idée du joueur : « '+prompt+' ». Réponds uniquement avec un tableau JSON. '+(tpl==='quiz'?'Format : [{"q":"question ?","good":"bonne","bad":["a","b","c"]}] exactement 10 questions.':tpl==='liste'?'Format : [{"q":"Cite…","good":["9 à 12 bonnes réponses"],"bad":["pièges"]}] exactement 3 listes.':tpl==='intrus'?'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.':'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
+    const gen=await gjAiGenerate(ownKey,ask);payload={prompt,ownItems:gen.items,ownProvider:gen.provider};
+    msg('✔ Généré avec ta clé '+gen.provider+' dans ton navigateur. Envoi du contenu seul, tests…');
+   }catch(e){msg(e.message||'Génération avec ta clé impossible.');return}}
+  else msg('Création + partie simulée de test…');
+  try{const r=await fetch('/prompt/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(payload)});const j=await r.json();
    if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{if(space==='home')buildHome()},2500);}catch(e){msg('Création impossible, réessaie.')}};
  document.querySelectorAll('[data-retouche]').forEach(b=>b.onclick=async()=>{const prompt=window.prompt('Que veux-tu changer dans ce jeu ? (2 retouches incluses par crédit)')||'';if(!prompt)return;msg('Retouche + retest…');
   try{const r=await fetch('/prompt/retouche',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.retouche,prompt})});const j=await r.json();if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg||'Réessaie.')}catch(e){msg('Retouche impossible.')}});
@@ -2080,11 +2127,14 @@ function gjBindPrompt(){
    +(j.account.premium?'':'<button class="btn gjwide" data-buy="premium">Débloquer les jeux premium — 7,90 €</button>')
    +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 générations — 4,90 €</button>'
    +'<div class="gjempty"><b>🧾 Mes achats</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
+   +((j.services&&j.services.length)?'<div class="gjempty"><b>🛠️ Mes retouches / sur-mesure</b><br>'+j.services.slice().reverse().map(s=>pubEsc(s.kind==='retouche'?'Retouche':'Sur-mesure')+' · '+eur(s.price)+' · <b>'+pubEsc(s.status)+'</b>'+(s.gameTitle?' · '+pubEsc(s.gameTitle):'')+'<br><small>'+pubEsc(s.payment||'')+(s.history&&s.history.length?' · '+pubEsc(s.history[s.history.length-1].note||''):'' )+'</small>'+(s.status==='livrée'&&(s.revisions|0)<1?' <button class="gjtextlink" data-svrev="'+s.id+'">Demander ma révision incluse</button>':'')+(['demande reçue','validée — paiement à régler'].includes(s.status)?' <button class="gjtextlink" data-svcancel="'+s.id+'">Annuler</button>':'')).join('<br>')+'</div>':'')
    +(j.creator&&j.creator.listings.length?'<div class="gjempty"><b>🛍️ Mes ventes</b><br>'+j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut)+'</div>':'')
    +'<div class="gjempty">📷🎚 Webcam et son : bouton ⚙️ Paramètres, jauges sons/voix/micro appliquées tout de suite.</div>'
    +(j.isAdmin?'<a class="btn gjwide" href="/admin">🛠️ Dashboard admin (gratuit total)</a>':'')
    +'</div>';
    out.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>gjBuy(b.dataset.buy));
+   out.querySelectorAll('[data-svrev]').forEach(b=>b.onclick=async()=>{const description=window.prompt('Que faut-il réviser ? (1 révision incluse, sans frais)')||'';if(description.trim().length<8)return;const r=await fetch('/service/revision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({serviceId:b.dataset.svrev,description})});const j2=await r.json();alert(j2.msg||'Réessaie.');if(j2.ok)dash.click()});
+   out.querySelectorAll('[data-svcancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Annuler cette demande ? Rien n’a été débité.'))return;const r=await fetch('/service/cancel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({serviceId:b.dataset.svcancel})});const j2=await r.json();alert(j2.msg||'Réessaie.');if(j2.ok)dash.click()});
   }catch(e){out.innerHTML='<div class="gjempty">Dashboard impossible à charger.</div>'}};
  const mine=$('#gjMine');if(mine)mine.onclick=async()=>{const out=$('#gjMarketOut');if(!gjAccount){mmsg('Connecte-toi pour ouvrir ton espace créateur.');return}
   out.innerHTML='<div class="gjempty">Chargement…</div>';
@@ -2334,7 +2384,9 @@ function pubCustomHtml(){
  <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button>
  <div class="sth">✨ GÉNÉRER DES QUESTIONS ${gjAccount?'· '+gjAccount.credits+' crédit'+(gjAccount.credits>1?'s':'')+' restant'+(gjAccount.credits>1?'s':''):'(TA CLÉ IA)'}</div>
  <input class="sin" id="pcGenTheme" maxlength="60" placeholder="Thème à générer, ex. Cinéma des années 80">
- <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé IA : Gemini, OpenAI, Anthropic ou Mistral (reste dans ton navigateur, jamais stockée chez nous)">
+ <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé IA : Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq (navigateur seul, jamais stockée)">
+ <button class="btn alt pubbig" id="pcGenKeyVerify">Vérifier ma clé</button>
+ <div class="help" id="pcGenKeyMsg"></div>
  <button class="btn pubbig" id="pcGen">✨ GÉNÉRER 10 QUESTIONS</button>
  <button class="btn pubbig" data-buy="credits" style="display:block;width:100%;text-align:center;background:linear-gradient(90deg,#ff8a3d,#ffb454);color:#1a1033">💳 20 GÉNÉRATIONS IA — 4,90 €</button>
  <button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
@@ -2415,7 +2467,16 @@ function buildPublicRoom(){
  document.querySelectorAll('[data-pck]').forEach(b=>b.onclick=()=>{pubCustomKind=b.dataset.pck;buildPublicRoom()});
  const pf=$('#pcPhoto');
  if(pf)pf.onchange=()=>{const f=pf.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=480;const x=cv.getContext('2d'),sc=Math.max(480/im.naturalWidth,480/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;x.drawImage(im,(480-w)/2,(480-h)/2,w,h);URL.revokeObjectURL(u);pubCustomPhoto=cv.toDataURL('image/jpeg',.72);buildPublicRoom()};im.src=u};
- const cg=$('#pcGen');if(cg){try{cg.previousElementSibling.value=localStorage.getItem('tb_ownkey')||''}catch(e){}cg.onclick=()=>{const th=$('#pcGenTheme').value.trim(),k=$('#pcGenKey').value.trim();try{if(k)localStorage.setItem('tb_ownkey',k)}catch(e){}send({t:'pubGen',theme:th,ownKey:k})}}
+ gjAiBindVerify('pcGenKey','pcGenKeyVerify','pcGenKeyMsg');
+ const cg=$('#pcGen');if(cg)cg.onclick=async()=>{const th=$('#pcGenTheme').value.trim(),k=$('#pcGenKey').value.trim();
+  if(!th){pubErr='Écris un thème à générer.';buildPublicRoom();return}
+  if(!k){send({t:'pubGen',theme:th});return}
+  const m=document.getElementById('pcGenKeyMsg');if(m)m.textContent='Vérification puis génération dans ton navigateur…';cg.disabled=true;
+  try{const gen=await gjAiGenerate(k,'Tu écris des questions de quiz en français pour un jeu familial. Thème : « '+th+' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].');
+   if(m)m.textContent='✔ Généré avec ta clé '+gen.provider+' dans ton navigateur, envoi des questions seules au salon…';
+   send({t:'pubGen',theme:th,ownItems:gen.items});
+  }catch(e){if(m)m.textContent=e.message||'Génération avec ta clé impossible.'}
+  cg.disabled=false};
  const ca=$('#pcAdd');
  if(ca)ca.onclick=()=>{
   const v=id=>(($('#'+id)||{}).value||'').trim();let m={t:'pubCustom',kind:pubCustomKind,theme:(($('#pcTheme')||{}).value||'gen')};
@@ -5702,4 +5763,70 @@ body>.sp{position:fixed;z-index:299;background:url(/tomate-splat.png) center/con
 <style>
 #ctl button[data-b="0"]{position:relative;z-index:5}
 body.game #ctl{z-index:60}
+</style>
+
+<style>
+/* v295 designs interieurs palette E (public) : creme, ivoire, sauge profond, corail.
+   Bataille navale exclue : aucune regle nv-* ici, son interieur reste inchange. */
+body.pub #stage{background:radial-gradient(120% 90% at 50% 0%,#FBF3DF 0%,#F4EAD8 55%,#EDDFC6 100%)!important}
+body.pub .theme{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;border-radius:999px!important;padding:7px 18px!important;box-shadow:0 3px 0 #E2D2B8!important;letter-spacing:.4px}
+body.pub .qtxt{color:#241B12!important}
+body.pub .opt{border-radius:18px!important;box-shadow:0 3px 0 #E2D2B8!important}
+body.pub .opt.ok{background:#DDEBD8!important;border-color:#35573F!important}
+body.pub .bar{border-radius:999px!important}body.pub .bar i{background:linear-gradient(90deg,#35573F,#5B8266)!important;border-radius:999px!important}
+body.pub .vsline span{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;border-radius:999px!important;padding:6px 14px!important}
+body.pub .vsline span.on{border-color:#35573F!important;background:#E7EFE2!important}
+body.pub .vsline em{color:#C05A36!important}
+body.pub .bracket .bk-d,body.pub .bk-d{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;border-radius:16px!important}
+body.pub .bk-d.now{border-color:#35573F!important;background:#E7EFE2!important}
+body.pub .bk-m em{color:#C05A36!important}
+body.pub .mp-pub{background:#FFFBF1!important;border:2px solid #E2D2B8!important;border-radius:20px!important;padding:8px!important}
+body.pub .mp-pub i{background:#F4EAD8!important;border:1.5px solid #E2D2B8!important;border-radius:12px!important;color:#241B12!important}
+body.pub .mp-pub i.win{background:#DDEBD8!important;border-color:#35573F!important}
+body.pub .mp-note{color:#2E4F3A!important}
+body.pub .pfccard{background:#FFFBF1!important;border:2px solid #E2D2B8!important;border-radius:22px!important;box-shadow:0 6px 18px rgba(90,65,35,.12)!important;color:#241B12!important}
+body.pub .pfcvs{color:#C05A36!important}
+body.pub .pfcres{color:#241B12!important}body.pub .pfcres.won{color:#2E4F3A!important}
+body.pub .pfcrule{color:#776857!important}
+body.pub .rz{border-radius:24px!important}
+body.pub .tapbig{background:#35573F!important;color:#FFFBF1!important;border-radius:28px!important;box-shadow:0 6px 0 #223B2A!important}
+body.pub .nbval,body.pub .nbverdict{color:#241B12!important}
+body.pub .nbkeys button,body.pub .nbpad button{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;color:#241B12!important;border-radius:14px!important;box-shadow:0 3px 0 #E2D2B8!important}
+body.pub .nbrange{background:#E9DFCE!important}body.pub .nbwhy,body.pub .nbh{color:#776857!important}
+body.pub .imsub,body.pub .imlis,body.pub .imsnd,body.pub .imstep,body.pub .imname{color:#2E4F3A!important}
+body.pub .imbig,body.pub .imscene{background:#FFFBF1!important;border:2px solid #E2D2B8!important;border-radius:22px!important;color:#241B12!important}
+body.pub .grimbig{border-color:#35573F!important;background:#2E4F3A!important;border-radius:24px!important}
+body.pub .grimshow figure,body.pub .grname{color:#241B12!important}
+body.pub .gslides{border-color:#35573F!important;background:#2E4F3A!important}
+body.pub .quiwrap{background:transparent!important}
+body.pub .quisecret{background:#FFFBF1!important;border:1.5px solid #E2D2B8!important;border-radius:18px!important;color:#241B12!important}
+body.pub .quisecret .quiface{border-color:#35573F!important}
+body.pub .quisel{background:#FFFBF1!important;border:2px solid #35573F!important;color:#241B12!important;border-radius:14px!important}
+body.pub .quibtn,body.pub .quiyn button{background:#35573F!important;color:#FFFBF1!important;border:0!important;border-radius:16px!important;box-shadow:0 4px 0 #223B2A!important}
+body.pub .quibtn2{background:#FFFBF1!important;color:#241B12!important;border:1.5px solid #E2D2B8!important}
+body.pub .quiq,body.pub .quiheard,body.pub .quimode{color:#241B12!important}
+body.pub .mclab{color:#2E4F3A!important}
+body.pub .mcbtn{background:#FFFBF1!important;border:2px solid #E2D2B8!important;color:#241B12!important}
+body.pub .mcbtn.on{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important}
+body.pub .mccell{background:#FFFBF1!important;color:#241B12!important;border:1px solid #E2D2B8!important}
+body.pub .mccell.black{background:#35573F!important}
+body.pub .mccell.word{background:#F7ECC4!important}body.pub .mccell.sel{background:#F6DDC9!important;outline:3px solid #C05A36!important}
+body.pub .mccell.ok{background:#DDEBD8!important}
+body.pub .mcdef,body.pub .mcdefs{background:#2E4F3A!important;border-color:#35573F!important;color:#FFFBF1!important;border-radius:16px!important}
+body.pub .mcdefi{background:#FFFBF1!important;color:#241B12!important}
+body.pub .mckb button{background:#35573F!important;color:#FFFBF1!important;border-radius:12px!important;box-shadow:0 3px 0 #223B2A!important}
+body.pub .lettre-game{background:#FFFBF1!important;border:2px solid #E2D2B8!important;border-radius:24px!important;color:#241B12!important}
+body.pub .lettre-wheel{background:#2E4F3A!important;color:#FFFBF1!important;border:6px solid #C05A36!important}
+body.pub .lettre-title,body.pub .lettre-rank{color:#241B12!important}
+body.pub .lettre-words,body.pub .lettre-msg{color:#2E4F3A!important}
+body.pub .lettre-talk{background:#35573F!important;color:#FFFBF1!important;border-radius:16px!important;box-shadow:0 4px 0 #223B2A!important}
+body.pub .pktable{background:radial-gradient(ellipse at center,#3E6B4C 0%,#2E4F3A 70%)!important;border:6px solid #5B3A24!important;outline:2px solid #C9A227!important}
+body.pub .pkpot,body.pub .pkbet,body.pub .pkstack{color:#FFFBF1!important}
+body.pub .pkname{color:#241B12!important}
+body.pub .pknote{color:#2E4F3A!important}
+body.pub .dhint{color:#2E4F3A!important}
+body.pub .pic{border-radius:20px!important}
+body.pub #ctl .gb{border-radius:18px!important}
+body.pub .lane{border-radius:18px!important}
+body.pub .row{border-radius:16px!important}
 </style>
