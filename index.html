@@ -1329,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v348';
+const APP_VER='Version 27/12 · v349';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1962,16 +1962,16 @@ function onMsg(m){
   case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';admLoginSync('✔ Admin connecté.');admPushSync();roleUi();break;
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;admLoginSync('Mode admin quitté.');admPushSync();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
-  case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
+  case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;if(window._resumeSalon&&window._resumeSalon.id){const _rs=window._resumeSalon;window._resumeSalon=null;send({t:'pubCreate',resumeId:_rs.id,name:_rs.name||'',profile:pubProfile||undefined});break}voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'snap':try{sessionStorage.setItem('tb_snap',JSON.stringify(m.snap))}catch(e){}break;
-  case 'pubRoom':{const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
+  case 'pubRoom':{try{if(m.hostMe)localStorage.setItem('gj_salon',JSON.stringify({id:m.room.id,name:m.room.name}))}catch(e){}const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'account':gjAccount=m.account||null;gjTestBanner();if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
   case 'pubGenStatus':pcGenMsg=m.msg||'';pcGenBusy=!!m.busy;{const e=document.getElementById('pcGenMsg');if(e)e.textContent=pcGenMsg;const b=document.getElementById('pcGen');if(b){b.disabled=pcGenBusy;b.textContent=pcGenBusy?'⏳ CRÉATION EN COURS…':'✨ CRÉER 10 QUESTIONS DE QUIZ POUR CE SALON'}}break;
   case 'pubErr':pubErr=m.msg;if(window._passPopup&&/mot de passe/i.test(m.msg||'')){window._passPopup.err.textContent='❌ Mot de passe incorrect, réessaie.';break} if(window._passPopup&&m.msg){} if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}else if(m.msg)alert(m.msg);break;
   case 'pubKicked':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg;you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
-  case 'pubDeleted':space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
+  case 'pubDeleted':try{localStorage.removeItem('gj_salon')}catch(e){}space='public';pubRoom=null;pubRoomEdit=false;pubCustomOpen=false;voiceOn=false;pubErr=m.msg||'Salon supprimé par l’hôte.';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildPublic();break;
   case 'pubMic':if(!m.on)try{(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice)?micSoftCut():micManualCut()}catch(e){}break;
   case 'voice':voiceOn=!!m.on;if(!voiceOn)try{micManualCut()}catch(e){}pttUpdate();menuSync();if(phase==='lobby'&&space==='family'&&lobbyBuilt)updateLobby();break;
   case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=false;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
@@ -2593,7 +2593,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   <p class="gjlead">25 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
-  <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button><p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
+  <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button>${(()=>{try{const sv=JSON.parse(localStorage.getItem('gj_salon')||'null');return sv&&sv.id?'<button class="btn alt gjwide" id="goSalon">↩ Retrouver mon salon · '+pubEsc(sv.name||'')+'</button>':''}catch(e){return ''}})()}<p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
   <button class="gjmesq" id="goStudio">✏️ Dans chaque jeu, ajoute tes propres questions <b>gratuitement</b> →</button>
   <section class="gjsection"><h2>🟢 Gratuits</h2><p>Sans carte. 12 jeux.</p><div class="gjfreechips">${['Questions éclair','Les 12 coups','Image floue','Image cachée','L’intrus','Pierre feuille ciseaux','Réflexe','Tap rapide','Mémoire couleurs','Nombre mystère','Morpion','Mots croisés'].map(n=>`<span>${n}</span>`).join('')}</div></section>
   <section class="gjsection"><h2>⭐ Pack premium</h2><p><b>7,90 € une fois, tout le pack.</b> Jeux plus élaborés. Invités gratuits.</p>
@@ -2615,6 +2615,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  gjBindAccount();gjBindPrompt();
  document.querySelectorAll('[data-gjgame]').forEach(b=>b.onclick=e=>{e.preventDefault();gjGamePage(b.dataset.gjgame)});
  const gc=$('#goStudio');if(gc)gc.onclick=()=>gjStudioPage();gjNavBind();
+ const gs=$('#goSalon');if(gs)gs.onclick=()=>{try{window._resumeSalon=JSON.parse(localStorage.getItem('gj_salon')||'null')}catch(e){}pubErr='';send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  const gp=$('#goPublic');if(gp)gp.onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  if(!window._pubOnly)send({t:'choose',space:'family'}); /* v297 : service famille = accès libre, entrée directe, aucun mot de passe famille */
  secretBind('adm');
