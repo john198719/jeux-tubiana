@@ -1295,7 +1295,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 25/12 · v317';
+const APP_VER='Version 26/12 · v318';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2059,6 +2059,8 @@ let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = co
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
 const GJ_ILLUS={qui:'illus-qui.jpg',poker:'illus-poker.jpg',grim:'illus-grimaces.jpg',echecs:'illus-echecs.jpg',dames:'illus-dames.jpg',bataille:'illus-bataille.jpg',p4:'illus-puissance4.jpg',imit:'illus-imite.jpg',draw:'illus-dessine.jpg',lettre:'illus-lettre.jpg'};
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
+const fmtTok=n=>String(Math.max(0,Math.round(+n||0))).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const gjTokens=()=>gjAccount?fmtTok(gjAccount.tokens!=null?gjAccount.tokens:gjAccount.credits):'0'; /* v318 solde en tokens partout */
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjTestBanner(){const on=!!((typeof gjAccount!=='undefined'&&gjAccount&&gjAccount.testMode)||(typeof lobby!=='undefined'&&lobby&&lobby.cfg&&lobby.cfg.testMode));let b=document.getElementById('gjTestMode');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='gjTestMode';b.textContent='🧪 Mode test admin — IA simulée';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;background:#7c2d12;color:#fff;padding:6px 14px;border-radius:999px;font:700 13px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap';document.body.appendChild(b)}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
@@ -2093,7 +2095,7 @@ async function gjMarketResume(pending){
  o.querySelector('#gjGamePayTop').onclick=pay;o.querySelector('#gjGamePayBottom').onclick=pay;
 }
 async function gjRefreshAccount(){const t=gjTok();const first=!gjCfg;
- try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin};gjAccount=j.ok?j.account:null;gjTestBanner();if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');setTimeout(()=>gjMarketResume(pm),700)}}catch(e){} /* v314 reprise achat apres connexion, tout slug */try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
+ try{const r=await fetch('/auth/me',{headers:t?{Authorization:'Bearer '+t}:{}});const j=await r.json();gjCfg={google:!!j.google,emailLogin:!!j.emailLogin,retouchePolar:!!j.retouchePolar};gjAccount=j.ok?j.account:null;gjTestBanner();if(j.ok&&j.prefs&&j.prefs.audio){Object.assign(AU,j.prefs.audio);try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){}document.querySelectorAll('.ausons').forEach(x=>x.value=AU.sons);document.querySelectorAll('.auvoix').forEach(x=>x.value=AU.voix);document.querySelectorAll('.aumicro').forEach(x=>x.value=AU.micro)}if(gjAccount){try{const pp=j.prefs&&j.prefs.profile;if(pp&&pp.name){pubProfile={name:pp.name,avatar:pp.avatar||'🦊',photo:pp.photo||''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}}else if(pubProfile&&pubProfile.name){gjPrefsSync({profile:pubProfile})}else{const nm=String(gjAccount.name||'').trim().split(/\s+/)[0].slice(0,18);if(nm.length>=2){pubProfile={name:nm,avatar:'🦊',photo:''};pubDraft={...pubProfile};pubEdit=false;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}gjPrefsSync({profile:pubProfile})}}}catch(e){}try{const pm=localStorage.getItem('gj_pending_market');if(pm){localStorage.removeItem('gj_pending_market');setTimeout(()=>gjMarketResume(pm),700)}}catch(e){} /* v314 reprise achat apres connexion, tout slug */try{const pb=localStorage.getItem('gj_pending_buy');if(pb){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),800)}}catch(e){}}if(t&&!j.ok)try{localStorage.removeItem('gj_auth')}catch(e){}}catch(e){gjCfg={google:false,emailLogin:false}}
  if(first&&space==='home'&&window._pubOnly)buildHome();
  gjSendAuth();}
 function gjScrollLogin(){const e=document.querySelector('.gjlogin');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});const b=$('#gjEmail')||$('#gjEmailToggle');if(b)setTimeout(()=>b.focus(),450)}}
@@ -2195,27 +2197,56 @@ function gjGamePage(id){
 }
 function gjServiceForm(kind){
  if(!gjAccount){gjAuthMsg='Connecte-toi d’abord : ta demande sera attachée à ton compte.';buildHome();gjScrollLogin();return}
- const games=(gjAccount.games||[]),price=kind==='retouche'?'19 €':'59 €',title=kind==='retouche'?'Retouche humaine':'Sur-mesure événementiel';
+ const games=(gjAccount.games||[]);
  let box=document.getElementById('gjServiceBox');
  if(!box){box=document.createElement('div');box.id='gjServiceBox';box.className='gjservicebox';const off=document.getElementById('gjOffers');if(off)off.appendChild(box)}
- box.innerHTML='<b>'+title+' · '+price+'</b>'
-  +(kind==='retouche'?(games.length?'<label>Quel jeu ?<select id="gjSvGame" class="nin2">'+games.map(g=>'<option value="'+g.id+'">'+pubEsc(g.title)+'</option>').join('')+'</select></label>':'<p class="gjmsg">Crée d’abord un jeu dans ton compte, puis demande sa retouche ici.</p>'):'')
-  +'<label>'+(kind==='retouche'?'Quelle retouche veux-tu ?':'Décris ton événement et le jeu voulu')+'<textarea id="gjSvDesc" class="nin2" rows="3" maxlength="1000" placeholder="Ex : ajouter une manche bonus avec les prénoms des invités"></textarea></label>'
-  +'<p class="gjmsg">Récapitulatif : '+title+' · '+price+' · 1 demande cadrée, 1 révision incluse.<br>Étapes : 1) tu envoies ta demande, 2) validation puis e-mail pour régler hors Polar (rien n’est débité avant), 3) travail après règlement, 4) livraison dans ton compte, 5) 1 révision incluse depuis ton dashboard.</p>'
-  +'<button class="btn gjwide" id="gjSvGo">Enregistrer ma demande</button><div class="gjmsg" id="gjSvMsg"></div>';
+ if(kind==='retouche'){ /* v318 parcours clair en 3 etapes, paiement avant le travail */
+  const polar=!!(gjCfg&&gjCfg.retouchePolar);
+  box.innerHTML='<b class="gjsvtitle">Retouche humaine · <s>29 €</s> 19 €</b>'
+   +'<p class="gjsvsub">Un humain retouche ton jeu. 1 révision incluse après livraison.</p>'
+   +'<div class="gjsvstep"><span class="gjsvnum">1</span><div class="gjsvbody"><b>Choisis ton jeu</b>'
+   +(games.length?'<div class="gjsvgames" role="radiogroup" aria-label="Choisis ton jeu">'+games.map((g,i)=>'<label class="gjsvgame"><input type="radio" name="gjSvGame" value="'+g.id+'"'+(i===0?' checked':'')+'><span><b>'+pubEsc(g.title)+'</b><small>'+pubEsc(g.label||'Jeu créé avec les tokens IA')+'</small></span></label>').join('')+'</div>'
+     :'<p class="gjsvempty">Tu n’as pas encore de jeu créé avec les tokens IA.<br>Crée d’abord ton jeu, puis reviens ici pour le faire retoucher.</p><button class="btn gjwide" id="gjSvCreate">✨ Créer un jeu</button>')
+   +'</div></div>'
+   +'<div class="gjsvstep"><span class="gjsvnum">2</span><div class="gjsvbody"><b>Décris tes retouches</b>'
+   +'<textarea id="gjSvDesc" class="nin2 gjsvdesc" rows="3" maxlength="1000" placeholder="Ex : ajouter une manche bonus avec les prénoms des invités, questions plus faciles pour les enfants" '+(games.length?'':'disabled')+'></textarea></div></div>'
+   +'<div class="gjsvstep"><span class="gjsvnum">3</span><div class="gjsvbody"><b>Paie 19 € avant le travail</b>'
+   +'<p class="gjsvsub">Prix de lancement : <s>29 €</s> <b>19 €</b>. '+(polar?'Paiement Polar, puis le travail commence.':'Tu recevras par e-mail comment régler : le travail commence après le paiement.')+' Livraison dans ton compte, 1 révision incluse.</p>'
+   +'<button class="btn gjwide" id="gjSvGo" '+(games.length?'':'disabled')+'>Payer 19 € et envoyer ma demande</button>'
+   +'<div class="gjmsg" id="gjSvMsg" role="status"></div></div></div>';
+  box.scrollIntoView({behavior:'smooth',block:'center'});
+  const cb=document.getElementById('gjSvCreate');
+  if(cb)cb.onclick=()=>{const c=document.getElementById('gjCreateBox');if(c){c.open=true;c.scrollIntoView({behavior:'smooth',block:'center'});const t=document.getElementById('gjPrompt');if(t)setTimeout(()=>t.focus(),400)}};
+  const go=document.getElementById('gjSvGo');
+  if(go)go.onclick=async()=>{const sel=box.querySelector('input[name="gjSvGame"]:checked'),desc=document.getElementById('gjSvDesc').value.trim(),m=document.getElementById('gjSvMsg');
+   if(!sel){m.textContent='Étape 1 : choisis ton jeu.';return}
+   if(desc.length<8){m.textContent='Étape 2 : décris tes retouches en quelques mots.';return}
+   go.disabled=true;m.textContent='Envoi de ta demande…';
+   try{const r=await fetch('/service/request',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({kind,gameId:sel.value,description:desc})});const j=await r.json();
+    m.textContent=j.msg||'Réessaie.';
+    if(j.checkoutUrl)window.open(j.checkoutUrl,'_blank');
+   }catch(e){m.textContent='Demande impossible, réessaie.'}
+   go.disabled=false};
+  return;
+ }
+ /* sur-mesure : parcours simple, paiement avant le travail aussi */
+ box.innerHTML='<b class="gjsvtitle">Sur-mesure événementiel · <s>79 €</s> 59 €</b>'
+  +'<div class="gjsvstep"><span class="gjsvnum">1</span><div class="gjsvbody"><b>Décris ton événement et le jeu voulu</b>'
+  +'<textarea id="gjSvDesc" class="nin2 gjsvdesc" rows="3" maxlength="1000" placeholder="Ex : anniversaire, 20 invités, quiz sur la famille"></textarea></div></div>'
+  +'<div class="gjsvstep"><span class="gjsvnum">2</span><div class="gjsvbody"><b>Paie 59 € avant le travail</b>'
+  +'<p class="gjsvsub">Tu recevras par e-mail comment régler. Le travail commence après le paiement. Livraison dans ton compte, 1 révision incluse.</p>'
+  +'<button class="btn gjwide" id="gjSvGo">Envoyer ma demande</button><div class="gjmsg" id="gjSvMsg" role="status"></div></div></div>';
  box.scrollIntoView({behavior:'smooth',block:'center'});
  const go=document.getElementById('gjSvGo');
- go.onclick=async()=>{const desc=document.getElementById('gjSvDesc').value.trim(),sel=document.getElementById('gjSvGame');
-  if(desc.length<8){document.getElementById('gjSvMsg').textContent='Décris ta demande en quelques mots.';return}
-  if(kind==='retouche'&&!sel){document.getElementById('gjSvMsg').textContent='Crée d’abord un jeu dans ton compte.';return}
+ go.onclick=async()=>{const desc=document.getElementById('gjSvDesc').value.trim(),m=document.getElementById('gjSvMsg');
+  if(desc.length<8){m.textContent='Décris ta demande en quelques mots.';return}
   go.disabled=true;
-  try{const r=await fetch('/service/request',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({kind,gameId:sel?sel.value:'',description:desc})});const j=await r.json();
-   document.getElementById('gjSvMsg').textContent=j.msg||'Réessaie.'}catch(e){document.getElementById('gjSvMsg').textContent='Demande impossible, réessaie.'}
+  try{const r=await fetch('/service/request',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({kind,description:desc})});const j=await r.json();m.textContent=j.msg||'Réessaie.'}catch(e){m.textContent='Demande impossible, réessaie.'}
   go.disabled=false};
 }
 
 function gjAccountHtml(){
- if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjAccount.credits} génération${gjAccount.credits>1?'s':''}</small></div>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Dashboard admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div><button class="btn gjwide" id="gjDash">👤 Mon espace</button><div id="gjDashOut"></div>`;
+ if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjTokens()} tokens IA</small></div>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Dashboard admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div><button class="btn gjwide" id="gjDash">👤 Mon espace</button><div id="gjDashOut"></div>`;
  const cfg=gjCfg||{google:false,emailLogin:false},known=!!gjCfg;
  const emailForm=cfg.emailLogin?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><input id="gjWebsite" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien de connexion</button></div>`:'';
  const googleBtn=cfg.google?`<a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>`
@@ -2223,8 +2254,8 @@ function gjAccountHtml(){
  const emailBtn=cfg.emailLogin?`<button class="btn gjemailbtn" id="gjEmailToggle">✉ Continuer avec mon e-mail</button>`
   :`<button class="btn gjemailbtn" disabled aria-disabled="true" style="opacity:.55;cursor:not-allowed">✉ Continuer avec mon e-mail · bientôt</button>`;
  const note=!known?'<div class="gjmsg">Connexion…</div>'
-  :(!cfg.google&&!cfg.emailLogin)?'<div class="gjmsg">🔐 Connexion bientôt disponible : Google et e-mail pas encore activés. Tu peux déjà jouer gratuitement en salon ; premium, crédits et création de jeu demandent un compte.</div>'
-  :(!cfg.google)?'<div class="gjmsg">Google arrive bientôt : connecte-toi par e-mail, ton compte garde tes jeux et tes crédits.</div>':'';
+  :(!cfg.google&&!cfg.emailLogin)?'<div class="gjmsg">🔐 Connexion bientôt disponible : Google et e-mail pas encore activés. Tu peux déjà jouer gratuitement en salon ; premium, tokens et création de jeu demandent un compte.</div>'
+  :(!cfg.google)?'<div class="gjmsg">Google arrive bientôt : connecte-toi par e-mail, ton compte garde tes jeux et tes tokens.</div>':'';
  return `<div class="gjlogin">
  ${cfg.emailLogin&&!cfg.google?emailForm+googleBtn:googleBtn+emailBtn+(gjEmailOpen?emailForm:'')}
  ${note}
@@ -2233,7 +2264,7 @@ function gjAccountHtml(){
 function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <div class="gjmore gjlocked"><div class="gjmorebody" style="text-align:center">
   <div style="font-size:34px">🔐</div><b style="font-size:19px">Crée ton jeu avec l’IA</b>
-  <p class="gjmsg">Connecte-toi : 2 générations offertes.</p>
+  <p class="gjmsg">Connecte-toi : 2 000 tokens offerts (environ 2 jeux créés).</p>
   <button class="btn gjwide" id="gjLockLogin">Se connecter pour créer mon jeu</button>
  </div></div>
  <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
@@ -2250,7 +2281,8 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
   <input class="nin2" id="gjPromptKey" type="password" autocomplete="off" placeholder="Ou ta clé IA perso : Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq (navigateur seul, jamais stockée)">
   <button class="btn alt gjwide" id="gjPromptKeyVerify">Vérifier ma clé</button>
   <div class="gjmsg" id="gjPromptKeyMsg"></div>
-  <button class="btn gjwide" id="gjCreate">Créer mon jeu · 1 crédit ou ta clé</button>
+  <button class="btn gjwide" id="gjCreate">Créer mon jeu · environ 1 000 tokens ou ta clé</button>
+  <p class="gjmsg">Solde : <b>${gjTokens()} tokens</b>. Environ 1 000 tokens par jeu créé (débit réel, plafond 2 000, échec = 0). 2 retouches IA incluses par jeu. Tokens uniquement pour créer/retoucher un jeu et les questions de quiz du salon, jamais autre chose.</p>
   <button class="gjtextlink gjcenter" id="gjPreview">Voir un aperçu gratuit</button>
   <div class="gjmsg" id="gjPromptMsg"></div>
   ${(gjAccount&&gjAccount.games&&gjAccount.games.length)?'<div class="gjmygames"><b>Mes jeux privés</b>'+gjAccount.games.map(g=>'<div class="gjmygame"><span>'+pubEsc(g.title)+'</span><span><button class="gjtextlink" data-retouche="'+g.id+'">Retoucher</button> <button class="gjtextlink" data-sell="'+g.id+'">Vendre · 70 % pour toi</button></span></div>').join('')+'</div>':''}
@@ -2287,7 +2319,7 @@ function gjBindPrompt(){
   else msg('Création + partie simulée de test…');
   try{const r=await fetch('/prompt/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(payload)});const j=await r.json();
    if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{if(space==='home')buildHome()},2500);}catch(e){msg('Création impossible, réessaie.')}};
- document.querySelectorAll('[data-retouche]').forEach(b=>b.onclick=async()=>{const prompt=window.prompt('Que veux-tu changer dans ce jeu ? (2 retouches incluses par crédit)')||'';if(!prompt)return;msg('Retouche + retest…');
+ document.querySelectorAll('[data-retouche]').forEach(b=>b.onclick=async()=>{const prompt=window.prompt('Que veux-tu changer dans ce jeu ? (2 retouches IA incluses par jeu créé, ensuite environ 1 000 tokens)')||'';if(!prompt)return;msg('Retouche + retest…');
   try{const r=await fetch('/prompt/retouche',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.retouche,prompt})});const j=await r.json();if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg||'Réessaie.')}catch(e){msg('Retouche impossible.')}});
  document.querySelectorAll('[data-sell]').forEach(b=>b.onclick=async()=>{if(!confirm('Je déclare être majeur et auteur original de ce jeu, sans marque, célébrité, photo de personne ni contenu copié. Validation manuelle avant publication.'))return;
   try{const r=await fetch('/market/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.sell,original:true,adult:true,slug:(window.prompt('Ton lien personnalisé (lettres, chiffres, tirets) — laisse vide pour automatique : genereetjoue.fr/jeu/…')||'').trim()})});const j=await r.json();msg(j.msg||'Réessaie.')}catch(e){msg('Soumission impossible.')}});
@@ -2300,16 +2332,16 @@ function gjBindPrompt(){
   try{const j=await(await fetch('/me/dashboard',{headers:{Authorization:'Bearer '+gjTok()}})).json();if(!j.ok){out.innerHTML='<div class="gjempty">'+pubEsc(j.msg||'Indisponible')+'</div>';return}
    const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
    out.innerHTML='<div class="gjcreator">'
-   +'<div class="gjstats"><div><b>'+j.credits.total+'</b><small>générations restantes</small></div><div><b>'+(j.account.premium?'Premium':'Gratuit')+'</b><small>ton accès</small></div><div><b>'+j.library.created.length+'</b><small>jeux créés</small></div></div>'
+   +'<div class="gjstats"><div><b>'+fmtTok(j.credits.total)+'</b><small>tokens IA restants</small></div><div><b>'+(j.account.premium?'Premium':'Gratuit')+'</b><small>ton accès</small></div><div><b>'+j.library.created.length+'</b><small>jeux créés</small></div></div>'
    +'<div class="gjempty"><b>🏆 Mes résultats</b><br>'+(j.stats.length?j.stats.map(x=>pubEsc(x.name)+' : '+x.wins+' victoire(s) · '+x.losses+' défaite(s)').join('<br>'):'Pas encore de partie connectée : tes victoires/défaites par jeu apparaîtront ici.')+'</div>'
    +'<div class="gjempty"><b>🎮 Ma bibliothèque</b><br>Communs : '+j.library.common.map(g=>pubEsc(g.name)).join(', ')
    +'<br>Premium : '+j.library.premium.map(g=>pubEsc(g.name)+(g.unlocked?' ✔':' 🔒')).join(', ')
    +(j.library.created.length?'<br>Créés : '+j.library.created.map(g=>pubEsc(g.title)).join(', '):'')
    +(j.library.bought.length?'<br>Jeux à l’unité achetés (hors premium) : '+j.library.bought.map(g=>pubEsc(g.title)).join(', '):'')+'</div>'
    +(j.account.premium?'':'<button class="btn gjwide" data-buy="premium">Débloquer les jeux premium — 7,90 €</button>')
-   +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 générations — 4,90 €</button>'
+   +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 000 tokens IA — 4,90 €</button>'
    +'<div class="gjempty"><b>🧾 Mes achats</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
-   +((j.services&&j.services.length)?'<div class="gjempty"><b>🛠️ Mes retouches / sur-mesure</b><br>'+j.services.slice().reverse().map(s=>pubEsc(s.kind==='retouche'?'Retouche':'Sur-mesure')+' · '+eur(s.price)+' · <b>'+pubEsc(s.status)+'</b>'+(s.gameTitle?' · '+pubEsc(s.gameTitle):'')+'<br><small>'+pubEsc(s.payment||'')+(s.history&&s.history.length?' · '+pubEsc(s.history[s.history.length-1].note||''):'' )+'</small>'+(s.status==='livrée'&&(s.revisions|0)<1?' <button class="gjtextlink" data-svrev="'+s.id+'">Demander ma révision incluse</button>':'')+(['demande reçue','validée — paiement à régler'].includes(s.status)?' <button class="gjtextlink" data-svcancel="'+s.id+'">Annuler</button>':'')).join('<br>')+'</div>':'')
+   +((j.services&&j.services.length)?'<div class="gjempty"><b>🛠️ Mes retouches / sur-mesure</b><br>'+j.services.slice().reverse().map(s=>pubEsc(s.kind==='retouche'?'Retouche':'Sur-mesure')+' · '+eur(s.price)+' · <b>'+pubEsc(s.status)+'</b>'+(s.gameTitle?' · '+pubEsc(s.gameTitle):'')+'<br><small>'+pubEsc(s.payment||'')+(s.history&&s.history.length?' · '+pubEsc(s.history[s.history.length-1].note||''):'' )+'</small>'+(s.status==='livrée'&&(s.revisions|0)<1?' <button class="gjtextlink" data-svrev="'+s.id+'">Demander ma révision incluse</button>':'')+(['demande reçue','paiement à régler','validée — paiement à régler'].includes(s.status)?' <button class="gjtextlink" data-svcancel="'+s.id+'">Annuler</button>':'')).join('<br>')+'</div>':'')
    +(j.creator&&j.creator.listings.length?'<div class="gjempty"><b>🛍️ Mes ventes</b><br>'+j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut)+'</div>':'')
    +'<div class="gjempty">📷🎚 Webcam et son : bouton ⚙️ Paramètres, jauges sons/voix/micro appliquées tout de suite.</div>'
    +(j.isAdmin?'<a class="btn gjwide" href="/admin">🛠️ Dashboard admin (gratuit total)</a>':'')
@@ -2349,7 +2381,7 @@ function gjBindAccount(){
    gjAuthMsg=j.msg||'Vérifie ton e-mail.';}catch(e){gjAuthMsg='Envoi impossible, réessaie.'}
   if(space==='home')buildHome();else buildPublic();};
  document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=e=>{e.preventDefault();gjBuy(b.dataset.buy)});}
-(function(){const m=location.hash.match(/auth=([^&]+)/);if(m){try{localStorage.setItem('gj_auth',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search);gjAuthMsg='✔ Connecté ! Ton compte garde tes jeux et tes crédits.'}
+(function(){const m=location.hash.match(/auth=([^&]+)/);if(m){try{localStorage.setItem('gj_auth',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search);gjAuthMsg='✔ Connecté ! Ton compte garde tes jeux et tes tokens.'}
  if(/autherr/.test(location.hash)){gjAuthMsg='Connexion refusée ou expirée, réessaie.';history.replaceState(null,'',location.pathname+location.search)}
  if(/[?&]merci=1/.test(location.search)){gjAuthMsg='✔ Merci ! Ton achat s’active sur ton compte dans quelques secondes.';setTimeout(gjRefreshAccount,4000)}
  const _jeuSlug=new URLSearchParams(location.search).get('jeu');
@@ -2368,8 +2400,8 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  const premium=[['qui','illus-qui.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['poker','illus-poker.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['grim','illus-grimaces.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['echecs','illus-echecs.jpg','Échecs & Dames','Les grands classiques, en duel.'],['bataille','illus-bataille.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['p4','illus-puissance4.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['imit','illus-imite.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['draw','illus-dessine.jpg','Dessine-moi','Dessine, les autres trouvent.']];
- const offers=[['Tous les jeux premium','9 jeux premium + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 générations IA','Crée tes jeux par prompt','','4,90 €','credits',''],['Pack complet','Premium + générations','16,90 €','9,90 €','pack','Meilleur choix']];
- const services=[['Retouche humaine','On retouche ton jeu','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
+ const offers=[['Tous les jeux premium','9 jeux premium + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 000 tokens IA','Environ 1 000 tokens par jeu créé, soit 16 à 22 jeux selon leur taille','','4,90 €','credits',''],['Pack complet','Premium + 20 000 tokens IA','16,90 €','9,90 €','pack','Meilleur choix']];
+ const services=[['Retouche humaine','Choisis ton jeu, décris, paie avant le travail','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
   <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjAccount?`<span class="gjprofil"><span class="gjavatar">${pubEsc((gjAccount.name||gjAccount.email||'J').slice(0,1).toUpperCase())}</span>Mon profil</span>`:``}</div>
@@ -2387,6 +2419,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
+   <p class="gjmsg" style="text-align:left">✨ <b>Tokens IA :</b> environ 1 000 tokens par jeu créé, débit réel plafonné à 2 000, échec = 0 token. 2 000 tokens offerts une fois par compte vérifié. Utilisables <b>uniquement</b> pour créer/retoucher un jeu et les questions de quiz du salon, jamais autre chose.</p>
    <div class="gjservices">${services.map(offerRow).join('')}</div>
 <div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé<br>Service clients : <a href="mailto:serviceclients@genereetjoue.fr" style="color:inherit;text-decoration:underline">serviceclients@genereetjoue.fr</a> · <button class="gjtextlink" id="gjBugFoot" style="display:inline">Signaler un bug</button><br><a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
   </section>
@@ -2528,7 +2561,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
   <div class="gjcreatebox"><h3 style="margin:0 0 6px">Créer mon salon</h3>
   <small style="display:block;margin-top:6px">Tu pourras mettre un mot de passe dans ton salon, avec le bouton Inviter.</small>
   <button class="btn gjstart" id="pubCreateGo" style="margin-top:14px">＋ CRÉER MON SALON</button></div>
-  ${gjAccount?'':'<button class="gjtextlink gjcenter" id="gjBackLogin">Se connecter pour garder mes jeux et mes crédits</button>'}
+  ${gjAccount?'':'<button class="gjtextlink gjcenter" id="gjBackLogin">Se connecter pour garder mes jeux et mes tokens</button>'}
   </section>
   <div class="appver">${APP_VER} · ${NAV.label}</div>
  </div>`;
@@ -2568,15 +2601,15 @@ function pubCustomHtml(){
  <label class="help">Thème <select class="sin" id="pcTheme">${((pubRoom&&pubRoom.cfg&&pubRoom.cfg.themes)||[]).map(t=>`<option value="${t.id}">${t.e} ${pubEsc(t.l)}</option>`).join('')}</select></label>
  ${fields[pubCustomKind]}
  <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button>
- <div class="sth">❓ QUESTIONS DE QUIZ POUR CE SALON ${gjAccount?'· '+gjAccount.credits+' crédit'+(gjAccount.credits>1?'s':'')+' restant'+(gjAccount.credits>1?'s':''):'(TA CLÉ IA)'}</div>
- <div class="help">L’IA crée 10 questions sur ton thème, ajoutées à « Questions éclair » dans ce salon seulement.</div>
+ <div class="sth">❓ QUESTIONS DE QUIZ POUR CE SALON ${gjAccount?'· '+gjTokens()+' tokens restants':'(TA CLÉ IA)'}</div>
+ <div class="help">L’IA crée 10 questions sur ton thème, ajoutées à « Questions éclair » dans ce salon seulement. Environ 1 000 tokens (débit réel, plafond 2 000, échec = 0).</div>
  <input class="sin" id="pcGenTheme" maxlength="60" value="${pubEsc(pcGenThemeDraft)}" placeholder="Thème du quiz, ex. Cinéma des années 80">
  <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé IA : Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq (navigateur seul, jamais stockée)">
  <button class="btn alt pubbig" id="pcGenKeyVerify">Vérifier ma clé</button>
  <div class="help" id="pcGenKeyMsg"></div>
  <div class="help" id="pcGenMsg" role="status">${pubEsc(pcGenMsg)}</div>
  <button class="btn pubbig" id="pcGen" ${pcGenBusy?'disabled':''}>${pcGenBusy?'⏳ CRÉATION EN COURS…':'✨ CRÉER 10 QUESTIONS DE QUIZ POUR CE SALON'}</button>
- <button class="btn pubbig" data-buy="credits" style="display:block;width:100%;text-align:center;background:linear-gradient(90deg,#ff8a3d,#ffb454);color:#1a1033">💳 20 GÉNÉRATIONS IA — 4,90 €</button>
+ <button class="btn pubbig" data-buy="credits" style="display:block;width:100%;text-align:center;background:linear-gradient(90deg,#ff8a3d,#ffb454);color:#1a1033">💳 20 000 TOKENS IA — 4,90 €</button>
  <button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
 }
 function buildPublicRoom(){
@@ -4052,7 +4085,7 @@ function stRender0(){stBase();
   <div class="srow"><button class="btn" data-a="csave">✔ ENREGISTRER</button><button class="btn alt" data-a="chars">ANNULER</button></div>`;
  }else if(stView==='new'){
   const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);
-  body=top(true)+`<div class="sth">✨ GÉNÉRER DES QUESTIONS AUTOMATIQUEMENT</div>${gOn?'<div class="hint">Crédit IA : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le crédit est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<input id="gth" class="sin" maxlength="40" placeholder="Titre du thème (ex : Formule 1, Nana Mouskouri…)"><div class="srow"><select id="gn" class="sin">${[5,10,15,20].map(v=>`<option value="${v}"${v===10?' selected':''}>${v} questions</option>`).join('')}</select><select id="glv" class="sin"><option value="1">🟢 Facile</option><option value="2" selected>🟠 Moyen</option><option value="3">🔴 Difficile</option></select></div><div class="srow"><button class="btn" data-a="gen">✨ GÉNÉRER</button></div><div class="hint">Les questions sont écrites par une IA : relis-les et supprime celles qui sont fausses.</div><div class="sth">➕ NOUVEAU THÈME</div><input id="tnm" class="sin" maxlength="24" placeholder="Nom (ex : FAMILLE, VACANCES…)"><div class="hint">Choisis une icône :</div><div class="emos">${EMOS.map(e=>`<button data-a="emo" data-e="${e}" class="${e===stEmo?'on':''}">${e}</button>`).join('')}</div><div class="srow"><button class="btn" data-a="mkt">✔ CRÉER LE THÈME</button></div>`;
+  body=top(true)+`<div class="sth">✨ GÉNÉRER DES QUESTIONS AUTOMATIQUEMENT</div>${gOn?'<div class="hint">Quota IA famille : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le quota est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<input id="gth" class="sin" maxlength="40" placeholder="Titre du thème (ex : Formule 1, Nana Mouskouri…)"><div class="srow"><select id="gn" class="sin">${[5,10,15,20].map(v=>`<option value="${v}"${v===10?' selected':''}>${v} questions</option>`).join('')}</select><select id="glv" class="sin"><option value="1">🟢 Facile</option><option value="2" selected>🟠 Moyen</option><option value="3">🔴 Difficile</option></select></div><div class="srow"><button class="btn" data-a="gen">✨ GÉNÉRER</button></div><div class="hint">Les questions sont écrites par une IA : relis-les et supprime celles qui sont fausses.</div><div class="sth">➕ NOUVEAU THÈME</div><input id="tnm" class="sin" maxlength="24" placeholder="Nom (ex : FAMILLE, VACANCES…)"><div class="hint">Choisis une icône :</div><div class="emos">${EMOS.map(e=>`<button data-a="emo" data-e="${e}" class="${e===stEmo?'on':''}">${e}</button>`).join('')}</div><div class="srow"><button class="btn" data-a="mkt">✔ CRÉER LE THÈME</button></div>`;
  }else if(stView==='grm'){
   body=top(true)+`<div class="sth">🤪 MES GRIMACES (${stM.length})</div><div class="hint">Ajoute une photo de grimace : elle sera tirée au sort avec les 150 grimaces dessinées (une fois sur deux tant qu’il en reste). Elle sert de modèle à imiter.</div>`+
    (stM.length?stM.map(x=>`<div class="sit"><img alt="" src="${esc(x.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none"><div class="st"><b>🤪 ${esc(x.label)}</b></div><div class="rb">${x.mine?`<button class="tx dl" data-a="grmdel" data-id="${esc(x.id)}">${stArm==='m'+x.id?'SÛR ?':'🗑'}</button>`:''}</div></div>`).join(''):'<div class="hint">Aucune grimace à toi pour l’instant.</div>')+
@@ -4124,7 +4157,7 @@ function stGView(t){
 function stAiBlock(){
  if(!stTheme&&studio.themes.length)stTheme=studio.themes[0].name;
  const gOn=!!(lobby&&lobby.cfg&&lobby.cfg.gen);if(!stAiK)stAiK=stTab;const k=stAiK,u=k==='p'?'photos':k==='l'?'listes':k==='i'?'jeux':k==='d'||k==='x'?'mots':'questions';
- return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'<div class="hint">Crédit IA : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le crédit est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option><option value="m"${k==='m'?' selected':''}>🎭 Mime express (mots à mimer)</option><option value="c"${k==='c'?' selected':''}>🎵 Chanson fredonnée (titres connus)</option><option value="x"${k==='x'?' selected':''}>✏️ Mots croisés (mots + définitions)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
+ return `<div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div>${gOn?'<div class="hint">Quota IA famille : '+((lobby.cfg.genLimit||15)-(lobby.cfg.genUsed||0))+' requête(s) restante(s) sur '+(lobby.cfg.genLimit||15)+' (10 minutes). Si le quota est épuisé, un message te le dira.</div>':'<div class="hint">⚠ Pas encore activé : il faut ajouter la clé GEMINI_API_KEY sur Render.</div>'}<div class="hint">Type de jeu à générer :</div><select id="aik" class="sin"><option value="q"${k==='q'?' selected':''}>❓ 4 réponses</option><option value="l"${k==='l'?' selected':''}>🎯 12 coups</option><option value="p"${k==='p'?' selected':''}>🖼️ Image floue / cachée (photos)</option><option value="i"${k==='i'?' selected':''}>🕵️ Qui est l’intrus ?</option><option value="d"${k==='d'?' selected':''}>🎨 Dessine-moi (mots à dessiner)</option><option value="m"${k==='m'?' selected':''}>🎭 Mime express (mots à mimer)</option><option value="c"${k==='c'?' selected':''}>🎵 Chanson fredonnée (titres connus)</option><option value="x"${k==='x'?' selected':''}>✏️ Mots croisés (mots + définitions)</option></select><div class="srow"><select id="ain" class="sin">${AIN.filter(v=>k!=='i'||v<=30).map(v=>`<option value="${v}"${v===stAiN?' selected':''}>${v} ${u}</option>`).join('')}</select><select id="ailv" class="sin" style="${k==='p'||k==='i'||k==='d'?'display:none':''}"><option value="1"${stAiLv===1?' selected':''}>🟢 Facile</option><option value="2"${stAiLv===2?' selected':''}>🟠 Moyen</option><option value="3"${stAiLv===3?' selected':''}>🔴 Difficile</option></select></div><div class="hint" id="aiinfo"></div><button class="btn" data-a="gen2" style="width:100%">✨ GÉNÉRER DANS « ${esc(stTheme)} »</button></div>`;
 }
 function stAiInfo(){const e=$('#aiinfo');if(!e)return;const k=$('#aik').value,n=+$('#ain').value,c=Math.ceil(n/AIPER[k]);e.textContent='Utilise '+c+' requête'+(c>1?'s':'')+' IA de ton quota gratuit'+(k==='p'?' · l’IA choisit les sujets et ton navigateur trouve les vraies photos sur Wikipédia':k==='i'?' · l’IA invente des familles de mots : relis-les et supprime les jeux douteux':'')+(n>=50?' · peut durer 1 à 2 minutes':'')+'. Relis le résultat : l’IA peut se tromper.'}
 async function stWikiThumbs(subs){
@@ -5914,8 +5947,23 @@ body.pub .pktable{border-color:#5B3A24!important;outline-color:#C9A227!important
 .gjservices .gjoffer{background:#EFE6F7!important;border-color:#D8C6EC!important}
 </style>
 <style>
-.gjservicebox{margin-top:14px;background:#FFFBF1;border:2px solid #D8C6EC;border-radius:18px;padding:16px;text-align:left;display:grid;gap:10px}
+.gjservicebox{margin-top:14px;background:#FFFBF1;border:2px solid #D8C6EC;border-radius:18px;padding:16px;text-align:left;display:grid;gap:10px;color:#241B12}
 .gjservicebox label{display:grid;gap:6px;font-weight:800;color:#241B12}
+.gjsvtitle{font-size:21px;color:#241B12}.gjsvtitle s{color:#6E5C42}
+.gjsvsub{color:#57493A;font-size:15px;line-height:1.45;margin:0}
+.gjsvstep{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #E2D2B8;border-radius:16px;padding:14px}
+.gjsvnum{flex:none;width:32px;height:32px;border-radius:50%;background:#46604F;color:#fff;display:grid;place-items:center;font-weight:900;font-size:17px}
+.gjsvbody{flex:1;min-width:0;display:grid;gap:10px}.gjsvbody>b{font-size:17px;color:#241B12}
+.gjsvgames{display:grid;gap:8px}
+.gjsvgame{display:flex!important;grid-template-columns:none;gap:12px;align-items:center;background:#FFFBF1;border:2px solid #E2D2B8;border-radius:14px;padding:12px;cursor:pointer}
+.gjsvgame:has(input:checked){border-color:#46604F;background:#E7EFE2}
+.gjsvgame input{width:22px;height:22px;flex:none;accent-color:#46604F}
+.gjsvgame b{display:block;color:#241B12;font-size:16px;overflow-wrap:anywhere}
+.gjsvgame small{display:block;color:#57493A;font-weight:700;margin-top:2px}
+.gjsvempty{color:#57493A;font-weight:700;line-height:1.5;margin:0}
+.gjsvdesc{width:100%;box-sizing:border-box;background:#fff!important;color:#241B12!important}
+.gjsvdesc{border:2px solid #C9B48C!important;text-align:left!important}
+.gjservicebox .gjmsg{color:#57493A!important;text-align:left}
 </style>
 <style>
 .gjpremprice{background:#35573F;color:#FFFBF1;border-radius:16px;padding:14px 16px;font-size:18px;font-weight:900;line-height:1.3;margin:4px 2px 12px;text-align:left}
