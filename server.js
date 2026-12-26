@@ -4022,7 +4022,7 @@ async function pubRoundDraw(r, n) {
 function famCtx(n) {
   return {
     n, al: aliveIdx(), nq: cfg.nq,
-    name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
+    name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', camKey: i => players[i] ? String(players[i].pid || '') : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => { if (players[i]) setCtl(i, players[i].bot ? { mode: 'none' } : o); },
@@ -4046,7 +4046,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
+    name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', camKey: i => r.players[i] ? String(r.players[i].rid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => { if (r.players[i]) pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o); },
@@ -4419,8 +4419,9 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
     if (kind === 'quidit') { secret = '« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
     else { const fresh = cleanPool.filter(w => !usedSecrets.has(w)); const bag = shuffle((fresh.length >= 4 ? fresh : cleanPool).slice()); secret = bag[0]; usedSecrets.add(secret); options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
     ctx.stage(`<div class="theme">${title}</div><div class="qtxt">${kind === 'quidit' ? '🗣️ Quelqu’un dit la phrase… qui parle ?' : '👀 ' + esc(ctx.name(performer)) + ' joue, les autres devinent !'}</div>`, title); /* v320 quidit : la scène ne révèle jamais le performeur */
-    ctx.ctl(performer, { mode: 'mini', kind, secret: secretLabel + secret, options: [], secs: 30 });
-    others.forEach(i => ctx.ctl(i, { mode: 'mini', kind, secret: '', options: kind === 'quidit' ? options.map(x => ctx.name(x)) : options, secs: 30 }));
+    const perfInfo = { perf: performer, perfName: ctx.name(performer), perfCam: ctx.camKey ? ctx.camKey(performer) : '', perfBot: !!ctx.bot(performer) }; /* v327 mime : le performeur en grand en webcam pour tous */
+    ctx.ctl(performer, { mode: 'mini', kind, secret: secretLabel + secret, options: [], secs: 30, mePerf: true, ...perfInfo });
+    others.forEach(i => ctx.ctl(i, { mode: 'mini', kind, secret: '', options: kind === 'quidit' ? options.map(x => ctx.name(x)) : options, secs: 30, mePerf: false, ...perfInfo }));
     ctx.push();
     const ans = await ctx.collect(others, 30000, options.length - 1, /* v320 : quidit à plus de 4 joueurs, la bonne réponse peut être en index > 3 */ () => ({ b: Math.random() < .45 ? answer : rndInt(0, options.length - 1), t: rnd(3000, 9000) }));
     let found = 0;
@@ -4432,8 +4433,8 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
   await ctx.rank(al, i => score[i], i => score[i] + ' pts');
   return tieLoser(al, i => score[i]);
 }
-const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Active ta webcam, mime ton mot secret sans parler.\\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
-const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
+const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Active ta webcam, mime ton mot secret sans parler.\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
+const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
 const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Un joueur dit la phrase, les autres devinent qui parle.\\nTourne-toi ou cache ton écran !', [], '🤫 Dis à voix haute : ');
 async function p4Match(ctx, a, b, label, resume) {
   const cols = 7, rows = 6, board = resume?resume.board.slice():Array(cols * rows).fill(0); let turn = resume?resume.turn:a;
