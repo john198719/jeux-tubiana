@@ -554,7 +554,21 @@ function accLoad() { /* v314 : promesse unique, attendue avant ecoute et avant t
       } catch (e) {}
       try { if (accApply(fs.readFileSync(path.join(__dirname, 'accounts.json'), 'utf8'))) console.log('Comptes : ' + accounts.size + ' charges (fichier local)'); } catch (e) {}
       return true;
-    } finally { accReadyDone = true; try { ensureLettreListing(); } catch (e) {} }
+    } finally { accReadyDone = true; try { ensureLettreListing();
+function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, hors premium, famille gratuite */
+  const adminMail = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)[0] || 'plateforme@genereetjoue.fr';
+  const defs = [
+    { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres proposent leurs réponses. Le premier qui trouve marque le point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
+    { id:'qui-a-dit-ca', slug:'qui-a-dit-ca', gameId:'quidit', title:'Qui a dit ça ?', label:'Une phrase est lue à voix haute : devine qui l’a dite !', rules:'Une phrase secrète est lue, tout le monde vote pour le joueur qui l’a dite. Bonne réponse = point. Rires garantis quand la voix déguisée trompe tout le salon. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-quidit.jpg', item:'Exemple : « Je déteste les lundis » — qui a dit ça ?' },
+    { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres devinent le titre. Premier titre trouvé = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' }
+  ];
+  for (const d of defs) {
+    let l = GJ.market.listings.find(x => x.id === d.id);
+    if (!l) { l = { creator: adminMail, creatorName: 'Génère & Joue', template: d.gameId, kind: d.gameId, difficulty: 'Facile', price: 290, status: 'approved', hash: 'officiel-' + d.id, tests: { ok: true }, created: Date.now() }; GJ.market.listings.push(l); }
+    Object.assign(l, { id: d.id, slug: d.slug, gameId: d.gameId, title: d.title, label: d.label, rules: d.rules, duration: d.duration, category: d.category, price: 290, status: 'approved', items: [{ q: d.item }], visual: { illus: d.illus, hue: '#C05A36', madeAt: Date.now() } });
+  }
+}
+ensureUnitListings(); } catch (e) {} }
   })();
   return accReady;
 }
@@ -810,7 +824,7 @@ const bugReports = GJ.bugs;
 
 const hostAccount = r => { for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid && c.account) return c.account; return null; };
 const hostPremium = r => { const a = hostAccount(r); return !!(a && (a.premium || isAdminAcc(a))); };
-const UNIT_GAMES = { lettre: 'lettre-en-folie' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
+const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
 const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdminAcc(a) || (a.licences || []).includes(UNIT_GAMES[g]))); };
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
 const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > (max || 100000)) { req.destroy(); res(null); } else ch.push(c); }); req.on('end', () => res(Buffer.concat(ch))); req.on('error', () => res(null)); });
@@ -898,10 +912,10 @@ async function authHttp(req, res, u) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
     const admin = isAdminAcc(a), premium = !!a.premium || admin;
-    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)' };
+    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)',mime:'Mime express (à l’unité)',quidit:'Qui a dit ça ? (à l’unité)',chanson:'Chanson fredonnée (à l’unité)' };
     const stats = Object.entries(a.stats || {}).map(([kind, v]) => ({ kind, name: NAMES[kind] || kind, wins: v.w | 0, losses: v.l | 0, score: v.score | 0 })).sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
     return jsonRes(res, 200, { ok: true, account: accPub(a), isAdmin: admin, prefs: a.prefs || {},
-      library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k) && k !== 'lettre').map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
+      library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k) && !(k in UNIT_GAMES)).map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
         premium: [...PREMIUM_GAMES].map(k => ({ kind: k, name: NAMES[k], unlocked: premium, action: premium ? 'jouer' : 'débloquer' })),
         created: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, retouches: g.retouches | 0, action: 'jouer' })),
         bought: (GJ.market ? GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => ({ id: l.id, title: l.title, slug: l.slug, action: 'jouer' })) : []) },
@@ -1434,7 +1448,7 @@ function ensureLettreListing() { /* Le plus de mots en 1 minute : jeu à l'unit�
   lf.status = 'approved'; lf.price = 290; lf.slug = 'la-lettre-en-folie'; lf.title = 'Le plus de mots en 1 minute'; lf.label = 'La roue s’arrête sur une lettre : 1 minute pour dire ou écrire le plus de mots commençant par cette lettre !'; lf.duration = '3 manches de 1 minute'; lf.items = [{ q: 'Exemple : lettre M — dis ou écris un maximum de mots en M en 1 minute (maison, musique, melon…)' }]; lf.visual = { illus: '/illus-lettre.jpg', hue: '#C05A36', madeAt: Date.now() }; lf.rules = 'La roue tourne une fois et s’arrête sur une lettre. Pendant 1 minute, chaque joueur dit à la voix ou écrit le plus de mots possibles commençant par cette lettre. Validation par le dictionnaire français complet, doublons refusés, classement en direct. 3 manches, le plus de mots gagne. Jouable en salon complet après achat, invités gratuits.';
 }
 ensureLettreListing();
-const isOfficialSale = x => !!x && (x.official === true || x.listingId === 'lettre-en-folie' || x.creator === 'plateforme@genereetjoue.fr' || adminEmails().includes(String(x.creator || '').toLowerCase())); /* v314 ventes officielles : jamais de reversement createur */
+const isOfficialSale = x => !!x && (x.official === true || Object.values(UNIT_GAMES).includes(x.listingId) || x.creator === 'plateforme@genereetjoue.fr' || adminEmails().includes(String(x.creator || '').toLowerCase())); /* v314 ventes officielles : jamais de reversement createur */
 const ibanKey = () => crypto.createHash('sha256').update(String(process.env.AUTH_SECRET || 'gj-local-dev-secret') + '|iban').digest();
 function ibanEncrypt(iban) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', ibanKey(), iv); const enc = Buffer.concat([c.update(iban, 'utf8'), c.final()]); return { iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: enc.toString('base64') }; }
 function ibanValid(iban) { if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) return false; const r = iban.slice(4) + iban.slice(0, 4); let rem = 0; for (const ch of r) { const v = /[0-9]/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const dgt of v) rem = (rem * 10 + (+dgt)) % 97; } return rem === 1; }
@@ -3245,7 +3259,7 @@ const pubHumans = r => r.players.filter(p => !p.bot && !p.kicked);
    supprime apres ce delai (grace reconnexion) sans aucun joueur connecte. */
 const PUB_EMPTY_TTL_MS = Math.max(500, +process.env.PUB_EMPTY_TTL_MS || 60000);
 const pubConnectedHumans = r => { const pids = new Set(pubHumans(r).map(x => x.pid)); return [...conns].filter(([ws, c]) => ws.readyState === 1 && c.space === 'public' && c.roomId === r.id && pids.has(c.pid)).length; };
-const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES });
+const pubRoomPub = r => ({ id: r.id, name: r.name, mode: r.mode, modeLabel: r.cfg.games.length === Object.keys(PUB_GAMES).length ? PUB_MODES.mix : r.cfg.games.map(g => PUB_GAMES[g]).join(' · ') || 'Jeux au choix', phase: r.phase, humans: pubHumans(r).length, total: r.players.filter(p => !p.kicked).length, host: (r.players.find(p => p.pid === r.hostPid) || {}).name || '', locked: !!r.pass, hostPremium: hostPremium(r), hostUnit: Object.fromEntries(Object.keys(UNIT_GAMES).map(g => [g, hostOwnsUnit(r, g)])), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES });
 const pubListMsg = () => ({ t: 'pubList', online: new Set([...conns.values()].filter(c => c.space === 'public' && c.pid).map(c => c.pid)).size, rooms: [...pubRooms.values()].filter(r => pubConnectedHumans(r) > 0).map(pubRoomPub) }); /* v196 : joueurs en ligne */
 function pubPushList() { for (const [ws, c] of conns) if (c.space === 'public' && !c.roomId) send(ws, pubListMsg()); }
 function pubRoomOf(c) { return c.roomId ? pubRooms.get(c.roomId) : null; }
@@ -3260,7 +3274,7 @@ function pubSync(ws) {
   if (r && pubBanned(r, c)) { c.roomId = ''; c.pubMic = false; send(ws, { t: 'pubKicked', msg: 'Tu as été exclu de ce salon.' }); send(ws, pubListMsg()); return; }
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: { lettre: hostOwnsUnit(r, 'lettre') }, premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: Object.fromEntries(Object.keys(UNIT_GAMES).map(g => [g, hostOwnsUnit(r, g)])), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
     players: r.players.filter(p => !p.kicked).map(p => ({ rid: p.rid, me: p.pid === c.pid, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, avatar: p.bot ? '🤖' : p.avatar, photo: p.bot ? '' : (p.photo || ''), bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) }); // rid = étiquette de salon, pas un identifiant de connexion
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
