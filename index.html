@@ -1254,6 +1254,22 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 .lettre-row button{padding:13px 18px;border:0;border-radius:14px;background:#C05A36;color:#fff;font-weight:900;cursor:pointer}
 .lettre-words{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:12px;margin-top:10px;text-align:left;font-weight:800;color:#241B12}
 .lettre-bar{height:10px;background:#E2D2B8;border-radius:99px;overflow:hidden;margin:10px auto;max-width:420px}.lettre-bar i{display:block;height:100%;background:#C05A36;border-radius:99px;transition:width .3s linear}.lettre-words span{float:right;color:#776857}.lettre-words i{display:inline-block;background:#E7EFE2;border-radius:10px;padding:6px 10px;margin:4px;font-style:normal}
+
+/* v347 public épuré + Studio séparé + nav bas */
+.gjnavbas{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#FFFBF1;border-top:1px solid #E2D2B8;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.gjnavbas button{flex:1;background:none;border:0;font:inherit;font-weight:800;color:#776857;font-size:20px;padding:6px 0;border-radius:14px;cursor:pointer}
+.gjnavbas button span{display:block;font-size:12px}
+.gjnavbas button.on{color:#2E4F3A;background:#E7EFE2}
+body.pub .gjhome{padding-bottom:96px}
+.gjmesq{display:block;width:100%;margin:14px 0;padding:16px;border-radius:18px;border:2px solid #E8A87C;background:#FFF3E4;color:#241B12;font:inherit;font-size:16px;cursor:pointer;text-align:center}
+.gjfreechips{display:flex;flex-wrap:wrap;gap:8px}
+.gjfreechips span{background:#E7EFE2;border:1px solid #C9DCC2;border-radius:999px;padding:7px 12px;font-weight:700;font-size:14px;color:#2E4F3A}
+.gjstudiogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+@media(min-width:700px){.gjstudiogrid{grid-template-columns:repeat(5,1fr)}}
+.gjstudiocase{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:18px;padding:16px 6px;font:inherit;cursor:pointer;color:#241B12}
+.gjstudiocase span{font-size:28px;display:block}
+.gjstudiocase b{display:block;font-size:14px;margin:6px 0 2px}
+.gjstudiocase small{color:#B45F2D;font-weight:800}
 </style>
 <style id="gjgamepage-css">
 #gjGamePage{position:fixed;inset:0;z-index:9999;background:#FBF5DC;color:#241B12;overflow-y:auto;font-family:inherit}
@@ -1280,7 +1296,19 @@ body.game #lanes:has(>.lane:nth-child(2):last-child) .ls{font-size:12px}
 #pwab #pwax{color:#241B12;background:#F4EAD8;border-radius:50%}
 button{white-space:normal}
 @media(min-width:900px){.gjbigbtn,.pubbtn{max-width:560px;margin-left:auto;margin-right:auto}}
-</style></head>
+</style>
+<style>
+/* v347 mots v2 : prioritaire sur anciens verts */
+body.pub .mc2 .mcdef,body .mc2 .mcdef{background:#fffdf8!important;border:1px solid #e9dbc6!important;color:#4a3428!important}
+body.pub .mc2 .mcdef b,body .mc2 .mcdef b{color:#4a3428!important}
+body.pub .mc2 .mckb button,body .mc2 .mckb button{background:#fffdf8!important;color:#4a3428!important;box-shadow:none!important}
+body.pub .mc2 .mckb button.mcdel,body .mc2 .mckb button.mcdel{background:#f7e3d8!important;color:#c96f4a!important}
+.mc2 .mccell.black{background:#dcc7ab!important;border-color:#dcc7ab!important}
+.mc2 .mccell.sel{background:#c96f4a!important;color:#fff!important;outline:none!important}
+.mc2 .mccell.ok{background:#e4ecdd!important;color:#46604f!important}
+.mc2 .mccell.word{background:#f6e6c8!important}
+</style>
+</head>
 <body>
 <div id="app">
   <div class="bg"><div class="floor"></div></div>
@@ -1301,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v344';
+const APP_VER='Version 27/12 · v347';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1389,6 +1417,23 @@ const PWA_IOS=/ios$/.test(NAV.id),PWA_AND=/android$/.test(NAV.id),PWA_INAPP=NAV.
 let pwaPrompt=null,pwaInstalled=false,pwaForce=false;
 let pwaOff=false,pwaLastSpace=null;try{sessionStorage.removeItem('fnb_pwa_off')}catch(e){}
 function pwaStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
+/* v345 : menu principal propre des deux cotes (public + famille).
+   App installee -> plus de bouton Installer. Notifications autorisees ->
+   plus de bouton Activer les notifications. Chaque bouton ne reste que
+   si son action reste a faire. */
+/*GJ-INSTALL-NOTIF-TEST-START*/
+function gjAppInstalled(){return pwaStandalone()||pwaInstalled}
+function gjNotifGranted(){try{return typeof Notification!=='undefined'&&Notification.permission==='granted'}catch(e){return false}}
+function gjInstallNotifSync(){
+ const installed=gjAppInstalled(),granted=gjNotifGranted();
+ document.querySelectorAll('[data-famtile="Installer l’app"]').forEach(b=>{b.style.display=installed?'none':''});
+ document.querySelectorAll('[data-famtile="Notifications"]').forEach(b=>{b.style.display=granted?'none':''});
+ const pi=document.getElementById('pwainstall');if(pi)pi.style.display=installed?'none':'block';
+ const nb=document.getElementById('notifbar');if(nb&&granted)nb.remove();
+ const pb=document.getElementById('pwab');if(pb&&installed){pb.classList.remove('on');pb.style.display='none'}
+ return{installed,granted};
+}
+/*GJ-INSTALL-NOTIF-TEST-END*/
 /*PWA-TEST-START*/
 function pwaMode(o){if(o.standalone)return'none';if(o.off)return'none';if(o.phase!=='lobby')return'none';
  if(o.prompt)return'android';
@@ -1456,13 +1501,13 @@ function pwaSync(){const b=pwaEl();const _sp=(typeof space!=='undefined'?space:'
  const m=pwaMode({standalone:pwaStandalone()||pwaInstalled,off:pwaOff&&!pwaForce,phase:pwaPhase(),ios:PWA_IOS,iosdev:PWA_IOSDEV,nav:NAV.id,prompt:!!pwaPrompt,force:pwaForce});
  b.dataset.m=m;
  if(pwaPhase()!=='lobby'){const g=$('#pwag');if(g)g.classList.remove('on')}
- if(m==='none'){b.classList.remove('on');return}
+ if(m==='none'){b.classList.remove('on');gjInstallNotifSync();return}
  const sub=b.querySelector('#pwasub'),go=b.querySelector('#pwago');const _fam=/^jeuxtubiana\./.test(location.hostname)||window._pubOnly===false||(typeof space!=='undefined'&&space==='family');const _bt=b.querySelector('.pt b');if(_bt)_bt.textContent='Installer '+(_fam?'Tubiana Battle':'Génère & Joue');const _im=b.querySelector('img');if(_im)_im.src=_fam?'/icon-game-192.png':'/icon-public.png';
  if(m==='android'){sub.textContent=(_fam?'Tubiana Battle':'Génère & Joue')+' sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
  else if(m==='inapp-ios'||m==='inapp'){sub.textContent='Ouvre ce lien dans '+(m==='inapp-ios'?'Safari':'Chrome')+' pour installer l’app.';go.textContent='VOIR COMMENT'}
  else if(m==='ios'||m==='chrome-ios'){sub.textContent='3 taps dans '+(m==='chrome-ios'?'Chrome':'Safari')+', rien à télécharger.';go.textContent='VOIR COMMENT'}
  else{sub.textContent=PWA_AND?'Menu ⋮ du navigateur, puis « Installer l’application ».':'Menu du navigateur, puis « Installer l’application ».';go.textContent='VOIR COMMENT'}
- b.classList.add('on')}
+ b.classList.add('on');gjInstallNotifSync()}
 function pwaClose(){pwaForce=false;pwaOff=true;pwaSync()}
 async function pwaInstall(manual){
  if(pwaStandalone()||pwaInstalled){const b=pwaEl();b.dataset.m='done';const sub=b.querySelector('#pwasub');if(sub)sub.textContent='✔ App déjà installée.';const go=b.querySelector('#pwago');if(go)go.textContent='OK';b.classList.add('on');return}
@@ -1472,10 +1517,12 @@ async function pwaInstall(manual){
  if(PWA_IOS||PWA_INAPP){pwaGuide(pwaCurMode());return}
  if(manual){pwaForce=true;pwaSync()}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e;pwaSync()});
-window.addEventListener('appinstalled',()=>{pwaInstalled=true;pwaPrompt=null;pwaForce=false;pwaSync()});
+window.addEventListener('appinstalled',()=>{pwaInstalled=true;pwaPrompt=null;pwaForce=false;pwaSync();gjInstallNotifSync()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)gjInstallNotifSync()});
+try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'notifications'}).then(st=>{st.onchange=()=>gjInstallNotifSync()}).catch(()=>{})}catch(e){}
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
- window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;reg.update().catch(()=>{})}).catch(()=>{})});
+ window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});let _swReloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw347'))return;sessionStorage.setItem('gj_sw347','1')}catch(e){}location.reload()}).then(reg=>{window._swReg=reg;reg.update().catch(()=>{})}).catch(()=>{})});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window._swReg)window._swReg.update().catch(()=>{})});
 }
 setTimeout(pwaSync,900);setInterval(pwaSync,3000);
@@ -1596,12 +1643,12 @@ function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~
 function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo'].forEach(n=>{fetch('snd/'+n+'.mp3'+(famTok?'?ft='+encodeURIComponent(famTok):'')).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo'].forEach(n=>{fetch('snd/'+n+(['vs','sel','mic'].includes(n)?'-v347':'')+'.mp3'+(famTok?'?ft='+encodeURIComponent(famTok):'')).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})})}
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted||pageAway)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v*auSons();s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
-const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.15),boom:()=>splay('boom',1,true),fan:()=>splay('fan',.25,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',.5),mic:()=>splay('mic',.4),boo:()=>splay('v_boo',1)};
-function uiPop(){initAudio();splay('sel',.35)} /* v336 sélection clic bois, discret */
+const SFX={tick:()=>splay('tick',.5),pop:()=>splay('pop',.55),ok:()=>splay('ok',.9),ko:()=>splay('ko',.9),go:()=>splay('go',.8),slam:()=>splay('slam',.15),boom:()=>splay('boom',1,true),fan:()=>splay('fan',.25,true),whoosh:()=>splay('whoosh',.55),turn:()=>splay('turn',.8),vs:()=>splay('vs',.30),mic:()=>splay('mic',.22),boo:()=>splay('v_boo',1)};
+function uiPop(){initAudio();splay('sel',.18)} /* v336 sélection clic bois, discret */
 document.addEventListener('pointerdown',e=>{try{const AC=window.AudioContext||window.webkitAudioContext;window._pkAC=window._pkAC||new AC();if(window._pkAC.state==='suspended')window._pkAC.resume();}catch(err){}const b=e.target.closest&&e.target.closest('button,.wtile,.tcard');if(b&&!b.disabled)uiPop()},{passive:true});
 /* Game over : les 2 sons l'un après l'autre sur l'écran ÉLIMINÉ/tomates, une seule séquence par élimination.
    Fichiers à la racine du dépôt : /gameover1.mp3 et /gameover2.mp3 (pas dans snd/). */
@@ -1656,16 +1703,15 @@ let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
 const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡'};
 const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2};
 const WZ_SND={};
-function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'.mp3'));a.volume=.75*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
+function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'-v347.mp3'));a.volume=.45*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
 function selMusicSync(){const want=audioUnlocked&&!muted&&!pageAway&&phase==='lobby'&&(space==='family'||(space==='public'&&!!pubRoom));
- try{if(want){if(!selMus){selMus=new Audio('/musique-selection.mp3');selMus.loop=true;selMus.volume=.28*auSons()}if(selMus.paused)selMus.play().catch(()=>{})}
+ try{if(want){if(!selMus){selMus=new Audio('/musique-menu-v347.mp3');selMus.loop=true;selMus.volume=.12*auSons()}if(selMus.paused)selMus.play().catch(()=>{})}
  else if(selMus&&!selMus.paused)selMus.pause()}catch(e){}}
 document.addEventListener('pointerdown',()=>{audioUnlocked=true;selMusicSync()},{passive:true});
 const WZ_GROUPS=[['🧠 Culture & images','avec thèmes',['quiz','liste','blur','cases']],['🎉 Ambiance','',['intrus','draw','imit','grim']],['⚔️ Duels & réflexes','sans thème',['morpion','bataille','pfc','reflex','tapfast','memory','nombre','qui']],['✏️ Solo, sans chrono','à ton rythme',['mots']]];
-function wzGamesHtml(tiles){const PREM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'],UNIT=['lettre','mime','quidit','chanson'];const free=Object.keys(tiles).filter(k=>!PREM.includes(k)&&!UNIT.includes(k));
- const sec=(cls,titre,note,ids,extra)=>'<div class="gjsecwrap" data-gjsec="'+cls+'"><div class="wzgrp"><span>'+titre+'</span><small>'+note+'</small></div>'+(extra||'')+'<div class="wtiles gjtiles'+(cls==='unite'?' gjunitetiles':'')+'">'+ids.filter(id=>tiles[id]).map(id=>tiles[id]).join('')+'</div></div>';
- return '<div class="wzgames gjgames">'+sec('premium','⭐ Premium','Tout débloqué',PREM,'<div class="gjbandeau"><div class="gjbandeau-tx"><b>🏠 En famille, tous les jeux sont débloqués</b><small>Premium et jeux à l’unité compris — rien à payer.</small></div></div>')+sec('gratuits','🎉 Gratuits',free.length+' jeux simples, pour commencer',free)+sec('unite','🆕 À l’unité','Tout débloqué',UNIT)+'</div>'}
+function wzGamesHtml(tiles){/* v346 famille : tout gratuit, aucune categorie, memes cases simples partout */
+ return '<div class="wzgames"><div class="wtiles famtiles">'+Object.keys(tiles).map(id=>tiles[id]).join('')+'</div></div>'}
 const wzAllBar='<div class="wzbar wzall"><button class="pubchip" data-wzg="all">✔ Tout sélectionner</button><button class="pubchip" data-wzg="none">✖ Tout désélectionner</button></div>';
 /* L'écran des thèmes n'a de sens que si un jeu choisi en utilise : sinon on le saute. */
 function wzNeedThemes(list){return (list||[]).some(t=>!t.na)}
@@ -1700,15 +1746,26 @@ function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
  wz.querySelectorAll('.wzscr').forEach((e,i)=>e.classList.toggle('on',i===wzF));
  const bar=wz.querySelector('.wzsteps'),bh=wzStepsHtml(wzF);if(bar&&bar._h!==bh){bar.outerHTML=bh;wz.querySelector('.wzsteps')._h=bh}
  let foot=wz.querySelector('.wzfoot');const fh=wzFootHtml(wzF,wzF===3?isMgr:wzValidFam(wzF),isMgr?'▶ Lancer la partie':'⏳ Attends le chef…');
- if(!foot){wz.insertAdjacentHTML('beforeend',fh);foot=wz.querySelector('.wzfoot');foot._h=fh;wzBindFoot(wz,'family')}else if(foot._h!==fh){foot.outerHTML=fh;wz.querySelector('.wzfoot')._h=fh;wzBindFoot(wz,'family')}}
+ if(!foot){wz.insertAdjacentHTML('beforeend',fh);foot=wz.querySelector('.wzfoot');foot._h=fh;foot._step=wzF;wzBindFoot(wz,'family')}else if(foot._step===wzF){/* v346 pas de flash : Suivant active/desactive en place, sans remplacer le menu */
+  const nb=foot.querySelector('[data-wz="next"]');if(nb){nb.disabled=!(wzF===3?isMgr:wzValidFam(wzF));nb.textContent=wzF===3?(isMgr?'▶ Lancer la partie':'⏳ Attends le chef…'):'Suivant →'}foot._h=fh}
+ else{foot.outerHTML=fh;const nf=wz.querySelector('.wzfoot');nf._h=fh;nf._step=wzF;wzBindFoot(wz,'family')}}
 function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;const cfg=lobby.cfg,tot=lobby.total||0;
  const s2=wz.querySelector('[data-wzscr="1"]'),s3=wz.querySelector('[data-wzscr="2"]'),s4=wz.querySelector('[data-wzscr="3"]');
  const games=cfg.rounds.filter(r=>r.id!=='voice');
  const selGames=games.filter(r=>r.on);
  const chef=isMgr?'':'<div class="wzchef">'+(role&&role.host?'<span>👑 '+esc(role.host)+' choisit les jeux et lance la partie.</span>':role&&role.hold?'<span>👑 L’administrateur choisit les jeux.</span>':'<span>Personne ne choisit encore les jeux.</span><button data-wchef="1">👑 C’est moi</button>')+'</div>';
  const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=((r.id==='dames'||r.id==='echecs')&&tot>2)||(r.id==='poker'&&tot>10)||(r.id==='mots'&&tot>1),ok=!few&&!(r.na&&!isMgr);
-  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?(r.id==='mots'?'solo seulement':r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"',GJ_UNIT[r.id]?'NOUVEAU JEU':'').replace('class="wtile','class="wtile illus'+(isMgr?'':' ro'))});
- const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}}; /* redessiner pendant qu'on touche faisait « perdre » le toucher */
+  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?(r.id==='mots'?'solo seulement':r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"','').replace('class="wtile','class="wtile illus'+(isMgr?'':' ro'))});
+ const put=(e,h)=>{if(e._h===h)return;
+  /* v346 selection stable : si seuls les choix/compteur changent, on garde le DOM et le scroll, aucun flash */
+  if(e.dataset.wzscr==='1'&&e.querySelector('.wzgames')){
+   const norm=x=>x.replace(/ class="wtile illus( ro)? sel"/g,' class="wtile illus$1"').replace(/\d+ jeux? choisis?/g,'N').replace(/touche un ou plusieurs jeux/g,'N');
+   if(norm(e._h||'')===norm(h)){e._h=h;
+    const tmp=document.createElement('div');tmp.innerHTML=h;
+    tmp.querySelectorAll('[data-wgame]').forEach(t=>{const cur=e.querySelector('[data-wgame="'+t.dataset.wgame+'"]');if(cur){cur.classList.toggle('sel',t.classList.contains('sel'));cur.disabled=t.disabled}});
+    const sub=e.querySelector('.wzsub'),tsub=tmp.querySelector('.wzsub');if(sub&&tsub)sub.textContent=tsub.textContent;
+    return}}
+  e._h=h;e.innerHTML=h};
  if(s2){const sc=s2.scrollTop;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
   +cfg.themes.map(t=>{const prop=(cfg.proposals||[]).filter(x=>x.themes.includes(t.id)).map(x=>x.name);return wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,t.na,prop.length?'💡 '+esc(prop.join(', ')):'','data-wtheme="'+t.id+'"')}).join('')+'</div>'
@@ -1723,8 +1780,8 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>');
  const wzFootUpd=()=>{const nb=wz.querySelector('[data-wz="next"]');if(nb&&wzF<3)nb.disabled=!wzValidFam(wzF)};
  wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(!isMgr)return;const on=b.dataset.wzg==='all';wz.querySelectorAll('[data-wgame]:not(:disabled)').forEach(t=>t.classList.toggle('sel',on));wzFootUpd();send({t:'cfg',games:b.dataset.wzg})});
- wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';wzFootUpd();send({t:'cfg',round:b.dataset.wgame})});
- wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';wzFootUpd();send({t:'cfg',theme:b.dataset.wtheme})});
+ wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');wzFootUpd();send({t:'cfg',round:b.dataset.wgame})});
+ wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');wzFootUpd();send({t:'cfg',theme:b.dataset.wtheme})});
  wz.querySelectorAll('[data-wzall]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',theme:'x',all:b.dataset.wzall==='1',none:b.dataset.wzall!=='1'})});
  wz.querySelectorAll('[data-wparties]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',parties:+b.dataset.wparties})});
  wz.querySelectorAll('[data-wlv]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',level:+b.dataset.wlv})});
@@ -1749,10 +1806,10 @@ function wzBuildFam(st){
  const famTiles=el('div','gjfam-tiles');famTiles.innerHTML=[['🎮','Mes parties'],['🔔','Notifications'],['📱','Installer l’app'],['⚙️','Paramètres'],['🛠️','Admin']].map(t=>'<button class="gjfam-tile" data-famtile="'+t[1]+'"><span>'+t[0]+'</span><b>'+t[1]+'</b></button>').join('');
  famTiles.querySelectorAll('[data-famtile]').forEach(b=>b.onclick=()=>{const k=b.dataset.famtile;
   if(k==='Paramètres'||k==='Admin'){const g=$('#gear');if(g)g.click();return}
-  if(k==='Notifications'){const n=document.getElementById('notifbar');if(n){n.classList.add('on');n.style.display='flex'}else{const g=$('#gear');if(g)g.click()}return}
-  if(k==='Installer l’app'){const n=document.getElementById('pwab');if(n){n.classList.add('on');n.style.display='flex'}return}
+  if(k==='Notifications'){if(gjNotifGranted()){gjInstallNotifSync();return}const n=document.getElementById('notifbar');if(n){n.classList.add('on');n.style.display='flex'}else{const g=$('#gear');if(g)g.click()}return}
+  if(k==='Installer l’app'){if(gjAppInstalled()){gjInstallNotifSync();return}const n=document.getElementById('pwab');if(n){n.classList.add('on');n.style.display='flex'}return}
   const f=document.querySelector('.wzfoot');if(f)f.scrollIntoView({behavior:'smooth'})});
- s1.append(famTiles);
+ s1.append(famTiles);gjInstallNotifSync();
  const chat=el('div','wzbar');chat.id='wzbarChat';chat.innerHTML='<div style="flex:1"><b>🎤 Chat salon famille</b><small id="wzfamchatstate">Coupé · parlez-vous pendant le choix</small></div><button class="chatbtn" id="wzfamchat">ACTIVER</button>';
  chat.querySelector('#wzfamchat').onclick=()=>{if(isMgr)send({t:'cfg',round:'voice'})};
  s1.append(chat);
@@ -2429,7 +2486,7 @@ function pubEsc(s){return esc(String(s||''))}
 const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison']];
 let gjPersoMedia={};
 function gjPersoHtml(versions){
- return '<div class="gjempty" id="gjPerso"><b>🎨 Ta version de chaque jeu</b><br><small>Tes questions, mots, photos, sons et musiques. À la main gratuit, ou IA avec tokens. Invités gratuits.</small>'
+ return '<div class="gjempty" id="gjPerso"><b>🎨 Ta version de chaque jeu</b><br><small>À la main gratuit, ou IA avec tokens.<br>🔒 Enregistrement automatique · privé : toi et ton salon. Jamais public.</small>'
  +((versions&&versions.length)?'<br>'+versions.map(v=>pubEsc(v.name)+' · '+pubEsc(v.game)+' · '+v.count+' <button class="gjtextlink" data-persodel="'+v.id+'">Supprimer</button>').join('<br>'):'<br>Aucune version pour le moment.')
  +'<select id="gjPersoGame" class="nin2" style="display:block;width:100%;margin-top:8px">'+GJ_PERSO_GAMES.map(g=>'<option value="'+g[0]+'">'+g[1]+'</option>').join('')+'</select>'
  +'<div id="gjPersoHint" style="font-size:13px;margin:6px 0"></div>'
@@ -2437,8 +2494,8 @@ function gjPersoHtml(versions){
  +'<textarea id="gjPersoText" rows="5" placeholder="Un élément par ligne" style="display:block;width:100%;margin-top:6px"></textarea>'
  +'<label style="display:block;margin-top:6px;font-size:13px">Photo (si le jeu en demande une) <input id="gjPersoPhoto" type="file" accept="image/*"></label>'
  +'<label style="display:block;margin-top:6px;font-size:13px">Son / musique, extrait 6 s max <input id="gjPersoAudio" type="file" accept="audio/*"></label>'
- +'<small>Importe seulement ce que tu as le droit d’utiliser. Privé : ton compte et ton salon.</small>'
- +'<button class="btn gjwide" id="gjPersoManual">✍️ Enregistrer à la main · gratuit</button>'
+ +'<small>Importe seulement ce que tu as le droit d’utiliser.</small>'
+ +'<button class="btn gjwide" id="gjPersoManual">✍️ Enregistrer maintenant · gratuit</button><button class="btn alt gjwide" id="gjPersoNew">➕ Nouvelle version</button>'
  +'<input id="gjPersoTheme" class="nin2" placeholder="Thème pour l’IA, ex. années 80" maxlength="200" style="display:block;width:100%;margin-top:8px">'
  +'<button class="btn alt gjwide" id="gjPersoAi">🤖 Générer avec l’IA · environ 1 000 tokens</button>'
  +'<div id="gjPersoMsg"></div></div>';
@@ -2466,10 +2523,51 @@ function gjBindPerso(){
  const photo=$('#gjPersoPhoto');if(photo)photo.onchange=async()=>{const f=photo.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);msg('Photo prête.')}catch(e){msg('Photo refusée.')}};
  const audio=$('#gjPersoAudio');if(audio)audio.onchange=async()=>{const f=audio.files[0];if(!f)return;if(f.size>12*1024*1024){msg('Fichier trop gros.');return}try{gjPersoMedia.wav=await stSndFrom(await f.arrayBuffer());msg('Extrait prêt (6 s max).')}catch(e){msg('Audio refusé : essaie un autre fichier.')}};
  const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(body)});return r.json();};
- $('#gjPersoManual').onclick=async()=>{msg('Enregistrement…');try{const j=await post('/me/versions',{gameId:game.value,name:$('#gjPersoName').value,items:gjPersoParse(game.value,$('#gjPersoText').value)});msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},600);}catch(e){msg('Enregistrement impossible.')}};
+ /* Autosave manuel : brouillon local toujours gardé, envoi serveur dès contenu valide, même version mise à jour. Privé compte/salon, aucune diffusion. */
+ let persoId='',persoTimer=null,persoBusy=false;
+ try{const dr=JSON.parse(localStorage.getItem('gj_perso_draft')||'null');if(dr){persoId=dr.id||'';if(dr.game&&GJ_PERSO_GAMES.some(g=>g[0]===dr.game))game.value=dr.game;$('#gjPersoName').value=dr.name||'';$('#gjPersoText').value=dr.text||'';hint();if(dr.text)msg('Brouillon restauré · enregistrement automatique.')}}catch(e){}
+ const persoDraft=()=>{try{localStorage.setItem('gj_perso_draft',JSON.stringify({id:persoId,game:game.value,name:$('#gjPersoName').value,text:$('#gjPersoText').value}))}catch(e){}};
+ const persoSave=async()=>{if(persoBusy)return;const items=gjPersoParse(game.value,$('#gjPersoText').value);if(!items.length)return;persoBusy=true;msg('Enregistrement automatique…');try{const j=await post('/me/versions',{id:persoId||undefined,gameId:game.value,name:$('#gjPersoName').value,items});if(j.ok&&j.version){persoId=j.version.id;persoDraft();msg('✔ Enregistré automatiquement · privé : toi et ton salon.')}else msg('Brouillon gardé ici. '+(j.msg||''));}catch(e){msg('Brouillon gardé ici, envoi dès le retour du réseau.')}persoBusy=false;};
+ const persoAuto=()=>{persoDraft();clearTimeout(persoTimer);persoTimer=setTimeout(persoSave,900);};
+ ['gjPersoName','gjPersoText'].forEach(id=>{$('#'+id).addEventListener('input',persoAuto)});game.addEventListener('change',persoAuto);
+ $('#gjPersoManual').onclick=persoSave;
+ $('#gjPersoNew').onclick=()=>{persoId='';$('#gjPersoName').value='';$('#gjPersoText').value='';persoDraft();msg('Nouvelle version : écris, ça s’enregistre tout seul.')};
  $('#gjPersoAi').onclick=async()=>{msg('Génération…');try{const j=await post('/me/versions/ai',{gameId:game.value,name:$('#gjPersoName').value,theme:$('#gjPersoTheme').value});msg(j.msg||'Réessaie.');if(j.ok&&j.account)gjAccount=j.account;if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},600);}catch(e){msg('Génération impossible, 0 token.')}};
  document.querySelectorAll('[data-persodel]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer cette version ?'))return;const j=await post('/me/versions/delete',{id:b.dataset.persodel});msg(j.ok?'Supprimée.':'Réessaie.');if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},400);});
 }
+
+/* v347 Studio séparé : choisis un jeu, crée dedans. Privé toi et ton salon. */
+function gjStudioPage(gameId){
+ const st=$('#stage');document.body.classList.remove('wiz');
+ if(!gameId){
+  st.innerHTML=`<div class="gjhome"><button class="gjtextlink" id="gjStudioBack">← Retour</button>
+  <div class="gjkicker">STUDIO</div><h1 class="gjtitle" style="font-size:34px">Choisis un jeu</h1>
+  <p class="gjlead">Ajoute tes propres questions, gratuitement.<br>🔒 Privé : toi et ton salon. Jamais public.</p>
+  <div class="gjstudiogrid">${GJ_PERSO_GAMES.map(g=>`<button class="gjstudiocase" data-studio="${g[0]}"><span>${WZ_ICON[g[0]]||'🎮'}</span><b>${g[1]}</b><small>＋ Mes questions</small></button>`).join('')}</div>
+  <section class="gjsection"><h2>✨ Ou crée un jeu entier avec l’IA</h2><p>Décris ton idée. Environ 1 000 tokens. Vends-le, garde 70 %.</p></section>
+  ${gjPromptHtml()}
+  <div class="appver">${APP_VER}</div></div>${gjNavHtml('studio')}`;
+  $('#gjStudioBack').onclick=()=>buildHome();
+  document.querySelectorAll('[data-studio]').forEach(b=>b.onclick=()=>gjStudioPage(b.dataset.studio));
+  gjBindPrompt();gjNavBind();window.scrollTo(0,0);return;
+ }
+ const g=GJ_PERSO_GAMES.find(x=>x[0]===gameId)||GJ_PERSO_GAMES[0];
+ st.innerHTML=`<div class="gjhome"><button class="gjtextlink" id="gjStudioBack">← Tous les jeux</button>
+ <div class="gjkicker">STUDIO</div><h1 class="gjtitle" style="font-size:34px">${WZ_ICON[g[0]]||'🎮'} ${g[1]}</h1>
+ <p class="gjlead">Tes questions, gratuitement.<br>Enregistrement automatique.</p>
+ ${gjAccount?gjPersoHtml(gjAccount.versions||[]):'<div class="gjempty">Connecte-toi pour enregistrer tes questions.<br><button class="btn gjwide" id="gjStudioLogin">Se connecter</button></div>'}
+ <div class="appver">${APP_VER}</div></div>${gjNavHtml('studio')}`;
+ $('#gjStudioBack').onclick=()=>gjStudioPage();
+ const lg=$('#gjStudioLogin');if(lg)lg.onclick=()=>buildHome();
+ if(gjAccount){const sel=$('#gjPersoGame');if(sel){sel.value=g[0]}gjBindPerso();const sel2=$('#gjPersoGame');if(sel2&&sel2.onchange)sel2.onchange();}
+ gjNavBind();window.scrollTo(0,0);
+}
+function gjNavHtml(on){return `<nav class="gjnavbas"><button data-nav="jouer" class="${on==='jouer'?'on':''}">▶<span>Jouer</span></button><button data-nav="studio" class="${on==='studio'?'on':''}">✏️<span>Studio</span></button><button data-nav="espace" class="${on==='espace'?'on':''}">👤<span>Mon espace</span></button></nav>`}
+function gjNavBind(){document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.nav==='studio')gjStudioPage();
+ else if(b.dataset.nav==='espace'){buildHome();setTimeout(()=>{const c=$('#gjMeCard')||document.querySelector('.gjlogin');if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},80)}
+ else buildHome();});}
+
 function buildHome(){document.body.classList.remove('wiz');document.body.classList.toggle('pub',!!window._pubOnly);wzF=0;wzP=0;wzRoomId=null;selMusicSync();
  /* v303 lien d'invitation : entrée directe dans le salon, jamais l'accueil marketing */
  const _invId=window._pubOnly?new URLSearchParams(location.search).get('salon'):null;
@@ -2490,34 +2588,28 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   <p class="gjlead">25 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
-  <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button><button class="btn alt gjcreer" id="goCreate">Créer un jeu avec l’IA</button><p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
-  <section class="gjsection"><h2>🎁 Pack premium : TOUS les jeux premium</h2><p><b>7,90 € une fois, tout le pack.</b> Invités gratuits.</p>
+  <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button><p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
+  <button class="gjmesq" id="goStudio">✏️ Dans chaque jeu, ajoute tes propres questions <b>gratuitement</b> →</button>
+  <section class="gjsection"><h2>🟢 Gratuits</h2><p>Sans carte. 12 jeux.</p><div class="gjfreechips">${['Questions éclair','Les 12 coups','Image floue','Image cachée','L’intrus','Pierre feuille ciseaux','Réflexe','Tap rapide','Mémoire couleurs','Nombre mystère','Morpion','Mots croisés'].map(n=>`<span>${n}</span>`).join('')}</div></section>
+  <section class="gjsection"><h2>⭐ Pack premium</h2><p><b>7,90 € une fois, tout le pack.</b> Jeux plus élaborés. Invités gratuits.</p>
    <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-gjgame="${x[0]}" style="cursor:pointer"><img src="/${x[1]}" alt=""><div><small>PREMIUM</small><h3>${x[2]}</h3><p>${x[3]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
-  <section class="gjsection"><h2>Nouveaux jeux</h2><p>À l’unité, hors premium.</p>
+  <section class="gjsection"><h2>🟠 À l’unité · 2,90 €</h2><p>Hors premium.</p>
    ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v2.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v2.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v2.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v2.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
    <p class="gjmsg" style="text-align:left">✨ <b>Tokens IA :</b> environ 1 000 par création. Échec = 0. Jeux uniquement.</p>
-   <div class="gjservices">${services.map(offerRow).join('')}</div>
-<div class="gjtrust">Pas d’abonnement · tes invités jouent gratuitement · ton jeu reste privé<br>Service clients : <a href="mailto:serviceclients@genereetjoue.fr" style="color:inherit;text-decoration:underline">serviceclients@genereetjoue.fr</a> · <button class="gjtextlink" id="gjBugFoot" style="display:inline">Signaler un bug</button><br><a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
+   <div class="gjtrust">Service clients : <a href="mailto:serviceclients@genereetjoue.fr" style="color:inherit;text-decoration:underline">serviceclients@genereetjoue.fr</a> · <a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité et conditions</a></div>
   </section>
-  <section class="gjsection"><h2>🎨 Ta version de chaque jeu</h2><p>Tes questions, mots, photos et musiques.<br>À la main gratuit, ou avec l’IA. Dans <b>Mon espace</b>.</p></section><section class="gjsection gjatelier"><h2>L’atelier de création</h2>
-   <div class="gjatelier-card">
-    <p class="gjatelier-lead">Crée ton jeu. Vends-le. <span>Garde 70 %.</span></p>
-    <div style="display:flex;gap:10px;margin:0 0 14px"><div style="flex:1;background:#E7EFE2;border-radius:16px;padding:12px 8px;text-align:center"><b>1 · Décris</b><br><small>ton idée</small></div><div style="flex:1;background:#E7EFE2;border-radius:16px;padding:12px 8px;text-align:center"><b>2 · Joue</b><br><small>dans ton salon</small></div><div style="flex:1;background:#E7EFE2;border-radius:16px;padding:12px 8px;text-align:center"><b>3 · Vends</b><br><small>garde 70 %</small></div></div><p>4,90 € vendu = <b>3,43 € pour toi</b>, par acheteur.</p>
-   </div>
-  </section>
-  ${gjPromptHtml()}
   ${isAdmin?`<div class="help"><b>ADMIN</b> · <button class="publink" id="admOut" style="display:inline;margin:0;font-size:14px">Quitter le mode admin</button></div>`:''}
   <div class="appver">${APP_VER} · ${NAV.label}</div>
- </div>`:`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
+ </div>${gjNavHtml('jouer')}`:`<div class="hero"><div class="logo">GÉNÈRE<br>& JOUE</div><div class="tag">SALON FAMILLE</div></div>
  <div class="help">Entrée directe en famille…</div>
  <div class="appver">${APP_VER} · ${NAV.label}</div>`;
  gjBindAccount();gjBindPrompt();
  document.querySelectorAll('[data-gjgame]').forEach(b=>b.onclick=e=>{e.preventDefault();gjGamePage(b.dataset.gjgame)});
- const gc=$('#goCreate');if(gc)gc.onclick=()=>{const t=document.querySelector('.gjatelier')||document.querySelector('#gjCreateBox')||document.querySelector('.gjmorewrap');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
+ const gc=$('#goStudio');if(gc)gc.onclick=()=>gjStudioPage();gjNavBind();
  const gp=$('#goPublic');if(gp)gp.onclick=()=>{pubErr='';secretClearAll();ADMIN_TOK='';isAdmin=false;adminOpen=false;try{mediaCutAll()}catch(e){micManualOff=true;vMic=false}send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile})};
  if(!window._pubOnly)send({t:'choose',space:'family'}); /* v297 : service famille = accès libre, entrée directe, aucun mot de passe famille */
  secretBind('adm');
@@ -2676,7 +2768,7 @@ function pubCustomHtml(){
   chanson:`<input class="nin2" id="pcW" maxlength="80" placeholder="Titre de chanson à fredonner">`,
   sound:`<input class="nin2" id="pcLabel" maxlength="40" placeholder="Nom du son"><input class="nin2" id="pcEmoji" maxlength="8" placeholder="Emoji (🎤)"><div class="help" id="snp">Aucun son : enregistre ta voix ou choisis un fichier.</div><button class="btn alt" id="sndrecb">🎙 ENREGISTRER (5 s max)</button><label class="btn alt pubfile">📁 Fichier son<input type="file" id="pcSndFile" accept="audio/*" style="display:none"></label>`
  };
- return `<div class="pubcard pubcustom"><h3>🎨 Studio du salon</h3>
+ return `<div class="pubcard pubcustom"><h3>🎨 Studio du salon</h3><div class="help">🔒 Privé : ce salon seulement. Jamais public.</div>
  <div class="sth">➕ CRÉER UN CONTENU</div><div class="tgrid">${Object.entries(kinds).map(([k,v])=>`<button class="tcard" data-pck="${k}" style="${pubCustomKind===k?'border-color:#facc15':''}"><span class="te">${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></button>`).join('')}</div>
  <label class="help">Thème <select class="sin" id="pcTheme">${((pubRoom&&pubRoom.cfg&&pubRoom.cfg.themes)||[]).map(t=>`<option value="${t.id}">${t.e} ${pubEsc(t.l)}</option>`).join('')}</select></label>
  ${fields[pubCustomKind]}
@@ -2870,7 +2962,7 @@ function buildLobby(){
  const vt=el('button','btn alt','');vt.style.cssText='display:block;width:100%;margin-top:8px';
  const LB={auto:'AUTO',natif:'VOIX DU TÉLÉPHONE',robot:'VOIX JEU'},lab=()=>{vt.textContent='🗣 VOIX : '+LB[(()=>{try{return localStorage.getItem('fnb_eng')||'auto'}catch(e){return'auto'}})()]+' · TOUCHE POUR TESTER/CHANGER'};lab();
  vt.onclick=()=>{muted=false;$('#mute').textContent='🔊';unlockSpeech();let c='auto';try{c=localStorage.getItem('fnb_eng')||'auto'}catch(e){}const nx={auto:'natif',natif:'robot',robot:'auto'}[c];try{localStorage.setItem('fnb_eng',nx)}catch(e){}lab();say('Test de la voix. Tu m’entends ?',0,.75)};sh.append(vt);
- const pi=el('button','btn alt','📲 INSTALLER L’APP');pi.id='pwainstall';pi.style.cssText='display:block;width:100%;margin-top:8px';pi.onclick=()=>pwaInstall(true);sh.append(pi);
+ const pi=el('button','btn alt','📲 INSTALLER L’APP');pi.id='pwainstall';pi.style.cssText='display:block;width:100%;margin-top:8px';pi.onclick=()=>pwaInstall(true);if(gjAppInstalled())pi.style.display='none';sh.append(pi);
  if(navigator.share){const ms=el('button','btn alt','↗ PARTAGER…');ms.onclick=()=>navigator.share({title:'Génère & Joue',text:'🎮 Viens jouer au Génère & Joue avec nous !',url}).catch(()=>{});sh.append(ms)}
  const tst=el('div','share');
  tst.innerHTML='<div class="cfgt">TESTS</div>'
@@ -3912,15 +4004,16 @@ function mgRender(c){
    if(blacks.has(c)){cells+='<div class="mccell black"></div>';continue}
    const num=(ctl.nums||{})[x+','+y];
    cells+='<button class="mccell'+(doneCells.has(c)?' ok':inEnt(x,y)?' word':'')+(M.sel===c?' sel':'')+'" data-mc="'+c+'">'+(num?'<small>'+num+'</small>':'')+esc((ctl.letters||{})[c]||'')+'</button>';}
-  h='<div class="mcwrap"><div class="mcscore">⭐ '+ctl.score+' pts · '+esc(ctl.label||'')+'</div>'
-   +'<div class="mcgrid" style="grid-template-columns:repeat('+size+',1fr)">'+cells+'</div>'
-   +(ent?'<div class="mcdef"><b>'+ent.num+' '+(ent.dx?'→ Horizontal':'↓ Vertical')+' :</b> '+esc(ent.def)+' ('+ent.len+' lettres)</div>':'')
-   +['AZERTYUIOP','QSDFGHJKLM','WXCVBN'].map(r=>'<div class="mckb" style="grid-template-columns:repeat('+r.length+',1fr)">'+r.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+(r==='WXCVBN'?'<button data-mcl="⌫">⌫</button>':'')+'</div>').join('')
-   +'<div class="mcrow"><button id="mchint" class="mcbtn">💡 Indice (-15 pts)</button><button id="mcgive" class="mcbtn">🏳️ Abandonner</button></div>'
-   +'<details class="mcdefs"><summary>📖 Toutes les définitions ('+(ctl.entries||[]).length+')</summary>'
+  const mcDone=(ctl.doneWords||[]).length,mcTot=(ctl.entries||[]).length;
+  h='<div class="mcwrap mc2"><div class="mctitle"><b>Mots croisés</b><span>'+mcDone+' / '+mcTot+' mots</span><span class="mcpts">'+ctl.score+' pts</span></div>'
+   +(ent?'<div class="mcdef"><span class="mcnum">'+ent.num+' '+(ent.dx?'→':'↓')+'</span><span class="mcdeftx"><b>'+esc(ent.def)+'</b><small>'+ent.len+' lettres</small></span></div>':'')
+   +'<div class="mcgrid" style="grid-template-columns:repeat('+size+',1fr);grid-template-rows:repeat('+size+',1fr)">'+cells+'</div>'
+   +'<div class="mckbwrap">'+['AZERTYUIOP','QSDFGHJKLM','WXCVBN'].map(r=>'<div class="mckb" style="grid-template-columns:repeat('+r.length+',1fr)">'+r.split('').map(l=>'<button data-mcl="'+l+'">'+l+'</button>').join('')+(r==='WXCVBN'?'<button data-mcl="⌫" class="mcdel">⌫</button>':'')+'</div>').join('')+'</div>'
+   +'<div class="mcbar"><button data-mcnav="-1">← Précédent</button><button id="mchint">Indice</button><button id="mcdefsbtn">Définitions</button><button data-mcnav="1">Suivant →</button></div>'
+   +'<div class="mcdefs" id="mcdefs" style="display:none"><button id="mcdefsclose">✕ Fermer</button>'
    +'<div class="mcdefh">→ Horizontaux</div>'+(ctl.entries||[]).map((e,k)=>e.dx?'<button data-mcd="'+k+'" class="mcdefi'+(M.entry===k?' on':'')+(done.has(k)?' ok':'')+'"><b>'+e.num+' →</b> '+esc(e.def)+' ('+e.len+')</button>':'').join('')
    +'<div class="mcdefh">↓ Verticaux</div>'+(ctl.entries||[]).map((e,k)=>e.dy?'<button data-mcd="'+k+'" class="mcdefi'+(M.entry===k?' on':'')+(done.has(k)?' ok':'')+'"><b>'+e.num+' ↓</b> '+esc(e.def)+' ('+e.len+')</button>':'').join('')
-   +'</details></div>';
+   +'</div></div>';
  }
  else if(k==='tapfast')h='<div class="cmsg">👆 Tape le plus vite possible !</div><button class="tapbig tf-btn"><b>'+(ctl.n||0)+'</b>TAP !</button>';
  else h='<div class="cmsg">👀 Regarde l’écran…</div>';
@@ -3958,6 +4051,10 @@ document.addEventListener('click',e=>{
    window._mc.sel=sel;window._mc.tap=c;}
   renderCtl();return;}
 
+ const mcnav=e.target.closest&&e.target.closest('[data-mcnav]');
+ if(mcnav&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc){const n=(ctl.entries||[]).length;if(n){window._mc.entry=(window._mc.entry+ +mcnav.dataset.mcnav+n)%n;const en=ctl.entries[window._mc.entry];window._mc.sel=en.y*ctl.size+en.x;menuSnd(+mcnav.dataset.mcnav>0?'suivant':'retour');renderCtl()}return;}
+ const mcdb=e.target.closest&&e.target.closest('#mcdefsbtn');if(mcdb){const d=document.getElementById('mcdefs');if(d)d.style.display=d.style.display==='none'?'block':'none';return;}
+ const mcdc=e.target.closest&&e.target.closest('#mcdefsclose');if(mcdc){const d=document.getElementById('mcdefs');if(d)d.style.display='none';return;}
  const mcd=e.target.closest&&e.target.closest('[data-mcd]');
  if(mcd&&typeof ctl!=='undefined'&&ctl.kind==='mots'&&window._mc){
   const k=+mcd.dataset.mcd,ent=(ctl.entries||[])[k];
@@ -4158,7 +4255,7 @@ function stRender0(){stBase();
  const opt=(k,v,chk)=>`<label class="ar"><input type="radio" name="ok" value="${k}"${chk===k?' checked':''}><b>${SH[k]}</b><input class="an" maxlength="60" placeholder="Réponse ${SH[k]}" value="${esc(v||'')}"></label>`;
  const top=(back)=>`<div class="sttabs">${back?'<button data-a="home">‹ Thèmes</button>':'<button class="on" data-a="home">🎨 Mes thèmes</button>'}${back?'':'<button data-a="save">💾</button>'}<button data-a="close" class="cl">✕</button></div><div id="stmsg"></div>`;
  if(stView==='home'){
-  body=top(false)+`<div class="hint" style="text-align:right;opacity:.6">Studio v6 · bouton ✔ ENREGISTRER en bas de chaque formulaire</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis d’abord le <b>type de jeu</b>, puis le thème dans le formulaire.</div><div class="tgrid">${GAMES.flatMap(g=>g.cards.map(c=>`<button class="tcard" data-a="ntype" data-t="${g.tab}"><span class="te">${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></button>`)).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
+  body=top(false)+`<div class="hint">🔒 Privé : famille seulement. Jamais public.</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis le type de jeu, puis le thème.</div><div class="tgrid">${GAMES.flatMap(g=>g.cards.map(c=>`<button class="tcard" data-a="ntype" data-t="${g.tab}"><span class="te">${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></button>`)).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''} · ${c.i} intrus · ${c.d} mot${c.d>1?'s':''}</small></button>`}).join('')+
    `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><button class="btn" data-a="backup" style="width:100%;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</button><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='chars'){
@@ -5164,7 +5261,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('control
   const no=d.querySelector('#notifno');if(no)no.onclick=()=>{window._notifLater=true;d.remove()};
   /* v205 : le bandeau disparaît dès qu'on quitte l'accueil (il recouvrait le bas des jeux : flotte, clavier, pions) */
   const iv=setInterval(()=>{if(!document.body.contains(d)){clearInterval(iv);return}if(typeof phase!=='undefined'&&phase==='game'){d.remove();clearInterval(iv)}},700);
-  const ok=d.querySelector('#notifok');if(ok)ok.onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){pushSubscribe();d.remove();}else show();}catch(e){}};
+  const ok=d.querySelector('#notifok');if(ok)ok.onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){pushSubscribe();d.remove();gjInstallNotifSync();}else show();}catch(e){}};
  };
  const arm=()=>{setTimeout(show,600);const iv2=setInterval(()=>{if(document.getElementById('notifbar')||Notification.permission==='granted'){clearInterval(iv2);return}show()},3000);setTimeout(()=>clearInterval(iv2),120000)};
  if(document.readyState==='complete')arm();else window.addEventListener('load',arm);
@@ -6690,3 +6787,62 @@ body:not(.game) #stage{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scroll
 body.game #stage{overflow:hidden!important}
 .wzfoot{flex:none!important}
 </style>
+
+<style>
+/* v346 famille simple : memes cases partout, tout gratuit, aucune categorie */
+#wzfam .wtiles.famtiles{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:9px!important;grid-auto-rows:auto!important;align-items:start!important}
+@media(min-width:700px){#wzfam .wtiles.famtiles{grid-template-columns:repeat(5,1fr)!important}}
+#wzfam .famtiles .wtile{opacity:1!important;filter:none!important;padding:0!important;overflow:hidden!important;background:#fffaf0!important;border:2px solid #e8d5b5!important;border-radius:14px!important;color:#33241a!important;align-items:stretch!important;justify-content:flex-start!important;height:auto!important;box-shadow:none!important;gap:0!important;position:relative}
+#wzfam .famtiles .wtile::before{content:none!important;display:none!important}
+#wzfam .famtiles .wtile .av{display:grid!important;place-items:center!important;width:100%!important;aspect-ratio:4/3!important;font-size:clamp(34px,9vw,46px)!important;line-height:1!important;background:#ffdfae!important}
+#wzfam .famtiles .wtile .nm{display:block!important;padding:7px 6px 8px!important;font-size:11.5px!important;white-space:normal!important;overflow:visible!important;height:auto!important;font-weight:800!important;line-height:1.22!important;color:#33241a!important;background:none!important;min-height:31px}
+#wzfam .famtiles .wtile .why{display:block!important;padding:0 8px 8px!important;font-size:11.5px!important;font-weight:700!important;color:#8a6a52!important;background:none!important}
+#wzfam .famtiles .wtile .newbadge{display:none!important}
+#wzfam .famtiles .wtile.sel{border-color:#1e6b4f!important;box-shadow:0 0 0 2px #1e6b4f!important;background:#f2f6ea!important}
+#wzfam .famtiles .wtile.sel::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#1e6b4f;color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;border:2px solid #fff;z-index:2}
+#wzfam .famtiles .wtile:disabled{opacity:.5!important}
+
+/* v347 mots croisés v2 : plein écran, grille flexible, barre bas fixe */
+body.mcmode #stage{padding:0!important}
+.mc2{width:min(100vw,560px);height:calc(100dvh - 64px);margin:0 auto;display:flex;flex-direction:column;padding:8px 10px 0;box-sizing:border-box;background:#faf3e6;color:#4a3428}
+.mctitle{display:flex;align-items:baseline;gap:10px;font-size:15px;color:#8a6f57}
+.mctitle b{font-size:24px;color:#4a3428}
+.mcpts{margin-left:auto;color:#c96f4a;font-weight:900}
+.mc2 .mcdef{display:flex;align-items:center;gap:12px;background:#fffdf8;border:1px solid #e9dbc6;border-radius:18px;padding:10px 14px;margin:8px 0;text-align:left;color:#4a3428}
+.mcnum{background:#f7e3d8;color:#c96f4a;font-weight:900;border-radius:12px;padding:10px 12px;font-size:17px}
+.mcdeftx b{display:block;font-size:17px;line-height:1.25}
+.mcdeftx small{color:#8a6f57;letter-spacing:2px}
+.mc2 .mcgrid{flex:1;min-height:0;max-width:none;width:100%;margin:0;gap:3px;background:#fffdf8;border:1px solid #e9dbc6;border-radius:18px;padding:8px;box-sizing:border-box}
+.mc2 .mccell{aspect-ratio:auto;min-height:0;background:#fffdf8;color:#4a3428;border:1px solid #e9dbc6;border-radius:7px;font-size:clamp(13px,4.6vw,26px)}
+.mc2 .mccell small{color:#c96f4a!important;font-size:clamp(9px,2.6vw,13px)!important;top:2px;left:4px}
+.mc2 .mccell.black{background:#dcc7ab;border-color:#dcc7ab}
+.mc2 .mccell.word{background:#f6e6c8}
+.mc2 .mccell.sel{background:#c96f4a;color:#fff;outline:none}
+.mc2 .mccell.ok{background:#e4ecdd;color:#46604f}
+.mckbwrap{padding:8px 0 6px}
+.mc2 .mckb{max-width:none;margin:0 0 6px;gap:5px}
+.mc2 .mckb button{background:#fffdf8!important;color:#4a3428!important;border:1px solid #e9dbc6;border-radius:10px;padding:12px 0;font-size:16px;box-shadow:none!important}
+.mc2 .mckb button.mcdel{background:#f7e3d8!important;color:#c96f4a!important}
+.mcbar{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0 calc(10px + env(safe-area-inset-bottom));background:#faf3e6}
+.mcbar button{flex:1;border:1px solid #e9dbc6;background:#fffdf8;color:#8a6f57;font:inherit;font-weight:800;font-size:14px;border-radius:999px;padding:13px 4px;cursor:pointer}
+.mcbar button[data-mcnav]{color:#4a3428}
+.mc2 .mcdefs{position:fixed;inset:auto 10px 76px 10px;z-index:80;max-height:60dvh;overflow-y:auto;background:#fffdf8!important;border:1px solid #e9dbc6;border-radius:18px;padding:12px;color:#4a3428!important;box-shadow:0 18px 50px rgba(90,65,35,.25)}
+.mc2 .mcdefh{color:#c96f4a!important}
+.mc2 .mcdefi{background:#faf3e6!important;color:#4a3428!important}
+.mc2 .mcdefi.on{background:#f6e6c8!important;color:#4a3428!important}
+#mcdefsclose{float:right;border:0;background:#f7e3d8;color:#c96f4a;font-weight:900;border-radius:999px;padding:8px 14px;cursor:pointer}
+@media(max-height:700px){.mctitle b{font-size:19px}.mc2 .mcdef{padding:6px 10px;margin:5px 0}.mcdeftx b{font-size:14px}.mc2 .mckb button{padding:8px 0;font-size:14px}.mcbar button{padding:10px 4px}}
+</style>
+<style>
+/* v347 mots v2 final : palette chaude, aucun vert */
+body.pub .mc2 .mcdef,body .mc2 .mcdef{background:#fffdf8!important;border:1px solid #e9dbc6!important;color:#4a3428!important}
+body.pub .mc2 .mcdef b,body .mc2 .mcdef b{color:#4a3428!important}
+body.pub .mc2 .mckb button,body .mc2 .mckb button{background:#fffdf8!important;color:#4a3428!important;box-shadow:none!important}
+body.pub .mc2 .mckb button.mcdel,body .mc2 .mckb button.mcdel{background:#f7e3d8!important;color:#c96f4a!important}
+.mc2 .mccell{background:#fffdf8!important;color:#4a3428!important}
+.mc2 .mccell.black{background:#dcc7ab!important;border-color:#dcc7ab!important}
+.mc2 .mccell.sel{background:#c96f4a!important;color:#fff!important;outline:none!important}
+.mc2 .mccell.ok{background:#e4ecdd!important;color:#46604f!important}
+.mc2 .mccell.word{background:#f6e6c8!important}
+</style>
+<style>body.pub .mc2 .mccell.black,body .mc2 .mccell.black{background:#dcc7ab!important}body.pub .mc2 .mccell.sel{background:#c96f4a!important;color:#fff!important;outline:none!important}body.pub .mc2 .mccell.ok{background:#e4ecdd!important}body.pub .mc2 .mccell.word{background:#f6e6c8!important}</style>
