@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v328';
+const APP_VER='Version 26/12 · v329';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2283,7 +2283,7 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
  <div class="gjmorebody">
   <p class="gjmarketintro"><b>L’atelier :</b> crée ton jeu, vends-le, garde 70 %.</p>
-  <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
+  <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="gjcatbtn" id="gjCatalog">Voir les jeux en vente</button>
   <div id="gjMarketOut"></div>
  </div></details>
 </section>`;
@@ -2304,7 +2304,7 @@ function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
  <div class="gjmorebody">
   <p class="gjmarketintro"><b>L’atelier :</b> crée ton jeu, vends-le, garde 70 %.</p>
-  <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="btn alt gjwide" id="gjCatalog">Voir les jeux en vente</button>
+  <input class="nin2" id="gjCatSearch" placeholder="🔎 Rechercher un jeu de créateur…" style="width:100%;box-sizing:border-box;margin:8px 0"><button class="gjcatbtn" id="gjCatalog">Voir les jeux en vente</button>
   <button class="gjtextlink gjcenter" id="gjMine">Mon espace créateur</button>
   <div id="gjMarketOut"></div>
  </div></details>
@@ -2337,7 +2337,7 @@ function gjBindPrompt(){
  document.querySelectorAll('[data-sell]').forEach(b=>b.onclick=async()=>{if(!confirm('Je déclare être majeur et auteur original de ce jeu, sans marque, célébrité, photo de personne ni contenu copié. Validation manuelle avant publication.'))return;
   try{const r=await fetch('/market/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({gameId:b.dataset.sell,original:true,adult:true,slug:(window.prompt('Ton lien personnalisé (lettres, chiffres, tirets) — laisse vide pour automatique : genereetjoue.fr/jeu/…')||'').trim()})});const j=await r.json();msg(j.msg||'Réessaie.')}catch(e){msg('Soumission impossible.')}});
  const cat=$('#gjCatalog');const loadCat=async()=>{const out=$('#gjMarketOut');if(!out)return;out.innerHTML='<div class="gjempty">Chargement…</div>';
-  try{const q=(($('#gjCatSearch')||{}).value||'').trim();const j=await(await fetch('/market/catalog'+(q?'?q='+encodeURIComponent(q):''))).json();out.innerHTML=j.listings.length?j.listings.map(l=>'<div class="gjlisting"><div><b>'+pubEsc(l.title)+'</b><small>'+pubEsc(l.label||'')+(l.sales?' · '+l.sales+' vente'+(l.sales>1?'s':''):'')+(l.rating?' · '+l.rating+'/5':'')+'</small></div><div class="gjprice">'+(l.price/100).toFixed(2).replace('.',',')+' €</div><div class="gjlistingacts"><a href="/jeu/'+l.slug+'" target="_blank" rel="noopener">Démo</a><button data-mbuy="'+l.id+'">Acheter</button><button data-mreport="'+l.id+'">Signaler</button></div></div>').join(''):'<div class="gjempty">Aucun jeu validé en vente pour le moment.<br><small>Crée ton jeu, puis propose-le depuis « Mes jeux privés ».</small></div>';
+  try{const q=(($('#gjCatSearch')||{}).value||'').trim();const j=await(await fetch('/market/catalog'+(q?'?q='+encodeURIComponent(q):''))).json();out.innerHTML=j.listings.length?j.listings.map(l=>'<div class="gjlisting gjshop"><img class="gjshopimg" src="'+pubEsc((l.visual&&l.visual.illus)||'/illus-qui.jpg')+'" alt=""></a><div class="gjshopbody"><div class="gjshoptop"><b>'+pubEsc(l.title)+'</b><span class="gjshopbadge">NOUVEAU JEU</span></div><small>'+pubEsc(l.label||'')+(l.sales?' · '+l.sales+' vente'+(l.sales>1?'s':''):'')+(l.rating?' · ★ '+l.rating+'/5':'')+'</small><div class="gjshoprow"><span class="gjprice">'+(l.price/100).toFixed(2).replace('.',',')+' €</span><span class="gjlistingacts"><a href="/jeu/'+l.slug+'" target="_blank" rel="noopener">Démo</a><button class="gjbuy" data-mbuy="'+l.id+'">Acheter</button><button data-mreport="'+l.id+'">Signaler</button></span></div></div></div>').join(''):'<div class="gjempty">Aucun jeu validé en vente pour le moment.<br><small>Crée ton jeu, puis propose-le depuis « Mes jeux privés ».</small></div>';
    out.querySelectorAll('[data-mbuy]').forEach(b=>b.onclick=async()=>{if(!gjAccount){try{localStorage.setItem('gj_pending_market',b.dataset.mbuy)}catch(e){}gjAuthMsg='Connecte-toi pour payer : ton achat sera rattaché à ton compte.';buildHome();gjScrollLogin();return}const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mbuy})});const j=await r.json();if(j.checkoutUrl){mmsg(j.msg);window.open(j.checkoutUrl,'_blank')}else mmsg(j.msg||'Réessaie.')});
    out.querySelectorAll('[data-mreport]').forEach(b=>b.onclick=async()=>{const text=window.prompt('Motif du signalement :')||'';if(!text)return;const r=await fetch('/market/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mreport,text})});const j=await r.json();mmsg(j.msg)});}catch(e){out.innerHTML='<div class="gjempty">Boutique impossible à charger.</div>'}};if(cat){cat.onclick=loadCat;loadCat();const cs=$('#gjCatSearch');if(cs)cs.oninput=()=>{clearTimeout(cs._t);cs._t=setTimeout(loadCat,350)}}
  const dash=$('#gjDash');if(dash)dash.onclick=async()=>{const out=$('#gjDashOut');if(!gjAccount){mmsg('Connecte-toi pour voir ton dashboard.');return}
@@ -6433,3 +6433,29 @@ body.game #pwab{display:none!important}
 <style>
 #notifbar{left:10px!important;right:10px!important;width:auto!important;max-width:560px;margin:0 auto}
 </style>
+<style>
+/* v329 marketplace epuree : vignette a gauche, boutons fins alignes */
+.gjcatbtn{display:block;margin:4px auto 6px;background:none;border:1px solid #D8C4A3;color:#35573F;font:700 13.5px inherit;padding:8px 18px;border-radius:999px;cursor:pointer}
+.gjlisting.gjshop{display:flex!important;align-items:center;gap:13px;padding:13px 2px!important;flex-wrap:nowrap!important}
+.gjshopimg{width:64px;height:64px;object-fit:cover;border-radius:14px;flex:none;border:1px solid #E2D2B8}
+.gjshopbody{flex:1;min-width:0}
+.gjshoptop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gjshoptop b{font-size:15.5px;line-height:1.25}
+.gjshopbadge{background:#F6E3D3;color:#8A3B1E;font-size:8.5px;font-weight:800;letter-spacing:.06em;padding:2.5px 7px;border-radius:999px;text-transform:uppercase;flex:none}
+.gjshopbody small{display:block;margin-top:3px;font-size:12.5px;line-height:1.4}
+.gjshoprow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;flex-wrap:nowrap}
+.gjshoprow .gjprice{font-size:16px!important;color:#B44A28!important;flex:none}
+.gjshoprow .gjlistingacts{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-left:auto}
+.gjshoprow .gjlistingacts a,.gjshoprow .gjlistingacts button{border:1px solid #D8C4A3!important;background:#FFFBF1!important;color:#35573F!important;font:700 12.5px inherit!important;padding:6px 12px!important;border-radius:999px!important;cursor:pointer;text-decoration:none;min-height:0!important;line-height:1.2;white-space:nowrap}
+.gjshoprow .gjlistingacts button.gjbuy{background:#35573F!important;color:#FFFBF1!important;border-color:#35573F!important}
+@media(max-width:420px){.gjshopimg{width:52px;height:52px}.gjshoprow .gjlistingacts a,.gjshoprow .gjlistingacts button{padding:6px 9px!important;font-size:12px!important}}
+</style>
+<script>
+/* v329 liste marketplace entierement cliquable vers la page d'explication, boutons preserves */
+document.addEventListener('click',function(e){
+ var card=e.target.closest&&e.target.closest('[data-gjopen]');if(!card)return;
+ if(e.target.closest('a,button,input'))return;
+ window.open(card.dataset.gjopen,'_blank','noopener');
+});
+</script>
+<style>.gjlisting.gjshop{cursor:pointer}.gjlisting.gjshop:hover{background:#FFF6E6;border-radius:14px}</style>
