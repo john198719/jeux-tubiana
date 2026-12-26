@@ -1708,13 +1708,13 @@ accLoad();
 
 let hostPid = '', adminHold = false; // chef de partie (un joueur) ; adminHold = le super admin a repris la main
 const adminOnline = () => { for (const [ws, c] of conns) if (c.admin && ws.readyState === 1) return true; return false; };
-const isMgr = c => !!c && (!!c.admin || (!!c.pid && c.pid === hostPid)); // droits de gestion (hors personnages)
+const isMgr = c => !!c && (c.space === 'family' || !!c.admin || (!!c.pid && c.pid === hostPid)); // famille : tout le monde super admin (jeux, studios, gestion), sauf notifications et personnages (admin seul)
 function hostLive() { return !!hostPid && onlinePids().has(hostPid); }
 function hostName() { if (!hostPid) return ''; const x = claims.find(x => x && x.pid === hostPid) || players.find(p => p.pid === hostPid); return x ? x.name : 'UN JOUEUR'; }
 function roleFor(c) { const live = hostLive(); return { admin: !!c.admin, mgr: isMgr(c), host: live ? hostName() : '', hostMe: !c.admin && !!c.pid && c.pid === hostPid, hold: adminHold && adminOnline() }; }
 function pushRole() { for (const [ws, c] of conns) if (c.space === 'family' && famTokenOk(c.famTok)) send(ws, { t: 'role', role: roleFor(c) }); }
 
-const ownMax = c => c.admin ? 1000 : 150;
+const ownMax = c => (c.admin || c.space === 'family') ? 1000 : 150;
 function wavOk(b64) { // WAV PCM 16 bits mono, 8 à 24 kHz, 6 s maximum, 200 Ko maximum
   try {
     if (!/^[A-Za-z0-9+\/=]+$/.test(b64) || b64.length > 280000) return false;
