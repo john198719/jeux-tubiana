@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v333';
+const APP_VER='Version 26/12 · v334';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -4822,7 +4822,9 @@ img{max-width:100%}
 
 <style>
 /* v333 cartes propres : image 4:3 verrouillée, nom lisible, sélection sans voile */
-#wzpub .gjtiles .wtile.illus::before{flex:none!important;height:auto!important;min-height:0!important}
+#wzpub .gjtiles .wtile.illus::before{flex:none!important;height:0!important;padding-top:75%!important;box-sizing:border-box!important;min-height:0!important}
+#wzpub .gjtiles{align-items:start!important}
+#wzpub .gjtiles .wtile{align-self:start!important}
 #wzpub .gjtiles .wtile{height:auto!important}
 #wzpub .gjtiles .wtile .nm{color:#2A2016!important;background:none!important}
 #wzpub .gjtiles .wtile .why{color:#6B5B45!important;background:none!important}
@@ -4831,6 +4833,15 @@ img{max-width:100%}
 .gjbandeau{flex-wrap:wrap}
 .gjbandeau-tx{flex:1 1 180px}
 </style>
+
+<style>.gjtileimg{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:11px;flex:none}
+#wzpub .gjtiles .wtile.illus,#wzpub .gjtiles.gjpremtiles .wtile.illus{background-image:none!important;padding:7px 7px 9px!important}</style>
+<script>
+/* v334 vraie image 4:3 dans chaque tuile, jamais écrasée */
+setInterval(function(){document.querySelectorAll('#wzpub .gjtiles .wtile.illus[data-pgame]').forEach(function(t){
+ if(t.querySelector('.gjtileimg'))return;var id=t.dataset.pgame;if(typeof GJ_ILLUS==='undefined'||!GJ_ILLUS[id])return;
+ t.style.setProperty('padding','7px 7px 9px','important');t.style.setProperty('background-image','none','important');var img=document.createElement('img');img.className='gjtileimg';img.src='/'+GJ_ILLUS[id];img.alt='';t.insertBefore(img,t.firstChild);});},400);
+</script>
 </body>
 </html>
 
