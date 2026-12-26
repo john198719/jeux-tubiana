@@ -1329,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v351';
+const APP_VER='Version 27/12 · v352';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1523,9 +1523,9 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v351'))return;sessionStorage.setItem('gj_sw_v351','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v352'))return;sessionStorage.setItem('gj_sw_v352','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
- window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=351',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
+ window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
 }
 setTimeout(pwaSync,900);setInterval(pwaSync,3000);
@@ -1562,7 +1562,7 @@ let gjPrefsTm=0;function gjPrefsSync(data){try{const tok=localStorage.getItem('g
 function auApply(){try{localStorage.setItem('gj_audio',JSON.stringify(AU))}catch(e){} gjPrefsSync({audio:AU});
  try{if(typeof vOutG!=='undefined'&&vOutG)vOutG.gain.setTargetAtTime(vSpk?2.2*auVoix():0,vCtx().currentTime,.05)}catch(e){}
  try{(window._micGains||[]).forEach(g=>g.gain.setTargetAtTime(1.05*auMicro(),AC.currentTime,.05))}catch(e){}
- try{if(typeof selMus!=='undefined'&&selMus)selMus.volume=.14*auSons()}catch(e){} document.querySelectorAll('.ausons').forEach(x=>{if(document.activeElement!==x)x.value=AU.sons});document.querySelectorAll('.auvoix').forEach(x=>{if(document.activeElement!==x)x.value=AU.voix});document.querySelectorAll('.aumicro').forEach(x=>{if(document.activeElement!==x)x.value=AU.micro});
+ try{if(typeof selMus!=='undefined'&&selMus)selMus.volume=.16*auSons()}catch(e){} document.querySelectorAll('.ausons').forEach(x=>{if(document.activeElement!==x)x.value=AU.sons});document.querySelectorAll('.auvoix').forEach(x=>{if(document.activeElement!==x)x.value=AU.voix});document.querySelectorAll('.aumicro').forEach(x=>{if(document.activeElement!==x)x.value=AU.micro});
  document.querySelectorAll('.ausonst').forEach(x=>x.textContent=AU.sons+'%');document.querySelectorAll('.auvoixt').forEach(x=>x.textContent=AU.voix+'%');document.querySelectorAll('.aumicrot').forEach(x=>x.textContent=AU.micro+'%')}
 function auHtml(){return '<div class="cfgt">🎚 MES RÉGLAGES AUDIO</div>'
  +'<div class="vrow">🎵 Sons du jeu <input type="range" class="ausons" min="0" max="100" step="5" value="'+AU.sons+'"><b class="ausonst">'+AU.sons+'%</b></div>'
@@ -1646,7 +1646,7 @@ function softLimit(x){return Math.tanh(1.15*x)/.817} /* anti-saturation douce, ~
 function micLevelTxt(peak,rms){return peak>.95?'niveau fort, éloigne un peu le téléphone':(peak<.08||rms<.012)?'niveau faible, parle plus près du micro':'niveau bon'}
 const OUT=()=>{if(!AC._m){const g=AC.createGain();g.gain.value=.1*mv();g.connect(AC.destination);AC._m=g;setInterval(()=>{try{const sp=Date.now()<imDuckUntil||(speechSynthesis.speaking&&Date.now()-lastSay<15000)||robotOn||Date.now()<duckUntil,ch=(typeof vSpeaking!=='undefined'&&vSpeaking&&vMic&&!!vStream)||performance.now()-(typeof vLastHeard!=='undefined'?vLastHeard:-1e9)<900;g.gain.setTargetAtTime(ch?.006*mv():sp?.02*mv():.1*mv(),AC.currentTime,.08)}catch(e){}},120)}return AC._m};
 const SB={};let sbLoaded=false;
-function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;const one=n=>fetch('snd/'+n+(['vs','sel','mic'].includes(n)?'-v350':'')+'.mp3'+(famTok?'?ft='+encodeURIComponent(famTok):'')).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{});one('sel');const rest=()=>['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','mic','v_boo'].forEach(one);if(window.requestIdleCallback)requestIdleCallback(rest,{timeout:2500});else setTimeout(rest,1200)}
+function sfxLoad(){if(sbLoaded||!AC)return;sbLoaded=true;const one=n=>fetch('snd/'+n+(['vs','sel','mic'].includes(n)?'-v352':'')+'.mp3'+(famTok?'?ft='+encodeURIComponent(famTok):'')).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{});one('sel');const rest=()=>['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','mic','v_boo'].forEach(one);if(window.requestIdleCallback)requestIdleCallback(rest,{timeout:2500});else setTimeout(rest,1200)}
 let curS=null;
 function pkOf(b){if(b._pk)return b._pk;let m=.05;try{for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=2){const x=d[i]<0?-d[i]:d[i];if(x>m)m=x}}}catch(e){}return b._pk=m}
 function splay(n,v=1,solo=false){if(!AC||muted||pageAway)return;sfxLoad();const b=SB[n];if(!b)return;try{if(AC.state==='suspended')AC.resume();const s=AC.createBufferSource(),g=AC.createGain();const vc=/^v_/.test(n);if(vc)duckUntil=Date.now()+(b.duration||2)*1000+300;g.gain.value=vc?Math.min(v*1.6*(VV/100),1/pkOf(b)):v*auSons();s.buffer=b;s.connect(g);g.connect(vc?AC.destination:OUT());if(solo){if(curS){try{curS.stop()}catch(e){}}curS=s}s.start()}catch(e){}}
@@ -1706,10 +1706,10 @@ let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
 const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡'};
 const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2};
 const WZ_SND={};
-function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'-v350.mp3'));a.volume=.35*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
+function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'-v352.mp3'));a.volume=.35*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
 function selMusicSync(){const want=audioUnlocked&&!muted&&!pageAway&&phase==='lobby'&&(space==='family'||(space==='public'&&!!pubRoom));
- try{if(want){if(!selMus){selMus=new Audio('/musique-menu-v350.mp3');selMus.loop=true;selMus.volume=.14*auSons()}if(selMus.paused)selMus.play().catch(()=>{})}
+ try{if(want){if(!selMus){selMus=new Audio('/musique-menu-v352.mp3');selMus.loop=true;selMus.volume=.16*auSons()}if(selMus.paused)selMus.play().catch(()=>{})}
  else if(selMus&&!selMus.paused)selMus.pause()}catch(e){}}
 document.addEventListener('pointerdown',()=>{audioUnlocked=true;selMusicSync()},{passive:true});
 const WZ_GROUPS=[['🧠 Culture & images','avec thèmes',['quiz','liste','blur','cases']],['🎉 Ambiance','',['intrus','draw','imit','grim']],['⚔️ Duels & réflexes','sans thème',['morpion','bataille','pfc','reflex','tapfast','memory','nombre','qui']],['✏️ Solo, sans chrono','à ton rythme',['mots']]];
