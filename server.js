@@ -2460,7 +2460,7 @@ function askGuess(i, it, nOpen) {
   });
 }
 async function roundCases(n) {
-  await announce(n, 'IMAGE CACHÉE', 'Une photo est cachée derrière 20 cases.\nOuvre une case, puis propose une réponse.\nDeux erreurs et tu es éliminé !', '🧩');
+  await announce(n, 'IMAGE CACHÉE', 'Ouvre des cases et devine la photo cachée !', '🧩');
   const al = shuffle(aliveIdx()), lives = {}, wrong = {};
   al.forEach(i => { lives[i] = 2; wrong[i] = 0; players[i].ls = '♥♥'; });
   const imgs = await cacheImgs(cfg.nq);
@@ -2528,7 +2528,7 @@ function pubPick(r, kind, arr, keyFn) { // sans répétition dans le salon tant 
   const x = pick(c); r.usedC[kind].add(keyFn(x)); return x;
 }
 async function roundBlur(n) {
-  await announce(n, 'IMAGE FLOUE', 'Une photo floue devient nette peu à peu.\nTrouve ce que c’est, vite !\nLe dernier est éliminé !', '🔍');
+  await announce(n, 'IMAGE FLOUE', 'Devine la photo floue avant les autres !', '🔍');
   const al = aliveIdx(), DUR = 12000, tot = {}; let NQ = cfg.nq;
   al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
   let qs;
@@ -2668,7 +2668,7 @@ function nextQuestion(lastTheme, target = 0) {
 
 /* ---------- ÉTAPE : QUESTIONS RAPIDES (tous en même temps, 4 réponses) ---------- */
 async function roundQuiz(n, final) {
-  await announce(n, final ? 'DUEL FINAL' : 'QUESTIONS ÉCLAIR', final ? 'Duel final !\nRéponds juste et vite.\nUn seul restera !' : 'Une question, 4 réponses.\nRéponds juste et vite.\nLe dernier est éliminé !', final ? '🥊' : '⚡');
+  await announce(n, final ? 'DUEL FINAL' : 'QUESTIONS ÉCLAIR', final ? 'Réponds juste et vite, un seul restera !' : 'Choisis la bonne réponse, vite !', final ? '🥊' : '⚡');
   const al = aliveIdx(), DUR = 12000, tot = {}, NQ = cfg.nq; let lastT = null;
   al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
   for (let qi = 0; qi < NQ; qi++) {
@@ -2712,7 +2712,7 @@ function nextList(lastTheme) {
   const ths = [...new Set(pool.map(l => l.theme))], th2 = pick(ths.filter(t => t !== lastTheme).length ? ths.filter(t => t !== lastTheme) : ths), l = pick(pool.filter(x => x.theme === th2)); usedL.add(l.q); saveStudio(); return l;
 }
 async function roundListe(n) {
-  await announce(n, 'LES 12 COUPS', '10 propositions : 9 bonnes, un seul piège !\nChacun son tour, choisis.\nTombe sur le piège et tu es éliminé !', '🎯');
+  await announce(n, 'LES 12 COUPS', 'Choisis une bonne réponse, évite le piège !', '🎯');
   const al = shuffle(aliveIdx()), DUR = 14000, found = {};
   al.forEach(i => { found[i] = 0; players[i].ls = '✔ 0'; });
   let turn = 0, lastTheme = null;
@@ -2940,7 +2940,7 @@ function intrusOptions(set, isB, used, n = 6) { // propositions d'un joueur : su
   return shuffle(sh.concat(own));
 }
 async function roundIntrus(n) {
-  await announce(n, 'QUI EST L’INTRUS ?', 'Chacun reçoit un mot secret.\nTous ont un point commun… sauf un !\nChoisis un indice, puis désigne l’intrus.', '🕵️');
+  await announce(n, 'QUI EST L’INTRUS ?', 'Désigne le joueur qui n’a pas le même mot !', '🕵️');
   const al = shuffle(aliveIdx()), set = pickIntrusSet(), [catA, catB, WA, WB] = set;
   const intr = pick(al), word = {}, wa = shuffle(WA);
   let c = 0; al.forEach(i => { word[i] = i === intr ? pick(WB) : wa[c++ % wa.length]; });
@@ -3026,7 +3026,7 @@ function dMatch(text, x) { // la proposition correspond-elle au mot (ou à un sy
 }
 const dHint = (w, n) => { let k = 0; return w.split('').map(ch => /[\p{L}\p{N}]/u.test(ch) ? (k++ < n ? ch.toUpperCase() : '_') : (ch === ' ' ? '/' : ch)).join(' '); };
 async function roundDraw(n) {
-  await announce(n, 'DESSINE-MOI', 'Un joueur dessine un mot en secret.\nLes autres le devinent en l’écrivant.\nPlus tu es rapide, plus tu gagnes de points !', '🎨');
+  await announce(n, 'DESSINE-MOI', 'Devine le mot dessiné, vite !', '🎨');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), DUR = ([60, 90, 120].includes(cfg.drawDur) ? cfg.drawDur : 60) * 1000;
   const drawers = shuffle(humans).sort((a, b) => (drawCnt[players[a].pid] || 0) - (drawCnt[players[b].pid] || 0)).slice(0, Math.min(humans.length, 5)); // chacun son tour : ceux qui ont le moins dessiné passent d'abord
   const tot = {}; al.forEach(i => { tot[i] = { pts: 0, ms: 0 }; players[i].ls = '0 pt'; });
@@ -3081,7 +3081,7 @@ let imH = null, usedImit = [];
 const imitAll = () => IMIT.concat([...studioS.values()].map(x => [x.id, x.label, x.emoji])); // sons d'origine + sons du Studio
 function pickImit() { const ALL = imitAll(); let c = ALL.filter(x => !usedImit.includes(x[0])); if (!c.length) { usedImit = []; c = ALL; } const x = pick(c); usedImit.push(x[0]); return { id: x[0], l: x[1], e: x[2] }; }
 async function roundImit(n) {
-  await announce(n, 'IMITE LE SON', 'Écoute le son.\nImite-le au signal.\nScore /100.', '🎤');
+  await announce(n, 'IMITE LE SON', 'Écoute, puis imite le son !', '🎤');
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), X = pickImit(), res = {}, g0 = gameId;
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const stg = (t, step, sub) => setStage(`<div class="theme">${step}</div><div class="imbig">${X.e}</div><div class="qtxt" style="font-size:34px">${esc(X.l.toUpperCase())}</div><div class="imsub">${sub}</div>`, t);
@@ -3153,7 +3153,7 @@ function pickGrim() {
   const id = pick(dr); usedGrim.push(id); const e = Math.floor(id / GR_MOUTH.length), m = id % GR_MOUTH.length; return { id, l: GR_MOUTH[m] + (e ? ' + ' + GR_EYES[e] : ''), img: '' }; // secours dessiné
 }
 async function roundGrim(n) {
-  await announce(n, 'GRIMACES', '4 grimaces à la suite !\n3, 2, 1… grimace !\nPuis vote la meilleure série.', '🤪', GR_T.ann);
+  await announce(n, 'GRIMACES', 'Fais 4 grimaces, puis vote !', '🤪', GR_T.ann);
   const al = aliveIdx(), humans = al.filter(i => !players[i].bot), ph = {}, phs = {}, votes = {}, g0 = gameId; let X = pickGrim();
   players.forEach(p => { p.done = false; p.turn = false; p.ls = ''; }); pushLanes();
   const big = (sm) => X.img ? `<div class="grbig${sm ? ' sm' : ''}"><img class="grph" src="${X.img}" alt=""></div>` : `<div class="grbig${sm ? ' sm' : ''}" data-g="${X.id}"></div>`;
@@ -4099,11 +4099,11 @@ async function pfcMatch(ctx, a, b, label) {
   return { winner, loser: winner === a ? b : a };
 }
 async function miniPfc(ctx) {
-  await ctx.announce('PIERRE FEUILLE CISEAUX', 'Toujours en duel, à deux.\nLe premier à 2 points gagne.', '✊');
+  await ctx.announce('PIERRE FEUILLE CISEAUX', 'Gagne 2 manches en duel !', '✊');
   return duelTournament(ctx, pfcMatch, 'PIERRE FEUILLE CISEAUX', '✊');
 }
 async function miniReflex(ctx) {
-  await ctx.announce('RÉFLEXE', 'Attends le vert, puis tape. Trop tôt = pénalité.', '⚡');
+  await ctx.announce('RÉFLEXE', 'Tape dès que ça devient vert !', '⚡');
   const al = ctx.al, tot = {}; al.forEach(i => { tot[i] = 0; ctx.ls(i, '0 ms'); });
   for (let m = 1; m <= 3; m++) {
     ctx.noCtl(); ctx.push();
@@ -4128,7 +4128,7 @@ async function miniReflex(ctx) {
   return tieLoser(al, i => -tot[i]);
 }
 async function miniTapFast(ctx) {
-  await ctx.announce('TAP RAPIDE', 'Tape le plus vite possible pendant 5 secondes.', '👆');
+  await ctx.announce('TAP RAPIDE', 'Tape le plus vite possible !', '👆');
   const al = ctx.al, cnt = {}; al.forEach(i => { cnt[i] = 0; ctx.ls(i, '0 taps'); });
   ctx.stage('<div class="theme">👆 TAP RAPIDE</div><div class="qtxt">5 secondes… GO !</div><div class="bar" data-dur="5000"><i></i></div>', 'TAP RAPIDE');
   al.forEach(i => ctx.ctl(i, { mode: 'mini', kind: 'tapfast' }));
@@ -4139,7 +4139,7 @@ async function miniTapFast(ctx) {
 }
 const simonHtml = lit => `<div class="simon">${['🔴', '🟢', '🔵', '🟡'].map((e, k) => `<i class="s${k}${lit === k ? ' lit' : ''}">${e}</i>`).join('')}</div>`;
 async function miniMemory(ctx) {
-  await ctx.announce('MÉMOIRE COULEURS', 'Regarde les couleurs qui s’allument, puis refais la même suite.', '🧠');
+  await ctx.announce('MÉMOIRE COULEURS', 'Refais la suite de couleurs !', '🧠');
   const al = ctx.al, len = Math.min(9, 4 + Math.ceil((ctx.nq || 5) / 2)), DUR = 10000 + 2000 * len, seq = Array.from({ length: len }, () => pick([0, 1, 2, 3]));
   const prog = {}, out = {}, score = {};
   al.forEach(i => { prog[i] = 0; out[i] = false; score[i] = 0; ctx.ls(i, '0/' + len); });
@@ -4170,7 +4170,7 @@ async function miniMemory(ctx) {
 }
 let mgSeq = 0; // identifiant unique de chaque saisie : le téléphone repart toujours d'un écran neuf
 async function miniNombre(ctx) {
-  await ctx.announce('NOMBRE MYSTÈRE', 'Un joueur cache un nombre de 1 à 100, les autres cherchent.\nMoins il faut d’essais, plus tu gagnes de points !', '🔢');
+  await ctx.announce('NOMBRE MYSTÈRE', 'Trouve le nombre entre 1 et 100 !', '🔢');
   const al = ctx.al, tot = {}; al.forEach(i => { tot[i] = 0; ctx.ls(i, '0 pt'); });
   const setters = shuffle(al.slice());
   const chips = hist => hist.length ? `<div class="nbh">${hist.slice(-8).map(h => `<span class="${h.d}">${h.v} ${h.d === 'up' ? '⬆️' : '⬇️'}</span>`).join('')}</div>` : '';
@@ -4298,7 +4298,7 @@ async function morpMatch(ctx, a, b, label, resume) {
   }
 }
 async function miniMorpion(ctx) {
-  await ctx.announce(ctx.al.length===2?'MORPION':'MORPION TOURNOI', ctx.al.length===2?'Aligne 3 symboles pour gagner.':'Duels à deux. Aligne 3 symboles.\nLe gagnant du tournoi gagne la partie !', '⭕');
+  await ctx.announce(ctx.al.length===2?'MORPION':'MORPION TOURNOI', ctx.al.length===2?'Aligne 3 symboles pour gagner.':'Aligne 3 symboles pour gagner !', '⭕');
   return duelTournament(ctx, morpMatch, 'MORPION', '⭕');
 }
 /* ----- Bataille navale : mer 7×7, flotte 4-3-2-2, touché = on rejoue ----- */
@@ -4403,7 +4403,7 @@ async function batailleMatch(ctx, a, b, label, resume) {
   }
 }
 async function miniBataille(ctx) {
-  await ctx.announce('BATAILLE NAVALE', 'Duels à deux. Place tes 4 bateaux puis tire.\nTouché : tu rejoues. Coule toute la flotte adverse !', '🚢');
+  await ctx.announce('BATAILLE NAVALE', 'Coule les 4 bateaux adverses !', '🚢');
   return duelTournament(ctx, batailleMatch, 'BATAILLE NAVALE', '🚢');
 }
 
@@ -4435,9 +4435,9 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
   await ctx.rank(al, i => score[i], i => score[i] + ' pts');
   return tieLoser(al, i => score[i]);
 }
-const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Ta webcam démarre toute seule : mime ton mot secret sans parler, 1 minute.\nLes autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
-const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne ton titre secret, sans paroles.\nLes autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
-const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Un joueur dit la phrase, les autres devinent qui parle.\\nTourne-toi ou cache ton écran !', [], '🤫 Dis à voix haute : ');
+const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Mime ton mot secret, les autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
+const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne sans paroles, les autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
+const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Devine qui dit la phrase !', [], '🤫 Dis à voix haute : ');
 async function p4Match(ctx, a, b, label, resume) {
   const cols = 7, rows = 6, board = resume?resume.board.slice():Array(cols * rows).fill(0); let turn = resume?resume.turn:a;
   const win = () => { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const v = board[y * cols + x]; if (!v) continue;
@@ -4603,7 +4603,7 @@ async function mcAiGrid(size, diff) {
   return { rows, defs };
 }
 async function miniMots(ctx) {
-  await ctx.announce('MOTS CROISÉS', 'Jeu solo, pas de duel, pas de chrono.\nPrends tout ton temps, mot juste = points.', '✏️');
+  await ctx.announce('MOTS CROISÉS', 'Remplis la grille à ton rythme !', '✏️');
   const al = ctx.al, humans = al.filter(i => !ctx.bot(i));
   const chooser = humans.length ? humans[0] : al[0];
   let diff = 1, size = 9, source = 0, started = false;
@@ -4698,9 +4698,9 @@ async function miniMots(ctx) {
   return { solo: chooser }; /* v312 fin solo : aucun éliminé, aucun robot vainqueur */
 }
 
-async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Chacun a un personnage secret. Pose tes questions À VOIX HAUTE au micro, l\'autre répond oui ou non. Les visages s\'éliminent automatiquement selon les réponses. Premier qui devine gagne, mauvaise devinette = perdu !','🕵️');return duelTournament(ctx,quiMatch,'QUI EST-CE ?','🕵️');}
+async function miniQui(ctx){await ctx.announce('QUI EST-CE ?','Pose des questions et trouve son personnage !','🕵️');return duelTournament(ctx,quiMatch,'QUI EST-CE ?','🕵️');}
 
-async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Duels à deux. Aligne 4 pions !', '🔴'); return duelTournament(ctx, p4Match, 'PUISSANCE 4', '🔴'); }
+async function miniP4(ctx) { await ctx.announce('PUISSANCE 4', 'Aligne 4 pions pour gagner !', '🔴'); return duelTournament(ctx, p4Match, 'PUISSANCE 4', '🔴'); }
 
 
 /* ----- Dames et Échecs : 2 joueurs seulement, plateau 8x8 ----- */
@@ -4800,8 +4800,8 @@ async function boardMatch(ctx,a,b,kind,resume){
     else{const more=damesApply(db,m,turn===a);if(more.length){chain=m[1];}else{chain=null;turn=turn===a?b:a;}}
   }
 }
-async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Deux joueurs. Prise obligatoire, rafle enchaînée.','⚫');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'dames')).loser; /* v193 : la boucle attend l'indice du perdant, pas {winner,loser} */}
-async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Deux joueurs. Échec et mat !','♞');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'echecs')).loser;}
+async function miniDames(ctx){await ctx.announce('JEU DE DAMES','Capture tous les pions adverses !','⚫');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'dames')).loser; /* v193 : la boucle attend l'indice du perdant, pas {winner,loser} */}
+async function miniEchecs(ctx){await ctx.announce('ÉCHECS','Mets le roi adverse échec et mat !','♞');const[a,b]=ctx.al;return (await boardMatch(ctx,a,b,'echecs')).loser;}
 
 
 /* ----- Poker Texas Hold'em : jusqu'à élimination à 0 €, blindes qui montent ----- */
@@ -4827,7 +4827,7 @@ function pokerEval(cards){
 const POKER_NAMES=['Carte haute','Paire','Double paire','Brelan','Suite','Couleur','Full','Carré','Quinte flush'];
 const pokerCmp=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d;}return 0;}; /* v312 comparaison numérique, jamais join(',') */
 async function miniPoker(ctx){
-  await ctx.announce('POKER TEXAS','1 000 € chacun.\nOn joue jusqu’à ce qu’il n’en reste qu’un : 0 € = éliminé !','🃏');
+  await ctx.announce('POKER TEXAS','Gagne tous les jetons des autres !','🃏');
   const players=(ctx.al||[]).slice(), chips={}, gone=new Set(); if(players.length<2)return null;players.forEach(i=>{chips[i]=1000;if(ctx.pid)pkGone.delete(ctx.pid(i));}); /* v190 : nouvelle partie, personne n'est « parti » d'avance */
   let dealer=0,hand=0;
   while(players.filter(i=>chips[i]>0&&!gone.has(i)).length>=2||pkPending.length){hand++;
@@ -4929,7 +4929,7 @@ const PROPRES_FR = ("afrique europe asie amerique oceanie antarctique eurasie me
 PROPRES_FR.forEach(w => { const n = normWord(w); if (n) DICT_FR.add(n); });
 const dictOk = w => { if (DICT_FR.has(w)) return true; const c = [w.replace(/(s|x)$/, ''), w.replace(/es$/, ''), w.replace(/e$/, ''), w.replace(/aux$/, 'al'), w.replace(/aux$/, 'ail'), w.replace(/eaux$/, 'eau'), w.replace(/ere$/, 'er'), w.replace(/euse$/, 'eur'), w.replace(/ive$/, 'if'), w.replace(/elle$/, 'el'), w.replace(/ette$/, 'et'), w + 'e', w + 's', w.replace(/s$/, 'e')]; if (c.some(x => x.length >= 2 && DICT_FR.has(x))) return true; if (w.length >= 6) { for (let k = 3; k <= w.length - 3; k++) if (DICT_FR.has(w.slice(0, k)) && DICT_FR.has(w.slice(k))) return true; } return false; };
 async function miniLettre(ctx) {
-  await ctx.announce('LE PLUS DE MOTS EN 1 MINUTE', 'La roue tourne… Dis ou écris le plus de mots commençant par la lettre, en 1 minute. Doublons refusés, dictionnaire français, plus de mots gagne !', '🎡');
+  await ctx.announce('LE PLUS DE MOTS EN 1 MINUTE', 'Dis le plus de mots avec la lettre en 1 minute !', '🎡');
   const al = ctx.al, scores = {}; al.forEach(i => { scores[i] = 0; ctx.ls(i, '0 pt'); });
   const mancheLetters = shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0, 3); /* v320 : jamais deux fois la même lettre dans les 3 manches */
   for (let manche = 0; manche < 3; manche++) {
@@ -5070,14 +5070,14 @@ async function startGame() {
     const introMs = Math.min(11000, 2200 + (75 + players.map(p => p.name).join(', ').length + players.length * 4) * 50);
     if(players.length===2)globalThis.__lastVs={key:players.map(p=>p.pid).sort().join('|'),at:Date.now()}; /* v295 */
     bc({ t: 'intro', names: players.map(p => p.name), vs: players.map((p, i) => { const st=statOf(p,globalThis.__curKind||''); return { n: p.name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: introMs });
-    setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Mesdames et messieurs, que le meilleur gagne !', ic: '🥊' });
+    setOv({ k: 'ann', n: 0, title: 'GÉNÈRE & JOUE', rule: 'Que le meilleur gagne !', ic: '🥊' });
     const introLen = 75 + players.map(p => p.name).join(', ').length + players.length * 4;
     await sleep(Math.min(11000, 2200 + introLen * 50)); setOv(null);
     for (let party = 1; party <= schedule.length; party++) {
       players.forEach(p => { p.alive = true; p.ls = ''; p.turn = false; p.done = false; });
       elimOrder = []; roundIdx = 0; bag = []; lastR = null;
       if (party > 1) {
-        setOv({ k: 'ann', n: party, title: 'JEU ' + party + '/' + schedule.length, rule: 'Tout le monde revient. Que le meilleur gagne !', ic: '🏁', dur: 3000 });
+        setOv({ k: 'ann', n: party, title: 'JEU ' + party + '/' + schedule.length, rule: 'Tout le monde revient, que le meilleur gagne !', ic: '🏁', dur: 3000 });
         await sleep(3000); setOv(null);
       }
       pushLanes(); let ties = 0, soloWinner = null;
@@ -5086,7 +5086,7 @@ async function startGame() {
         players.forEach(p => { p.turn = false; p.done = false; if (p.alive) p.ls = ''; }); noCtl(); pushLanes();
         const kindS = schedule[party - 1]; globalThis.__curKind = kindS;
         if (roundIdx > 0 && aliveIdx().length > 2) { const vsMs = 3800, al0 = aliveIdx(); bc({ t: 'vs', vs: al0.map(i => { const st=statOf(players[i],kindS); return { n: players[i].name, c: colorOf(i), u: portrait(i), w: st.w, l: st.l }; }), ms: vsMs }); await sleep(vsMs + 300); } const rf = RFN[kindS] || nextRound();
-        if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Les jeux choisis demandent plus de joueurs.\nOn départage avec des questions.', '⚖️');
+        if (!RFN[kindS]) await announce(n, 'MANCHE DE SECOURS', 'Réponds aux questions pour départager !', '⚖️');
         const loser = await (rf === roundQuiz ? roundQuiz(n, a === 2) : rf(n));
         if (loser && loser.solo != null) { soloWinner = loser.solo; roundIdx++; break; }
         ties = loser === null ? ties + 1 : 0;
