@@ -433,8 +433,8 @@ body.game #stopg{right:88px;top:calc(4px + env(safe-area-inset-top))}
 @keyframes splat{from{opacity:0;scale:2.6}to{opacity:.93;scale:1}}
 .gb.voice.rec{background:#ff3b5c;color:#fff;animation:pulse 1s infinite}
 
-.tomb{width:92px;height:92px;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:44px!important;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(circle at 35% 30%,#ff8a7a,#e11d2e 60%,#8a0a14)!important;box-shadow:0 0 22px #ff2b2bbb,0 6px 0 #5a0610!important;animation:tpulse 1.2s ease-in-out infinite}
-.tomb small{font:900 13px 'Rajdhani',sans-serif;letter-spacing:1px;color:#fff;margin-top:-2px}
+.tomb{width:158px;height:96px;padding:6px 10px!important;border-radius:48px!important;overflow:hidden;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:44px!important;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(circle at 35% 30%,#ff8a7a,#e11d2e 60%,#8a0a14)!important;box-shadow:0 0 22px #ff2b2bbb,0 6px 0 #5a0610!important;animation:tpulse 1.2s ease-in-out infinite}
+.tomb small{font:900 12px 'Rajdhani',sans-serif;letter-spacing:.5px;color:#fff;margin-top:0;max-width:132px;text-align:center;line-height:1.05;white-space:normal}
 @keyframes tpulse{50%{transform:scale(1.07)}}
 .elim .tnt{font-size:clamp(16px,4.5vw,24px)!important;color:#ff9aa6!important;letter-spacing:1px!important;text-transform:none!important}
 
@@ -622,7 +622,7 @@ body.game .g4 button.ans,.g4 button.ans{min-height:58px;height:auto;padding:7px 
 .grvote button{width:min(150px,42vw,26dvh)}
 .pubcard,.pubroom,.pubplayer,.pubwarn,.pubok,.pubbig,.hostvoice{width:min(100%,560px);max-width:100%}
 .btn{max-width:100%;white-space:normal;line-height:1.08}.chip,.pubchip{min-height:40px}.pubacts button{min-height:40px}
-input,select,textarea{font-size:16px}.elim h1{font-size:clamp(42px,13vw,96px)}.win h1{font-size:clamp(38px,12vw,84px)}.tomb{width:78px;height:78px}
+input,select,textarea{font-size:16px}.elim h1{font-size:clamp(42px,13vw,96px)}.win h1{font-size:clamp(38px,12vw,84px)}.tomb{width:146px;height:90px}
 #vsx .nm{font-size:clamp(18px,6vw,32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann h1{font-size:clamp(28px,8.5vw,54px)!important}
 @media(max-width:560px){body.game #mute,body.game #fs{display:none}body.game .brand{display:none}.brand{font-size:12px}}
 @media(max-height:700px){.pic,.cpic{height:clamp(168px,29dvh,240px)}body.game .g4 button.ans,.g4 button.ans{min-height:52px}#lanes .lane{width:clamp(32px,10vw,44px)}.qtxt{font-size:clamp(19px,5.6vw,28px)}}
@@ -1329,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v353';
+const APP_VER='Version 27/12 · v354';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1523,7 +1523,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v353'))return;sessionStorage.setItem('gj_sw_v353','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v354'))return;sessionStorage.setItem('gj_sw_v354','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -2023,7 +2023,7 @@ function onMsg(m){
   case 'imrec':imRec[m.i]={a:m.a||'',ar:m.ar||8000,ae:m.ae||'',ref:m.ref,rate:m.rate,bot:!!m.bot,pk:m.pk||[]};break;
   case 'imscore':imScoreShow(m);break;
   case 'dhint':{const hh=$('#dh');if(hh)hh.textContent=m.h}break;
-  case 'tomato':if(m.i!==you||you<0)throwTom(5);break;
+  case 'tomato':if(m.i!==you||you<0)throwTom(3);break;
   case 'taps':updTaps(m);break;
   case 'cd':updCd(m);break;
  }
@@ -4732,9 +4732,9 @@ function renderOv(ov){
  if(ov.k==='ann'){const j=GAME_JINGLE.find(x=>x[0].test(ov.title||''));const g=j?j[1]:null;if(g!==curGame){bedOff();curGame=g}bedOn();if(j)setTimeout(()=>FX(j[1]),500);o.className='show ann';o.innerHTML=`<div class="rays"></div><div class="c"><div class="ic">${esc(ov.ic||'🎮')}</div>${+ov.n?`<div class="sn">ÉTAPE ${+ov.n}</div>`:''}<h1>${esc(ov.title)}</h1>${ov.short?'':String(ov.rule).split('\n').map(l=>'<p>'+esc(l)+'</p>').join('')}${+ov.n&&!ov.short?`<div class="acd"><i style="animation-duration:${+ov.dur||10000}ms"></i></div>`:''}</div>`;SFX.slam();if(+ov.n&&!ov.short)sayQ(String(ov.rule).split('\n'),.8,1.15)}
  else if(ov.k==='elim'){
   $('#app').classList.add('gray');o.className='show elim';
-  o.innerHTML=`<div class="band"><div class="ghost">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:90px">${esc(ov.avatar||'🦊')}</span>`)}<i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p>${ov.say?`<p class="tnt">« ${esc(ov.say)} »</p>`:''}<button id="tom" class="tomb" aria-label="Lancer des tomates"><img src="/tomate.png" alt="" style="width:50px;height:50px;object-fit:contain"><small>JETER DES TOMATES</small></button><button id="gobtn" class="btn">🔊 ÉCOUTER « GAME OVER »</button><button id="elimmenu" class="btn" style="margin-top:10px;background:#1c1747;color:#fff;border:2px solid #6b63b8">← MENU</button></div>`;SFX.boom();setTimeout(()=>sonPlay('son-defaite.mp3',.9),350);setTimeout(goPlay,1800);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
-  const em=$('#elimmenu');if(em)em.onclick=e=>{e.stopPropagation();const oo=$('#ov');if(oo){oo.className='';oo.innerHTML=''}goMenu()};const tb=$('#tom');if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();throwTom(5,true);send({t:'tomato'})};const gb=$('#gobtn');if(gb){if(goErr)gb.textContent='⚠ Son game over introuvable';gb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();goStop();goPlay()}};
-  setTimeout(()=>{if(!o.classList.contains('elim'))return;o.onpointerdown=e=>{if(e.target.closest('#tom')||e.target.closest('#gobtn')||e.target.closest('#elimmenu'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
+  o.innerHTML=`<div class="band"><div class="ghost">${space==='family'?`<img src="${src(ov.id)}" alt="">`:(ov.photo?`<img src="${ov.photo}" alt="">`:`<span style="font-size:90px">${esc(ov.avatar||'🦊')}</span>`)}<i></i><i></i></div><h1>ÉLIMINÉ</h1><p>${esc(ov.name)} · étape ${+ov.n}</p>${ov.say?`<p class="tnt">« ${esc(ov.say)} »</p>`:''}<button id="tom" class="tomb" aria-label="Lancer des tomates"><img src="/tomate.png" alt="" style="width:38px;height:38px;object-fit:contain"><small>JETER DES TOMATES</small></button><button id="elimmenu" class="btn" style="margin-top:10px;background:#1c1747;color:#fff;border:2px solid #6b63b8">← MENU</button></div>`;SFX.boom();setTimeout(()=>sonPlay('son-defaite.mp3',.9),350);setTimeout(goPlay,1800);const tf=()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3);if(ov.say)say(ov.say,4200,.75,tf);else setTimeout(()=>splay(pick(['v_t1','v_t2','v_t3','v_t4','v_t5','v_t6']),3),1400);
+  const em=$('#elimmenu');if(em)em.onclick=e=>{e.stopPropagation();const oo=$('#ov');if(oo){oo.className='';oo.innerHTML=''}goMenu()};const tb=$('#tom');let tomN=0;if(tb)tb.onpointerdown=e=>{e.stopPropagation();e.preventDefault();if(tomN>=3)return;tomN++;throwTom(3,true);send({t:'tomato'});if(tomN>=3){tb.disabled=true;tb.style.opacity='.55'}};
+  setTimeout(()=>{if(!o.classList.contains('elim'))return;o.onpointerdown=e=>{if(e.target.closest('#tom')||e.target.closest('#elimmenu'))return;goStop();o.className='';o.innerHTML='';$('#app').classList.remove('gray')}},2500);
  }else if(ov.k==='win'){
   o.className='show win';
   const order=ov.order.map((n,r)=>(r===0?'🥇':r===1?'🥈':r===2?'🥉':(r+1)+'.')+' '+esc(n)).join(' &nbsp;·&nbsp; ');
