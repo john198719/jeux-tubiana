@@ -2303,7 +2303,7 @@ wss.on('connection', (ws, req) => {
         const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || (!players[i].alive && !(players[i].ctl && players[i].ctl.kind === 'next'))) return;
         laneH(i, m.b | 0, m); break;
       }
-      case 'tomato': { const now = Date.now(); if (now - (c.lt || 0) < 120) return; c.lt = now; const ti = players.findIndex(p => p.pid === c.pid); const losers = new Set(players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w2, c2] of conns) if (w2.readyState === 1 && c2.space === 'family' && losers.has(c2.pid)) send(w2, { t: 'tomato', i: ti }); break; }
+      case 'tomato': { const now = Date.now(); if (now - (c.lt || 0) < 120) return; if (now - (c.lt || 0) > 20000) c.tomN = 0; if ((c.tomN = (c.tomN || 0) + 1) > 3) return; c.lt = now; const ti = players.findIndex(p => p.pid === c.pid); const losers = new Set(players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w2, c2] of conns) if (w2.readyState === 1 && c2.space === 'family' && losers.has(c2.pid)) send(w2, { t: 'tomato', i: ti }); break; }
     }
   }
   ws.on('error', () => {});
@@ -3772,7 +3772,7 @@ function pubHandle(ws, c, m) {
       for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) w.send(out);
       break;
     }
-    case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); const deadPids = new Set(r.players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w, c2] of conns) if (w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && deadPids.has(c2.pid)) w.send(JSON.stringify({ t: 'tomato', i: ti })); break; }
+    case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; if (now - (c.lt || 0) > 20000) c.tomN = 0; if ((c.tomN = (c.tomN || 0) + 1) > 3) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); const deadPids = new Set(r.players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w, c2] of conns) if (w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && deadPids.has(c2.pid)) w.send(JSON.stringify({ t: 'tomato', i: ti })); break; }
     case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
       const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || r.players[i].kicked || (!r.players[i].alive && m.t !== 'gv' && !(r.players[i].ctl && r.players[i].ctl.kind === 'next')) /* v323 jury */) return;
