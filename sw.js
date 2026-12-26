@@ -3,8 +3,8 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'genere-et-joue-pwa-v309';
-const ASSETS = ['/manifest.webmanifest?v=27', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png'];
+const CACHE = 'genere-et-joue-pwa-v321';
+const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -55,9 +55,9 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Génère & Joue', {
+  e.waitUntil(self.registration.showNotification(d.title || (/^jeuxtubiana\./.test(self.location.hostname)?'Tubiana Battle':'Génère & Joue'), {
     body: d.body || 'Quelqu’un vient de se connecter, tu n’es pas seul !',
-    icon: '/icon-game-512.png?v=123', data: { url: d.url || '/' }
+    icon: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-512.png':'/icon-public.png'), data: { url: d.url || '/' }
   }));
 });
 self.addEventListener('notificationclick', e => {
