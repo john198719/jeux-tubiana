@@ -1329,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v347';
+const APP_VER='Version 27/12 · v348';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1765,7 +1765,7 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
     tmp.querySelectorAll('[data-wgame]').forEach(t=>{const cur=e.querySelector('[data-wgame="'+t.dataset.wgame+'"]');if(cur){cur.classList.toggle('sel',t.classList.contains('sel'));cur.disabled=t.disabled}});
     const sub=e.querySelector('.wzsub'),tsub=tmp.querySelector('.wzsub');if(sub&&tsub)sub.textContent=tsub.textContent;
     return}}
-  e._h=h;e.innerHTML=h};
+  const _gs=e.querySelector('.wzgames')?e.querySelector('.wzgames').scrollTop:0;e._h=h;e.innerHTML=h;const _ng=e.querySelector('.wzgames');if(_ng&&_gs)_ng.scrollTop=_gs};
  if(s2){const sc=s2.scrollTop;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
   +cfg.themes.map(t=>{const prop=(cfg.proposals||[]).filter(x=>x.themes.includes(t.id)).map(x=>x.name);return wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,t.na,prop.length?'💡 '+esc(prop.join(', ')):'','data-wtheme="'+t.id+'"')}).join('')+'</div>'
@@ -2331,8 +2331,9 @@ function gjMePhoto(){return (pubProfile&&pubProfile.photo)||''}
 function gjMeFace(cls){const ph=gjMePhoto();return ph?`<img class="${cls}" src="${ph}" alt="">`:`<span class="${cls} gjme-emo">${pubEsc((pubProfile&&pubProfile.avatar)||'🦊')}</span>`}
 function gjMePillHtml(){if(!gjAccount)return '';return `<button class="gjme-pill" id="gjMeTop" title="Mon espace">${gjMeFace('gjme-pic')}<span>${pubEsc(gjMeName())}</span><span aria-hidden="true">⌄</span></button>`}
 function gjAccountHtml(){
- if(gjAccount){const tiles=[['jeux','🎮','Mes jeux','Créés par toi'],['biblio','📚','Bibliothèque','Jeux que tu possèdes'],['achats','🧾','Achats','Historique des paiements'],['ventes','💶','Ventes','70 % pour toi'],['tokens','✨','Tokens IA',gjTokens()+' tokens'],['params','⚙️','Paramètres','Caméra · son']];
+ if(gjAccount&&window._gjEspace){const tiles=[['jeux','🎮','Mes jeux','Créés par toi'],['biblio','📚','Bibliothèque','Jeux que tu possèdes'],['achats','🧾','Achats','Historique des paiements'],['ventes','💶','Ventes','70 % pour toi'],['tokens','✨','Tokens IA',gjTokens()+' tokens'],['params','⚙️','Paramètres','Caméra · son']];
   return `<section class="gjme-card" id="gjMeCard"><div class="gjme-head">${gjMeFace('gjme-big')}<div class="gjme-id"><b>${pubEsc(gjMeName())}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjTokens()} tokens IA</small><div class="gjme-links"><button class="gjtextlink" id="gjMeEdit">Modifier mon profil</button>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div></div></div><div class="gjme-grid">${tiles.map(t=>`<button class="gjme-tile" data-dash="${t[0]}"><span class="gjme-e">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</div><div id="gjDashOut"></div></section>`;}
+ if(gjAccount)return ''; /* v348 accueil épuré : dashboard via bouton haut droite seulement */
  const cfg=gjCfg||{google:false,emailLogin:false},known=!!gjCfg;
  const emailForm=cfg.emailLogin?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><input id="gjWebsite" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien de connexion</button></div>`:'';
  const googleBtn=cfg.google?`<a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>`
@@ -2457,7 +2458,7 @@ function gjBindPrompt(){
 
 function gjBindAccount(){
  document.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{if(b.dataset.dash==='params'){const g=$('#gear');if(g)g.click();return}if(window.gjDashLoad)gjDashLoad(b.dataset.dash);else{const c=$('#gjMeCard');if(c)c.scrollIntoView({behavior:'smooth'})}});
- const pill=$('#gjMeTop');if(pill)pill.onclick=()=>{const c=$('#gjMeCard');if(c){c.scrollIntoView({behavior:'smooth',block:'start'});if(window.gjDashLoad)gjDashLoad()}else if(space!=='home'){space='home';buildHome();setTimeout(()=>{const c2=$('#gjMeCard');if(c2)c2.scrollIntoView({behavior:'smooth'})},350)}};
+ const pill=$('#gjMeTop');if(pill)pill.onclick=()=>gjEspacePage();
  const ed=$('#gjMeEdit');if(ed)ed.onclick=()=>{pubDraft={name:(pubProfile&&pubProfile.name)||'',avatar:(pubProfile&&pubProfile.avatar)||'🦊',photo:(pubProfile&&pubProfile.photo)||''};pubPhotoErr='';pubEdit=true;if(space==='home'){send({t:'choose',space:'public'});setTimeout(()=>buildPublic(),60)}else buildPublic()};
  const et=$('#gjEmailToggle');if(et)et.onclick=()=>{gjEmailOpen=!gjEmailOpen;if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();else buildPublic();const e=$('#gjEmail');if(e)e.focus()};
  const out=$('#gjOut');if(out)out.onclick=async()=>{ /* v314 logout : cookies serveur + jeton + profil local + intentions effaces */
@@ -2562,10 +2563,14 @@ function gjStudioPage(gameId){
  if(gjAccount){const sel=$('#gjPersoGame');if(sel){sel.value=g[0]}gjBindPerso();const sel2=$('#gjPersoGame');if(sel2&&sel2.onchange)sel2.onchange();}
  gjNavBind();window.scrollTo(0,0);
 }
+function gjEspacePage(){window._gjEspace=true;const st=$('#stage');document.body.classList.remove('wiz');
+ st.innerHTML=`<div class="gjhome"><button class="gjtextlink" id="gjEspaceBack">← Retour</button><div class="gjkicker">MON ESPACE</div>${gjAccountHtml()||'<div class="gjempty">Connecte-toi pour voir ton espace.</div>'}<div class="appver">${APP_VER}</div></div>${gjNavHtml('espace')}`;
+ window._gjEspace=false;gjBindAccount();gjNavBind();
+ const bk=$('#gjEspaceBack');if(bk)bk.onclick=()=>buildHome();window.scrollTo(0,0);}
 function gjNavHtml(on){return `<nav class="gjnavbas"><button data-nav="jouer" class="${on==='jouer'?'on':''}">▶<span>Jouer</span></button><button data-nav="studio" class="${on==='studio'?'on':''}">✏️<span>Studio</span></button><button data-nav="espace" class="${on==='espace'?'on':''}">👤<span>Mon espace</span></button></nav>`}
 function gjNavBind(){document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{
  if(b.dataset.nav==='studio')gjStudioPage();
- else if(b.dataset.nav==='espace'){buildHome();setTimeout(()=>{const c=$('#gjMeCard')||document.querySelector('.gjlogin');if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},80)}
+ else if(b.dataset.nav==='espace'){if(gjAccount)gjEspacePage();else buildHome()}
  else buildHome();});}
 
 function buildHome(){document.body.classList.remove('wiz');document.body.classList.toggle('pub',!!window._pubOnly);wzF=0;wzP=0;wzRoomId=null;selMusicSync();
