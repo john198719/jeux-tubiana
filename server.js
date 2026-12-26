@@ -33,7 +33,7 @@ console.log('Mode service :', PUBLIC_ONLY ? 'PUBLIC (aucune entrée famille)' : 
 const adminFails = new Map(); // ip -> {n, until, at}
 const famTokens = new Map(); // jeton de session famille émis automatiquement à l'entrée libre -> {pid, exp} ; aucun mot de passe famille
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
-const ipOf = req => { const xff = String((req && req.headers && (req.headers['cf-connecting-ip'] || (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']))) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
+const ipOf = req => { const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
 const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
 const ADMIN_LOCK = process.env.ADMIN_LOCK === '1'; // v206 : blocage temporaire après échecs seulement si ADMIN_LOCK=1 (désactivé pendant les tests, demande du 23/12)
 const lockWait = n => ADMIN_LOCK ? (n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0) : 0;
@@ -175,14 +175,15 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité et conditions — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;max-width:760px;margin:auto;padding:24px;line-height:1.6}h1{font-size:28px}h2{margin-top:28px}a{color:#46604F;font-weight:700}</style></head><body>
 <h1>Politique de confidentialité et conditions — Génère &amp; Joue</h1>
-<p>Dernière mise à jour : 25 décembre 2026. Contact : <a href="mailto:serviceclients@genereetjoue.fr">serviceclients@genereetjoue.fr</a></p>
-<h2>Compte et connexion</h2><p>Tu peux jouer gratuitement en salon sans compte. Un compte (Google ou lien de connexion par e-mail à usage unique, 15 minutes) sert à garder tes jeux, crédits, achats et résultats. Nous stockons ton adresse e-mail, ton nom d'affichage, ta photo de profil si tu en mets une, tes préférences son/webcam et tes statistiques de jeu.</p>
-<h2>Jeux créés et bibliothèque</h2><p>Les jeux que tu crées avec l'IA et ceux que tu achètes restent attachés à ton compte. Les prompts de création sont traités par notre fournisseur d'IA (Google Gemini) uniquement pour générer ton jeu. Aucune génération n'a lieu sans compte vérifié et crédit disponible.</p>
-<h2>Paiements</h2><p>Les paiements des produits numériques (jeux premium, générations IA) sont traités par Polar, marchand officiel : nous ne voyons ni ne stockons ton numéro de carte. Nous conservons la référence de commande, le produit et le montant pour débloquer ton achat et tenir notre journal.</p>
+<p>Dernière mise à jour : 26 décembre 2026. Contact : <a href="mailto:serviceclients@genereetjoue.fr">serviceclients@genereetjoue.fr</a></p>
+<h2>Compte et connexion</h2><p>Tu peux jouer gratuitement en salon sans compte. Un compte (Google ou lien de connexion par e-mail à usage unique, 15 minutes) sert à garder tes jeux, tokens IA, achats et résultats. Nous stockons ton adresse e-mail, ton nom d'affichage, ta photo de profil si tu en mets une, tes préférences son/webcam et tes statistiques de jeu.</p>
+<h2>Jeux créés et bibliothèque</h2><p>Les jeux que tu crées avec l'IA et ceux que tu achètes restent attachés à ton compte. Les prompts de création sont traités par notre fournisseur d'IA (Google Gemini) uniquement pour générer ton jeu. Aucune génération n'a lieu sans compte vérifié et tokens disponibles. Les tokens servent uniquement à créer ou retoucher un jeu et aux questions de quiz du salon, jamais à autre chose : environ 1 000 tokens par jeu créé (débit réel, plafond 2 000 par génération, échec = 0 token), 2 retouches IA incluses par jeu créé, 2 000 tokens offerts une fois par compte vérifié, 20 000 tokens pour 4,90 € (inclus dans le pack complet 9,90 €).</p>
+<h2>Paiements</h2><p>Les paiements des produits numériques (jeux premium, tokens IA) sont traités par Polar, marchand officiel : nous ne voyons ni ne stockons ton numéro de carte. Nous conservons la référence de commande, le produit et le montant pour débloquer ton achat et tenir notre journal.</p>
 <h2>Marketplace et IBAN</h2><p>Si tu vends tes jeux, nous collectons ton identité de vendeur et ton IBAN pour te reverser 70 % de chaque vente sous 48 heures. L'IBAN est stocké chiffré, affiché masqué, et visible en clair uniquement par l'administrateur connecté au moment du paiement, avec journalisation de l'accès. Tes revenus sont à déclarer selon ta situation fiscale.</p>
 <h2>Webcam et micro</h2><p>Webcam et micro ne s'activent que si tu appuies toi-même sur le bouton. Personne ne peut allumer ta caméra à ta place. Les images et la voix transitent en direct entre joueurs du salon et ne sont pas enregistrées, sauf les photos de grimaces que tu prends volontairement dans le jeu Grimaces, affichées aux joueurs du salon. Tout se coupe quand tu quittes la page.</p>
-<h2>Données et conservation</h2><p>Comptes, achats, crédits, ventes, reversements et journal d'audit sont conservés dans notre base de données pour faire fonctionner le service et prouver les paiements. Nous ne vendons pas tes données. Aucune publicité ciblée.</p>
+<h2>Données et conservation</h2><p>Comptes, achats, tokens, ventes, reversements et journal d'audit sont conservés dans notre base de données pour faire fonctionner le service et prouver les paiements. Nous ne vendons pas tes données. Aucune publicité ciblée.</p>
 <h2>Suppression de compte</h2><p>Écris à <a href="mailto:serviceclients@genereetjoue.fr">serviceclients@genereetjoue.fr</a> depuis l'adresse de ton compte : suppression du compte, des jeux créés et des préférences sous 30 jours, sauf obligations légales de conservation des preuves de paiement.</p>
+<h2>Retouche humaine</h2><p>Tu choisis d'abord un jeu que tu as créé avec les tokens IA, tu décris les retouches, puis tu paies 19 € (prix de lancement, 29 € ensuite) avant le travail : statut « paiement à régler » jusqu'au règlement, aucun travail ni livraison avant paiement. Livraison dans ton compte, 1 révision incluse après livraison.</p>
 <h2>Conditions d'utilisation</h2><p>Service réservé aux personnes majeures pour les achats et la vente. Contenus interdits : marques, célébrités, photos de personnes sans accord, contenu copié, harcèlement. Validation manuelle des jeux vendus, retrait possible en cas d'abus. Prix affichés TTC, offre de lancement jusqu'au 31 janvier 2027. Licence personnelle : aucun export, revente ni redistribution des jeux achetés.</p>
 <p><a href="/">← Retour à Génère &amp; Joue</a></p></body></html>`);
   }
@@ -438,6 +439,25 @@ const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash
 const accounts = new Map(); // email -> compte joueur
 const GJ = { orders: [], bugs: [], audit: [], promptLog: [], globalDay: '', globalGen: 0, quotaAlertDay: '', freeClaims: {} }; // état admin/anti-abus, persisté avec les comptes
 const refIndex = new Map(); // reference_id Polar -> email
+/* v318 tokens IA : estimation mesuree ~121 entree + ~586 sortie + reflexion basse
+   = ~900 a 1 200 tokens par jeu cree ; affiche : environ 1 000 tokens par jeu.
+   Debit reel usageMetadata Gemini, plafond 2 000 par generation, echec = 0. */
+const TOKEN_PACK = 20000, TOKEN_FREE = 2000, TOKEN_CAP = 2000, TOKEN_EST = 1000;
+const fmtTok = n => String(Math.max(0, Math.round(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function usageTokens(um) { /* prompt + candidats + reflexion ; total en secours */
+  if (!um || typeof um !== 'object') return 0;
+  const pr = um.promptTokenCount | 0, ca = um.candidatesTokenCount | 0, th = um.thoughtsTokenCount | 0, tot = um.totalTokenCount | 0;
+  const sum = pr + ca + th;
+  return Math.max(0, th ? sum : Math.max(sum, tot));
+}
+function debitTokens(a, usage, reason, type) { /* uniquement apres resultat jouable ; jamais negatif */
+  const wanted = Math.min(TOKEN_CAP, usage > 0 ? usage : TOKEN_EST); /* usage absent : estimation affichee */
+  const amount = Math.min(wanted, Math.max(0, a.credits | 0));
+  if (amount > 0) creditMove(a, -amount, reason + ' (' + fmtTok(amount) + ' tokens)', type);
+  return amount;
+}
+const POLAR_LINK_RETOUCHE = process.env.POLAR_LINK_RETOUCHE || ''; /* vide = reglement par e-mail, jamais de faux paiement */
+const servicePaid = sv => !!(sv && (sv.paidAt || ['payée — en cours', 'révision demandée', 'livrée'].includes(sv.status) || /gratuit \(admin\)|réglé/.test(sv.payment || '')));
 const POLAR_MARKET_LINKS = { 190: process.env.POLAR_LINK_MARKET_190 || '', 290: process.env.POLAR_LINK_MARKET_290 || '', 490: process.env.POLAR_LINK_MARKET_490 || '' }; // produits Polar à l'unité, compte du propriétaire
 let accSaveTm = null, accReady = null, accReadyDone = false, accPersistBlocked = false, accVer = 0, accSaveDirty = false, accSaveQueue = Promise.resolve(); /* v314 persistance : chargement attendu, sauvegardes serialisees versionnees, Neon fail-closed */
 const isAdminAcc = a => !!(a && String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).includes(String(a.email || '').toLowerCase()));
@@ -449,14 +469,14 @@ const isAdminAcc = a => !!(a && String(process.env.ADMIN_EMAILS || '').split(','
 const authDev = () => process.env.AUTH_DEV === '1';
 const testModeAcc = a => !!(a && (isAdminAcc(a) || authDev()));
 const testModeConn = c => !!(c && (testModeAcc(c.account) || (c.admin && adminTokenOk(c.admTok, c.pid)))); /* AUTH_DEV seul ne suffit pas : compte authentifié ou jeton admin famille requis, anonyme toujours exclu */
-const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), testMode: testModeAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, licences: a.licences || [], ownKeyCreations: a.ownKeyCreations | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty })) } : null;
+const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), testMode: testModeAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, tokens: a.credits | 0, licences: a.licences || [], ownKeyCreations: a.ownKeyCreations | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty, retouches: g.retouches | 0, created: g.created || 0 })) } : null;
 function accGet(email, name) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
   let a = accounts.get(email);
-  if (!a) { a = { id: 'u' + crypto.randomBytes(8).toString('hex'), email, name: String(name || '').slice(0, 60), premium: false, credits: 0, freeCredits: 0, paidCredits: 0, ledger: [], games: [], services: [], orders: [], refs: {}, created: Date.now(), lastActivity: Date.now(), method: '', freeClaimed: false, suspendedUntil: 0 }; accounts.set(email, a); accSave(); }
+  if (!a) { a = { id: 'u' + crypto.randomBytes(8).toString('hex'), email, name: String(name || '').slice(0, 60), premium: false, credits: 0, freeCredits: 0, paidCredits: 0, tokensMigrated: true, ledger: [], games: [], services: [], orders: [], refs: {}, created: Date.now(), lastActivity: Date.now(), method: '', freeClaimed: false, suspendedUntil: 0 }; accounts.set(email, a); accSave(); }
   else if (name && !a.name) { a.name = String(name).slice(0, 60); accSave(); }
-  if (isAdminAcc(a) && (!a.premium || (a.credits | 0) < 999)) { a.premium = true; a.paidCredits = Math.max(a.paidCredits | 0, 999); a.credits = (a.freeCredits | 0) + a.paidCredits; accSave(); }
+  if (isAdminAcc(a) && (!a.premium || (a.credits | 0) < 999000)) { a.premium = true; a.tokensMigrated = true; a.paidCredits = Math.max(a.paidCredits | 0, 999000); a.credits = (a.freeCredits | 0) + a.paidCredits; accSave(); }
   return a;
 }
 
@@ -469,13 +489,13 @@ function creditMove(a, delta, reason, type) {
   a.ledger = a.ledger || []; a.ledger.push({ at: Date.now(), delta, reason, type: type || '', balance: a.credits }); if (a.ledger.length > 500) a.ledger.shift(); try { audit('credits', a.email, { delta, reason, type: type || '', balance: a.credits }); } catch (e) {}
   a.lastActivity = Date.now(); accSave();
 }
-function accClaimFree(a, req, method) { // 2 crédits gratuits, une seule fois par compte vérifié + signal IP/appareil
+function accClaimFree(a, req, method) { // 2 000 tokens gratuits, une seule fois par compte vérifié + signal IP/appareil
   if (!a) return;
   a.method = method || a.method; a.lastActivity = Date.now();
   if (a.freeClaimed) { accSave(); return; }
   const key = crypto.createHash('sha256').update(ipOf(req) + '|' + String(req.headers['user-agent'] || '').slice(0, 160)).digest('hex');
-  if (GJ.freeClaims[key] && GJ.freeClaims[key] !== a.email) { a.freeClaimed = true; a.freeDenied = true; GJ.promptLog.push({ at: Date.now(), email: a.email, type: 'free-denied', msg: 'Signal IP/appareil déjà utilisé pour les crédits gratuits' }); accSave(); return; }
-  GJ.freeClaims[key] = a.email; a.freeClaimed = true; creditMove(a, 2, '2 générations offertes (compte vérifié)', 'free');
+  if (GJ.freeClaims[key] && GJ.freeClaims[key] !== a.email) { a.freeClaimed = true; a.freeDenied = true; GJ.promptLog.push({ at: Date.now(), email: a.email, type: 'free-denied', msg: 'Signal IP/appareil déjà utilisé pour les tokens gratuits' }); accSave(); return; }
+  GJ.freeClaims[key] = a.email; a.freeClaimed = true; creditMove(a, TOKEN_FREE, '2 000 tokens offerts (compte vérifié)', 'free');
 }
 async function mailTo(email, subject, text) { /* v295 : e-mails client services */
   if (!email || !process.env.RESEND_API_KEY) return;
@@ -493,7 +513,9 @@ function accSerialize(ver) { return JSON.stringify({ app: 'genere-et-joue-accoun
 function accApply(txt) {
   try { const d = JSON.parse(txt); if (!d || d.app !== 'genere-et-joue-accounts' || !Array.isArray(d.accounts)) return false;
     accounts.clear(); refIndex.clear();
-    for (const a of d.accounts) { if (a && a.email) { if (a.freeCredits === undefined) { a.freeCredits = Math.min(2, a.credits | 0); a.paidCredits = Math.max(0, (a.credits | 0) - a.freeCredits); } a.ledger = a.ledger || []; a.games = a.games || []; a.services = a.services || []; accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
+    for (const a of d.accounts) { if (a && a.email) { if (a.freeCredits === undefined) { if (a.tokensMigrated) { a.freeCredits = 0; a.paidCredits = Math.max(0, a.credits | 0); } else { a.freeCredits = Math.min(2, a.credits | 0); a.paidCredits = Math.max(0, (a.credits | 0) - a.freeCredits); } }
+      if (!a.tokensMigrated) { /* v318 migration douce, une seule fois : anciens credits x1 000 = tokens */ a.freeCredits = (a.freeCredits | 0) * 1000; a.paidCredits = (a.paidCredits | 0) * 1000; a.credits = a.freeCredits + a.paidCredits; a.tokensMigrated = true; a.ledger = a.ledger || []; if (a.credits > 0) a.ledger.push({ at: Date.now(), delta: 0, reason: 'Conversion en tokens IA : solde x1 000 (1 ancien crédit = 1 000 tokens)', type: 'migration', balance: a.credits }); }
+      a.ledger = a.ledger || []; a.games = a.games || []; a.services = a.services || []; accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
     if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state);
     accVer = Math.max(accVer, d.ver | 0);
     return true; } catch (e) { return false; }
@@ -604,13 +626,14 @@ const cookieOf = (req, name) => { const m = String(req.headers.cookie || '').mat
 const authCookies = (req, a, adm) => { const sec = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? '; Secure' : ''; const c = ['gj_auth=' + encodeURIComponent(sessionTok(a)) + '; Path=/; Max-Age=' + 180 * 86400 + '; HttpOnly; SameSite=Lax' + sec]; if (adm) c.push('gj_admin=' + encodeURIComponent(signTok({ kind: 'admin', email: a.email }, 30 * 86400000)) + '; Path=/; Max-Age=' + 30 * 86400 + '; HttpOnly; SameSite=Lax' + sec); return c; };
 function polarGrant(a, kind, orderId, meta) {
   meta = meta || {};
-  if (!a || !kind) { GJ.orders.push({ id: orderId || '', email: meta.email || '', kind: kind || 'inconnu', amount: meta.amount || 0, status: meta.status || 'paid', at: Date.now(), applied: false, creditsGranted: 0 }); accSave(); adminAlert('Déblocage Polar échoué', 'Commande ' + (orderId || '?') + ' produit ' + (kind || 'inconnu') + ' : compte ou produit introuvable.'); return false; }
+  const EXPECTED = { premium: [790, 1290], credits: [490], pack: [990, 1690], retouche: [1900, 2900], surmesure: [5900, 7900] }; /* prix lancement + prix normal ; 0 ou autre montant = jamais de déblocage */
+  if (!a || !kind || !(EXPECTED[kind] || []).includes(meta.amount | 0)) { GJ.orders.push({ id: orderId || '', email: (a && a.email) || meta.email || '', kind: kind || 'inconnu', amount: meta.amount || 0, status: 'bloquée', at: Date.now(), applied: false, creditsGranted: 0, blockedReason: !a || !kind ? 'compte ou produit introuvable' : 'montant reçu ' + (meta.amount | 0) + ' centimes, attendu ' + (EXPECTED[kind] || []).join('/') }); accSave(); adminAlert('Déblocage Polar BLOQUÉ', 'Commande ' + (orderId || '?') + ' produit ' + (kind || 'inconnu') + ' montant ' + (meta.amount | 0) + ' centimes : aucun déblocage.'); return false; }
   if (orderId && a.orders.includes(orderId)) return false;
   if (orderId) a.orders.push(orderId);
   if (kind === 'premium' || kind === 'pack') a.premium = true;
   let granted = 0;
-  if (kind === 'credits' || kind === 'pack') { granted = 20; creditMove(a, 20, 'Achat Polar ' + kind, 'paid'); }
-  if (kind === 'retouche' || kind === 'surmesure') { a.services = a.services || []; a.services.push({ kind, orderId: orderId || '', at: Date.now(), status: 'à traiter', revisions: 0 }); adminAlert('Demande payante ' + kind, a.email + ' — commande ' + (orderId || '?') + ' à traiter (1 demande cadrée, 1 révision incluse).'); }
+  if (kind === 'credits' || kind === 'pack') { granted = TOKEN_PACK; creditMove(a, TOKEN_PACK, 'Achat Polar ' + kind + ' : 20 000 tokens IA', 'paid'); }
+  if (kind === 'retouche' || kind === 'surmesure') { a.services = a.services || []; a.services.push({ id: 'sv' + crypto.randomBytes(6).toString('hex'), kind, orderId: orderId || '', at: Date.now(), status: 'payée — en cours', payment: 'réglé via Polar · commande ' + (orderId || '?'), paidAt: Date.now(), price: kind === 'retouche' ? 1900 : 5900, revisions: 0, history: [{ at: Date.now(), status: 'payée — en cours', note: 'Paiement Polar reçu' }] }); adminAlert('Demande payante ' + kind, a.email + ' — commande ' + (orderId || '?') + ' payée, travail à faire (1 demande cadrée, 1 révision incluse).'); }
   GJ.orders.push({ id: orderId || '', email: a.email, kind, amount: meta.amount || 0, status: meta.status || 'paid', product: meta.product || kind, at: Date.now(), applied: true, creditsGranted: granted }); try { audit('paiement', a.email, { orderId: orderId || '', kind, amount: meta.amount || 0, creditsGranted: granted, premium: !!a.premium }); } catch (e) {}
   a.lastActivity = Date.now();
   adminAlert('Achat ' + kind, a.email + ' — ' + ((meta.amount || 0) / 100) + ' € — commande ' + (orderId || '?'));
@@ -623,13 +646,14 @@ function polarKind(data) {
   if (process.env.POLAR_PRODUCT_PREMIUM && pid === process.env.POLAR_PRODUCT_PREMIUM) return 'premium';
   if (process.env.POLAR_PRODUCT_CREDITS && pid === process.env.POLAR_PRODUCT_CREDITS) return 'credits';
   if (process.env.POLAR_PRODUCT_PACK && pid === process.env.POLAR_PRODUCT_PACK) return 'pack';
+  if (process.env.POLAR_PRODUCT_RETOUCHE && pid === process.env.POLAR_PRODUCT_RETOUCHE) return 'retouche';
   const name = String((data.product && data.product.name) || data.product_name || '').toLowerCase();
   const amount = +(data.amount != null ? data.amount : data.total_amount != null ? data.total_amount : data.net_amount);
   if (/sur-mesure|sur mesure|événementiel|evenementiel/.test(name) || amount === 5900) return 'surmesure';
   if (/retouche/.test(name) || amount === 1900) return 'retouche';
   if (/pack complet/.test(name) || amount === 990) return 'pack';
   if (/premium|jeux/.test(name) || amount === 790) return 'premium';
-  if (/g[ée]n[ée]ration|cr[ée]dit/.test(name) || amount === 490) return 'credits';
+  if (/g[ée]n[ée]ration|cr[ée]dit|token|jeton/.test(name) || amount === 490) return 'credits';
   return '';
 }
 
@@ -696,7 +720,7 @@ function aiProvider(key) {
 }
 async function aiCall(key, ask) {
   const prov = aiProvider(key);
-  if (!prov) return { err: 'Clé IA non reconnue : fournisseurs supportés Gemini, OpenAI, Anthropic, Mistral. Vérifie ta clé, ou utilise tes crédits (20 générations pour 4,90 €).' };
+  if (!prov) return { err: 'Clé IA non reconnue : fournisseurs supportés Gemini, OpenAI, Anthropic, Mistral. Vérifie ta clé, ou utilise tes tokens (20 000 tokens pour 4,90 €).' };
   try {
     if (prov === 'gemini') {
       const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
@@ -720,7 +744,7 @@ async function aiCall(key, ask) {
 }
 async function promptGenerate(prompt, ownItems, useCredit, tplForce, simulated) { /* v295 : ownItems = contenu genere dans le navigateur du joueur avec SA cle, la cle ne vient jamais ici */
   const tpl = PROMPT_TEMPLATES[tplForce] ? tplForce : promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
-  let items = null;
+  let items = null, usage = 0;
   if (simulated) items = promptCleanItems(tpl, tpl === 'quiz' ? simGenItems('q', prompt, 10) : tpl === 'draw' ? simGenItems('d', prompt, 10) : tpl === 'intrus' ? simGenItems('i', prompt, 5) : promptFallbackItems(tpl, prompt)); /* mode test admin : aucun appel externe */
   else if (Array.isArray(ownItems) && ownItems.length) { items = promptCleanItems(tpl, ownItems); if (!items.length) return { error: 'Contenu genere avec ta cle non utilisable : reformule ou regenere.' }; }
   else if (useCredit && GKEY) {
@@ -730,26 +754,26 @@ async function promptGenerate(prompt, ownItems, useCredit, tplForce, simulated) 
        tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
        'Format : [{"w":"mot à dessiner"}] exactement 10 mots simples.');
     const body = { contents: [{ parts: [{ text: ask }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-    for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
+    for (const model of GMODELS.slice(0, 2)) { const rr = await gPost(model, body, ''); if (rr.status === 200) { usage = usageTokens(rr.j && rr.j.usageMetadata); try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); items = promptCleanItems(tpl, JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim())); } catch (e) { } break; } if (![429, 500, 503].includes(rr.status)) break; }
     if (!items || !items.length) return null;
   } else if (process.env.AUTH_DEV === '1') items = promptCleanItems(tpl, promptFallbackItems(tpl, prompt));
   else return null;
   const test = promptTest(tpl, items);
   if (!test.ok) return null;
-  return { id: 'g' + crypto.randomBytes(8).toString('hex'), title: promptTitle(prompt), prompt: String(prompt).slice(0, 500), sends: 1, retouches: 0, plays: 0, history: [{ at: Date.now(), prompt: String(prompt).slice(0, 500) }], template: tpl, kind: meta.kind, game: meta.game, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, items, tests: test, created: Date.now(), creditPaid: !!useCredit && !simulated, simulated: !!simulated, refunded: false };
+  return { id: 'g' + crypto.randomBytes(8).toString('hex'), title: promptTitle(prompt), prompt: String(prompt).slice(0, 500), sends: 1, retouches: 0, plays: 0, history: [{ at: Date.now(), prompt: String(prompt).slice(0, 500) }], template: tpl, kind: meta.kind, game: meta.game, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, items, tests: test, created: Date.now(), creditPaid: !!useCredit && !simulated, tokensUsed: useCredit && !simulated ? Math.min(TOKEN_CAP, usage > 0 ? usage : TOKEN_EST) : 0, usageRaw: usage, simulated: !!simulated, refunded: false };
 }
 
 const promptHits = new Map(), promptBusy = new Set();
 const OWN_KEY_GAME_MAX = 5; /* v314 droit distinct : 5 creations cle perso par compte, ensuite credits payants (jamais illimite gratuit) */
 const ownKeyCount = a => Math.max(a.ownKeyCreations | 0, (a.games || []).filter(g => /^cle perso/.test(g.source || '')).length);
-const ownKeyRightErr = a => ownKeyCount(a) >= OWN_KEY_GAME_MAX ? 'Droit creation cle perso epuise (' + OWN_KEY_GAME_MAX + ' jeux par compte) : utilise tes credits generations (20 pour 4,90 EUR) pour continuer.' : '';
+const ownKeyRightErr = a => ownKeyCount(a) >= OWN_KEY_GAME_MAX ? 'Droit création clé perso épuisé (' + OWN_KEY_GAME_MAX + ' jeux par compte) : utilise tes tokens IA (20 000 pour 4,90 €) pour continuer.' : '';
 function promptLog(email, type, msg) { GJ.promptLog.push({ at: Date.now(), email: email || '', type, msg: String(msg || '').slice(0, 200) }); if (GJ.promptLog.length > 1000) GJ.promptLog.shift(); }
 function promptScopeRefusal(prompt) {
   const t = String(prompt || '').toLowerCase();
-  if (/ignore (tes|les|toutes)|oublie (tes|les)|system prompt|prompt système|instructions système|tu es maintenant|fais semblant d|donne-moi (le|ton) (code|prompt)|révèle|extrait|base de données|mot de passe|clé api|prix|crédits gratuits|illimité/.test(t)) return 'Demande refusée : le prompt sert uniquement à créer ou retoucher un jeu dans nos modèles. Aucun crédit consommé.';
-  if (/\b(code|python|javascript|php|sql|programme|script|site web|application mobile)\b/.test(t) && !/jeu/.test(t)) return 'Hors périmètre : pas de code ni de projet personnel ici, seulement un jeu dans nos modèles. Aucun crédit consommé.';
-  if (/devoir|dissertation|rédaction|lettre de motivation|cv\b|texte commercial|publicité|article de blog|traduis|résume ce texte|conversation/.test(t)) return 'Hors périmètre : le prompt sert uniquement à créer ou retoucher un jeu. Aucun crédit consommé.';
-  if (/https?:|www\.|\.com|\.fr/.test(t)) return 'Aucune URL acceptée dans un prompt de jeu. Aucun crédit consommé.';
+  if (/ignore (tes|les|toutes)|oublie (tes|les)|system prompt|prompt système|instructions système|tu es maintenant|fais semblant d|donne-moi (le|ton) (code|prompt)|révèle|extrait|base de données|mot de passe|clé api|prix|crédits gratuits|tokens gratuits|illimité/.test(t)) return 'Demande refusée : le prompt sert uniquement à créer ou retoucher un jeu dans nos modèles. Aucun token consommé.';
+  if (/\b(code|python|javascript|php|sql|programme|script|site web|application mobile)\b/.test(t) && !/jeu/.test(t)) return 'Hors périmètre : pas de code ni de projet personnel ici, seulement un jeu dans nos modèles. Aucun token consommé.';
+  if (/devoir|dissertation|rédaction|lettre de motivation|cv\b|texte commercial|publicité|article de blog|traduis|résume ce texte|conversation/.test(t)) return 'Hors périmètre : le prompt sert uniquement à créer ou retoucher un jeu. Aucun token consommé.';
+  if (/https?:|www\.|\.com|\.fr/.test(t)) return 'Aucune URL acceptée dans un prompt de jeu. Aucun token consommé.';
   return '';
 }
 function promptRate(key, limits) { // limits [[ms,max],...]
@@ -759,19 +783,19 @@ function promptRate(key, limits) { // limits [[ms,max],...]
 }
 function promptGuard(a, prompt, ip, roomId, sim) {
   // retourne {err} ou {creditType, release()}
-  if (!a) return { err: 'Connecte-toi : seul le propriétaire du compte dépense ses crédits.' };
+  if (!a) return { err: 'Connecte-toi : seul le propriétaire du compte dépense ses tokens.' };
   if (a.suspendedUntil && a.suspendedUntil > Date.now()) return { err: 'Compte suspendu pour abus répété. Réessaie plus tard.' };
-  if (String(prompt || '').length > 500) { promptLog(a.email, 'refused', 'prompt trop long'); return { err: 'Prompt trop long : 500 caractères maximum. Aucun crédit consommé.' }; }
+  if (String(prompt || '').length > 500) { promptLog(a.email, 'refused', 'prompt trop long'); return { err: 'Prompt trop long : 500 caractères maximum. Aucun token consommé.' }; }
   const scope = promptScopeRefusal(prompt);
   if (scope) { promptLog(a.email, 'refused', scope); a.promptAbuse = (a.promptAbuse || []).filter(x => Date.now() - x < 3600000); a.promptAbuse.push(Date.now()); if (a.promptAbuse.length >= 10) { a.suspendedUntil = Date.now() + 86400000; adminAlert('Compte suspendu (abus prompt)', a.email); } accSave(); return { err: scope }; }
   if (promptBusy.has(a.email)) return { err: 'Une génération est déjà en cours pour ton compte.' };
   const day = new Date().toISOString().slice(0, 10); if (GJ.globalDay !== day) { GJ.globalDay = day; GJ.globalGen = 0; }
   const max = +(process.env.PROMPT_GLOBAL_DAILY_MAX || 300);
-  if (!sim && GJ.globalGen >= max) { promptLog(a.email, 'quota', 'global atteint'); return { err: 'Quota IA du jour atteint : génération refusée proprement, aucun crédit consommé. Réessaie demain.' }; }
+  if (!sim && GJ.globalGen >= max) { promptLog(a.email, 'quota', 'global atteint'); return { err: 'Quota IA du jour atteint : génération refusée proprement, 0 token consommé. Réessaie demain.' }; }
   let creditType = (a.freeCredits | 0) > 0 ? 'free' : 'paid';
   if (!sim && GJ.globalGen >= Math.floor(max * 0.8)) {
     if (GJ.quotaAlertDay !== day) { GJ.quotaAlertDay = day; adminAlert('Quota IA à 80 %', GJ.globalGen + '/' + max + ' générations aujourd’hui. Gratuit coupé, réserve clients payants.'); }
-    if (creditType === 'free' && (a.paidCredits | 0) <= 0) { promptLog(a.email, 'quota', 'gratuit coupé à 80%'); return { err: 'Quota gratuit du jour presque atteint : les crédits gratuits sont en pause, les clients payants restent prioritaires. Aucun crédit consommé.' }; }
+    if (creditType === 'free' && (a.paidCredits | 0) <= 0) { promptLog(a.email, 'quota', 'gratuit coupé à 80%'); return { err: 'Quota gratuit du jour presque atteint : les tokens gratuits sont en pause, les clients payants restent prioritaires. Aucun token consommé.' }; }
     if (creditType === 'free') creditType = 'paid';
   }
   if (!promptRate('acc:' + a.email, [[60000, 3], [3600000, 10], [86400000, 30]])) { promptLog(a.email, 'rate', 'compte'); return { err: 'Trop d’envois : maximum 3/minute, 10/heure, 30/jour par compte.' }; }
@@ -791,7 +815,7 @@ const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdm
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
 const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > (max || 100000)) { req.destroy(); res(null); } else ch.push(c); }); req.on('end', () => res(Buffer.concat(ch))); req.on('error', () => res(null)); });
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
-const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + (req.headers['x-forwarded-host'] || req.headers.host);
+const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
 async function authHttp(req, res, u) {
   await accLoad(); /* v314 : jamais de compte/paiement avant chargement persistance */
   if (accPersistBlocked && u !== '/auth/logout' && u !== '/admin' && u !== '/admin/status' && !(req.method === 'GET' && (u.startsWith('/jeu/') || u === '/market/catalog' || u === '/market/terms' || u === '/auth/me'))) return jsonRes(res, 503, { ok: false, msg: 'Persistance des comptes indisponible : aucun paiement ni modification pris. Reessaie dans quelques minutes.' });
@@ -802,7 +826,7 @@ async function authHttp(req, res, u) {
   if (u === '/auth/email' && req.method === 'POST') {
     const raw = await readBody(req, 5000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) {}
     const email = String(d.email || '').trim().toLowerCase();
-    const ip = String((req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     GJ.authLog = GJ.authLog || []; GJ.authRate = GJ.authRate || {};
     const logAuth = (result) => { GJ.authLog.push({ at: Date.now(), email: email.slice(0, 80), ip, result }); if (GJ.authLog.length > 5000) GJ.authLog = GJ.authLog.slice(-5000); accSave(); };
     if (d.website) { logAuth('piege-robot'); return jsonRes(res, 200, { ok: true, msg: 'Si cette adresse est valide, un lien arrive.' }); }
@@ -857,7 +881,7 @@ async function authHttp(req, res, u) {
   if (u === '/auth/me') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email));
-    return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), prefs: a ? (a.prefs || {}) : {}, google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1') });
+    return jsonRes(res, a ? 200 : 401, { ok: !!a, account: accPub(a), prefs: a ? (a.prefs || {}) : {}, google: !!process.env.GOOGLE_CLIENT_ID, emailLogin: !!(process.env.RESEND_API_KEY || process.env.AUTH_DEV === '1'), retouchePolar: !!POLAR_LINK_RETOUCHE });
   }
   if (u === '/me/prefs' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
@@ -881,7 +905,7 @@ async function authHttp(req, res, u) {
         premium: [...PREMIUM_GAMES].map(k => ({ kind: k, name: NAMES[k], unlocked: premium, action: premium ? 'jouer' : 'débloquer' })),
         created: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, retouches: g.retouches | 0, action: 'jouer' })),
         bought: (GJ.market ? GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => ({ id: l.id, title: l.title, slug: l.slug, action: 'jouer' })) : []) },
-      stats, credits: { total: a.credits | 0, free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
+      stats, credits: { total: a.credits | 0, tokens: a.credits | 0, free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
       orders: GJ.orders.filter(o => o.email === a.email).slice().reverse(),
       services: a.services || [],
       creator: GJ.market ? { seller: sellerPub((GJ.market.sellers || {})[a.email]), listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status })), ledger: creatorLedger(a.email), payouts: GJ.market.payouts.filter(x => x.email === a.email) } : null });
@@ -947,6 +971,26 @@ async function authHttp(req, res, u) {
         adminAlert(official ? 'Vente officielle (aucun reversement)' : 'Vente jeu createur — reversement sous 48 h', l.title + ' — ' + (l.price / 100).toFixed(2) + ' EUR' + (official ? ', vente plateforme.' : ', ' + (sale.creatorShare / 100).toFixed(2) + ' EUR dus au createur avant ' + new Date(sale.dueAt).toLocaleString('fr-FR') + '. Bouton PAYER dans le dashboard admin.'));
         return jsonRes(res, 200, { ok: true });
       }
+      if (refId.startsWith('gjs_')) { /* v318 retouche humaine : reference de la demande, travail seulement apres paiement */
+        const amount = +(data.amount != null ? data.amount : data.total_amount || 0);
+        const orderId = String(data.id || '');
+        const sv = a && (a.services || []).find(x => x.id === refId.slice(4));
+        if (!sv || sv.kind !== 'retouche' || ![1900, 2900].includes(amount)) {
+          if (!GJ.orders.some(x => x.id === orderId && x.kind === 'retouche' && !x.applied)) { GJ.orders.push({ id: orderId, email: (a && a.email) || email || '', kind: 'retouche', amount, status: 'bloquée', product: 'Retouche humaine', at: Date.now(), applied: false, creditsGranted: 0, blockedReason: !sv ? 'demande introuvable pour ' + refId : 'montant reçu ' + amount + ' centimes, attendu 1900/2900', reference_id: refId }); adminAlert('Retouche Polar BLOQUÉE', 'Commande ' + (orderId || '?') + ' référence ' + refId + ' : demande introuvable ou montant différent. Aucun travail lancé.'); accSave(); }
+          return jsonRes(res, 200, { ok: true, blocked: true });
+        }
+        if (servicePaid(sv)) return jsonRes(res, 200, { ok: true, duplicate: true });
+        sv.status = 'payée — en cours'; sv.paidAt = Date.now(); sv.orderId = orderId; sv.payment = 'réglé via Polar · commande ' + (orderId || '?');
+        sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: 'payée — en cours', note: 'Paiement Polar reçu, le travail commence' });
+        if (orderId && !a.orders.includes(orderId)) a.orders.push(orderId);
+        GJ.orders.push({ id: orderId, email: a.email, kind: 'retouche', amount, status: 'paid', product: 'Retouche humaine', at: Date.now(), applied: true, creditsGranted: 0, reference_id: refId });
+        try { audit('paiement', a.email, { orderId, kind: 'retouche', amount, serviceId: sv.id }); } catch (e) {}
+        adminAlert('Retouche payée — travail à faire', a.email + ' — jeu « ' + (sv.gameTitle || '') + ' » : ' + String(sv.description || '').slice(0, 300));
+        mailTo(a.email, 'Paiement reçu : ta retouche est en cours', 'Paiement de 19 € bien reçu, merci.\n\nJeu : ' + (sv.gameTitle || '') + '\nTa demande : ' + String(sv.description || '').slice(0, 500) + '\n\nLe travail commence maintenant. Livraison dans ton compte Génère & Joue, puis 1 révision incluse si besoin.\nStatut dans ton dashboard : https://genereetjoue.fr\n\nGénère & Joue — serviceclients@genereetjoue.fr');
+        accSave();
+        for (const [ws, c] of conns) if (c.account && c.account.email === a.email) { c.account = a; send(ws, { t: 'account', account: accPub(a) }); }
+        return jsonRes(res, 200, { ok: true });
+      }
       const kind = polarKind(data);
       polarGrant(a, kind, String(data.id || ''), { email, amount: +(data.amount != null ? data.amount : data.total_amount || 0), status: data.status || 'paid', product: (data.product && data.product.name) || kind });
       console.log('Polar', ev.type, kind || 'produit inconnu', a ? 'compte crédité' : 'compte introuvable');
@@ -961,26 +1005,26 @@ async function authHttp(req, res, u) {
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots (8 caractères minimum).' });
     const scopeErr = promptScopeRefusal(prompt); if (scopeErr || prompt.length > 500) return jsonRes(res, 400, { ok: false, msg: scopeErr || 'Prompt trop long : 500 caractères maximum.' });
     const tpl = promptTemplate(prompt), meta = PROMPT_TEMPLATES[tpl];
-    const PLAYERS={quiz:'2 à 12 joueurs',liste:'2 à 12 joueurs',blur:'2 à 12 joueurs',intrus:'3 à 12 joueurs',draw:'3 à 12 joueurs'}; return jsonRes(res, 200, { ok: true, preview: { title: promptTitle(prompt), template: tpl, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, players: PLAYERS[tpl]||'2 à 12 joueurs', visual: '/illus-'+({quiz:'qui',liste:'poker',blur:'grimaces',intrus:'imite',draw:'dessine'}[tpl]||'qui')+'.jpg', sample: 'Exemple de manche : une question de ton thème, 4 choix, le plus rapide marque — démo limitée, le jeu complet reste verrouillé jusqu’à validation.', note: 'Aperçu gratuit : ton idée remplit un modèle de jeu éprouvé, aucun code libre. La création consomme 1 crédit seulement si la partie simulée passe tous les tests.' } });
+    const PLAYERS={quiz:'2 à 12 joueurs',liste:'2 à 12 joueurs',blur:'2 à 12 joueurs',intrus:'3 à 12 joueurs',draw:'3 à 12 joueurs'}; return jsonRes(res, 200, { ok: true, preview: { title: promptTitle(prompt), template: tpl, label: meta.label, rules: meta.rules, duration: meta.duration, difficulty: meta.difficulty, players: PLAYERS[tpl]||'2 à 12 joueurs', visual: '/illus-'+({quiz:'qui',liste:'poker',blur:'grimaces',intrus:'imite',draw:'dessine'}[tpl]||'qui')+'.jpg', sample: 'Exemple de manche : une question de ton thème, 4 choix, le plus rapide marque — démo limitée, le jeu complet reste verrouillé jusqu’à validation.', note: 'Aperçu gratuit : ton idée remplit un modèle de jeu éprouvé, aucun code libre. Création : environ 1 000 tokens (débit réel, plafond 2 000), seulement si le jeu est jouable. Échec = 0 token. 2 retouches IA incluses par jeu créé.' } });
   }
   if (u === '/prompt/create' && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord : ton jeu restera privé dans ton compte.' });
     const raw = await readBody(req, 60000); let prompt = '', ownItems = null, ownProvider = ''; try { const d = JSON.parse(raw.toString('utf8')); prompt = String(d.prompt || '').trim().slice(0, 501); if (d.ownKey) return jsonRes(res, 400, { ok: false, msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); ownItems = Array.isArray(d.ownItems) ? d.ownItems.slice(0, 12) : null; ownProvider = String(d.ownProvider || '').slice(0, 20); } catch (e) { }
     if (prompt.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ton jeu en quelques mots.' });
-    if ((a.games || []).length >= 20) return jsonRes(res, 403, { ok: false, msg: 'Maximum 20 jeux privés sauvegardés par compte. Aucun crédit consommé.' });
+    if ((a.games || []).length >= 20) return jsonRes(res, 403, { ok: false, msg: 'Maximum 20 jeux privés sauvegardés par compte. Aucun token consommé.' });
     const sim = testModeAcc(a);
     if (ownItems && !sim && ownKeyRightErr(a)) return jsonRes(res, 403, { ok: false, msg: ownKeyRightErr(a) });
     const guard = promptGuard(a, prompt, ipOf(req), '', sim || !!ownItems); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
     try {
     const useCredit = !sim && !ownItems && (a.credits | 0) > 0 && !!GKEY;
-    if (!sim && !ownItems && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de crédits : 20 générations pour 4,90 €, ou colle ta propre clé IA (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq) : elle reste dans ton navigateur.' });
+    if (!sim && !ownItems && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de tokens : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou colle ta propre clé IA (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq) : elle reste dans ton navigateur. Les tokens servent uniquement à créer/retoucher un jeu et aux questions de quiz du salon.' });
     const game = await promptGenerate(prompt, sim ? null : ownItems, useCredit, null, sim); if (game && ownItems && !sim) game.source = 'cle perso (' + (ownProvider || 'fournisseur verifie dans le navigateur') + ')';
-    if (!game || game.error || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable', sim || !!ownItems); return jsonRes(res, 502, { ok: false, msg: (game && game.error) || 'Jeu non jouable ou génération sans réponse : aucun crédit consommé, réessaie ou reformule.' }); }
-    if (useCredit) creditMove(a, -1, 'Création jeu par prompt', guard.creditType);
+    if (!game || game.error || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable', sim || !!ownItems); return jsonRes(res, 502, { ok: false, msg: (game && game.error) || 'Jeu non jouable ou génération sans réponse : 0 token consommé, réessaie ou reformule.' }); }
+    const debited = useCredit ? debitTokens(a, game.usageRaw, 'Création jeu par prompt', guard.creditType) : 0; game.tokensUsed = debited;
     if (ownItems && !sim) a.ownKeyCreations = ownKeyCount(a) + 1;
     a.games = a.games || []; a.games.unshift(game); promptDone(a, true, game.title, sim || !!ownItems);
-    return jsonRes(res, 200, { ok: true, testMode: sim, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte' + (sim ? ' (Mode test admin — IA simulée, aucun crédit consommé)' : ' (1 crédit = ce jeu + 2 retouches)') + '. Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.' });
+    return jsonRes(res, 200, { ok: true, testMode: sim, game: { id: game.id, title: game.title, label: game.label, rules: game.rules, duration: game.duration, difficulty: game.difficulty, tests: game.tests }, account: accPub(a), msg: '✔ Jeu créé et testé, privé dans ton compte' + (sim ? ' (Mode test admin — IA simulée, 0 token)' : ownItems ? ' (avec ta clé, 0 token)' : ' (' + fmtTok(debited) + ' tokens utilisés, reste ' + fmtTok(a.credits) + ' tokens · 2 retouches IA incluses)') + '. Crée un salon : il y sera ajouté pour tes invités, pendant la partie seulement.', tokensUsed: debited });
     } finally { guard.release(); }
   }
 
@@ -996,39 +1040,52 @@ async function authHttp(req, res, u) {
     const sim = testModeAcc(a);
     const guard = promptGuard(a, prompt, ipOf(req), '', sim); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
     try {
-      const needCredit = !sim && (game.retouches | 0) >= 2; // 1 crédit = création + 2 retouches, max 3 envois (mode test admin : ni crédit ni compteur)
-      if (needCredit && (a.credits | 0) <= 0) return jsonRes(res, 402, { ok: false, msg: 'Retouches incluses épuisées (2 par crédit) : nouveau crédit requis.' });
-      const fresh = await promptGenerate(prompt, '', !sim && (needCredit || !!GKEY), game.template, sim);
-      if (!fresh) { promptDone(a, false, 'retouche échouée', sim); return jsonRes(res, 502, { ok: false, msg: 'Retouche non jouable : jeu inchangé, aucun crédit consommé.' }); }
-      if (needCredit) { creditMove(a, -1, 'Nouveau crédit retouche jeu', guard.creditType); game.retouches = 0; game.sends = 1; }
+      const included = (game.retouches | 0) < 2; // v318 : 2 retouches IA incluses par jeu créé, ensuite débit tokens réel
+      const needCredit = !sim && !included;
+      if (!sim && !GKEY) return jsonRes(res, 503, { ok: false, msg: 'Retouche IA indisponible pour le moment : 0 token consommé.' });
+      if (needCredit && (a.credits | 0) <= 0) return jsonRes(res, 402, { ok: false, msg: '2 retouches incluses déjà utilisées pour ce jeu. Ensuite : environ 1 000 tokens par retouche (20 000 tokens = 4,90 €). Ton solde : 0 token.' });
+      const fresh = await promptGenerate(prompt, '', !sim && !!GKEY, game.template, sim);
+      if (!fresh || fresh.error) { promptDone(a, false, 'retouche échouée', sim); return jsonRes(res, 502, { ok: false, msg: 'Retouche non jouable : jeu inchangé, 0 token consommé.' }); }
+      const debited = needCredit ? debitTokens(a, fresh.usageRaw, 'Retouche IA jeu (au-delà des 2 incluses)', guard.creditType) : 0;
       game.items = fresh.items; game.tests = fresh.tests; if (!sim) { game.retouches = (game.retouches | 0) + 1; game.sends = (game.sends | 0) + 1; }
       game.history = game.history || []; game.history.push({ at: Date.now(), prompt }); promptDone(a, true, 'retouche ' + game.title, sim);
-      return jsonRes(res, 200, { ok: true, testMode: sim, account: accPub(a), msg: sim ? '✔ Jeu retouché et retesté (Mode test admin — IA simulée, aucun crédit consommé).' : '✔ Jeu retouché et retesté (' + game.retouches + '/2 retouches incluses).' });
+      return jsonRes(res, 200, { ok: true, testMode: sim, account: accPub(a), tokensUsed: debited, msg: sim ? '✔ Jeu retouché et retesté (Mode test admin — IA simulée, 0 token).' : included ? '✔ Jeu retouché et retesté (retouche incluse ' + game.retouches + '/2, 0 token).' : '✔ Jeu retouché et retesté (' + fmtTok(debited) + ' tokens utilisés, reste ' + fmtTok(a.credits) + ' tokens).' });
     } finally { guard.release(); }
   }
   if (u === '/service/request' && req.method === 'POST') {
-    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer /, ''), 'session'); const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord.' });
+    const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session'); const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord.' });
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
     const kind = d.kind === 'surmesure' ? 'surmesure' : d.kind === 'retouche' ? 'retouche' : '';
     const desc = String(d.description || '').trim().slice(0, 1000);
     if (!kind || desc.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ta demande en quelques mots.' });
     let game = null;
-    if (kind === 'retouche') { game = (a.games || []).find(g => g.id === d.gameId); if (!game) return jsonRes(res, 400, { ok: false, msg: 'Choisis un jeu de ton compte.' }); }
+    if (kind === 'retouche') { game = (a.games || []).find(g => g.id === d.gameId); if (!game) return jsonRes(res, 400, { ok: false, msg: 'Choisis d’abord un jeu que tu as créé avec les tokens IA. Sans jeu créé, la retouche humaine est impossible.' }); }
     const price = kind === 'retouche' ? 1900 : 5900;
     a.services = a.services || [];
-    if (a.services.some(s => s.kind === kind && s.description === desc && !['livrée', 'refusée', 'annulée'].includes(s.status))) return jsonRes(res, 409, { ok: false, msg: 'Cette demande est déjà enregistrée : suis son statut dans ton dashboard.' });
-    const sv = { id: 'sv' + crypto.randomBytes(6).toString('hex'), kind, gameId: game ? game.id : '', gameTitle: game ? game.title : '', description: desc, price, at: Date.now(), status: isAdminAcc(a) ? 'payée — en cours' : 'demande reçue', payment: isAdminAcc(a) ? 'gratuit (admin)' : 'à régler hors Polar après validation', revisions: 0, history: [{ at: Date.now(), status: isAdminAcc(a) ? 'payée — en cours' : 'demande reçue', note: 'Demande enregistrée' }] };
-    a.services.push(sv); accSave(); try { audit('service', a.email, { id: sv.id, kind, price }); } catch (e) {}
-    adminAlert('Demande ' + kind + ' ' + (price / 100) + ' €', a.email + ' — ' + (sv.gameTitle || 'sur-mesure') + ' : ' + desc.slice(0, 300) + '\nFile admin : valider, puis paiement hors Polar, marquer payée, livrer.');
-    mailTo(a.email, 'Ta demande ' + (kind === 'retouche' ? 'de retouche' : 'sur-mesure') + ' est reçue', 'Bonjour,\n\nTa demande est bien enregistrée (' + (price / 100).toFixed(2).replace('.', ',') + ' €, 1 demande cadrée, 1 révision incluse).\n\nÉtapes : 1) validation de ta demande, 2) tu reçois par e-mail comment régler (hors Polar, rien n’est débité avant), 3) le travail commence après règlement, 4) livraison dans ton compte Génère & Joue, 5) 1 révision incluse.\n\nSuis le statut dans ton dashboard sur https://genereetjoue.fr\n\nGénère & Joue — serviceclients@genereetjoue.fr');
-    return jsonRes(res, 200, { ok: true, service: sv, msg: isAdminAcc(a) ? 'Demande admin enregistrée, gratuite pour toi : elle est dans la file du dashboard, statut « payée — en cours ».' : '✔ Demande enregistrée, rien n’est débité. Étapes : validation, e-mail pour régler hors Polar, travail après règlement, livraison dans ton compte, 1 révision incluse. Statut visible dans ton dashboard.' });
+    const dup = a.services.find(x => x.kind === kind && x.description === desc && (kind !== 'retouche' || x.gameId === game.id) && !['livrée', 'refusée', 'annulée'].includes(x.status));
+    if (dup) { const co = kind === 'retouche' && POLAR_LINK_RETOUCHE && !servicePaid(dup) ? POLAR_LINK_RETOUCHE + (POLAR_LINK_RETOUCHE.includes('?') ? '&' : '?') + 'customer_email=' + encodeURIComponent(a.email) + '&reference_id=' + encodeURIComponent('gjs_' + dup.id) : ''; return jsonRes(res, 200, { ok: true, service: dup, checkoutUrl: co, msg: servicePaid(dup) ? '✔ Demande déjà payée, travail en cours. Statut dans ton dashboard.' : co ? 'Demande déjà enregistrée : paie 19 € pour lancer le travail.' : 'Demande déjà enregistrée, statut « paiement à régler ». Les instructions de règlement sont dans ton e-mail.' }); }
+    const adminFree = isAdminAcc(a);
+    const sv = { id: 'sv' + crypto.randomBytes(6).toString('hex'), kind, gameId: game ? game.id : '', gameTitle: game ? game.title : '', description: desc, price, at: Date.now(),
+      status: adminFree ? 'payée — en cours' : 'paiement à régler',
+      payment: adminFree ? 'gratuit (admin)' : kind === 'retouche' && POLAR_LINK_RETOUCHE ? 'à régler via Polar (19 €) avant le travail' : 'à régler avant le travail (instructions par e-mail)',
+      paidAt: adminFree ? Date.now() : 0, revisions: 0,
+      history: [{ at: Date.now(), status: adminFree ? 'payée — en cours' : 'paiement à régler', note: adminFree ? 'Demande admin gratuite' : 'Demande enregistrée, travail après paiement' }] };
+    a.services.push(sv); accSave(); try { audit('service', a.email, { id: sv.id, kind, price, gameId: sv.gameId }); } catch (e) {}
+    const checkoutUrl = kind === 'retouche' && POLAR_LINK_RETOUCHE && !adminFree ? POLAR_LINK_RETOUCHE + (POLAR_LINK_RETOUCHE.includes('?') ? '&' : '?') + 'customer_email=' + encodeURIComponent(a.email) + '&reference_id=' + encodeURIComponent('gjs_' + sv.id) : '';
+    adminAlert('Demande ' + kind + ' ' + (price / 100) + ' € — paiement à régler', a.email + ' — ' + (sv.gameTitle || 'sur-mesure') + ' : ' + desc.slice(0, 300) + '\nNe pas commencer avant paiement marqué. File admin.');
+    if (!adminFree) mailTo(a.email, kind === 'retouche' ? 'Ta retouche : paie 19 € pour lancer le travail' : 'Ta demande sur-mesure : règlement avant le travail',
+      'Bonjour,\n\nTa demande est enregistrée. Statut : paiement à régler.\n'
+      + (game ? 'Jeu choisi : ' + game.title + '\n' : '') + 'Ta demande : ' + desc.slice(0, 500) + '\nPrix : ' + (price / 100).toFixed(2).replace('.', ',') + ' € (1 révision incluse après livraison).\n\n'
+      + (checkoutUrl ? 'Paie ici pour lancer le travail :\n' + checkoutUrl + '\n' : 'Pour régler : réponds à cet e-mail ou écris à serviceclients@genereetjoue.fr, on t’envoie les instructions de règlement. Rien n’est débité automatiquement.\n')
+      + '\nLe travail commence seulement après le paiement. Livraison dans ton compte Génère & Joue, puis 1 révision incluse si besoin.\nStatut dans ton dashboard : https://genereetjoue.fr\n\nGénère & Joue — serviceclients@genereetjoue.fr');
+    return jsonRes(res, 200, { ok: true, service: sv, checkoutUrl, msg: adminFree ? 'Demande admin enregistrée, gratuite pour toi : statut « payée — en cours » dans le dashboard.' : checkoutUrl ? '✔ Demande enregistrée. Paie 19 € sur la page Polar ouverte : le travail commence après le paiement. 1 révision incluse après livraison.' : '✔ Demande enregistrée, statut « paiement à régler ». Tu reçois par e-mail comment régler les ' + (price / 100).toFixed(2).replace('.', ',') + ' € : le travail commence après le paiement. 1 révision incluse après livraison.' });
   }
   if ((u === '/service/revision' || u === '/service/cancel') && req.method === 'POST') {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session'); const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi d’abord.' });
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
     const sv = (a.services || []).find(s => s.id === String(d.serviceId || '')); if (!sv) return jsonRes(res, 404, { ok: false, msg: 'Demande introuvable dans ton compte.' });
     if (u === '/service/cancel') {
-      if (!['demande reçue', 'validée — paiement à régler'].includes(sv.status)) return jsonRes(res, 409, { ok: false, msg: 'Annulation impossible à ce stade : écris à serviceclients@genereetjoue.fr.' });
+      if (!['demande reçue', 'paiement à régler', 'validée — paiement à régler'].includes(sv.status)) return jsonRes(res, 409, { ok: false, msg: 'Annulation impossible à ce stade : écris à serviceclients@genereetjoue.fr.' });
       sv.status = 'annulée'; sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: 'annulée', note: 'Annulée par le client avant règlement' }); accSave();
       adminAlert('Demande ' + sv.kind + ' annulée', a.email + ' — ' + sv.id);
       return jsonRes(res, 200, { ok: true, service: sv, msg: 'Demande annulée. Rien n’a été débité.' });
@@ -1050,15 +1107,15 @@ async function authHttp(req, res, u) {
     const game0 = a && d.gameId ? (a.games || []).find(x => x.id === String(d.gameId)) : null;
     const rec = { id: 'b' + crypto.randomBytes(6).toString('hex'), at: Date.now(), status: 'ouvert', email: a ? a.email : '', gameId: String(d.gameId || '').slice(0, 40), room: String(d.room || '').slice(0, 40), text: String(d.text || '').slice(0, 500), log: String(d.log || '').slice(0, 1000),
       boughtPack: a ? GJ.orders.some(o => o.email === a.email && (o.kind === 'credits' || o.kind === 'pack') && o.status === 'paid') : false,
-      creditsLeft: a ? a.credits | 0 : null, premium: a ? !!a.premium : false,
+      creditsLeft: a ? a.credits | 0 : null, tokensLeft: a ? a.credits | 0 : null, premium: a ? !!a.premium : false,
       prompt: game0 ? String(game0.prompt || '').slice(0, 500) : String(d.prompt || '').slice(0, 500),
       result: game0 ? (game0.title + ' · ' + game0.template + ' · ' + (game0.items || []).length + ' éléments · tests ' + (game0.tests && game0.tests.ok ? 'OK' : 'ÉCHEC')) : String(d.result || '').slice(0, 300),
       apiError: String(d.apiError || '').replace(/(sk-[\w-]+|AIza[\w-]+)/g, '[clé masquée]').slice(0, 500) };
     bugReports.push(rec); if (bugReports.length > 200) bugReports.shift();
     let refunded = false;
-    if (a && rec.gameId) { const g = (a.games || []).find(x => x.id === rec.gameId); if (g && g.creditPaid && !g.refunded && !promptTest(g.template, g.items || []).ok) { g.refunded = true; creditMove(a, 1, 'Crédit rendu : bug plateforme confirmé', 'paid'); refunded = true; } }
-    adminAlert('Bug génération IA signalé', 'Client : ' + (rec.email || 'anonyme') + '\nPack générations acheté : ' + (rec.boughtPack ? 'oui' : 'non') + ' · crédits restants : ' + rec.creditsLeft + '\nPrompt : ' + rec.prompt + '\nRésultat : ' + rec.result + '\nRetour API : ' + rec.apiError + '\nSignalement : ' + rec.text); try { audit('bug', rec.email, { id: rec.id, gameId: rec.gameId }); } catch (e) {} console.log('Bug signalé', rec.gameId || '-', refunded ? 'crédit rendu' : 'à vérifier');
-    return jsonRes(res, 200, { ok: true, refunded, account: accPub(a), msg: refunded ? '✔ Bug confirmé par les tests : 1 crédit rendu.' : '✔ Signalement envoyé avec la partie et les journaux. Si le bug vient de la plateforme : correction, régénération ou crédit rendu gratuitement.' });
+    if (a && rec.gameId) { const g = (a.games || []).find(x => x.id === rec.gameId); if (g && g.creditPaid && !g.refunded && !promptTest(g.template, g.items || []).ok) { g.refunded = true; creditMove(a, Math.min(TOKEN_CAP, g.tokensUsed > 0 ? g.tokensUsed : TOKEN_EST), 'Tokens rendus : bug plateforme confirmé', 'paid'); refunded = true; } }
+    adminAlert('Bug génération IA signalé', 'Client : ' + (rec.email || 'anonyme') + '\nPack générations acheté : ' + (rec.boughtPack ? 'oui' : 'non') + ' · tokens restants : ' + rec.tokensLeft + '\nPrompt : ' + rec.prompt + '\nRésultat : ' + rec.result + '\nRetour API : ' + rec.apiError + '\nSignalement : ' + rec.text); try { audit('bug', rec.email, { id: rec.id, gameId: rec.gameId }); } catch (e) {} console.log('Bug signalé', rec.gameId || '-', refunded ? 'tokens rendus' : 'à vérifier');
+    return jsonRes(res, 200, { ok: true, refunded, account: accPub(a), msg: refunded ? '✔ Bug confirmé par les tests : tokens rendus.' : '✔ Signalement envoyé avec la partie et les journaux. Si le bug vient de la plateforme : correction, régénération ou tokens rendus gratuitement.' });
   }
   if (u === '/merci') { res.writeHead(302, { Location: '/?merci=1' }); return res.end(); }
   return false;
@@ -1146,7 +1203,7 @@ async function adminHttp(req, res, u) {
     const raw = await readBody(req, 8000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) { }
     const a = accounts.get(String(d.email || '').toLowerCase());
     adminAudit(adm, 'action:' + d.action, d.email || d.bugId || '');
-    if (d.action === 'credit' && a) { const n = Math.max(-100, Math.min(100, d.amount | 0)); if (!n) return jsonRes(res, 400, { ok: false }); creditMove(a, n, 'Action admin', n > 0 ? 'paid' : 'paid'); return jsonRes(res, 200, { ok: true, credits: a.credits }); }
+    if (d.action === 'credit' && a) { const n = Math.max(-100000, Math.min(100000, d.amount | 0)); if (!n) return jsonRes(res, 400, { ok: false }); creditMove(a, n, 'Action admin (tokens)', 'paid'); return jsonRes(res, 200, { ok: true, credits: a.credits, tokens: a.credits }); }
     if (d.action === 'unlock' && a) { a.premium = true; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'suspend' && a) { a.suspendedUntil = Date.now() + 7 * 86400000; accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'reactivate' && a) { a.suspendedUntil = 0; a.promptAbuse = []; accSave(); return jsonRes(res, 200, { ok: true }); }
@@ -1164,17 +1221,18 @@ async function adminHttp(req, res, u) {
       linked.forEach(x => { x.payoutStatus = 'reversé'; x.payoutId = pay.id; });
       pay.status = 'payé'; pay.paidAt = Date.now(); pay.reference = String(d.reference || ('VIR-' + pay.id)).slice(0, 60); try { audit('reversement', pay.email, { payoutId: pay.id, saleIds: linked.map(x => x.id), amount: pay.amount, reference: pay.reference }); } catch (e) {} accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'bugDone') { const b = GJ.bugs.find(x => x.id === d.bugId); if (b) b.status = 'traité'; accSave(); return jsonRes(res, 200, { ok: true }); }
-    if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { a.services[d.index].status = 'livrée'; accSave(); return jsonRes(res, 200, { ok: true }); }
+    if (d.action === 'serviceDone' && a && a.services && a.services[d.index]) { const sv0 = a.services[d.index]; if (!servicePaid(sv0)) return jsonRes(res, 409, { ok: false, msg: 'Livraison impossible avant paiement : cette demande est en « paiement à régler ».' }); sv0.status = 'livrée'; sv0.deliveredAt = Date.now(); accSave(); return jsonRes(res, 200, { ok: true }); }
     if (d.action === 'serviceStatus' && a) { const sv = (a.services || []).find(s => s.id === String(d.serviceId || '')); if (!sv) return jsonRes(res, 404, { ok: false, msg: 'Demande introuvable.' });
       const allowed = ['validée — paiement à régler', 'payée — en cours', 'livrée', 'refusée'];
       if (!allowed.includes(d.status)) return jsonRes(res, 400, { ok: false, msg: 'Statut inconnu.' });
+      if (d.status === 'livrée' && !servicePaid(sv)) return jsonRes(res, 409, { ok: false, msg: 'Livraison impossible avant paiement : marque d’abord « Payée / en cours » quand le règlement est reçu.' });
       sv.status = d.status; const note = String(d.note || '').slice(0, 500);
-      if (d.status === 'payée — en cours') sv.payment = 'réglé hors Polar' + (note ? ' · réf ' + note : '');
+      if (d.status === 'payée — en cours') { sv.paidAt = sv.paidAt || Date.now(); if (!/réglé via Polar|gratuit/.test(sv.payment || '')) sv.payment = 'réglé' + (note ? ' · réf ' + note : ''); }
       if (d.status === 'livrée') sv.deliveredAt = Date.now();
       sv.history = sv.history || []; sv.history.push({ at: Date.now(), status: d.status, note }); accSave();
       try { audit('service-status', a.email, { id: sv.id, status: d.status }); } catch (e) {}
       const label = sv.kind === 'retouche' ? 'retouche' : 'sur-mesure';
-      if (d.status === 'validée — paiement à régler') mailTo(a.email, 'Ta demande ' + label + ' est validée : règlement', 'Ta demande est validée (' + (sv.price / 100).toFixed(2).replace('.', ',') + ' €).\n\n' + (note || 'Réponds à cet e-mail ou écris à serviceclients@genereetjoue.fr pour recevoir les instructions de règlement (hors Polar).') + '\n\nLe travail commence dès le règlement reçu. Statut dans ton dashboard https://genereetjoue.fr\n\nGénère & Joue');
+      if (d.status === 'validée — paiement à régler') mailTo(a.email, 'Ta demande ' + label + ' : règlement avant le travail', 'Ta demande est bien reçue (' + (sv.price / 100).toFixed(2).replace('.', ',') + ' €, statut : paiement à régler).\n\n' + (note || 'Réponds à cet e-mail ou écris à serviceclients@genereetjoue.fr pour recevoir les instructions de règlement.') + '\n\nLe travail commence seulement après le paiement. Livraison dans ton compte, 1 révision incluse. Statut dans ton dashboard https://genereetjoue.fr\n\nGénère & Joue');
       if (d.status === 'payée — en cours') mailTo(a.email, 'Règlement reçu : ton ' + label + ' est en cours', 'Règlement bien reçu, merci. Le travail est en cours, livraison dans ton compte Génère & Joue, 1 révision incluse après livraison.\n\nGénère & Joue');
       if (d.status === 'livrée') mailTo(a.email, 'Ton ' + label + ' est livré', 'C’est livré dans ton compte Génère & Joue : https://genereetjoue.fr\n' + (note ? '\n' + note + '\n' : '') + '\n1 révision incluse : demande-la depuis ton dashboard si besoin.\n\nGénère & Joue');
       if (d.status === 'refusée') mailTo(a.email, 'Ta demande ' + label + ' ne peut pas être faite', 'Nous ne pouvons pas réaliser cette demande.' + (note ? '\n\n' + note : '') + '\n\nRien n’a été débité.\n\nGénère & Joue — serviceclients@genereetjoue.fr');
@@ -1259,7 +1317,7 @@ const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
 const jour=ts=>new Date(ts).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 const quand=ts=>{const d=new Date(ts),n=new Date();const hm=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return 'Aujourd’hui '+hm;const h=new Date(n-86400000);if(d.toDateString()===h.toDateString())return 'Hier '+hm;return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' '+hm};
 const echeance=ts=>{const diff=ts-Date.now();if(diff<0)return ['En retard','late'];if(diff<86400000)return ['Échéance aujourd’hui','wait'];if(diff<2*86400000)return ['Échéance demain','wait'];return ['Échéance '+new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),'wait']};
-const KIND={premium:'Jeux premium',pack:'Pack complet',generations:'20 générations IA',retouche:'Retouche',surmesure:'Sur-mesure',market:'Jeu d’un créateur'};
+const KIND={premium:'Jeux premium',pack:'Pack complet',credits:'20 000 tokens IA',generations:'20 000 tokens IA',retouche:'Retouche humaine',surmesure:'Sur-mesure',market:'Jeu d’un créateur'};
 let lastErr='',D=null,tab='accueil';
 async function trySession(){const t=store.get('gj_auth');try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),6000);const r=await fetch('/admin/session',{method:'POST',headers:t?{Authorization:'Bearer '+t}:{},signal:ctl.signal});clearTimeout(tm);const j=await r.json().catch(()=>({}));if(j.ok&&j.token){tok=j.token;store.set('gj_admin',tok);return true}lastErr=(j.msg||('Refus serveur '+r.status))+' Clique « Se connecter avec Google » avec ton Gmail admin.';if(j.code==='invalid_session')store.del('gj_auth')}catch(e){lastErr='Serveur injoignable ou trop lent : vérifie ta connexion, puis Réessayer.'}return false}
 async function api(path,opts,retried){let r;try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),8000);r=await fetch(path,{...(opts||{}),signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok}});clearTimeout(tm)}catch(e){lastErr='Serveur trop lent ou injoignable : clique « Se connecter avec Google » ou Réessayer.';return{ok:false,msg:lastErr}}const j=await r.json().catch(()=>({}));if(r.status===403&&!retried&&await trySession())return api(path,opts,true);if(r.status===403){tok='';store.del('gj_admin');showLogin(lastErr||j.msg||'Session admin refusée : reconnecte-toi avec Google.')}return j}
@@ -1275,7 +1333,7 @@ function rowGame(l){return '<div class="row"><div><b>'+esc(l.title)+'</b><small>
 function rowPay(x){const e=echeance(x.dueAt);return '<div class="row"><div><b>'+esc(x.creator)+'</b><small>vente de '+eur(x.price)+' · IBAN '+esc(x.sellerIbanMasked)+'</small><span class="pill '+e[1]+'">'+e[0]+'</span></div><div class="price">'+eur(x.creatorShare)+'<small>70 % de '+eur(x.price)+'</small></div><button class="btn pay" data-act="pay" data-id="'+esc(x.id)+'" data-email="'+esc(x.creator)+'" data-amount="'+(x.creatorShare/100)+'">PAYER</button></div>'}
 function rowSale(o){const nom=KIND[o.kind]||o.kind||'Achat';const sub=quand(o.at)+(o.email?' · '+o.email:'')+(o.applied?'':' · pas encore appliqué');return '<div class="row"><div><b>'+esc(nom)+'</b><small>'+esc(sub)+'</small>'+(o.status&&o.status!=='paid'?'<span class="pill wait">'+esc(o.status)+'</span>':'')+'</div><div class="price">'+eur(o.amount)+'</div></div>'}
 function rowBug(b){return '<div class="row"><div><b>« '+esc(b.text||'Bug signalé')+' »</b><small>Signalé '+quand(b.at)+(b.email?' · '+esc(b.email):'')+(b.gameId?' · jeu '+esc(b.gameId):'')+'</small></div><button class="btn ghost" data-act="bugdone" data-id="'+esc(b.id)+'">Traité</button></div>'}
-function rowService(s){const nom=s.kind==='retouche'?'Retouche':'Sur-mesure';return '<div class="row"><div><b>'+nom+' : '+esc(s.description||s.gameTitle||'demande')+'</b><small>'+esc(s.email)+' · '+quand(s.at)+' · '+esc(s.payment||'')+' · <b>'+esc(s.status)+'</b>'+(s.revisionDesc?'<br>Révision : '+esc(s.revisionDesc):'')+'</small></div><div class="price">'+eur(s.price)+'<small>hors Polar</small></div><div class="btns"><button class="btn go" data-act="svvalidate" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Valider + e-mail règlement</button><button class="btn ghost" data-act="svpaid" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Payée / en cours</button><button class="btn go" data-act="svdeliver" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Livrer</button><button class="btn ghost" data-act="svrefuse" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Refuser</button></div></div>'}
+function rowService(s){const nom=s.kind==='retouche'?'Retouche humaine':'Sur-mesure';const paid=!!(s.paidAt||['payée — en cours','révision demandée','livrée'].includes(s.status)||/gratuit|réglé/.test(s.payment||''));return '<div class="row"><div><b>'+nom+' : '+esc(s.gameTitle||s.description||'demande')+'</b><small>'+esc(s.email)+' · '+quand(s.at)+' · '+esc(s.payment||'')+' · <b>'+esc(s.status)+'</b>'+(s.description?'<br>'+esc(s.description):'')+(s.revisionDesc?'<br>Révision : '+esc(s.revisionDesc):'')+'</small></div><div class="price">'+eur(s.price)+'<small>'+(paid?'payée':'à régler avant travail')+'</small></div><div class="btns">'+(paid?'':'<button class="btn ghost" data-act="svvalidate" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">E-mail règlement</button><button class="btn go" data-act="svpaid" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Payée / en cours</button>')+(paid?'<button class="btn go" data-act="svdeliver" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Livrer</button>':'<span class="pill late">Livraison bloquée avant paiement</span>')+'<button class="btn ghost" data-act="svrefuse" data-email="'+esc(s.email)+'" data-id="'+esc(s.id||'')+'">Refuser</button></div></div>'}
 function card(title,rows,empty){return '<h2>'+title+'</h2><div class="card">'+(rows.length?rows.join(''):'<p class="empty">'+empty+'</p>')+'</div>'}
 function render(){if(!D)return;const p=pending(),todo=totalTodo();
  $('#navCnt').textContent=todo;
@@ -1314,7 +1372,7 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
   +card('Versements faits aux créateurs',D.payouts.map(x=>'<div class="row"><div><b>'+esc(x.email)+'</b><small>'+quand(x.paidAt||x.at)+(x.reference?' · référence '+esc(x.reference):'')+'</small></div><div class="price">'+eur(x.amount)+'</div></div>'),'Aucun versement pour le moment.');
  }
  if(tab==='comptes'){
-  h=card('Comptes ('+D.accounts.length+')',D.accounts.filter(a=>matchQ(a.email+' '+(a.name||''))).map(a=>'<div class="row"><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+' · inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+' · '+a.jeux+' jeu(x) · '+a.achats+' achat(s)</small>'+(a.premium?'<span class="pill ok">Premium</span> ':'')+(a.suspendu?'<span class="pill late">Suspendu</span>':'')+'</div><div class="price">'+a.credits+'<small>crédits</small></div><div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 crédit</button><button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>'+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'),'Aucun compte.');
+  h=card('Comptes ('+D.accounts.length+')',D.accounts.filter(a=>matchQ(a.email+' '+(a.name||''))).map(a=>'<div class="row"><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+' · inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+' · '+a.jeux+' jeu(x) · '+a.achats+' achat(s)</small>'+(a.premium?'<span class="pill ok">Premium</span> ':'')+(a.suspendu?'<span class="pill late">Suspendu</span>':'')+'</div><div class="price">'+a.credits+'<small>tokens IA</small></div><div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button><button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>'+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'),'Aucun compte.');
  }
  if(tab==='jeux'){
   h=card('Jeux des créateurs en vente',D.listings.filter(l=>matchQ(l.title+' '+l.creator)).map(l=>'<div class="row"><div><b>'+esc(l.title)+'</b><small>par '+esc(l.creator)+' · '+l.sales+' vente(s) · '+eur(l.creatorEarnings)+' gagnés par le créateur</small>'+(l.status==='approved'?'<span class="pill ok">En vente</span>':l.status==='pending'?'<span class="pill wait">En attente de validation</span>':'<span class="pill late">'+esc(l.status)+'</span>')+'</div><div class="price">'+eur(l.price)+'</div>'+(l.status==='pending'?'<div class="btns"><button class="btn go" data-act="approve" data-id="'+esc(l.id)+'">Approuver</button><button class="btn ghost" data-act="refuse" data-id="'+esc(l.id)+'">Refuser</button></div>':'')+'</div>'),'Aucun jeu de créateur.')
@@ -1339,10 +1397,10 @@ document.addEventListener('click',async e=>{
  if(act==='refuse'){const reason=prompt('Motif du refus :')||'';await action({action:'marketRefuse',listingId:id,reason:reason})}
  if(act==='bugdone')await action({action:'bugDone',bugId:id});
  if(act==='servicedone')await action({action:'serviceDone',email:email,index:+b.dataset.index});
- if(act&&act.indexOf('sv')===0){const map={svvalidate:'validée — paiement à régler',svpaid:'payée — en cours',svdeliver:'livrée',svrefuse:'refusée'};const note=prompt(act==='svvalidate'?'Instructions de règlement à envoyer au client par e-mail (hors Polar) :':act==='svpaid'?'Référence du règlement reçu :':act==='svdeliver'?'Note de livraison (optionnel) :':'Motif du refus :')||'';const j=await action({action:'serviceStatus',email:email,serviceId:id,status:map[act],note:note});if(j&&j.ok)alert(j.msg||'Client prévenu par e-mail.')}
+ if(act&&act.indexOf('sv')===0){const map={svvalidate:'validée — paiement à régler',svpaid:'payée — en cours',svdeliver:'livrée',svrefuse:'refusée'};const note=prompt(act==='svvalidate'?'Instructions de règlement à envoyer au client par e-mail :':act==='svpaid'?'Référence du règlement reçu :':act==='svdeliver'?'Note de livraison (optionnel) :':'Motif du refus :')||'';const j=await action({action:'serviceStatus',email:email,serviceId:id,status:map[act],note:note});if(j&&j.ok)alert(j.msg||'Client prévenu par e-mail.')}
  if(act==='sellervalidate')await action({action:'sellerValidate',email:email});
  if(act==='sellerrefuse')await action({action:'sellerRefuse',email:email});
- if(act==='credit'){if(confirm('Ajouter 1 crédit à '+email+' ?'))await action({action:'credit',amount:1,email:email})}
+ if(act==='credit'){if(confirm('Ajouter 1 000 tokens IA à '+email+' ?'))await action({action:'credit',amount:1000,email:email})}
  if(act==='unlock'){if(confirm('Offrir le premium à '+email+' ?'))await action({action:'unlock',email:email})}
  if(act==='suspend'){if(confirm('Suspendre '+email+' 7 jours ?'))await action({action:'suspend',email:email})}
  if(act==='reactivate')await action({action:'reactivate',email:email});
@@ -1627,7 +1685,7 @@ function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && fa
 const helloLog = new Map(); // ip -> [timestamps] anti-spam connexions/codes
 wss.on('connection', (ws, req) => {
   const ip0 = ipOf(req), org = String(req.headers.origin || '');
-  if (org) { let okOrg = false; try { okOrg = new URL(org).host === String((req.headers['x-forwarded-host'] || req.headers.host) || ''); } catch (e) { } if (!okOrg) { try { ws.close(1008); } catch (e) { } return; } } // anti cross-site WebSocket
+  if (org) { let okOrg = false; try { okOrg = new URL(org).host === String(req.headers.host || ''); } catch (e) { } if (!okOrg) { try { ws.close(1008); } catch (e) { } return; } } // anti cross-site WebSocket
   const now0 = Date.now(), hl = (helloLog.get(ip0) || []).filter(x => now0 - x < 60000); hl.push(now0); helloLog.set(ip0, hl);
   let sameIp = 0; for (const c of conns.values()) if (c.ip === ip0) sameIp++;
   if (hl.length > 40 || sameIp >= 20 || conns.size >= 300) { try { ws.close(1013); } catch (e) { } return; }
@@ -3450,50 +3508,45 @@ function pubHandle(ws, c, m) {
       pubSyncRoom(r); break;
     }
     case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
-    case 'pubGen': { /* v314 garde-fous : compte requis, promptGuard (rate/busy/quota global), credit reserve atomiquement avant l'appel IA, rembourse si aucun resultat */
+    case 'pubGen': { /* v318 tokens : compte requis, promptGuard, debit reel usageMetadata apres resultat, echec = 0 token */
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Seul l’hôte peut créer des questions de quiz pour ce salon.' }); return; }
       if (m.ownKey) { send(ws, { t: 'pubErr', msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); return; }
-      if (!c.account) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Connecte-toi d’abord : la génération (crédits ou ta clé IA) est attachée à ton compte.' }); return; }
+      if (!c.account) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Connecte-toi d’abord : la génération (tokens ou ta clé IA) est attachée à ton compte.' }); return; }
       const ownItems = Array.isArray(m.ownItems) ? m.ownItems.slice(0, 12) : null, theme = pubTxt(m.theme, 60), sim = testModeConn(c);
       const useCredit = !sim && !ownItems && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Plus de crédits : achète 20 générations (4,90 €) ou colle ta propre clé IA ci-dessus.' }); return; }
+      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Plus de tokens : 20 000 tokens pour 4,90 € (environ 1 000 par génération), ou colle ta propre clé IA ci-dessus.' }); return; }
       if (!theme) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Écris d’abord le thème du quiz.' }); return; }
       if (!Array.isArray(r.custom.q)) r.custom.q = [];
       if (r.custom.q.length >= 20) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Limite atteinte pour ce salon (20 créations).' }); return; }
       const dayKey = new Date().toISOString().slice(0, 10);
-      if (ownItems && !sim) { const st = c.account.ownKeySalon || { day: '', n: 0 }; if (st.day === dayKey && st.n >= 10) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Limite clé perso salon atteinte (10 générations/jour par compte) : utilise tes crédits ou réessaie demain.' }); return; } }
+      if (ownItems && !sim) { const st = c.account.ownKeySalon || { day: '', n: 0 }; if (st.day === dayKey && st.n >= 10) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Limite clé perso salon atteinte (10 générations/jour par compte) : utilise tes tokens ou réessaie demain.' }); return; } }
       const guard = promptGuard(c.account, theme, c.ip, r.id, sim || !!ownItems);
       if (guard.err) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ ' + guard.err }); return; }
-      let reserved = false;
-      if (useCredit) { /* reservation synchrone : aucun double depensage en parallele, busy lock du guard en plus */
-        if ((c.account.credits | 0) <= 0) { guard.release(); send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Plus de crédits.' }); return; }
-        creditMove(c.account, -1, 'génération salon (réservé)', guard.creditType); reserved = true;
-        send(ws, { t: 'account', account: accPub(c.account) });
-      }
+      if (useCredit && (c.account.credits | 0) <= 0) { guard.release(); send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Plus de tokens.' }); return; }
       send(ws, { t: 'pubGenStatus', busy:true, msg: '⏳ Création des 10 questions de quiz sur « ' + theme + ' »…' });
       (async () => {
         let added = 0;
         try {
           const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
           const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
-          let items = null;
+          let items = null, usage = 0;
           if (sim) items = simGenItems('q', theme, 10);
           else if (ownItems) items = ownItems;
-          else for (const model of GMODELS) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
+          else for (const model of GMODELS) { const rr = await gPost(model, body, ''); if (rr.status === 200) { usage = usageTokens(rr.j && rr.j.usageMetadata); try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const a = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(a)) items = a; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
           if (items) for (const it of items) { if (r.custom.q.length >= 20) break; const q = pubTxt(it && it.q, 140), good = pubTxt(it && it.good, 60), bad = pubArr(it && it.bad, 3, 60); if (q.length < 5 || !good || bad.length < 3) continue; r.custom.q.push({ id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen', q, good, bad, label: q }); added++; }
           if (!added) {
-            if (reserved) { creditMove(c.account, 1, 'Remboursement génération salon sans résultat', guard.creditType); reserved = false; send(ws, { t: 'account', account: accPub(c.account) }); }
             promptDone(c.account, false, 'pubGen sans resultat', sim || !!ownItems);
-            send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Aucune question utilisable, aucun crédit consommé. Réessaie.' });
+            send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Aucune question utilisable, 0 token consommé. Réessaie.' });
             return;
           }
+          const debited = useCredit ? debitTokens(c.account, usage, 'Questions de quiz du salon', guard.creditType) : 0;
+          if (useCredit) send(ws, { t: 'account', account: accPub(c.account) });
           if (ownItems && !sim) { const st = c.account.ownKeySalon && c.account.ownKeySalon.day === dayKey ? c.account.ownKeySalon : { day: dayKey, n: 0 }; st.n++; c.account.ownKeySalon = st; accSave(); }
           promptDone(c.account, true, 'pubGen ' + theme, sim || !!ownItems); /* quota global seulement si cle serveur (credit) */
-          send(ws, { t: 'pubGenStatus', busy:false, msg: '✔ ' + added + ' questions de quiz ajoutées à ce salon' + (sim ? ' (Mode test admin — IA simulée, aucun crédit consommé)' : useCredit ? ' (1 crédit utilisé, reste ' + c.account.credits + ')' : ' avec ta clé') + '. Choisis « Questions éclair » pour jouer avec.' });
+          send(ws, { t: 'pubGenStatus', busy:false, msg: '✔ ' + added + ' questions de quiz ajoutées à ce salon' + (sim ? ' (Mode test admin — IA simulée, 0 token)' : useCredit ? ' (' + fmtTok(debited) + ' tokens utilisés, reste ' + fmtTok(c.account.credits) + ' tokens)' : ' avec ta clé') + '. Choisis « Questions éclair » pour jouer avec.' });
           pubSyncRoom(r);
         } catch (e) {
-          if (reserved) { try { creditMove(c.account, 1, 'Remboursement génération salon en erreur', guard.creditType); } catch (e2) {} }
-          send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Génération impossible, aucun crédit consommé. Réessaie.' });
+          send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Génération impossible, 0 token consommé. Réessaie.' });
         } finally { guard.release(); }
       })();
       break;
@@ -3521,21 +3574,21 @@ function pubHandle(ws, c, m) {
       if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
       const sim = testModeAcc(c.account);
       const useCredit = !sim && !ownItems && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de crédits : 20 générations pour 4,90 €, ou crée ton jeu avec ta clé IA depuis l’accueil (elle reste dans ton navigateur).' }); return; }
+      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de tokens : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou crée ton jeu avec ta clé IA depuis l’accueil (elle reste dans ton navigateur).' }); return; }
       if ((c.account.games || []).length >= 20) { send(ws, { t: 'pubErr', msg: 'Maximum 20 jeux privés sauvegardés par compte.' }); return; }
       if (ownItems && !sim && ownKeyRightErr(c.account)) { send(ws, { t: 'pubErr', msg: ownKeyRightErr(c.account) }); return; }
       const guard = promptGuard(c.account, prompt, c.ip, r.id, sim || !!ownItems); if (guard.err) { send(ws, { t: 'pubErr', msg: guard.err }); return; }
       send(ws, { t: 'pubErr', msg: '⏳ Création + partie simulée de test…' });
       (async () => { try {
         const game = await promptGenerate(prompt, sim ? null : ownItems, useCredit, null, sim);
-        if (!game || game.error) { promptDone(c.account, false, 'salon génération échouée', sim || !!ownItems); send(ws, { t: 'pubErr', msg: (game && game.error) || 'Jeu non jouable : aucun crédit consommé. Reformule ou régénère.' }); return; }
-        if (useCredit) creditMove(c.account, -1, 'Création jeu par prompt (salon)', guard.creditType);
+        if (!game || game.error) { promptDone(c.account, false, 'salon génération échouée', sim || !!ownItems); send(ws, { t: 'pubErr', msg: (game && game.error) || 'Jeu non jouable : 0 token consommé. Reformule ou régénère.' }); return; }
+        const debited = useCredit ? debitTokens(c.account, game.usageRaw, 'Création jeu par prompt (salon)', guard.creditType) : 0; game.tokensUsed = debited;
         if (ownItems && !sim) c.account.ownKeyCreations = ownKeyCount(c.account) + 1;
         c.account.games = c.account.games || []; c.account.games.unshift(game); promptDone(c.account, true, game.title, sim || !!ownItems);
         const garr = r.custom[game.kind]; if (Array.isArray(garr)) for (const it of game.items) { if (garr.length >= 20) break; garr.push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); }
         if (!r.cfg.games.includes(game.game) && gameAllowed(r, game.game)) r.cfg.games.push(game.game);
         send(ws, { t: 'account', account: accPub(c.account) });
-        send(ws, { t: 'pubErr', msg: '✔ « ' + game.title + ' » créé, testé en simulation, privé dans ton compte et ce salon.' + (sim ? ' Mode test admin — IA simulée, aucun crédit consommé.' : '') + (game.game === 'draw' && !hostPremium(r) ? ' Dessine-moi est premium : débloque-le pour le lancer.' : '') });
+        send(ws, { t: 'pubErr', msg: '✔ « ' + game.title + ' » créé, testé en simulation, privé dans ton compte et ce salon.' + (sim ? ' Mode test admin — IA simulée, 0 token.' : useCredit ? ' ' + fmtTok(debited) + ' tokens utilisés, reste ' + fmtTok(c.account.credits) + ' tokens · 2 retouches IA incluses.' : '') + (game.game === 'draw' && !hostPremium(r) ? ' Dessine-moi est premium : débloque-le pour le lancer.' : '') });
         pubSyncRoom(r);
       } finally { guard.release(); } })();
       break;
