@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v341';
+const APP_VER='Version 26/12 · v344';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1688,12 +1688,12 @@ function wzNav(spaceName,dir){
 }
 function wzValidFam(step){if(!lobby||!lobby.cfg)return false;
  if(step===0)return (lobby.total||0)>=1;
- if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on);
+ if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on)||document.querySelectorAll('#wzfam .wzscr.on .wtile.sel').length>0; /* v344 Suivant des un jeu choisi, sans attendre le serveur */
  if(step===2)return !wzNeedThemes(lobby.cfg.themes)||lobby.cfg.themes.some(t=>t.on&&!t.na);
  return true}
 function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot=pubRoom.players.length;
  if(step===0)return tot>=1;
- if(step===1)return (cfg.games||[]).length>0;
+ if(step===1)return (cfg.games||[]).length>0||document.querySelectorAll('#wzpub .wzscr.on .wtile.sel').length>0;
  if(step===2)return !wzNeedThemes(cfg.themes)||(cfg.themes||[]).some(t=>t.on&&!t.na);
  return true}
 function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
@@ -1709,7 +1709,7 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
  const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=((r.id==='dames'||r.id==='echecs')&&tot>2)||(r.id==='poker'&&tot>10)||(r.id==='mots'&&tot>1),ok=!few&&!(r.na&&!isMgr);
   const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?(r.id==='mots'?'solo seulement':r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"',GJ_UNIT[r.id]?'NOUVEAU JEU':'').replace('class="wtile','class="wtile illus'+(isMgr?'':' ro'))});
  const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}}; /* redessiner pendant qu'on touche faisait « perdre » le toucher */
- if(s2){const old=s2.querySelector('.wzgames'),sc=old?old.scrollTop:0;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.querySelector('.wzgames').scrollTop=sc}
+ if(s2){const sc=s2.scrollTop;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
   +cfg.themes.map(t=>{const prop=(cfg.proposals||[]).filter(x=>x.themes.includes(t.id)).map(x=>x.name);return wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,t.na,prop.length?'💡 '+esc(prop.join(', ')):'','data-wtheme="'+t.id+'"')}).join('')+'</div>'
   +(isMgr?'<div class="wzbar"><button class="pubchip" data-wzall="1">TOUT ACTIVER</button><button class="pubchip" data-wzall="0">TOUT DÉSACTIVER</button></div>':''));
@@ -1721,9 +1721,10 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
   +(selGames.some(r=>['quiz','dames','echecs','poker'].includes(r.id))?'<div class="wzlab">Difficulté</div><div class="wzseg df">'+lvn.map((t,k)=>'<button data-wlv="'+k+'" class="'+((cfg.level||0)===k?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+t+'</button>').join('')+'</div>':'')
   +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b>'+(wzNeedThemes(cfg.themes)?'<br>🏷️ '+esc(cfg.themes.filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):'')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b></div>'
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>');
- wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',games:b.dataset.wzg})});
- wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',round:b.dataset.wgame})});
- wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';send({t:'cfg',theme:b.dataset.wtheme})});
+ const wzFootUpd=()=>{const nb=wz.querySelector('[data-wz="next"]');if(nb&&wzF<3)nb.disabled=!wzValidFam(wzF)};
+ wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(!isMgr)return;const on=b.dataset.wzg==='all';wz.querySelectorAll('[data-wgame]:not(:disabled)').forEach(t=>t.classList.toggle('sel',on));wzFootUpd();send({t:'cfg',games:b.dataset.wzg})});
+ wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';wzFootUpd();send({t:'cfg',round:b.dataset.wgame})});
+ wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');const p=b.closest('.wzscr');if(p)p._h='';wzFootUpd();send({t:'cfg',theme:b.dataset.wtheme})});
  wz.querySelectorAll('[data-wzall]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',theme:'x',all:b.dataset.wzall==='1',none:b.dataset.wzall!=='1'})});
  wz.querySelectorAll('[data-wparties]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',parties:+b.dataset.wparties})});
  wz.querySelectorAll('[data-wlv]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',level:+b.dataset.wlv})});
@@ -1745,6 +1746,13 @@ function wzBuildFam(st){
  ['.lstat','.caro'].forEach(sel=>{const n=st.querySelector(sel);if(n)s1.append(n)});
  const minis=el('div','wzminis');minis.id='wzminis';CH.forEach((c,k)=>{const b=el('button','wzmini','<img src="'+src(c.id)+'" alt="'+esc(c.nick)+'">');b.style.setProperty('--c',c.color);b.title=c.nick;b.setAttribute('aria-label','Personnage '+c.nick);b.onclick=()=>{const c=lobby&&lobby.cards[k];if(c&&c.bot&&isMgr){send({t:'bot',k});return}caroK=k;updateCaro();wzMiniSync();pickChar(k)};minis.append(b)});s1.append(minis);
  ['#botcount','#myname','#rolep'].forEach(sel=>{const n=st.querySelector(sel);if(n)s1.append(n)});
+ const famTiles=el('div','gjfam-tiles');famTiles.innerHTML=[['🎮','Mes parties'],['🔔','Notifications'],['📱','Installer l’app'],['⚙️','Paramètres'],['🛠️','Admin']].map(t=>'<button class="gjfam-tile" data-famtile="'+t[1]+'"><span>'+t[0]+'</span><b>'+t[1]+'</b></button>').join('');
+ famTiles.querySelectorAll('[data-famtile]').forEach(b=>b.onclick=()=>{const k=b.dataset.famtile;
+  if(k==='Paramètres'||k==='Admin'){const g=$('#gear');if(g)g.click();return}
+  if(k==='Notifications'){const n=document.getElementById('notifbar');if(n){n.classList.add('on');n.style.display='flex'}else{const g=$('#gear');if(g)g.click()}return}
+  if(k==='Installer l’app'){const n=document.getElementById('pwab');if(n){n.classList.add('on');n.style.display='flex'}return}
+  const f=document.querySelector('.wzfoot');if(f)f.scrollIntoView({behavior:'smooth'})});
+ s1.append(famTiles);
  const chat=el('div','wzbar');chat.id='wzbarChat';chat.innerHTML='<div style="flex:1"><b>🎤 Chat salon famille</b><small id="wzfamchatstate">Coupé · parlez-vous pendant le choix</small></div><button class="chatbtn" id="wzfamchat">ACTIVER</button>';
  chat.querySelector('#wzfamchat').onclick=()=>{if(isMgr)send({t:'cfg',round:'voice'})};
  s1.append(chat);
@@ -2260,8 +2268,14 @@ function gjServiceForm(kind){
   go.disabled=false};
 }
 
+/* v342 profil dashboard : photo reelle prioritaire, pilule haut droite, tuiles, aucun gros bouton Mon espace */
+function gjMeName(){return (pubProfile&&pubProfile.name)||(gjAccount&&(gjAccount.name||gjAccount.email))||'Joueur'}
+function gjMePhoto(){return (pubProfile&&pubProfile.photo)||''}
+function gjMeFace(cls){const ph=gjMePhoto();return ph?`<img class="${cls}" src="${ph}" alt="">`:`<span class="${cls} gjme-emo">${pubEsc((pubProfile&&pubProfile.avatar)||'🦊')}</span>`}
+function gjMePillHtml(){if(!gjAccount)return '';return `<button class="gjme-pill" id="gjMeTop" title="Mon espace">${gjMeFace('gjme-pic')}<span>${pubEsc(gjMeName())}</span><span aria-hidden="true">⌄</span></button>`}
 function gjAccountHtml(){
- if(gjAccount)return `<div class="gjacc gjlogged"><div><b>${pubEsc(gjAccount.name||gjAccount.email)}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjTokens()} tokens IA</small></div>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Dashboard admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div><button class="btn gjwide" id="gjDash">👤 Mon espace</button><div id="gjDashOut"></div>`;
+ if(gjAccount){const tiles=[['jeux','🎮','Mes jeux','Créés par toi'],['biblio','📚','Bibliothèque','Jeux que tu possèdes'],['achats','🧾','Achats','Historique des paiements'],['ventes','💶','Ventes','70 % pour toi'],['tokens','✨','Tokens IA',gjTokens()+' tokens'],['params','⚙️','Paramètres','Caméra · son']];
+  return `<section class="gjme-card" id="gjMeCard"><div class="gjme-head">${gjMeFace('gjme-big')}<div class="gjme-id"><b>${pubEsc(gjMeName())}</b><small>${gjAccount.premium?'Premium débloqué':'Compte gratuit'} · ✨ ${gjTokens()} tokens IA</small><div class="gjme-links"><button class="gjtextlink" id="gjMeEdit">Modifier mon profil</button>${gjAccount.isAdmin?'<a class="gjtextlink" href="/admin" style="font-weight:900">🛠️ Admin</a>':''}<button class="gjtextlink" id="gjOut">Se déconnecter</button></div></div></div><div class="gjme-grid">${tiles.map(t=>`<button class="gjme-tile" data-dash="${t[0]}"><span class="gjme-e">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</div><div id="gjDashOut"></div></section>`;}
  const cfg=gjCfg||{google:false,emailLogin:false},known=!!gjCfg;
  const emailForm=cfg.emailLogin?`<div class="gjemailform"><input class="nin2" id="gjEmail" type="email" placeholder="ton@email.fr" autocomplete="email"><input id="gjWebsite" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true"><button class="btn gjmail" id="gjMailBtn">Recevoir mon lien de connexion</button></div>`:'';
  const googleBtn=cfg.google?`<a class="btn gjgoogle" href="/auth/google">Continuer avec Google</a>`
@@ -2342,28 +2356,30 @@ function gjBindPrompt(){
   try{const q=(($('#gjCatSearch')||{}).value||'').trim();const j=await(await fetch('/market/catalog'+(q?'?q='+encodeURIComponent(q):''))).json();out.innerHTML=j.listings.length?j.listings.map(l=>'<div class="gjlisting gjshop"><img class="gjshopimg" src="'+pubEsc((l.visual&&l.visual.illus)||'/illus-qui.jpg')+'" alt=""></a><div class="gjshopbody"><div class="gjshoptop"><b>'+pubEsc(l.title)+'</b><span class="gjshopbadge">NOUVEAU JEU</span></div><small>'+pubEsc(l.label||'')+(l.sales?' · '+l.sales+' vente'+(l.sales>1?'s':''):'')+(l.rating?' · ★ '+l.rating+'/5':'')+'</small><div class="gjshoprow"><span class="gjprice">'+(l.price/100).toFixed(2).replace('.',',')+' €</span><span class="gjlistingacts"><a href="/jeu/'+l.slug+'" target="_blank" rel="noopener">Démo</a><button class="gjbuy" data-mbuy="'+l.id+'">Acheter</button><button data-mreport="'+l.id+'">Signaler</button></span></div></div></div>').join(''):'<div class="gjempty">Aucun jeu validé en vente pour le moment.<br><small>Crée ton jeu, puis propose-le depuis « Mes jeux privés ».</small></div>';
    out.querySelectorAll('[data-mbuy]').forEach(b=>b.onclick=async()=>{if(!gjAccount){try{localStorage.setItem('gj_pending_market',b.dataset.mbuy)}catch(e){}gjAuthMsg='Connecte-toi pour payer : ton achat sera rattaché à ton compte.';buildHome();gjScrollLogin();return}const r=await fetch('/market/buy',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mbuy})});const j=await r.json();if(j.checkoutUrl){mmsg(j.msg);window.open(j.checkoutUrl,'_blank')}else mmsg(j.msg||'Réessaie.')});
    out.querySelectorAll('[data-mreport]').forEach(b=>b.onclick=async()=>{const text=window.prompt('Motif du signalement :')||'';if(!text)return;const r=await fetch('/market/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({listingId:b.dataset.mreport,text})});const j=await r.json();mmsg(j.msg)});}catch(e){out.innerHTML='<div class="gjempty">Boutique impossible à charger.</div>'}};if(cat){cat.onclick=loadCat;loadCat();const cs=$('#gjCatSearch');if(cs)cs.oninput=()=>{clearTimeout(cs._t);cs._t=setTimeout(loadCat,350)}}
- const dash=$('#gjDash');if(dash)dash.onclick=async()=>{const out=$('#gjDashOut');if(!gjAccount){mmsg('Connecte-toi pour voir ton dashboard.');return}
+ const dash={click:()=>gjDashLoad()};window.gjDashLoad=async(section)=>{const out=$('#gjDashOut');if(!out||!gjAccount)return;
   out.innerHTML='<div class="gjempty">Chargement…</div>';
   try{const j=await(await fetch('/me/dashboard',{headers:{Authorization:'Bearer '+gjTok()}})).json();if(!j.ok){out.innerHTML='<div class="gjempty">'+pubEsc(j.msg||'Indisponible')+'</div>';return}
    const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
    out.innerHTML='<div class="gjcreator">'
-   +'<div class="gjstats"><div><b>'+fmtTok(j.credits.total)+'</b><small>tokens IA restants</small></div><div><b>'+(j.account.premium?'Premium':'Gratuit')+'</b><small>ton accès</small></div><div><b>'+j.library.created.length+'</b><small>jeux créés</small></div></div>'
+   +'<div class="gjempty" id="gjSecTokens"><b>✨ Tokens IA</b><br>'+fmtTok(j.credits.total)+' tokens restants · '+(j.account.premium?'Premium débloqué':'Compte gratuit')+'</div>'
+   +'<div class="gjempty" id="gjSecJeux"><b>🎮 Mes jeux</b><br>'+(j.library.created.length?j.library.created.map(g=>pubEsc(g.title)).join(', '):'Aucun jeu créé pour le moment.')+'</div>'
    +'<div class="gjempty"><b>🏆 Mes résultats</b><br>'+(j.stats.length?j.stats.map(x=>pubEsc(x.name)+' : '+x.wins+' victoire(s) · '+x.losses+' défaite(s)').join('<br>'):'Pas encore de partie connectée : tes victoires/défaites par jeu apparaîtront ici.')+'</div>'
-   +'<div class="gjempty"><b>🎮 Ma bibliothèque</b><br>Communs : '+j.library.common.map(g=>pubEsc(g.name)).join(', ')
+   +'<div class="gjempty" id="gjSecBiblio"><b>📚 Bibliothèque — jeux que tu possèdes</b><br>Communs : '+j.library.common.map(g=>pubEsc(g.name)).join(', ')
    +'<br>Premium : '+j.library.premium.map(g=>pubEsc(g.name)+(g.unlocked?' ✔':' 🔒')).join(', ')
    +(j.library.created.length?'<br>Créés : '+j.library.created.map(g=>pubEsc(g.title)).join(', '):'')
    +(j.library.bought.length?'<br>Jeux à l’unité achetés (hors premium) : '+j.library.bought.map(g=>pubEsc(g.title)).join(', '):'')+'</div>'
    +gjPersoHtml(j.versions||[])+(j.account.premium?'':'<button class="btn gjwide" data-buy="premium">Débloquer les jeux premium — 7,90 €</button>')
    +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 000 tokens IA — 4,90 €</button>'
-   +'<div class="gjempty"><b>🧾 Mes achats</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
+   +'<div class="gjempty" id="gjSecAchats"><b>🧾 Achats — historique des paiements</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
    +((j.services&&j.services.length)?'<div class="gjempty"><b>🛠️ Mes retouches / sur-mesure</b><br>'+j.services.slice().reverse().map(s=>pubEsc(s.kind==='retouche'?'Retouche':'Sur-mesure')+' · '+eur(s.price)+' · <b>'+pubEsc(s.status)+'</b>'+(s.gameTitle?' · '+pubEsc(s.gameTitle):'')+'<br><small>'+pubEsc(s.payment||'')+(s.history&&s.history.length?' · '+pubEsc(s.history[s.history.length-1].note||''):'' )+'</small>'+(s.status==='livrée'&&(s.revisions|0)<1?' <button class="gjtextlink" data-svrev="'+s.id+'">Demander ma révision incluse</button>':'')+(['demande reçue','paiement à régler','validée — paiement à régler'].includes(s.status)?' <button class="gjtextlink" data-svcancel="'+s.id+'">Annuler</button>':'')).join('<br>')+'</div>':'')
-   +(j.creator&&j.creator.listings.length?'<div class="gjempty"><b>🛍️ Mes ventes</b><br>'+j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut)+'</div>':'')
+   +'<div class="gjempty" id="gjSecVentes"><b>💶 Ventes</b><br>'+(j.creator&&j.creator.listings.length?j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut):'Aucune vente pour le moment. Crée un jeu, vends-le, garde 70 %.')+'</div>'
    +'<div class="gjempty">📷🎚 Webcam et son : bouton ⚙️ Paramètres, jauges sons/voix/micro appliquées tout de suite.</div>'
    +(j.isAdmin?'<a class="btn gjwide" href="/admin">🛠️ Dashboard admin (gratuit total)</a>':'')
    +'</div>';
    out.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>gjBuy(b.dataset.buy));gjBindPerso();
    out.querySelectorAll('[data-svrev]').forEach(b=>b.onclick=async()=>{const description=window.prompt('Que faut-il réviser ? (1 révision incluse, sans frais)')||'';if(description.trim().length<8)return;const r=await fetch('/service/revision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({serviceId:b.dataset.svrev,description})});const j2=await r.json();alert(j2.msg||'Réessaie.');if(j2.ok)dash.click()});
    out.querySelectorAll('[data-svcancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Annuler cette demande ? Rien n’a été débité.'))return;const r=await fetch('/service/cancel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({serviceId:b.dataset.svcancel})});const j2=await r.json();alert(j2.msg||'Réessaie.');if(j2.ok)dash.click()});
+   const sec={jeux:'gjSecJeux',biblio:'gjSecBiblio',achats:'gjSecAchats',ventes:'gjSecVentes',tokens:'gjSecTokens'}[section];const el2=sec&&document.getElementById(sec);if(el2)el2.scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){out.innerHTML='<div class="gjempty">Dashboard impossible à charger.</div>'}};
  const mine=$('#gjMine');if(mine)mine.onclick=async()=>{const out=$('#gjMarketOut');if(!gjAccount){mmsg('Connecte-toi pour ouvrir ton espace créateur.');return}
   out.innerHTML='<div class="gjempty">Chargement…</div>';
@@ -2383,6 +2399,9 @@ function gjBindPrompt(){
   try{const r=await fetch('/bug/report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify({text,log:navigator.userAgent,gameId:(gjAccount&&gjAccount.games&&gjAccount.games[0]&&gjAccount.games[0].id)||''})});const j=await r.json();if(j.account)gjAccount=j.account;try{const pb=localStorage.getItem('gj_pending_buy');if(pb&&gjAccount){localStorage.removeItem('gj_pending_buy');setTimeout(()=>gjBuy(pb),600)}}catch(e){}msg(j.msg);}catch(e){msg('Signalement impossible, réessaie.')}};}
 
 function gjBindAccount(){
+ document.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{if(b.dataset.dash==='params'){const g=$('#gear');if(g)g.click();return}if(window.gjDashLoad)gjDashLoad(b.dataset.dash);else{const c=$('#gjMeCard');if(c)c.scrollIntoView({behavior:'smooth'})}});
+ const pill=$('#gjMeTop');if(pill)pill.onclick=()=>{const c=$('#gjMeCard');if(c){c.scrollIntoView({behavior:'smooth',block:'start'});if(window.gjDashLoad)gjDashLoad()}else if(space!=='home'){space='home';buildHome();setTimeout(()=>{const c2=$('#gjMeCard');if(c2)c2.scrollIntoView({behavior:'smooth'})},350)}};
+ const ed=$('#gjMeEdit');if(ed)ed.onclick=()=>{pubDraft={name:(pubProfile&&pubProfile.name)||'',avatar:(pubProfile&&pubProfile.avatar)||'🦊',photo:(pubProfile&&pubProfile.photo)||''};pubPhotoErr='';pubEdit=true;if(space==='home'){send({t:'choose',space:'public'});setTimeout(()=>buildPublic(),60)}else buildPublic()};
  const et=$('#gjEmailToggle');if(et)et.onclick=()=>{gjEmailOpen=!gjEmailOpen;if(space==='home')buildHome();else if(pubRoom)buildPublicRoom();else buildPublic();const e=$('#gjEmail');if(e)e.focus()};
  const out=$('#gjOut');if(out)out.onclick=async()=>{ /* v314 logout : cookies serveur + jeton + profil local + intentions effaces */
   try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
@@ -2447,9 +2466,9 @@ function gjBindPerso(){
  const photo=$('#gjPersoPhoto');if(photo)photo.onchange=async()=>{const f=photo.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);msg('Photo prête.')}catch(e){msg('Photo refusée.')}};
  const audio=$('#gjPersoAudio');if(audio)audio.onchange=async()=>{const f=audio.files[0];if(!f)return;if(f.size>12*1024*1024){msg('Fichier trop gros.');return}try{gjPersoMedia.wav=await stSndFrom(await f.arrayBuffer());msg('Extrait prêt (6 s max).')}catch(e){msg('Audio refusé : essaie un autre fichier.')}};
  const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(body)});return r.json();};
- $('#gjPersoManual').onclick=async()=>{msg('Enregistrement…');try{const j=await post('/me/versions',{gameId:game.value,name:$('#gjPersoName').value,items:gjPersoParse(game.value,$('#gjPersoText').value)});msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{const d=$('#gjDash');if(d)d.click()},600);}catch(e){msg('Enregistrement impossible.')}};
- $('#gjPersoAi').onclick=async()=>{msg('Génération…');try{const j=await post('/me/versions/ai',{gameId:game.value,name:$('#gjPersoName').value,theme:$('#gjPersoTheme').value});msg(j.msg||'Réessaie.');if(j.ok&&j.account)gjAccount=j.account;if(j.ok)setTimeout(()=>{const d=$('#gjDash');if(d)d.click()},600);}catch(e){msg('Génération impossible, 0 token.')}};
- document.querySelectorAll('[data-persodel]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer cette version ?'))return;const j=await post('/me/versions/delete',{id:b.dataset.persodel});msg(j.ok?'Supprimée.':'Réessaie.');if(j.ok)setTimeout(()=>{const d=$('#gjDash');if(d)d.click()},400);});
+ $('#gjPersoManual').onclick=async()=>{msg('Enregistrement…');try{const j=await post('/me/versions',{gameId:game.value,name:$('#gjPersoName').value,items:gjPersoParse(game.value,$('#gjPersoText').value)});msg(j.msg||'Réessaie.');if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},600);}catch(e){msg('Enregistrement impossible.')}};
+ $('#gjPersoAi').onclick=async()=>{msg('Génération…');try{const j=await post('/me/versions/ai',{gameId:game.value,name:$('#gjPersoName').value,theme:$('#gjPersoTheme').value});msg(j.msg||'Réessaie.');if(j.ok&&j.account)gjAccount=j.account;if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},600);}catch(e){msg('Génération impossible, 0 token.')}};
+ document.querySelectorAll('[data-persodel]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer cette version ?'))return;const j=await post('/me/versions/delete',{id:b.dataset.persodel});msg(j.ok?'Supprimée.':'Réessaie.');if(j.ok)setTimeout(()=>{if(window.gjDashLoad)gjDashLoad('jeux')},400);});
 }
 function buildHome(){document.body.classList.remove('wiz');document.body.classList.toggle('pub',!!window._pubOnly);wzF=0;wzP=0;wzRoomId=null;selMusicSync();
  /* v303 lien d'invitation : entrée directe dans le salon, jamais l'accueil marketing */
@@ -2465,7 +2484,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  const services=[['Retouche humaine','Choisis ton jeu, décris, paie avant le travail','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
-  <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjAccount?`<span class="gjprofil"><span class="gjavatar">${pubEsc((gjAccount.name||gjAccount.email||'J').slice(0,1).toUpperCase())}</span>Mon profil</span>`:``}</div>
+  <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjMePillHtml()}</div>
   <div class="gjkicker">GÉNÈRE &amp; JOUE</div>
   <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
   <p class="gjlead">25 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
@@ -2510,11 +2529,10 @@ function pubProfileHtml(){
  if(pubProfile&&pubProfile.name&&!pubEdit){const pr=pubProfile;return `<div class="pubcard pubme"><div class="pubme-main">${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:`<span class="pubface">${pubEsc(pr.avatar||'🦊')}</span>`}<div><small>Tu joues en tant que</small><div class="pubmename">${pubEsc(pr.name)} <span class="toibadge">TOI</span></div></div></div><button class="gjtextlink" id="pubEditBtn">Modifier</button></div>`}
  const pr=pubDraft;
  return `<div class="pubcard pubprofile"><h2>Ton pseudo</h2>
- <div class="pubprofile-row"><span class="pubface big">${pubEsc(pr.avatar||'🦊')}</span><input class="nin2" id="pubName" maxlength="18" placeholder="Ton pseudo" value="${pubEsc(pr.name)}"></div>
- <details class="gjavatarbox"><summary>Changer d’avatar / ma photo</summary>
+ <div class="pubprofile-row">${pr.photo?`<img class="pubphoto pubphoto-big" src="${pr.photo}" alt="Ta photo">`:`<span class="pubface big">${pubEsc(pr.avatar||'🦊')}</span>`}<input class="nin2" id="pubName" maxlength="18" placeholder="Ton pseudo" value="${pubEsc(pr.name)}"></div>
+ <label class="publink pubphoto-link">📷 ${pr.photo?'Changer ma photo':'Ajouter ma photo (facultatif)'}<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
+ <details class="gjavatarbox"><summary>Ou choisir un avatar</summary>
   <div class="pubavatars">${['🦊','🐼','🤖','🦁','🐸','🦄','🐙','🦉'].map(a=>`<button class="pubav${pr.avatar===a?' on':''}" data-av="${a}">${a}</button>`).join('')}</div>
-  ${pr.photo?`<img class="pubphoto" src="${pr.photo}" alt="">`:''}
-  <label class="publink pubphoto-link">📷 Ajouter ma photo (facultatif)<input type="file" id="pubPhoto" accept="image/*" style="display:none"></label>
  </details>
  ${pubPhotoPending||pubPhotoErr?`<div class="help">${pubPhotoPending?'Photo en cours…':pubEsc(pubPhotoErr)}</div>`:''}</div>`;
 }
@@ -2610,7 +2628,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
  const st=$('#stage');lobbyBuilt=false;$('#ttl').textContent='SALONS';
  const open=pubRooms.filter(r=>r.phase==='lobby');
  st.innerHTML=`<div class="gjpage">
-  <div class="gjeyebrow">GÉNÈRE &amp; JOUE</div>
+  <div class="gjeyebrow gjeyebrow-row"><span>GÉNÈRE &amp; JOUE</span>${gjMePillHtml()}</div>
   <h1 class="gjpagetitle">Ton salon,<br><span>tes gens.</span></h1>
   ${pubOnline?`<div class="publive">● ${pubOnline} joueur${pubOnline>1?'s':''} en ligne</div>`:''}
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
@@ -2738,7 +2756,7 @@ function buildPublicRoom(){
  const rdel=$('#pubRoomDelete');if(rdel)rdel.onclick=()=>{if(confirm('Supprimer ce salon pour tout le monde ?'))send({t:'pubDelete'})};
  document.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>send({t:'pubHost',rid:b.dataset.host}));
  document.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>send({t:'pubCfg',[b.dataset.wzg==='all'?'allGames':'noGames']:true}));
- document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=e=>{e.preventDefault();gjBuy(b.dataset.buy)});document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){gjGamePage(b.dataset.pgame);return}b.classList.toggle('sel');send({t:'pubCfg',game:b.dataset.pgame})});
+ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=e=>{e.preventDefault();gjBuy(b.dataset.buy)});document.querySelectorAll('[data-pgame]').forEach(b=>b.onclick=()=>{if(b.dataset.locked){gjGamePage(b.dataset.pgame);return}b.classList.toggle('sel');const nb=document.querySelector('#wzpub [data-wz="next"]');if(nb)nb.disabled=!wzValidPub(wzP);send({t:'pubCfg',game:b.dataset.pgame})});
  document.querySelectorAll('[data-ptheme]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('sel');if(!on&&document.querySelectorAll('[data-ptheme].sel').length<=1)return;b.classList.toggle('sel',on);send({t:'pubCfg',theme:b.dataset.ptheme})});
  const pat=$('#pubAllThemes');if(pat)pat.onclick=()=>send({t:'pubCfg',allThemes:true});
  const pnt=$('#pubNoneThemes');if(pnt)pnt.onclick=()=>send({t:'pubCfg',noneThemes:true});
@@ -5102,8 +5120,8 @@ setInterval(()=>{const big=document.querySelector('.grimbig');
 let lastPlayers=-1;
 setInterval(()=>{try{
  const cards=document.querySelectorAll('#lanes .lane').length;
- if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted')
-  const _famN=/^jeuxtubiana\./.test(location.hostname);new Notification(_famN?'Tubiana Battle':'Génère & Joue',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:_famN?'/icon-game-512.png':'/icon-public.png',badge:_famN?'/badge-family.png':'/badge-public.png'});
+ if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted'){
+  const _famN=/^jeuxtubiana\./.test(location.hostname);new Notification(_famN?'Tubiana Battle':'Génère & Joue',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:_famN?'/icon-game-512.png':'/icon-public.png',badge:_famN?'/badge-family.png':'/badge-public.png'});}
  lastPlayers=cards;
 }catch(e){}},2000);
 async function pushSubscribe(){try{
@@ -6635,3 +6653,40 @@ document.addEventListener('click',function(e){
 <style>#wzpub .gjtiles .wtile{justify-content:flex-start!important;align-self:start!important;height:auto!important;gap:0!important}</style>
 <style>#wzpub .gjtiles .wtile.illus::before,.gjtiles .wtile.illus::before{content:none!important;display:none!important;height:0!important;padding:0!important}</style>
 <style>#wzpub .gjtiles.gjunitetiles{grid-template-columns:repeat(2,1fr)!important}@media(min-width:700px){#wzpub .gjtiles.gjunitetiles{grid-template-columns:repeat(4,1fr)!important}}.gjtiles .wtile .nm{height:auto!important;min-height:0!important;margin-top:0!important}</style>
+
+<style>
+/* v342 profil dashboard */
+.gjme-pill{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid #E2D2B8;background:#FFFBF1;border-radius:999px;padding:4px 12px 4px 4px;font-weight:800;font-size:13.5px;color:#241B12;cursor:pointer;max-width:55vw}
+.gjme-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gjme-pic{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}
+.gjme-emo{display:grid;place-items:center;background:#E7EFE2;font-size:19px}
+.gjeyebrow-row{display:flex;align-items:center;gap:10px}
+.gjme-card{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:22px;padding:16px;margin:14px auto;width:min(100%,640px);box-sizing:border-box;color:#241B12;text-align:left;box-shadow:0 6px 18px rgba(90,65,35,.10)}
+.gjme-head{display:flex;gap:14px;align-items:center}
+.gjme-big{width:76px;height:76px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #fff;box-shadow:0 2px 10px rgba(90,65,35,.25)}
+.gjme-big.gjme-emo{font-size:42px}
+.gjme-id{min-width:0}.gjme-id>b{font-size:21px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gjme-id small{color:#6E5C42;font-weight:700;display:block;margin:2px 0 6px}
+.gjme-links{display:flex;gap:14px;flex-wrap:wrap}
+.gjme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.gjme-tile{background:#FFFBF1;border:1px solid #E2D2B8;border-radius:16px;padding:13px;text-align:left;cursor:pointer;color:#241B12;font:inherit}
+.gjme-tile:active{border-color:#46604F;background:#E7EFE2}
+.gjme-e{font-size:23px;display:block}.gjme-tile b{display:block;margin:5px 0 1px;font-size:15px}.gjme-tile small{color:#6E5C42;font-weight:600}
+.pubphoto-big{width:76px;height:76px;margin:0;flex:none}
+.gjfam-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:12px 0}
+.gjfam-tile{background:#322652;border:1px solid #4a3a75;color:#f4efff;border-radius:16px;padding:12px 6px;cursor:pointer;font:inherit}
+.gjfam-tile span{font-size:22px;display:block}.gjfam-tile b{font-size:13px}
+@media(max-width:520px){.gjme-grid{grid-template-columns:repeat(2,1fr)}.gjme-big{width:62px;height:62px}}
+</style>
+
+<style>
+/* v343 scroll assistant famille/public : Quels jeux, themes, tous ecrans hors partie */
+body.wiz .wzscr.on{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding-bottom:10px;scrollbar-width:thin}
+body.wiz .wzscr>.wtiles,body.wiz .wzscr>.wzgames{flex:none!important;min-height:0}
+body.wiz .wtiles{grid-auto-rows:auto!important;align-content:start!important}
+body.wiz .wtile{min-height:84px}
+body.wiz .wtiles.th .wtile{min-height:64px}
+body:not(.game) #stage{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+body.game #stage{overflow:hidden!important}
+.wzfoot{flex:none!important}
+</style>
