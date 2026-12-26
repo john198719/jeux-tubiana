@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v327';
+const APP_VER='Version 26/12 · v328';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -3695,11 +3695,12 @@ function mgRender(c){
   const guessHtml=(ctl.options&&ctl.options.length?'<div class="minichoice guesschoice">'+ctl.options.map((x,n)=>'<button data-b="'+n+'"'+(ctl.locked===n?' class="sel"':'')+(ctl.locked!=null?' disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>'+(ctl.locked!=null?'<div class="cmsg">✔ Réponse envoyée…</div>':''):'');
   if(k==='mime'){ /* v327 : mimeur en GRAND en webcam pour tous, secret seulement pour lui, autres devinent, spectateurs en petites tuiles en haut */
    const mePerf=!!ctl.mePerf, perfName=esc(ctl.perfName||'Le mimeur');
-   h='<div class="mimewrap"><div class="mimebig" id="mimeBig" data-camkey="'+esc(ctl.perfCam||'')+'" data-meperf="'+(mePerf?'1':'0')+'"><img id="mimeBigImg" alt=""><div class="mimeph" id="mimePh">'+(ctl.perfBot?'🤖 '+perfName+' mime…':mePerf?'📷 Active ta webcam pour mimer en grand devant tout le salon':'📷 En attente de la webcam de '+perfName+'…')+'</div><span class="mimename">🎭 '+(mePerf?'TOI — tu mimes !':perfName+' mime')+'</span></div>'
-    +(mePerf?'<div class="cmsg mimesecret">'+esc(ctl.secret||'')+'</div><div class="cmsg">🤫 Sans parler ! Les autres devinent.</div><button class="mimecambtn" id="mimeCamBtn" type="button">📷 ACTIVER MA WEBCAM</button>'
+   h='<div class="mimewrap"><div class="mimebig" id="mimeBig" data-camkey="'+esc(ctl.perfCam||'')+'" data-meperf="'+(mePerf?'1':'0')+'"><img id="mimeBigImg" alt=""><video id="mimeBigVid" muted playsinline autoplay></video><div class="mimeph" id="mimePh">'+(ctl.perfBot?'🤖 '+perfName+' mime…':mePerf?'📷 Ta webcam démarre… autorise-la si ton navigateur le demande':'📷 En attente de la webcam de '+perfName+'…')+'</div><span class="mimename">🎭 '+(mePerf?'TOI — tu mimes !':perfName+' mime')+'</span></div>'
+    +(mePerf?'<div class="cmsg mimesecret">'+esc(ctl.secret||'')+'</div><div class="cmsg">🤫 Sans parler ! Les autres devinent. Tu as 1 minute.</div>'
             :'<div class="cmsg">👀 Regarde '+perfName+' mimer, puis devine :</div>'+guessHtml)
     +(ctl.secs?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'')+'</div>';
-   setTimeout(()=>{const b=document.getElementById('mimeCamBtn');if(b)b.onclick=()=>{if(typeof camToggle==='function')camToggle()};if(typeof mimeBigSync==='function')mimeBigSync()},0);
+   /* v328 : camera automatique des le debut du mime, permission navigateur seulement, aucun bouton */
+   setTimeout(()=>{if(mePerf&&typeof camToggle==='function'&&(typeof camStream==='undefined'||!camStream)){const k=(ctl.perfCam||'')+'|'+(ctl.secret||'');if(window._mimeAutoKey!==k){window._mimeAutoKey=k;camToggle()}}if(typeof mimeBigSync==='function')mimeBigSync()},0);
   }else h='<div class="cmsg">'+esc(ctl.secret||'👀 Devine !')+'</div>'+(guessHtml||'<div class="cmsg">🎭 À toi de jouer, les autres devinent…</div>')+(ctl.secs?'<div class="mgbar"><i style="animation-duration:'+ctl.secs+'s"></i></div>':'');
  } /* v320 options + v327 mime webcam en grand */
  else if(k==='p4')h=duelBar(ctl.turn,ctl.turn?'À TOI DE JOUER':(ctl.foe||'Adversaire')+' réfléchit…',(ctl.turn?'👆 Touche une colonne':'À toi juste après')+' · tes jetons '+(ctl.tok===2?'🟡':'🔴'),ctl.foe)+'<div class="p4board"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:7px">'+(ctl.board||[]).map((v,n)=>'<button data-b="'+(n%7)+'" '+(ctl.turn?'':'disabled')+' style="aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 4px 8px #000a,0 2px 3px #0007;background:'+(v===1?'radial-gradient(circle at 35% 30%,#ffb3c1,#ff3b5c 55%,#b3002b)':v===2?'radial-gradient(circle at 35% 30%,#fff7ae,#ffd400 55%,#b8860b)':'radial-gradient(circle at 50% 45%,#f8fafc,#cbd5e1 70%,#64748b)')+'"></button>').join('')+'</div><div style="display:flex;justify-content:space-around;color:#fff;font-weight:900;margin-top:8px"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span></div></div>';
@@ -4781,7 +4782,8 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 <style>/* v327 Mime express : mimeur en grand, spectateurs petites tuiles */
 .mimewrap{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
 .mimebig{position:relative;width:min(94vw,520px);aspect-ratio:4/3;max-height:46vh;border-radius:18px;overflow:hidden;border:3px solid #b7a6f5;background:#17142b;box-shadow:0 10px 28px #0008}
-.mimebig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+.mimebig img,.mimebig video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+.mimebig.me video{transform:scaleX(-1)}
 .mimebig.me img{transform:scaleX(-1)}
 .mimeph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:#fff;font-weight:800;font-size:clamp(16px,4.5vw,21px);line-height:1.35}
 .mimename{position:absolute;left:10px;bottom:10px;background:#000b;color:#fff;font-weight:900;font-size:15px;padding:5px 12px;border-radius:999px}
@@ -4791,17 +4793,22 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 body.pub .mimebig{border-color:#2E4F3A;background:#241f18}
 </style>
 <script>
-function mimeBigSync(){const big=document.getElementById('mimeBig');if(!big)return;
- const me=big.dataset.meperf==='1',key=me?'__self':(big.dataset.camkey||'');
- const tile=(typeof camSeen!=='undefined'&&key)?camSeen[key]:null;
- const src=tile&&tile.querySelector('img')?tile.querySelector('img').src:'';
- const img=document.getElementById('mimeBigImg'),ph=document.getElementById('mimePh'),btn=document.getElementById('mimeCamBtn');
+function mimeBigSync(){const big=document.getElementById('mimeBig');
+ /* v328 : une seule webcam du mimeur : sa petite tuile du haut est masquee pendant le mime, restauree apres */
+ document.querySelectorAll('.cam-tile').forEach(t=>{const hide=!!big&&(t.dataset.pid===big.dataset.camkey||(big.dataset.meperf==='1'&&t.dataset.pid==='__self'));t.style.display=hide?'none':''});
+ if(!big)return;
+ const me=big.dataset.meperf==='1';
+ const img=document.getElementById('mimeBigImg'),vid=document.getElementById('mimeBigVid'),ph=document.getElementById('mimePh');
  big.classList.toggle('me',me);
- if(img){if(src){if(img.src!==src)img.src=src;img.style.display='block'}else img.style.display='none'}
- if(ph)ph.style.display=src?'none':'flex';
- if(btn){const on=typeof camStream!=='undefined'&&!!camStream;btn.textContent=on?'⏹ COUPER MA WEBCAM':'📷 ACTIVER MA WEBCAM';btn.classList.toggle('on',on)}
+ let live=false;
+ if(me&&vid&&typeof camStream!=='undefined'&&camStream){ /* retour local en vraie video : fluide, sans aller-retour serveur */
+  if(vid.srcObject!==camStream)vid.srcObject=camStream;vid.style.display='block';vid.play().catch(()=>{});live=true;
+  if(img)img.style.display='none';
+ }else if(vid){vid.style.display='none';if(vid.srcObject)vid.srcObject=null}
+ if(!me&&img&&img.src&&img.style.display==='block')live=true;
+ if(ph)ph.style.display=live?'none':'flex';
 }
-setInterval(()=>{if(document.getElementById('mimeBig'))mimeBigSync()},400);
+setInterval(mimeBigSync,250);
 </script>
 <style>/* v281 caméras : petites, déplaçables au doigt/souris, repliables, ne bloquent jamais le plateau */
 #cambox{position:fixed;top:calc(88px + env(safe-area-inset-top,0px));left:6px;right:6px;z-index:45;display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;align-items:flex-start;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;pointer-events:none;scrollbar-width:none;-webkit-overflow-scrolling:touch}#cambox::-webkit-scrollbar{display:none}.cam-tile,#camhead{flex:0 0 auto}
@@ -4846,17 +4853,18 @@ function camUi(){camBox();
  camHeadSync()}
 async function camToggle(){if(camStream){camStop();return}if(space==='public'&&!pubRoom){const st=document.getElementById('wzcamstate');if(st)st.textContent='Rejoins d’abord un salon pour activer ta caméra.';return}
  try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})}
- catch(e){['camstate','wzcamstate'].forEach(id=>{const st=document.getElementById(id);if(st)st.textContent='Caméra refusée — autorise-la dans ton navigateur, puis réessaie.'});return}
+ catch(e){['camstate','wzcamstate'].forEach(id=>{const st=document.getElementById(id);if(st)st.textContent='Caméra refusée — autorise-la dans ton navigateur, puis réessaie.'});const ph=document.getElementById('mimePh');if(ph){ph.textContent='📷 Caméra refusée : autorise-la dans ton navigateur, les autres ne te voient pas.';ph.style.display='flex'}return}
  if(!camVid){camVid=document.createElement('video');camVid.id='camvid';camVid.muted=true;camVid.playsInline=true;camVid.setAttribute('playsinline','');
   camVid.style.cssText='position:fixed;left:0;bottom:0;width:4px;height:3px;opacity:.01;pointer-events:none;z-index:1';document.body.append(camVid)}
  camVid.srcObject=camStream;try{await camVid.play()}catch(e){}
  const cv=document.createElement('canvas');cv.width=256;cv.height=192;const cx=cv.getContext('2d');let lastT=-1,frozen=0;
  const shot=()=>{if(!camStream)return;
   if(camVid.currentTime===lastT){if(++frozen>=2){frozen=0;camVid.play().catch(()=>{})}}else{frozen=0;lastT=camVid.currentTime}
-  if(camVid.readyState>=2&&camVid.videoWidth){const vw=camVid.videoWidth,vh=camVid.videoHeight,w=256,h=Math.max(96,Math.min(320,Math.round(w*vh/vw)));
+  if(camVid.readyState>=2&&camVid.videoWidth){const mime=!!document.getElementById('mimeBig');const vw=camVid.videoWidth,vh=camVid.videoHeight,w=mime?320:256,h=Math.max(96,Math.min(400,Math.round(w*vh/vw)));
    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-   cx.drawImage(camVid,0,0,w,h);const img=cv.toDataURL('image/jpeg',.55);send({t:'cam',img});camShow({pid:'__self',name:'Moi',img});const sd=camSeen['__self'];if(sd)sd.classList.add('self')}};
- shot();clearInterval(camTimer);camTimer=setInterval(shot,500);camUi()}
+   cx.drawImage(camVid,0,0,w,h);const img=cv.toDataURL('image/jpeg',mime?.5:.55);send({t:'cam',img});camShow({pid:'__self',name:'Moi',img});const sd=camSeen['__self'];if(sd)sd.classList.add('self')}
+  clearTimeout(camTimer);camTimer=setTimeout(shot,document.getElementById('mimeBig')?140:500)}; /* v328 : ~7 images/s pendant le mime, fluide et leger */
+ shot();camUi()}
 function camDragBind(d){
  d.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button>0)return;
   const r=d.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,ox=r.left,oy=r.top;let moved=false;
@@ -4874,7 +4882,13 @@ function camDragBind(d){
 function camRemove(pid){const d=camSeen[pid];if(!d)return;clearTimeout(d._t);d.remove();delete camSeen[pid];camHeadSync()}
 function camHide(m){if(!m)return;const k=m.rid||m.pid;if(k&&camSeen[k])camRemove(k)}
 function camClearAll(){for(const pid of Object.keys(camSeen))camRemove(pid)}
-function camShow(m){const key=m&&(m.rid||m.pid);if(!m||!key||!m.img)return;m={...m,pid:key};const box=camBox();camHead();
+function camShow(m){const key=m&&(m.rid||m.pid);if(!m||!key||!m.img)return;m={...m,pid:key};
+ /* v328 : pendant Mime express, le mimeur n'existe qu'en grand : frame directe, aucune tuile en haut */
+ const big=document.getElementById('mimeBig');
+ if(big&&(key===big.dataset.camkey||(big.dataset.meperf==='1'&&key==='__self'))){
+  if(big.dataset.meperf!=='1'){const img=document.getElementById('mimeBigImg');if(img){img.src=m.img;img.style.display='block'}const ph=document.getElementById('mimePh');if(ph)ph.style.display='none'}
+  const dup=camSeen[key];if(dup)dup.style.display='none';return}
+ const box=camBox();camHead();
  /* anti-doublon : même personne = une seule tuile, même après reconnexion/nouveau pid */
  /* anti-doublon par rid/pid stable : deux joueurs de meme nom gardent chacun leur tuile */
  let d=camSeen[m.pid];
