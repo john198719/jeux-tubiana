@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v324';
+const APP_VER='Version 26/12 · v325';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1387,7 +1387,7 @@ const NAV=navDetect(navigator.userAgent,navigator.platform,navigator.maxTouchPoi
 const PWA_IOSDEV=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const PWA_IOS=/ios$/.test(NAV.id),PWA_AND=/android$/.test(NAV.id),PWA_INAPP=NAV.id==='inapp';
 let pwaPrompt=null,pwaInstalled=false,pwaForce=false;
-let pwaOff=false;try{pwaOff=sessionStorage.getItem('fnb_pwa_off')==='1'}catch(e){}
+let pwaOff=false,pwaLastSpace=null;try{sessionStorage.removeItem('fnb_pwa_off')}catch(e){}
 function pwaStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
 /*PWA-TEST-START*/
 function pwaMode(o){if(o.standalone)return'none';if(o.off)return'none';if(o.phase!=='lobby')return'none';
@@ -1452,22 +1452,22 @@ function pwaGuide(m){
   try{await navigator.clipboard.writeText(url);cp.textContent='✔ LIEN COPIÉ'}
   catch(e){window.prompt('Copie ce lien :',url)}};
 }
-function pwaSync(){const b=pwaEl();
+function pwaSync(){const b=pwaEl();const _sp=(typeof space!=='undefined'?space:'home');if(_sp!==pwaLastSpace){pwaLastSpace=_sp;pwaOff=false}
  const m=pwaMode({standalone:pwaStandalone()||pwaInstalled,off:pwaOff&&!pwaForce,phase:pwaPhase(),ios:PWA_IOS,iosdev:PWA_IOSDEV,nav:NAV.id,prompt:!!pwaPrompt,force:pwaForce});
  b.dataset.m=m;
  if(pwaPhase()!=='lobby'){const g=$('#pwag');if(g)g.classList.remove('on')}
  if(m==='none'){b.classList.remove('on');return}
- const sub=b.querySelector('#pwasub'),go=b.querySelector('#pwago');
- if(m==='android'){sub.textContent=(/^jeuxtubiana\./.test(location.hostname)?'Tubiana Battle':'Génère & Joue')+' sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
+ const sub=b.querySelector('#pwasub'),go=b.querySelector('#pwago');const _fam=/^jeuxtubiana\./.test(location.hostname)||window._pubOnly===false||(typeof space!=='undefined'&&space==='family');const _bt=b.querySelector('.pt b');if(_bt)_bt.textContent='Installer '+(_fam?'Tubiana Battle':'Génère & Joue');const _im=b.querySelector('img');if(_im)_im.src=_fam?'/icon-game-192.png':'/icon-public.png';
+ if(m==='android'){sub.textContent=(_fam?'Tubiana Battle':'Génère & Joue')+' sur ton écran d’accueil, en plein écran.';go.textContent='INSTALLER'}
  else if(m==='inapp-ios'||m==='inapp'){sub.textContent='Ouvre ce lien dans '+(m==='inapp-ios'?'Safari':'Chrome')+' pour installer l’app.';go.textContent='VOIR COMMENT'}
  else if(m==='ios'||m==='chrome-ios'){sub.textContent='3 taps dans '+(m==='chrome-ios'?'Chrome':'Safari')+', rien à télécharger.';go.textContent='VOIR COMMENT'}
  else{sub.textContent=PWA_AND?'Menu ⋮ du navigateur, puis « Installer l’application ».':'Menu du navigateur, puis « Installer l’application ».';go.textContent='VOIR COMMENT'}
  b.classList.add('on')}
-function pwaClose(){pwaForce=false;pwaOff=true;try{sessionStorage.setItem('fnb_pwa_off','1')}catch(e){}pwaSync()}
+function pwaClose(){pwaForce=false;pwaOff=true;pwaSync()}
 async function pwaInstall(manual){
  if(pwaStandalone()||pwaInstalled){const b=pwaEl();b.dataset.m='done';const sub=b.querySelector('#pwasub');if(sub)sub.textContent='✔ App déjà installée.';const go=b.querySelector('#pwago');if(go)go.textContent='OK';b.classList.add('on');return}
  if(pwaPrompt){const p=pwaPrompt;pwaPrompt=null;
-  try{p.prompt();const c=await p.userChoice;if(c&&c.outcome==='accepted'){pwaInstalled=true}else{pwaOff=true;try{sessionStorage.setItem('fnb_pwa_off','1')}catch(e){}}}catch(e){}
+  try{p.prompt();const c=await p.userChoice;if(c&&c.outcome==='accepted'){pwaInstalled=true}else{pwaOff=true}}catch(e){}
   pwaForce=false;pwaSync();return}
  if(PWA_IOS||PWA_INAPP){pwaGuide(pwaCurMode());return}
  if(manual){pwaForce=true;pwaSync()}}
@@ -1478,8 +1478,8 @@ if('serviceWorker' in navigator&&window.isSecureContext){
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;reg.update().catch(()=>{})}).catch(()=>{})});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window._swReg)window._swReg.update().catch(()=>{})});
 }
-setTimeout(pwaSync,900);
-try{if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length){pwaInstalled=true;pwaSync()}}).catch(()=>{})}catch(e){}
+setTimeout(pwaSync,900);setInterval(pwaSync,3000);
+/* v325 : pas de getInstalledRelatedApps (ancienne app autre domaine = faux positif sur le nouveau sous-domaine) ; installée = standalone ou appinstalled */
 
 function permHelp(kind){ /* kind : 'Caméra' ou 'Micro' */
  switch(NAV.id){
@@ -4957,19 +4957,18 @@ if('Notification'in window&&Notification.permission==='granted')pushSubscribe();
   if(window._notifLater)return;
   if(document.getElementById('notifbar'))return;
   /* pas encore autorisé : on repropose à chaque ouverture ; « Plus tard » ferme juste pour cette fois */
-  if(typeof space!=='undefined'&&space!=='home')return; /* seulement sur l'accueil, jamais par-dessus un jeu */
-  if(window._pubOnly&&!(typeof gjAccount!=='undefined'&&gjAccount))return; /* v243 : pas de bandeau sur l'accueil public avant connexion */
+  if(typeof phase!=='undefined'&&phase==='game')return; /* entrée famille/public et salon, jamais par-dessus un jeu */
   const d=document.createElement('div');d.id='notifbar';
   d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:300;background:#242040;border:2px solid #ffd400;border-radius:16px;padding:12px;box-shadow:0 18px 44px #000c;color:#fff;text-align:center';
   const denied=Notification.permission==='denied';
   d.innerHTML='<b>🔔 Activer les notifications ?</b><br><small style="color:#cfc8ff">'+(denied?'Elles sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis rouvre le jeu.':'Pour savoir quand quelqu’un se connecte ou quand l’admin envoie un message, même jeu fermé.')+'</small>'
    +(denied?'':'<button id="notifok" style="display:block;width:100%;margin-top:9px;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:900;background:linear-gradient(90deg,#ffe600,#ffb300);color:#1a1033;cursor:pointer">✔ AUTORISER LES NOTIFICATIONS</button>')
    +'<button id="notifno" style="margin-top:7px;background:none;border:0;color:#cfc8ff;text-decoration:underline;cursor:pointer">Plus tard</button>';
-  const pw=document.getElementById('pwab');if(pw&&pw.classList.contains('on'))d.style.bottom='calc(86px + env(safe-area-inset-bottom))';d.style.left='auto';d.style.right='12px';d.style.width='min(92vw,380px)';d.style.textAlign='left';
+  d.style.bottom='calc(92px + env(safe-area-inset-bottom))';d.style.left='auto';d.style.right='12px';d.style.width='min(92vw,380px)';d.style.textAlign='left';
   document.body.append(d);
   const no=d.querySelector('#notifno');if(no)no.onclick=()=>{window._notifLater=true;d.remove()};
   /* v205 : le bandeau disparaît dès qu'on quitte l'accueil (il recouvrait le bas des jeux : flotte, clavier, pions) */
-  const iv=setInterval(()=>{if(!document.body.contains(d)){clearInterval(iv);return}if(typeof space!=='undefined'&&space!=='home'){d.remove();clearInterval(iv)}},700);
+  const iv=setInterval(()=>{if(!document.body.contains(d)){clearInterval(iv);return}if(typeof phase!=='undefined'&&phase==='game'){d.remove();clearInterval(iv)}},700);
   const ok=d.querySelector('#notifok');if(ok)ok.onclick=async()=>{try{const p=await Notification.requestPermission();if(p==='granted'){pushSubscribe();d.remove();}else show();}catch(e){}};
  };
  const arm=()=>{setTimeout(show,600);const iv2=setInterval(()=>{if(document.getElementById('notifbar')||Notification.permission==='granted'){clearInterval(iv2);return}show()},3000);setTimeout(()=>clearInterval(iv2),120000)};
@@ -6366,4 +6365,19 @@ document.addEventListener('click',function(e){
 </style>
 <style>
 #wzpub .gjtiles.gjpremtiles .wtile.illus::before{content:none!important}
+</style>
+<style>
+/* v325 pop-in installation + notifications visibles dès l'entrée famille/public et dans le salon */
+body.wiz #pwab.on{display:flex!important}
+body.game #pwab{display:none!important}
+#pwab{z-index:290!important;background:#FFFBF1!important;border:1px solid #E4D4B8!important;box-shadow:0 10px 30px rgba(90,65,35,.18)!important;color:#2A2016!important}
+#pwab .pt b{color:#2A2016!important;font-family:inherit!important;font-size:15.5px!important;font-weight:800!important;letter-spacing:0!important}
+#pwab .pt span{color:#6B5B45!important;font-family:inherit!important;font-size:12.5px!important;font-weight:600!important}
+#pwago{background:#35573F!important;color:#FFFBF1!important;border:0;border-radius:999px!important;padding:11px 16px;font:700 13.5px inherit;cursor:pointer;flex:none;white-space:nowrap}
+#pwax{background:#F4EAD8!important;color:#2A2016!important;border:0;width:30px;height:30px;flex:none;cursor:pointer}
+#notifbar{z-index:295!important;background:#FFFBF1!important;border:1px solid #E4D4B8!important;color:#2A2016!important;box-shadow:0 10px 30px rgba(90,65,35,.18)!important;border-radius:16px!important}
+#notifbar small{color:#6B5B45!important}
+#notifok{background:#35573F!important;color:#FFFBF1!important;border-radius:999px!important}
+#notifno{color:#6B5B45!important}
+@media(max-width:499px){#pwab .pt span{display:block!important}}
 </style>
