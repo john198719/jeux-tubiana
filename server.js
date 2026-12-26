@@ -33,7 +33,7 @@ console.log('Mode service :', PUBLIC_ONLY ? 'PUBLIC (aucune entrée famille)' : 
 const adminFails = new Map(); // ip -> {n, until, at}
 const famTokens = new Map(); // jeton de session famille émis automatiquement à l'entrée libre -> {pid, exp} ; aucun mot de passe famille
 const adminTokens = new Map(); // jeton admin éphémère révocable -> {pid, exp} ; jamais le mot de passe côté client
-const ipOf = req => { const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
+const ipOf = req => { const xff = String((req && req.headers && (req.headers['cf-connecting-ip'] || (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']))) || '').split(',').map(x => x.trim()).filter(Boolean); const ip = xff.length ? xff[xff.length - 1] : String((req && req.socket && req.socket.remoteAddress) || '?'); return ip.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45) || '?'; }; // dernier maillon XFF = vu par le proxy, non falsifiable par le client
 const safeEq = (a, b) => { const ha = crypto.createHash('sha256').update(String(a || '')).digest(), hb = crypto.createHash('sha256').update(String(b || '')).digest(); return crypto.timingSafeEqual(ha, hb); };
 const ADMIN_LOCK = process.env.ADMIN_LOCK === '1'; // v206 : blocage temporaire après échecs seulement si ADMIN_LOCK=1 (désactivé pendant les tests, demande du 23/12)
 const lockWait = n => ADMIN_LOCK ? (n >= 8 ? 900000 : n >= 5 ? 300000 : n >= 3 ? 60000 : 0) : 0;
@@ -791,7 +791,7 @@ const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdm
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
 const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > (max || 100000)) { req.destroy(); res(null); } else ch.push(c); }); req.on('end', () => res(Buffer.concat(ch))); req.on('error', () => res(null)); });
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
-const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
+const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + (req.headers['x-forwarded-host'] || req.headers.host);
 async function authHttp(req, res, u) {
   await accLoad(); /* v314 : jamais de compte/paiement avant chargement persistance */
   if (accPersistBlocked && u !== '/auth/logout' && u !== '/admin' && u !== '/admin/status' && !(req.method === 'GET' && (u.startsWith('/jeu/') || u === '/market/catalog' || u === '/market/terms' || u === '/auth/me'))) return jsonRes(res, 503, { ok: false, msg: 'Persistance des comptes indisponible : aucun paiement ni modification pris. Reessaie dans quelques minutes.' });
@@ -802,7 +802,7 @@ async function authHttp(req, res, u) {
   if (u === '/auth/email' && req.method === 'POST') {
     const raw = await readBody(req, 5000); let d = {}; try { d = JSON.parse(raw.toString('utf8')); } catch (e) {}
     const email = String(d.email || '').trim().toLowerCase();
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = String((req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) || req.socket.remoteAddress || '').split(',')[0].trim();
     GJ.authLog = GJ.authLog || []; GJ.authRate = GJ.authRate || {};
     const logAuth = (result) => { GJ.authLog.push({ at: Date.now(), email: email.slice(0, 80), ip, result }); if (GJ.authLog.length > 5000) GJ.authLog = GJ.authLog.slice(-5000); accSave(); };
     if (d.website) { logAuth('piege-robot'); return jsonRes(res, 200, { ok: true, msg: 'Si cette adresse est valide, un lien arrive.' }); }
@@ -1627,7 +1627,7 @@ function syncAll() { for (const [ws, c] of conns) if (c.space === 'family' && fa
 const helloLog = new Map(); // ip -> [timestamps] anti-spam connexions/codes
 wss.on('connection', (ws, req) => {
   const ip0 = ipOf(req), org = String(req.headers.origin || '');
-  if (org) { let okOrg = false; try { okOrg = new URL(org).host === String(req.headers.host || ''); } catch (e) { } if (!okOrg) { try { ws.close(1008); } catch (e) { } return; } } // anti cross-site WebSocket
+  if (org) { let okOrg = false; try { okOrg = new URL(org).host === String((req.headers['x-forwarded-host'] || req.headers.host) || ''); } catch (e) { } if (!okOrg) { try { ws.close(1008); } catch (e) { } return; } } // anti cross-site WebSocket
   const now0 = Date.now(), hl = (helloLog.get(ip0) || []).filter(x => now0 - x < 60000); hl.push(now0); helloLog.set(ip0, hl);
   let sameIp = 0; for (const c of conns.values()) if (c.ip === ip0) sameIp++;
   if (hl.length > 40 || sameIp >= 20 || conns.size >= 300) { try { ws.close(1013); } catch (e) { } return; }
