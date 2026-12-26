@@ -81,8 +81,17 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const b64u=b=>Buffer.from(b).toString('base64url');
 const unb64u=x=>Buffer.from(String(x||''),'base64url');
 let vapidPub=unb64u(process.env.VAPID_PUBLIC||''), vapidPriv=null;
-try{ if(vapidPub.length===65&&process.env.VAPID_PRIVATE){const jwk={kty:'EC',crv:'P-256',x:b64u(vapidPub.subarray(1,33)),y:b64u(vapidPub.subarray(33,65)),d:String(process.env.VAPID_PRIVATE)};vapidPriv=crypto.createPrivateKey({key:jwk,format:'jwk'});} }catch(e){vapidPriv=null}
-if(!vapidPriv){const kp=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});vapidPriv=kp.privateKey;const j=kp.publicKey.export({format:'jwk'});vapidPub=Buffer.concat([Buffer.from([4]),unb64u(j.x),unb64u(j.y)]);console.log('Push : clés VAPID temporaires (abonnements renouvelés à chaque ouverture du jeu)');}
+/* v338 : la cle publique est DERIVEE de la cle privee. Avant, si VAPID_PUBLIC et
+   VAPID_PRIVATE ne formaient pas la meme paire, createPrivateKey rejetait la JWK,
+   le serveur generait des cles temporaires a chaque redemarrage et tous les
+   abonnements existants devenaient invalides (notifications jamais recues). */
+try{ const rawPriv=unb64u(String(process.env.VAPID_PRIVATE||'').trim());
+  if(rawPriv.length===32){ const ec=crypto.createECDH('prime256v1'); ec.setPrivateKey(rawPriv); const derived=ec.getPublicKey(null,'uncompressed');
+    if(vapidPub.length===65&&!derived.equals(vapidPub))console.log('Push : VAPID_PUBLIC ne correspondait pas a VAPID_PRIVATE, cle publique derivee de la privee');
+    vapidPub=derived; vapidPriv=crypto.createPrivateKey({key:{kty:'EC',crv:'P-256',x:b64u(derived.subarray(1,33)),y:b64u(derived.subarray(33,65)),d:b64u(rawPriv)},format:'jwk'}); }
+}catch(e){vapidPriv=null;console.log('Push : VAPID_PRIVATE illisible ('+String(e&&e.message||e)+')');}
+if(!vapidPriv){const kp=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});vapidPriv=kp.privateKey;const j=kp.publicKey.export({format:'jwk'});vapidPub=Buffer.concat([Buffer.from([4]),unb64u(j.x),unb64u(j.y)]);console.log('Push : ATTENTION cles VAPID temporaires (VAPID_PRIVATE absent) : les abonnements meurent a chaque redemarrage, poser la meme paire VAPID sur les services public et famille');}
+else console.log('Push : cles VAPID stables (derivees de VAPID_PRIVATE)');
 const pushSubs=new Map(); let lastPushAt=0; const pushTestAt=new Map(); /* v323 persistance via GJ.pushSubs (chargee apres GJ) */
 function hkdf(salt,ikm,info,len){const prk=crypto.createHmac('sha256',salt).update(ikm).digest();let out=Buffer.alloc(0),t=Buffer.alloc(0);for(let i=1;out.length<len;i++){t=crypto.createHmac('sha256',prk).update(Buffer.concat([t,info,Buffer.from([i])])).digest();out=Buffer.concat([out,t]);}return out.subarray(0,len);}
 async function sendPush(sub,payload){
@@ -103,8 +112,9 @@ async function sendPush(sub,payload){
   const head=b64u(JSON.stringify({typ:'JWT',alg:'ES256'})),claims=b64u(JSON.stringify({aud,exp,sub:'mailto:serviceclients@genereetjoue.fr'}));
   const sig=crypto.sign('sha256',Buffer.from(head+'.'+claims),{key:vapidPriv,dsaEncoding:'ieee-p1363'});
   const jwt=head+'.'+claims+'.'+b64u(sig);
-  const r=await fetch(endpoint,{signal:AbortSignal.timeout(8000),method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'3600',Urgency:'normal',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
-  if(r.status===404||r.status===410)pushSubs.delete(endpoint);
+  const r=await fetch(endpoint,{signal:AbortSignal.timeout(8000),method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'86400',Urgency:'high',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
+  if(r.status>=400){let eb='';try{eb=(await r.text()).slice(0,200)}catch(e){} console.log('Push refusé',r.status,eb.replace(/\s+/g,' '));}
+  if(r.status===404||r.status===410){pushSubs.delete(endpoint);try{GJ.pushSubs=[...pushSubs.values()].slice(-5000);accSave()}catch(e){}}
   return r.status;
 }
 const PUSH_ENTRY=false; /* notifications d'entrée mises de côté pendant les tests (2026-12-23), à réactiver : passer à true. L'envoi admin depuis les Paramètres reste actif. */
@@ -133,7 +143,7 @@ const server = http.createServer((req, res) => {
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (!u.startsWith('/') || u.includes('\\') || u.includes('\0')) { res.writeHead(400); return res.end(); }
   if (!PUBLIC_ONLY || u.startsWith('/admin') || u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/market/') || u.startsWith('/prompt/') || u.startsWith('/service/') || u === '/polar/webhook' || u === '/bug/report') res.setHeader('X-Robots-Tag', 'noindex, nofollow'); /* v314 SEO : pages publiques indexables, admin/api/famille non */
-  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/logout', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/me/prefs', '/market/submit', '/market/slug', '/market/seller', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request', '/service/revision', '/service/cancel'];
+  const writeActions = ['/restore', '/cloudsave', '/cloudload', '/pushsub', '/pushtest', '/pushcustom', '/auth/email', '/auth/logout', '/auth/ref', '/polar/webhook', '/prompt/preview', '/prompt/create', '/prompt/retouche', '/bug/report', '/admin/login', '/admin/session', '/admin/action', '/me/prefs', '/me/versions', '/me/versions/delete', '/me/versions/ai', '/market/submit', '/market/slug', '/market/seller', '/market/buy', '/market/review', '/market/report', '/market/payout', '/service/request', '/service/revision', '/service/cancel'];
   if (writeActions.includes(u) ? req.method !== 'POST' : !['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: writeActions.includes(u) ? 'POST' : 'GET, HEAD' }); return res.end(); }
   const mp = u.match(/^\/pool\/(p\d{3})\.jpg$/);
   if (mp) { const e = POOLIDX.get(mp[1]); if (!e || !POOLBIN) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000' }); return res.end(POOLBIN.subarray(e[3], e[3] + e[4])); }
@@ -196,7 +206,7 @@ const server = http.createServer((req, res) => {
     let body=''; req.on('data',c=>{body+=c;if(body.length>20000)req.destroy();});
     req.on('end',()=>{try{const d=JSON.parse(body),sub=d.sub||{};const ep=String(sub.endpoint||'');
       if(!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//.test(ep)||pushSubs.size>5000||!sub.keys||String(sub.keys.p256dh||'').length<80||String(sub.keys.auth||'').length<20)throw 0;
-      pushSubs.set(ep,{endpoint:ep,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)},pid:String(d.pid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40)});try{GJ.pushSubs=[...pushSubs.values()].slice(-5000);accSave()}catch(e){}
+      pushSubs.set(ep,{endpoint:ep,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)},pid:String(d.pid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40),svc:PUBLIC_ONLY?'public':'family',at:Date.now()});try{GJ.pushSubs=[...pushSubs.values()].slice(-5000);accSave()}catch(e){}
       res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
     }catch(e){res.writeHead(400);res.end('{}');}});
     return;
@@ -516,7 +526,7 @@ function accApply(txt) {
     for (const a of d.accounts) { if (a && a.email) { if (a.freeCredits === undefined) { if (a.tokensMigrated) { a.freeCredits = 0; a.paidCredits = Math.max(0, a.credits | 0); } else { a.freeCredits = Math.min(2, a.credits | 0); a.paidCredits = Math.max(0, (a.credits | 0) - a.freeCredits); } }
       if (!a.tokensMigrated) { /* v318 migration douce, une seule fois : anciens credits x1 000 = tokens */ a.freeCredits = (a.freeCredits | 0) * 1000; a.paidCredits = (a.paidCredits | 0) * 1000; a.credits = a.freeCredits + a.paidCredits; a.tokensMigrated = true; a.ledger = a.ledger || []; if (a.credits > 0) a.ledger.push({ at: Date.now(), delta: 0, reason: 'Conversion en tokens IA : solde x1 000 (1 ancien crédit = 1 000 tokens)', type: 'migration', balance: a.credits }); }
       a.ledger = a.ledger || []; a.games = a.games || []; a.services = a.services || []; accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
-    if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state); try{(GJ.pushSubs||[]).forEach(x=>{if(x&&x.endpoint)pushSubs.set(x.endpoint,x)})}catch(e){}
+    if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state); try{(GJ.pushSubs||[]).forEach(x=>{if(x&&x.endpoint&&!pushSubs.has(x.endpoint))pushSubs.set(x.endpoint,x)});GJ.pushSubs=[...pushSubs.values()].slice(-5000)}catch(e){}
     accVer = Math.max(accVer, d.ver | 0);
     return true; } catch (e) { return false; }
 }
@@ -827,6 +837,43 @@ const hostPremium = r => { const a = hostAccount(r); return !!(a && (a.premium |
 const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
 const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdminAcc(a) || (a.licences || []).includes(UNIT_GAMES[g]))); };
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
+
+/* v339 Ta version de chaque jeu : contenu personnel du compte, jamais public.
+   Droits vérifiés serveur : gratuit libre, premium si pack, unité si licence.
+   Manuel gratuit ; IA tokens débit réel plafond 2000, échec 0. */
+const PERSO_KIND={quiz:'q',liste:'l',blur:'photo',cases:'photo',intrus:'intrus',draw:'draw',imit:'sound',grim:'grim',mime:'mime',chanson:'chanson',quidit:'quidit',lettre:'lettre',mots:'mots',qui:'qui',memory:'memory',morpion:'rules',pfc:'rules',reflex:'rules',tapfast:'rules',nombre:'rules',bataille:'rules',p4:'rules',dames:'rules',echecs:'rules',poker:'rules'};
+const PERSO_NAMES={quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',mime:'Mime express',chanson:'Chanson fredonnée',quidit:'Qui a dit ça ?',lettre:'Le plus de mots en 1 minute',mots:'Mots croisés',qui:'Qui est-ce ?',memory:'Mémoire couleurs',morpion:'Morpion tournoi',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas'};
+const persoAllowed=(a,g)=>!!(a&&PERSO_KIND[g]&&(isAdminAcc(a)||(!PREMIUM_GAMES.has(g)&&!UNIT_GAMES[g])||(PREMIUM_GAMES.has(g)&&a.premium)||(UNIT_GAMES[g]&&(a.licences||[]).includes(UNIT_GAMES[g]))));
+const persoPub=v=>({id:v.id,gameId:v.gameId,game:PERSO_NAMES[v.gameId]||v.gameId,name:v.name,count:(v.items||[]).length,at:v.at});
+function persoClean(gameId,items){
+ if(!PERSO_KIND[gameId]||!Array.isArray(items))return null;
+ const out=[];let media=0;
+ for(const m of items.slice(0,20)){
+  if(!m||typeof m!=='object')continue;let it=null;
+  const txt=(x,n)=>String(x||'').replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
+  const arr=(x,n,max)=>(Array.isArray(x)?x:String(x||'').split(/[\n,;]+/)).map(v=>txt(v,max)).filter(Boolean).slice(0,n);
+  if(gameId==='quiz'){const q=txt(m.q,140),good=txt(m.good,60),bad=arr(m.bad,3,60);if(q.length>=5&&good&&bad.length===3)it={q,good,bad,label:q};}
+  else if(gameId==='liste'){const q=txt(m.q,120),good=arr(m.good,12,50),bad=arr(m.bad,6,50);if(q.length>=5&&good.length>=9&&bad.length)it={q,good,bad,label:q};}
+  else if(gameId==='blur'||gameId==='cases'||gameId==='qui'||gameId==='memory'){const label=txt(m.label,50),bad=arr(m.bad,3,50);const img=grImgOk(m.img)?m.img:'';if(label.length>=2&&(img||gameId==='memory'))it={label,bad:bad.length===3?bad:['Autre','Encore un','Pas celui-ci'],img,emoji:txt(m.emoji,8)||'⭐'};}
+  else if(gameId==='intrus'){const a=txt(m.a,50),b=txt(m.b,50),wa=arr(m.wa,10,35),wb=arr(m.wb,6,35);if(a.length>=2&&b.length>=2&&wa.length>=4&&wb.length>=3)it={a,b,wa,wb,label:a+' / '+b,sh:['On le voit dans la vie de tous les jours','Les enfants le connaissent'],ao:['Il appartient à la première famille'],bo:['Il appartient à une autre famille']};}
+  else if(gameId==='draw'||gameId==='mime'){const w=txt(m.w,60);if(w.length>=2)it={w,alt:arr(m.alt,4,30),label:w};}
+  else if(gameId==='imit'){const label=txt(m.label,40);if(label.length>=2&&wavOk(m.wav))it={label,emoji:txt(m.emoji,8)||'🎤',wav:m.wav};}
+  else if(gameId==='grim'){const label=txt(m.label,40);if(label.length>=2&&grImgOk(m.img))it={label,img:m.img};}
+  else if(gameId==='chanson'){const w=txt(m.w,80);if(w.length>=2)it={w,label:w,wav:wavOk(m.wav)?m.wav:''};}
+  else if(gameId==='quidit'){const w=txt(m.w,140);if(w.length>=5)it={w,label:w};}
+  else if(gameId==='lettre'){const w=txt(m.w,40);if(w.length>=2)it={w,label:w};}
+  else if(gameId==='mots'){const w=txt(m.w,20).toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ-]/g,''),d=txt(m.d||m.def,120);if(w.length>=3&&d.length>=5)it={w,d,label:w};}
+  else{const label=txt(m.label,60),rules=txt(m.rules||m.w,240);if(label.length>=2&&rules.length>=5)it={label,rules};}
+  if(!it)continue;
+  media+=(it.img||'').length+(it.wav||'').length;if(media>700000)break;
+  const probe=JSON.stringify(it).replace(/data:image[^"]+/g,'').replace(/"wav":"[^"]+"/g,'');
+  if(/https?:|www\.|discord|instagram|snapchat|whatsapp|telegram/i.test(probe))continue;
+  out.push(it);
+ }
+ return out.length?out:null;
+}
+const persoRate=new Map();
+function persoRateOk(a){const now=Date.now(),arr=(persoRate.get(a.email)||[]).filter(x=>now-x<3600000);if(arr.length>=20)return false;arr.push(now);persoRate.set(a.email,arr);return true;}
 const readBody = (req, max) => new Promise(res => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > (max || 100000)) { req.destroy(); res(null); } else ch.push(c); }); req.on('end', () => res(Buffer.concat(ch))); req.on('error', () => res(null)); });
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const siteOrigin = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http') + '://' + req.headers.host;
@@ -908,6 +955,50 @@ async function authHttp(req, res, u) {
     a.lastActivity = Date.now(); try { audit('prefs', a.email, { keys: Object.keys(d) }); } catch (e) {} accSave();
     return jsonRes(res, 200, { ok: true, saved: true, prefs: a.prefs });
   }
+
+  if ((u==='/me/versions'||u==='/me/versions/delete'||u==='/me/versions/ai')&&req.method==='POST') {
+    const p=verifyTok(String(req.headers.authorization||'').replace(/^Bearer\s+/i,''),'session');
+    const a=p&&(accById(p.uid)||accGet(p.email)); if(!a)return jsonRes(res,401,{ok:false,msg:'Connecte-toi.'});
+    const raw=await readBody(req,900000); let d={}; try{d=JSON.parse(raw.toString('utf8'))}catch(e){}
+    a.versions=Array.isArray(a.versions)?a.versions:[];
+    if(u==='/me/versions/delete'){const i=a.versions.findIndex(v=>v.id===String(d.id||''));if(i<0)return jsonRes(res,404,{ok:false,msg:'Version introuvable.'});a.versions.splice(i,1);accSave();return jsonRes(res,200,{ok:true,versions:a.versions.map(persoPub)});}
+    const gameId=String(d.gameId||'');
+    if(!PERSO_KIND[gameId])return jsonRes(res,400,{ok:false,msg:'Jeu inconnu.'});
+    if(!persoAllowed(a,gameId))return jsonRes(res,403,{ok:false,msg:PREMIUM_GAMES.has(gameId)?'Pack premium requis pour ta version de ce jeu.':'Achète ce jeu pour créer ta version.'});
+    if(a.versions.length>=25)return jsonRes(res,403,{ok:false,msg:'25 versions maximum par compte.'});
+    if(!persoRateOk(a))return jsonRes(res,429,{ok:false,msg:'Trop de créations, réessaie dans une heure.'});
+    const name=String(d.name||('Ma version · '+PERSO_NAMES[gameId])).replace(/[<>&"'`]/g,'').trim().slice(0,60)||('Ma version · '+PERSO_NAMES[gameId]);
+    if(u==='/me/versions'){
+      const items=persoClean(gameId,d.items);
+      if(!items)return jsonRes(res,400,{ok:false,msg:'Contenu incomplet ou fichier refusé. Photo JPEG légère, son/musique 6 secondes maximum.'});
+      const v={id:'v'+crypto.randomBytes(8).toString('hex'),gameId,name,items,at:Date.now()};a.versions.unshift(v);accSave();
+      try{audit('version-perso',a.email,{gameId,count:items.length})}catch(e){}
+      return jsonRes(res,200,{ok:true,version:persoPub(v),versions:a.versions.map(persoPub),msg:'✔ Version enregistrée. Active-la dans ton salon, invités gratuits.'});
+    }
+    /* IA tokens */
+    const theme=String(d.theme||'').trim().slice(0,200);
+    if(theme.length<3)return jsonRes(res,400,{ok:false,msg:'Donne un thème en quelques mots.'});
+    const sim=testModeAcc(a);
+    if(!sim&&!GKEY)return jsonRes(res,503,{ok:false,msg:'IA indisponible, 0 token consommé.'});
+    if(!sim&&(a.credits|0)<500)return jsonRes(res,402,{ok:false,msg:'500 tokens minimum. 20 000 tokens = 4,90 €, environ 1 000 par version.'});
+    const guard=promptGuard(a,'jeu '+theme,ipOf(req),'',sim);if(guard.err)return jsonRes(res,429,{ok:false,msg:guard.err});
+    try{
+      let items=null,usage=0;
+      if(sim){items=gameId==='quiz'?simGenItems('q',theme,10):gameId==='liste'?simGenItems('l',theme,3):gameId==='intrus'?simGenItems('i',theme,3):Array.from({length:8},(_,i)=>({w:'Mot test '+(i+1)+' '+theme,label:'Mot test '+(i+1),rules:'Règle maison test '+(i+1)+' sur '+theme,d:'Définition test '+(i+1)}));}
+      else{
+        const schema={quiz:'[{"q":"question ?","good":"bonne","bad":["a","b","c"]}]',liste:'[{"q":"question","good":["9 bonnes réponses"],"bad":["piège"]}]',intrus:'[{"a":"famille A","b":"famille B","wa":["4 mots"],"wb":["3 intrus"]}]',mots:'[{"w":"MOT","d":"définition"}]'}[gameId]||'[{"w":"mot ou phrase","label":"nom court","rules":"règle maison courte"}]';
+        const prompt='Tu prépares uniquement le contenu du jeu « '+PERSO_NAMES[gameId]+' » en français, thème « '+theme+' ». Donne 8 éléments différents, courts, familiaux, sans lien. Réponds uniquement JSON '+schema;
+        const body={contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}};
+        for(const model of GMODELS){const rr=await gPost(model,body,'');if(rr.status===200){usage=usageTokens(rr.j&&rr.j.usageMetadata);try{const t=rr.j.candidates[0].content.parts.map(x=>x.text||'').join('');const arr=JSON.parse(t.replace(/^```(?:json)?|```$/g,'').trim());if(Array.isArray(arr))items=arr;}catch(e){}break;}if(![429,500,503].includes(rr.status))break;}
+      }
+      const clean=persoClean(gameId,items||[]);
+      if(!clean||clean.length<3){promptDone(a,false,'version IA sans résultat',sim);return jsonRes(res,502,{ok:false,msg:'Version non utilisable, 0 token consommé. Réessaie.'});}
+      const debited=sim?0:debitTokens(a,usage,'Version IA '+PERSO_NAMES[gameId],guard.creditType);
+      const v={id:'v'+crypto.randomBytes(8).toString('hex'),gameId,name,items:clean,at:Date.now()};a.versions.unshift(v);
+      promptDone(a,true,'version IA '+gameId,sim);accSave();
+      return jsonRes(res,200,{ok:true,version:persoPub(v),versions:a.versions.map(persoPub),account:accPub(a),tokensUsed:debited,msg:'✔ Version IA créée ('+debited+' tokens). Active-la dans ton salon.'});
+    }finally{guard.release();}
+  }
   if (u.startsWith('/me/')) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
@@ -921,7 +1012,7 @@ async function authHttp(req, res, u) {
         bought: (GJ.market ? GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => ({ id: l.id, title: l.title, slug: l.slug, action: 'jouer' })) : []) },
       stats, credits: { total: a.credits | 0, tokens: a.credits | 0, free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
       orders: GJ.orders.filter(o => o.email === a.email).slice().reverse(),
-      services: a.services || [],
+      services: a.services || [], versions:(a.versions||[]).map(persoPub),
       creator: GJ.market ? { seller: sellerPub((GJ.market.sellers || {})[a.email]), listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status })), ledger: creatorLedger(a.email), payouts: GJ.market.payouts.filter(x => x.email === a.email) } : null });
   }
   if (u === '/auth/ref' && req.method === 'POST') { // référence Polar : nonce lié au compte, jamais l'userId brut dans l'URL
@@ -3276,7 +3367,7 @@ function pubSync(ws) {
   if (r && pubBanned(r, c)) { c.roomId = ''; c.pubMic = false; send(ws, { t: 'pubKicked', msg: 'Tu as été exclu de ce salon.' }); send(ws, pubListMsg()); return; }
   if (!r) { send(ws, pubListMsg()); return; }
   const you = r.players.findIndex(p => p.pid === c.pid);
-  send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: Object.fromEntries(Object.keys(UNIT_GAMES).map(g => [g, hostOwnsUnit(r, g)])), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid),
+  send(ws, { t: 'pubRoom', room: pubRoomPub(r), roomPass: c.pid === r.hostPid ? (r.pass || '') : '', you, hostMe: c.pid === r.hostPid, mic: !!c.pubMic, account: accPub(c.account), hostPremium: hostPremium(r), hostUnit: Object.fromEntries(Object.keys(UNIT_GAMES).map(g => [g, hostOwnsUnit(r, g)])), premiumGames: [...PREMIUM_GAMES], cfg: pubCfgPub(r), games: PUB_GAMES, custom: pubCustomPub(r, c.pid), perso: (()=>{const ha=hostAccount(r);return ha?((ha.versions||[]).map(v=>({...persoPub(v),on:!(r.persoOff&&r.persoOff.has(v.id))}))):[]})(),
     players: r.players.filter(p => !p.kicked).map(p => ({ rid: p.rid, me: p.pid === c.pid, name: p.bot ? (/^Robot/.test(p.name) ? p.name : 'Robot') : p.name, avatar: p.bot ? '🤖' : p.avatar, photo: p.bot ? '' : (p.photo || ''), bot: !!p.bot, host: p.pid === r.hostPid, alive: p.alive })) }); // rid = étiquette de salon, pas un identifiant de connexion
   if (r.phase === 'playing') {
     send(ws, { t: 'pubSync', you, phase: 'game' });
@@ -3363,7 +3454,7 @@ function pubJoin(ws, c, r) {
 function pubCreate(ws, c, m) {
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
+  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3459,7 +3550,7 @@ function pubHandle(ws, c, m) {
       accProfileApply(c); if (!c.profile) return send(ws, { t: 'pubErr', msg: 'Crée d’abord ton profil public.' });
       pubCreate(ws, c, m);
       { const r2 = pubRoomOf(c); if (r2 && c.account) { const inject = (kind, items) => { const arr = r2.custom[kind]; if (!Array.isArray(arr)) return; /* v314 lettre/unite : licence seulement, aucun custom a injecter, jamais de crash */ for (const it of items || []) if (arr.length < 20) arr.push({ ...it, id: 'pc' + Math.random().toString(36).slice(2, 10), owner: c.pid, by: c.profile.name, theme: 'gen' }); };
-        for (const g of (c.account.games || [])) inject(g.kind, g.items);
+        for (const g of (c.account.games || [])) inject(g.kind, g.items); for(const v of (c.account.versions||[])) if(persoAllowed(c.account,v.gameId)){const kind=PERSO_KIND[v.gameId];const arr=r2.custom[kind];if(Array.isArray(arr))for(const it of v.items||[])if(arr.length<40)arr.push({...it,id:'pv'+Math.random().toString(36).slice(2,10),owner:c.pid,by:c.profile.name,theme:'gen',perso:v.id});}
         for (const lid of (c.account.licences || [])) { const l = GJ.market.listings.find(x => x.id === lid && x.status === 'approved'); if (l) inject(l.kind, l.items); }
         pubSyncRoom(r2); } }
       break; }
@@ -3483,7 +3574,7 @@ function pubHandle(ws, c, m) {
       let room = [...pubRooms.values()].find(x => x.name === name); if (room && pubBanned(room, c)) return send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
       if (!room && snapOk(m.snap) && (!PREMIUM_GAMES.has(m.snap.kind) || (c.account && (c.account.premium || isAdminAcc(c.account))))) { /* partie en cours restaurée telle quelle */
-        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
+        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
         pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
@@ -3509,6 +3600,7 @@ function pubHandle(ws, c, m) {
       }
       if (m.pass !== undefined) { r.pass = String(m.pass || '').trim().slice(0, 40); send(ws, { t: 'pubErr', msg: r.pass ? '🔐 Mot de passe enregistré : tes invités devront le saisir pour entrer.' : '🔓 Mot de passe retiré : ton salon est ouvert.' }); pubSyncRoom(r); break; }
       if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
+      if (m.perso !== undefined) { const vid=String(m.perso||''); const ha=c.account; const v=ha&&(ha.versions||[]).find(x=>x.id===vid); if(!v||!persoAllowed(ha,v.gameId)){send(ws,{t:'pubErr',msg:'Version introuvable ou jeu non débloqué.'});break;} r.persoOff=r.persoOff||new Set(); const kind=PERSO_KIND[v.gameId]; if(r.persoOff.has(vid)){r.persoOff.delete(vid);const arr=r.custom[kind];if(Array.isArray(arr))for(const it of v.items||[])if(arr.length<40)arr.push({...it,id:'pv'+Math.random().toString(36).slice(2,10),owner:c.pid,by:c.profile.name,theme:'gen',perso:v.id});}else{r.persoOff.add(vid);if(Array.isArray(r.custom[kind]))r.custom[kind]=r.custom[kind].filter(x=>x.perso!==vid);} pubSyncRoom(r); break; }
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
       if (m.game && Object.prototype.hasOwnProperty.call(PUB_GAMES, m.game)) { const g = r.cfg.games; if (g.includes(m.game)) r.cfg.games = g.filter(x => x !== m.game); else if (!gameAllowed(r, m.game)) { send(ws, { t: 'pubErr', msg: UNIT_GAMES[m.game] ? '🔒 ' + PUB_GAMES[m.game] + ' est un jeu à l’unité (2,90 €, hors premium) : l’hôte l’achète dans les Créations des utilisateurs, tout son salon en profite.' : '🔒 ' + PUB_GAMES[m.game] + ' est un jeu premium : l’hôte le débloque une fois (7,90 €), tout le salon en profite.' }); pubSyncRoom(r); break; } else g.push(m.game); }
       if (m.allGames) r.cfg.games = Object.keys(PUB_GAMES).filter(g => gameAllowed(r, g));
@@ -4417,7 +4509,7 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
   for (const performer of al) {
     const others = al.filter(i => i !== performer);
     let secret, options, answer;
-    if (kind === 'quidit') { secret = '« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
+    if (kind === 'quidit') { const phrases=ctx.customWords?ctx.customWords('quidit'):[]; secret = phrases.length&&Math.random()<.8?'« '+pick(phrases)+' »':'« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
     else { const fresh = cleanPool.filter(w => !usedSecrets.has(w)); const bag = shuffle((fresh.length >= 4 ? fresh : cleanPool).slice()); secret = bag[0]; usedSecrets.add(secret); options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
     ctx.stage(`<div class="theme">${title}</div><div class="qtxt">${kind === 'quidit' ? '🗣️ Quelqu’un dit la phrase… qui parle ?' : '👀 ' + esc(ctx.name(performer)) + ' joue, les autres devinent !'}</div>`, title); /* v320 quidit : la scène ne révèle jamais le performeur */
     const perfInfo = { perf: performer, perfName: ctx.name(performer), perfCam: ctx.camKey ? ctx.camKey(performer) : '', perfBot: !!ctx.bot(performer) }; /* v327 mime : le performeur en grand en webcam pour tous */

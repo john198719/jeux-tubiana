@@ -3,7 +3,7 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'genere-et-joue-pwa-v327';
+const CACHE = 'genere-et-joue-pwa-v339';
 const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png'];
 
 self.addEventListener('install', e => {
@@ -57,7 +57,9 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) {}
   e.waitUntil(self.registration.showNotification(d.title || (/^jeuxtubiana\./.test(self.location.hostname)?'Tubiana Battle':'Génère & Joue'), {
     body: d.body || 'Quelqu’un vient de se connecter, tu n’es pas seul !',
-    icon: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-512.png':'/icon-public.png'), data: { url: d.url || '/' }
+    icon: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-512.png':'/icon-public.png'),
+    badge: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-192.png':'/icon-public.png'),
+    tag: 'genere-et-joue', renotify: true, vibrate: [120, 60, 120], data: { url: d.url || '/' }
   }));
 });
 self.addEventListener('notificationclick', e => {
@@ -66,4 +68,17 @@ self.addEventListener('notificationclick', e => {
     for (const c of list) if ('focus' in c) return c.focus();
     return clients.openWindow((e.notification.data && e.notification.data.url) || '/');
   }));
+});
+
+/* v338 : si le navigateur renouvelle l'abonnement, se réabonner tout seul
+   et renvoyer le nouvel abonnement au serveur (sinon plus rien n'arrive). */
+self.addEventListener('pushsubscriptionchange', e => {
+  e.waitUntil((async () => {
+    try {
+      const key = (await (await fetch('/pushkey')).json()).key;
+      const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4)), c => c.charCodeAt(0));
+      const sub = e.newSubscription || await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      await fetch('/pushsub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: '', sub: sub.toJSON() }) });
+    } catch (err) {}
+  })());
 });
