@@ -3,8 +3,8 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'genere-et-joue-pwa-v339';
-const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png'];
+const CACHE = 'genere-et-joue-pwa-v340';
+const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png', '/badge-public.png', '/badge-family.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -58,7 +58,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || (/^jeuxtubiana\./.test(self.location.hostname)?'Tubiana Battle':'Génère & Joue'), {
     body: d.body || 'Quelqu’un vient de se connecter, tu n’es pas seul !',
     icon: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-512.png':'/icon-public.png'),
-    badge: (/^jeuxtubiana\./.test(self.location.hostname)?'/icon-game-192.png':'/icon-public.png'),
+    badge: (/^jeuxtubiana\./.test(self.location.hostname)?'/badge-family.png':'/badge-public.png'), // badge Android : silhouette monochrome transparente, sinon logo blanc
     tag: 'genere-et-joue', renotify: true, vibrate: [120, 60, 120], data: { url: d.url || '/' }
   }));
 });
