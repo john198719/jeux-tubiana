@@ -3411,7 +3411,7 @@ function pubSweepEmptyRooms() {
     if (pubConnectedHumans(r) > 0) { r.emptySince = 0; continue; }
     if (!pubHumans(r).length) { r.gid++; r.handler = null; pubRooms.delete(r.id); changed = true; continue; }
     if (!r.emptySince) { r.emptySince = now; continue; }
-    if (now - r.emptySince >= PUB_EMPTY_TTL_MS) { r.gid++; r.handler = null; r.phase = 'deleted'; pubRooms.delete(r.id); changed = true; }
+    if (now - r.emptySince >= (r.hostSaved?30*24*3600*1000:PUB_EMPTY_TTL_MS)) { r.gid++; r.handler = null; r.phase = 'deleted'; pubRooms.delete(r.id); changed = true; }
   }
   if (changed) pubPushList();
 }
@@ -3455,11 +3455,16 @@ function pubJoin(ws, c, r) {
   c.roomId = r.id; c.pubMic = false; r.emptySince = 0;
   pubSyncRoom(r); return true;
 }
+function pubSaveSalon(c,r){if(!c.account||!r)return;c.account.prefs=c.account.prefs||{};c.account.prefs.salon={id:r.id,name:r.name,mode:r.mode,pass:r.pass||'',cfg:{games:(r.cfg.games||[]).slice(0,25),voice:!!r.cfg.voice}};accSave()}
 function pubCreate(ws, c, m) {
+  /* v349 salon persistant : retrouvé tel quel, jamais recréé à zéro, suppression volontaire seulement */
+  const saved=(c.account&&c.account.prefs&&c.account.prefs.salon)||null;
+  const resumeId=/^p[a-z0-9]{5,12}$/.test(String(m.resumeId||''))?m.resumeId:(saved&&saved.id);
+  if(resumeId&&pubRooms.has(resumeId)){const ex=pubRooms.get(resumeId);ex.hostPid=c.pid;ex.emptySince=0;pubJoin(ws,c,ex);pubSaveSalon(c,ex);return ex;}
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode, cfg: pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: '' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
-  pubRooms.set(r.id, r); pubJoin(ws, c, r); return r;
+  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
+  pubRooms.set(r.id, r); pubJoin(ws, c, r); r.hostSaved=!!c.account;pubSaveSalon(c,r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const pubArr = (x, n, max) => (Array.isArray(x) ? x : String(x || '').split(/[\n,;]+/)).map(v => pubTxt(v, max)).filter(Boolean).slice(0, n);
@@ -3602,7 +3607,7 @@ function pubHandle(ws, c, m) {
         if (!name) { send(ws, { t: 'pubErr', msg: 'Nom refusé : 2 lettres minimum, sans lien ni insulte.' }); return; }
         r.name = name;
       }
-      if (m.pass !== undefined) { r.pass = String(m.pass || '').trim().slice(0, 40); send(ws, { t: 'pubErr', msg: r.pass ? '🔐 Mot de passe enregistré : tes invités devront le saisir pour entrer.' : '🔓 Mot de passe retiré : ton salon est ouvert.' }); pubSyncRoom(r); break; }
+      if (m.pass !== undefined) { r.pass = String(m.pass || '').trim().slice(0, 40); pubSaveSalon(c,r); send(ws, { t: 'pubErr', msg: r.pass ? '🔐 Mot de passe enregistré : tes invités devront le saisir pour entrer.' : '🔓 Mot de passe retiré : ton salon est ouvert.' }); pubSyncRoom(r); break; }
       if (m.voice !== undefined) { r.cfg.voice = !!m.voice; if (!r.cfg.voice) for (const [w, c2] of conns) if (c2.space === 'public' && c2.roomId === r.id) { c2.pubMic = false; send(w, { t: 'pubMic', on: false }); } }
       if (m.perso !== undefined) { const vid=String(m.perso||''); const ha=c.account; const v=ha&&(ha.versions||[]).find(x=>x.id===vid); if(!v||!persoAllowed(ha,v.gameId)){send(ws,{t:'pubErr',msg:'Version introuvable ou jeu non débloqué.'});break;} r.persoOff=r.persoOff||new Set(); const kind=PERSO_KIND[v.gameId]; if(r.persoOff.has(vid)){r.persoOff.delete(vid);const arr=r.custom[kind];if(Array.isArray(arr))for(const it of v.items||[])if(arr.length<40)arr.push({...it,id:'pv'+Math.random().toString(36).slice(2,10),owner:c.pid,by:c.profile.name,theme:'gen',perso:v.id});}else{r.persoOff.add(vid);if(Array.isArray(r.custom[kind]))r.custom[kind]=r.custom[kind].filter(x=>x.perso!==vid);} pubSyncRoom(r); break; }
       if (r.phase !== 'lobby') { pubSyncRoom(r); break; }
@@ -3726,7 +3731,7 @@ function pubHandle(ws, c, m) {
       send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut exclure.' });
       break;
     case 'pubDelete':
-      if (!r) return;
+      if(c.account&&c.account.prefs&&r&&c.account.prefs.salon&&c.account.prefs.salon.id===r.id){delete c.account.prefs.salon;accSave()} if (!r) return;
       if (c.pid !== r.hostPid) { send(ws, { t: 'pubErr', msg: 'Seul l’hôte peut supprimer le salon.' }); return; }
       pubDeleteRoom(r, r.phase === 'playing' ? 'hôte pendant partie' : 'hôte');
       break;
