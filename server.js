@@ -83,7 +83,7 @@ const unb64u=x=>Buffer.from(String(x||''),'base64url');
 let vapidPub=unb64u(process.env.VAPID_PUBLIC||''), vapidPriv=null;
 try{ if(vapidPub.length===65&&process.env.VAPID_PRIVATE){const jwk={kty:'EC',crv:'P-256',x:b64u(vapidPub.subarray(1,33)),y:b64u(vapidPub.subarray(33,65)),d:String(process.env.VAPID_PRIVATE)};vapidPriv=crypto.createPrivateKey({key:jwk,format:'jwk'});} }catch(e){vapidPriv=null}
 if(!vapidPriv){const kp=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});vapidPriv=kp.privateKey;const j=kp.publicKey.export({format:'jwk'});vapidPub=Buffer.concat([Buffer.from([4]),unb64u(j.x),unb64u(j.y)]);console.log('Push : clés VAPID temporaires (abonnements renouvelés à chaque ouverture du jeu)');}
-const pushSubs=new Map(); let lastPushAt=0;
+const pushSubs=new Map(); let lastPushAt=0; const pushTestAt=new Map(); /* v323 persistance via GJ.pushSubs (chargee apres GJ) */
 function hkdf(salt,ikm,info,len){const prk=crypto.createHmac('sha256',salt).update(ikm).digest();let out=Buffer.alloc(0),t=Buffer.alloc(0);for(let i=1;out.length<len;i++){t=crypto.createHmac('sha256',prk).update(Buffer.concat([t,info,Buffer.from([i])])).digest();out=Buffer.concat([out,t]);}return out.subarray(0,len);}
 async function sendPush(sub,payload){
   const endpoint=String(sub.endpoint||'');const u=new URL(endpoint);
@@ -103,7 +103,7 @@ async function sendPush(sub,payload){
   const head=b64u(JSON.stringify({typ:'JWT',alg:'ES256'})),claims=b64u(JSON.stringify({aud,exp,sub:'mailto:serviceclients@genereetjoue.fr'}));
   const sig=crypto.sign('sha256',Buffer.from(head+'.'+claims),{key:vapidPriv,dsaEncoding:'ieee-p1363'});
   const jwt=head+'.'+claims+'.'+b64u(sig);
-  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'3600',Urgency:'normal',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
+  const r=await fetch(endpoint,{signal:AbortSignal.timeout(8000),method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm','Content-Length':String(body.length),TTL:'3600',Urgency:'normal',Authorization:'vapid t='+jwt+', k='+b64u(vapidPub)},body});
   if(r.status===404||r.status===410)pushSubs.delete(endpoint);
   return r.status;
 }
@@ -142,7 +142,7 @@ const server = http.createServer((req, res) => {
   if (u === '/pushtest') {
     let body=''; req.on('data',c=>{body+=c;if(body.length>5000)req.destroy();});
     req.on('end',async()=>{let pid='';try{pid=String(JSON.parse(body).pid||'')}catch(e){}
-      const subs=[...pushSubs.values()].filter(x=>x.pid===pid);
+      if(Date.now()-(pushTestAt.get(pid)||0)<60000){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({subs:0,results:['trop souvent']}));}pushTestAt.set(pid,Date.now());const subs=[...pushSubs.values()].filter(x=>x.pid===pid);
       const payload=JSON.stringify({title:'Génère & Joue',body:'Test : les notifications fonctionnent !',url:'/'});
       const results=[];
       for(const sub of subs){try{results.push(await sendPush(sub,payload))}catch(e){results.push(String(e&&e.message||e))}}
@@ -169,8 +169,8 @@ const server = http.createServer((req, res) => {
   }
   if (u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u.startsWith('/service/') || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(PUBLIC_ONLY ? 'User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://genereetjoue.fr/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n'); }
-  if (u === '/sitemap.xml') { res.writeHead(200, { 'Content-Type': 'application/xml' }); const urls = ['/', '/confidentialite', '/conditions']; try { if (PUBLIC_ONLY && typeof GJ !== 'undefined' && GJ.market) for (const l of GJ.market.listings) if (l.status === 'approved' && l.slug) urls.push('/jeu/' + l.slug); } catch (e) {} return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.map(x => '<url><loc>https://genereetjoue.fr' + x + '</loc></url>').join('') + '</urlset>'); }
-  if (u === '/llms.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n22 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
+  if (u === '/sitemap.xml') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'application/xml' }); const urls = ['/', '/confidentialite', '/conditions']; try { if (PUBLIC_ONLY && typeof GJ !== 'undefined' && GJ.market) for (const l of GJ.market.listings) if (l.status === 'approved' && l.slug) urls.push('/jeu/' + l.slug); } catch (e) {} return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.map(x => '<url><loc>https://genereetjoue.fr' + x + '</loc></url>').join('') + '</urlset>'); }
+  if (u === '/llms.txt') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n22 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
   if (u === '/confidentialite' || u === '/conditions') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité et conditions — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;max-width:760px;margin:auto;padding:24px;line-height:1.6}h1{font-size:28px}h2{margin-top:28px}a{color:#46604F;font-weight:700}</style></head><body>
@@ -195,8 +195,8 @@ const server = http.createServer((req, res) => {
   if (u === '/pushsub') {
     let body=''; req.on('data',c=>{body+=c;if(body.length>20000)req.destroy();});
     req.on('end',()=>{try{const d=JSON.parse(body),sub=d.sub||{};const ep=String(sub.endpoint||'');
-      if(!/^https:\/\//.test(ep)||!sub.keys||String(sub.keys.p256dh||'').length<80||String(sub.keys.auth||'').length<20)throw 0;
-      pushSubs.set(ep,{endpoint:ep,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)},pid:String(d.pid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40)});
+      if(!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//.test(ep)||pushSubs.size>5000||!sub.keys||String(sub.keys.p256dh||'').length<80||String(sub.keys.auth||'').length<20)throw 0;
+      pushSubs.set(ep,{endpoint:ep,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)},pid:String(d.pid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40)});try{GJ.pushSubs=[...pushSubs.values()].slice(-5000);accSave()}catch(e){}
       res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
     }catch(e){res.writeHead(400);res.end('{}');}});
     return;
@@ -516,7 +516,7 @@ function accApply(txt) {
     for (const a of d.accounts) { if (a && a.email) { if (a.freeCredits === undefined) { if (a.tokensMigrated) { a.freeCredits = 0; a.paidCredits = Math.max(0, a.credits | 0); } else { a.freeCredits = Math.min(2, a.credits | 0); a.paidCredits = Math.max(0, (a.credits | 0) - a.freeCredits); } }
       if (!a.tokensMigrated) { /* v318 migration douce, une seule fois : anciens credits x1 000 = tokens */ a.freeCredits = (a.freeCredits | 0) * 1000; a.paidCredits = (a.paidCredits | 0) * 1000; a.credits = a.freeCredits + a.paidCredits; a.tokensMigrated = true; a.ledger = a.ledger || []; if (a.credits > 0) a.ledger.push({ at: Date.now(), delta: 0, reason: 'Conversion en tokens IA : solde x1 000 (1 ancien crédit = 1 000 tokens)', type: 'migration', balance: a.credits }); }
       a.ledger = a.ledger || []; a.games = a.games || []; a.services = a.services || []; accounts.set(a.email, a); for (const ref of Object.keys(a.refs || {})) refIndex.set(ref, a.email); } }
-    if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state);
+    if (d.state && typeof d.state === 'object') Object.assign(GJ, d.state); try{(GJ.pushSubs||[]).forEach(x=>{if(x&&x.endpoint)pushSubs.set(x.endpoint,x)})}catch(e){}
     accVer = Math.max(accVer, d.ver | 0);
     return true; } catch (e) { return false; }
 }
@@ -949,6 +949,7 @@ async function authHttp(req, res, u) {
       if (sale) { const wasPaidOut = sale.payoutStatus === 'reversé'; sale.status = 'remboursé'; if (!wasPaidOut) sale.payoutStatus = 'annulé'; const buyer = accounts.get(sale.buyer); if (buyer) buyer.licences = (buyer.licences || []).filter(x => x !== sale.listingId);
         if (sale.payoutId) { const pay = GJ.market.payouts.find(x => x.id === sale.payoutId && x.status === 'demandé'); if (pay && (pay.saleIds || []).every(id => { const sx = GJ.market.sales.find(y => y.id === id); return !sx || sx.status !== 'paid'; })) pay.status = 'annulé'; }
         if (wasPaidOut) adminAlert('Remboursement apres reversement createur', 'Vente ' + sale.id + ' deja reversee : recuperer ' + (sale.creatorShare / 100) + ' EUR aupres du createur.'); }
+      try{const ba=o&&o.email&&accounts.get(o.email);if(ba&&o){if(o.kind==='premium'||o.kind==='pack')ba.premium=false;if(o.creditsGranted)creditMove(ba,-o.creditsGranted,'Remboursement Polar '+oid,'paid');}}catch(e){}
       adminAlert('Remboursement Polar', 'Commande ' + (oid || '?')); accSave(); }
     if (ev.type === 'order.paid' || (ev.type === 'order.created' && data.status === 'paid')) {
       const meta = data.metadata || {};
@@ -1031,8 +1032,8 @@ async function authHttp(req, res, u) {
     if (ownItems && !sim && ownKeyRightErr(a)) return jsonRes(res, 403, { ok: false, msg: ownKeyRightErr(a) });
     const guard = promptGuard(a, prompt, ipOf(req), '', sim || !!ownItems); if (guard.err) return jsonRes(res, 429, { ok: false, msg: guard.err });
     try {
-    const useCredit = !sim && !ownItems && (a.credits | 0) > 0 && !!GKEY;
-    if (!sim && !ownItems && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Plus de tokens : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou colle ta propre clé IA (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq) : elle reste dans ton navigateur. Les tokens servent uniquement à créer/retoucher un jeu et aux questions de quiz du salon.' });
+    const useCredit = !sim && !ownItems && (a.credits | 0) >= 500 && !!GKEY; /* v323 solde minimum */
+    if (!sim && !ownItems && !useCredit) return jsonRes(res, 402, { ok: false, msg: 'Tokens insuffisants (minimum 500 pour créer un jeu) : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou colle ta propre clé IA (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq) : elle reste dans ton navigateur. Les tokens servent uniquement à créer/retoucher un jeu et aux questions de quiz du salon.' });
     const game = await promptGenerate(prompt, sim ? null : ownItems, useCredit, null, sim); if (game && ownItems && !sim) game.source = 'cle perso (' + (ownProvider || 'fournisseur verifie dans le navigateur') + ')';
     if (!game || game.error || JSON.stringify(game).length > 30000) { promptDone(a, false, 'génération échouée/non jouable', sim || !!ownItems); return jsonRes(res, 502, { ok: false, msg: (game && game.error) || 'Jeu non jouable ou génération sans réponse : 0 token consommé, réessaie ou reformule.' }); }
     const debited = useCredit ? debitTokens(a, game.usageRaw, 'Création jeu par prompt', guard.creditType) : 0; game.tokensUsed = debited;
@@ -2184,7 +2185,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'drc': { if (!drawState.active) return; const i = players.findIndex(p => p.pid === c.pid); if (i !== drawState.drawer) return; drawState.strokes = []; bc({ t: 'drc' }); break; }
-      case 'gr': case 'gv': { if (!grH) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); else send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; } const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'joueur éliminé' }); return; } grH(i, m); break; }
+      case 'gr': case 'gv': { if (!grH) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); else send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; } const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || (!players[i].alive && m.t === 'gr')) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'joueur éliminé' }); return; } grH(i, m); /* v323 jury éliminé vote */ break; }
       case 'imr': { if (!imH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; imH(i, m); break; }
       case 'dg': { if (!dgH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; dgH(i, String(m.text || '').slice(0, 40)); break; }
       case 'judge': if (isMgr(c) && judgeH) judgeH(!!m.ok); break;
@@ -3588,7 +3589,7 @@ function pubHandle(ws, c, m) {
       if (prompt.length < 8) { send(ws, { t: 'pubErr', msg: 'Décris ton jeu en quelques mots.' }); return; }
       const sim = testModeAcc(c.account);
       const useCredit = !sim && !ownItems && (c.account.credits | 0) > 0 && !!GKEY;
-      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: 'Plus de tokens : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou crée ton jeu avec ta clé IA depuis l’accueil (elle reste dans ton navigateur).' }); return; }
+      if (!sim && !ownItems && !useCredit) { send(ws, { t: 'pubErr', msg: 'Tokens insuffisants (minimum 500 pour créer un jeu) : 20 000 tokens pour 4,90 € (environ 1 000 par jeu créé), ou crée ton jeu avec ta clé IA depuis l’accueil (elle reste dans ton navigateur).' }); return; }
       if ((c.account.games || []).length >= 20) { send(ws, { t: 'pubErr', msg: 'Maximum 20 jeux privés sauvegardés par compte.' }); return; }
       if (ownItems && !sim && ownKeyRightErr(c.account)) { send(ws, { t: 'pubErr', msg: ownKeyRightErr(c.account) }); return; }
       const guard = promptGuard(c.account, prompt, c.ip, r.id, sim || !!ownItems); if (guard.err) { send(ws, { t: 'pubErr', msg: guard.err }); return; }
@@ -3659,7 +3660,7 @@ function pubHandle(ws, c, m) {
     case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); const deadPids = new Set(r.players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w, c2] of conns) if (w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && deadPids.has(c2.pid)) w.send(JSON.stringify({ t: 'tomato', i: ti })); break; }
     case 'press': case 'gr': case 'gv': case 'imr': case 'guess': case 'dg': {
       if (!r || !r.handler) { if (m.t === 'gr') send(ws, { t: 'grack', ok: false, why: 'trop tard' }); if (m.t === 'gv') send(ws, { t: 'gvack', ok: false, why: 'vote terminé' }); return; }
-      const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || r.players[i].kicked || (!r.players[i].alive && !(r.players[i].ctl && r.players[i].ctl.kind === 'next'))) return;
+      const i = r.players.findIndex(p => p.pid === c.pid); if (i < 0 || r.players[i].kicked || (!r.players[i].alive && m.t !== 'gv' && !(r.players[i].ctl && r.players[i].ctl.kind === 'next')) /* v323 jury */) return;
       r.handler(i, m); break;
     }
     case 'dr': case 'drc': {
