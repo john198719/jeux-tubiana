@@ -1301,7 +1301,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 26/12 · v332';
+const APP_VER='Version 26/12 · v333';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -4818,6 +4818,18 @@ img{max-width:100%}
 .gjscrollhint{text-align:center;font-weight:800;font-size:13px;color:#35573F;background:#EAF1E2;border:1px dashed #B9CDB8;border-radius:999px;padding:8px 12px;margin:8px 0 2px;animation:gjbounce 1.6s ease-in-out infinite}
 @keyframes gjbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
 #wzpub .wzgames{scrollbar-width:thin}
+</style>
+
+<style>
+/* v333 cartes propres : image 4:3 verrouillée, nom lisible, sélection sans voile */
+#wzpub .gjtiles .wtile.illus::before{flex:none!important;height:auto!important;min-height:0!important}
+#wzpub .gjtiles .wtile{height:auto!important}
+#wzpub .gjtiles .wtile .nm{color:#2A2016!important;background:none!important}
+#wzpub .gjtiles .wtile .why{color:#6B5B45!important;background:none!important}
+#wzpub .gjtiles .wtile.sel{background:#EAF1E2!important;opacity:1!important;filter:none!important}
+#wzpub .gjtiles .wtile:disabled{opacity:1!important}
+.gjbandeau{flex-wrap:wrap}
+.gjbandeau-tx{flex:1 1 180px}
 </style>
 </body>
 </html>
