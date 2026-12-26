@@ -15,7 +15,7 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'dam-coup.mp3','ech-coup.mp3','ech-prise.mp3','pk-carte.mp3','pk-jetons.mp3','pk-retourne.mp3','pk-toque.mp3',
   'son-defaite.mp3','son-ovation.mp3','son-podium.mp3','son-splat.mp3','son-victoire.mp3','feux-artifice.mp3',
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
-  'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3']);
+  'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3','qui-face-v351.jpg']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
 const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350'].map(n => 'snd/' + n + '.mp3'));
 const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
@@ -136,6 +136,7 @@ for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche
 console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
 const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com https://api.mistral.ai https://openrouter.ai https://api.groq.com; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' };
+const STATIC_CACHE = new Map(); /* v351 fichiers statiques en memoire */
 const server = http.createServer((req, res) => {
   for (const [k, v] of Object.entries(SEC_H)) res.setHeader(k, v);
   if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -281,8 +282,10 @@ const server = http.createServer((req, res) => {
   if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
-  fs.readFile(f, (e, d) => {
-    if (e) { res.writeHead(404); return res.end('Introuvable'); }
+  const sendStatic = (d, st) => {
+    const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
+    if (req.headers['if-none-match'] === etag && !/\.html$/.test(f)) { res.writeHead(304, { ETag: etag }); return res.end(); }
+    const e = null;
     const isHtml = path.extname(f) === '.html';
     const bn2 = path.basename(f), isSw = bn2 === 'sw.js', isIcon = /^(icon-game-192|icon-game-512|apple-touch-game)\.png$/.test(bn2);
     // PWA : sw.js jamais caché longtemps (sinon les mises à jour sont bloquées),
@@ -290,8 +293,18 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
       'Cache-Control': (FAM_FILES.has(bn2.toLowerCase()) || /^v_[tw]\d\.mp3$/.test(bn2)) ? 'private, no-store' : (isHtml || isSw) ? 'no-store, no-cache, must-revalidate, max-age=0' : isIcon ? 'public, max-age=86400' : 'no-cache',
       ...(isHtml ? { 'Pragma': 'no-cache', 'Expires': '0', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' } : {}),
-      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}) });
-    res.end(d);
+      ...(isSw ? { 'Service-Worker-Allowed': '/' } : {}), ETag: etag, 'Content-Length': d.length });
+    res.end(req.method === 'HEAD' ? undefined : d);
+  };
+  fs.stat(f, (se, st) => {
+    if (se) { res.writeHead(404); return res.end('Introuvable'); }
+    const hit = STATIC_CACHE.get(f);
+    if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return sendStatic(hit.d, st);
+    fs.readFile(f, (e, d) => {
+      if (e) { res.writeHead(404); return res.end('Introuvable'); }
+      if (d.length < 2097152) { if (STATIC_CACHE.size > 220) STATIC_CACHE.clear(); STATIC_CACHE.set(f, { d, size: st.size, mtimeMs: st.mtimeMs }); }
+      sendStatic(d, st);
+    });
   });
 });
 server.headersTimeout = 10000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000;
