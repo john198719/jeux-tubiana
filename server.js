@@ -16,9 +16,9 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'son-defaite.mp3','son-ovation.mp3','son-podium.mp3','son-splat.mp3','son-victoire.mp3','feux-artifice.mp3',
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3']);
-/* g_*.jpg = photos modèles grimaces du jeu public premium, pas la famille */
+/* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
 const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','v_boo'].map(n => 'snd/' + n + '.mp3'));
-const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|g_[a-z]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
+const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
@@ -426,7 +426,7 @@ const pubRooms = new Map(); const pubReports = [];
 /* ---------- v239 comptes, premium, crédits, Polar ---------- */
 const PREMIUM_GAMES = new Set(['qui', 'echecs', 'dames', 'poker', 'bataille', 'p4', 'grim', 'imit', 'draw']);
 /* v312 bornes joueurs serveur (min/max) : appliquées au lancement famille + public, jamais seulement côté client */
-const GAME_MIN = { mots: 1, intrus: 3, draw: 3, grim: 3 };
+const GAME_MIN = { mots: 1, intrus: 3, draw: 3, grim: 3, quidit: 3 }; /* v320 quidit à 2 = réponse évidente, un robot complète */
 const GAME_MAX = { mots: 1, dames: 2, echecs: 2, poker: 10 };
 const gameMin = g => GAME_MIN[g] || 2, gameMax = g => GAME_MAX[g] || 12;
 const gamesForCount = (games, total) => games.filter(g => total <= gameMax(g));
@@ -558,9 +558,9 @@ function accLoad() { /* v314 : promesse unique, attendue avant ecoute et avant t
 function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, hors premium, famille gratuite */
   const adminMail = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)[0] || 'plateforme@genereetjoue.fr';
   const defs = [
-    { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres proposent leurs réponses. Le premier qui trouve marque le point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
-    { id:'qui-a-dit-ca', slug:'qui-a-dit-ca', gameId:'quidit', title:'Qui a dit ça ?', label:'Une phrase est lue à voix haute : devine qui l’a dite !', rules:'Une phrase secrète est lue, tout le monde vote pour le joueur qui l’a dite. Bonne réponse = point. Rires garantis quand la voix déguisée trompe tout le salon. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-quidit.jpg', item:'Exemple : « Je déteste les lundis » — qui a dit ça ?' },
-    { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres devinent le titre. Premier titre trouvé = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' }
+    { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres votent parmi 4 propositions : bonne réponse = point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
+    { id:'qui-a-dit-ca', slug:'qui-a-dit-ca', gameId:'quidit', title:'Qui a dit ça ?', label:'Une phrase est lue à voix haute : devine qui l’a dite !', rules:'Un joueur dit la phrase à voix haute sans se montrer, tout le monde vote pour qui parle. Bonne réponse = point. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-quidit.jpg', item:'Exemple : « Je déteste les lundis » — qui a dit ça ?' },
+    { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' }
   ];
   for (const d of defs) {
     let l = GJ.market.listings.find(x => x.id === d.id);
@@ -3144,7 +3144,7 @@ const GR_T = { ann: 5000, study: 6000, ready: 3000, shoot: 45000, photos: 8000, 
    Tirage : Studio prioritaire une fois sur deux, sinon photo prédéfinie, visages dessinés en secours quand le pool photo est épuisé. */
 const GR_PHOTOS = [['g_dentsyeux', 'Dents serrées, yeux fous'], ['g_souriregeant', 'Sourire géant, yeux fermés'], ['g_oreillestirees', 'Oreilles tirées, bouche de poisson'], ['g_degout', 'Dégoût, nez plissé'], ['g_visageecrase', 'Visage écrasé par les mains'], ['g_criafro', 'Cri bouche grande ouverte'], ['g_crifurieux', 'Cri furieux'], ['g_degoutprofil', 'Dégoût, dents serrées'], ['g_langueexorbite', 'Langue tirée, yeux exorbités'], ['g_languenez', 'Langue vers le nez'], ['g_mainstete', 'Mains sur la tête, cri'], ['g_dentsgeant', 'Dents serrées en gros plan'], ['g_travers', 'Bouche de travers'], ['g_boucheo', 'Bouche en O'], ['g_langueyeux', 'Langue tirée, yeux écarquillés'], ['g_languefermes', 'Langue tirée, yeux fermés'], ['g_langueecarquilles', 'Langue tirée, yeux écarquillés'], ['g_poisson', 'Bouche de poisson'], ['g_joues', 'Joues gonflées'], ['g_languecote', 'Langue de côté'], ['g_boucheouverte', 'Bouche grande ouverte'], ['g_yeuxcote', 'Regard de côté'], ['g_souriretravers', 'Sourire de travers'], ['g_oreilles', 'Mains sur les oreilles'], ['g_clindoeil', 'Clin d\'œil'], ['g_sourcils', 'Sourcils levés']];
 function pickGrim() {
-  const N = GR_EYES.length * GR_MOUTH.length, cu = [...studioM.values()].filter(x => !usedGrim.includes(x.id)), ph = GR_PHOTOS.filter(x => !usedGrim.includes(x[0])), dr = []; for (let k = 0; k < N; k++) if (!usedGrim.includes(k)) dr.push(k);
+  const N = GR_EYES.length * GR_MOUTH.length, cu = PUBLIC_ONLY ? [] : [...studioM.values()].filter(x => !usedGrim.includes(x.id)), ph = PUBLIC_ONLY ? [] : GR_PHOTOS.filter(x => !usedGrim.includes(x[0])), dr = []; /* v322 public : modèles dessinés, aucune photo famille */ for (let k = 0; k < N; k++) if (!usedGrim.includes(k)) dr.push(k);
   if (!cu.length && !ph.length && !dr.length) { usedGrim = []; return pickGrim(); }
   if (cu.length && (!ph.length || Math.random() < .5)) { const x = pick(cu); usedGrim.push(x.id); return { id: x.id, l: x.label, img: x.img }; } // une photo du Studio : une fois sur deux tant qu'il en reste
   if (ph.length) { const x = pick(ph); usedGrim.push(x[0]); return { id: x[0], l: x[1], img: x[0] + '.jpg' }; } // photo prédéfinie par défaut
@@ -4045,7 +4045,7 @@ function famCtx(n) {
 function pubCtx(r, n) {
   return {
     n, al: pubAlive(r), nq: r.cfg.nq,
-    name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w),
+    name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
     ctl: (i, o) => { if (r.players[i]) pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o); },
@@ -4410,16 +4410,18 @@ const SONG_TITLES=['Formidable — Stromae','La Bohème — Charles Aznavour','J
 async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
   await ctx.announce(title, rule, kind === 'mime' ? '🎭' : kind === 'chanson' ? '🎵' : '🗣️');
   const al = ctx.al, score = {}; al.forEach(i => score[i] = 0);
+  const cleanPool = [...new Set((pool || []).filter(w => typeof w === 'string' && w.trim().length >= 2))]; /* v320 : jamais de secret undefined/vide (items de licence sans w) ni doublon d'option */
+  const usedSecrets = new Set();
   for (const performer of al) {
     const others = al.filter(i => i !== performer);
     let secret, options, answer;
     if (kind === 'quidit') { secret = '« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
-    else { const bag = shuffle(pool.slice()); secret = bag[0]; options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
-    ctx.stage(`<div class="theme">${title}</div><div class="qtxt">👀 ${esc(ctx.name(performer))} joue, les autres devinent !</div>`, title);
+    else { const fresh = cleanPool.filter(w => !usedSecrets.has(w)); const bag = shuffle((fresh.length >= 4 ? fresh : cleanPool).slice()); secret = bag[0]; usedSecrets.add(secret); options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
+    ctx.stage(`<div class="theme">${title}</div><div class="qtxt">${kind === 'quidit' ? '🗣️ Quelqu’un dit la phrase… qui parle ?' : '👀 ' + esc(ctx.name(performer)) + ' joue, les autres devinent !'}</div>`, title); /* v320 quidit : la scène ne révèle jamais le performeur */
     ctx.ctl(performer, { mode: 'mini', kind, secret: secretLabel + secret, options: [], secs: 30 });
     others.forEach(i => ctx.ctl(i, { mode: 'mini', kind, secret: '', options: kind === 'quidit' ? options.map(x => ctx.name(x)) : options, secs: 30 }));
     ctx.push();
-    const ans = await ctx.collect(others, 30000, 3, () => ({ b: Math.random() < .45 ? answer : rndInt(0, options.length - 1), t: rnd(3000, 9000) }));
+    const ans = await ctx.collect(others, 30000, options.length - 1, /* v320 : quidit à plus de 4 joueurs, la bonne réponse peut être en index > 3 */ () => ({ b: Math.random() < .45 ? answer : rndInt(0, options.length - 1), t: rnd(3000, 9000) }));
     let found = 0;
     others.forEach(i => { if (ans[i] && ans[i].b === answer) { score[i] += 30; found++; } });
     if (found) score[performer] += 20;
@@ -4925,8 +4927,9 @@ const dictOk = w => { if (DICT_FR.has(w)) return true; const c = [w.replace(/(s|
 async function miniLettre(ctx) {
   await ctx.announce('LE PLUS DE MOTS EN 1 MINUTE', 'La roue tourne… Dis ou écris le plus de mots commençant par la lettre, en 1 minute. Doublons refusés, dictionnaire français, plus de mots gagne !', '🎡');
   const al = ctx.al, scores = {}; al.forEach(i => { scores[i] = 0; ctx.ls(i, '0 pt'); });
+  const mancheLetters = shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0, 3); /* v320 : jamais deux fois la même lettre dans les 3 manches */
   for (let manche = 0; manche < 3; manche++) {
-    const letter = pick('ABCDEFGHLMNPRSTV'.split(''));
+    const letter = mancheLetters[manche];
     const found = {}; al.forEach(i => found[i] = []);
     const used = new Set();
     const rank = () => al.slice().sort((a, b) => scores[b] - scores[a]).map((i, k) => (k + 1) + '. ' + ctx.name(i) + ' — ' + scores[i] + ' pts').join('<br>');
