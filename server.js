@@ -15,9 +15,9 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'dam-coup.mp3','ech-coup.mp3','ech-prise.mp3','pk-carte.mp3','pk-jetons.mp3','pk-retourne.mp3','pk-toque.mp3',
   'son-defaite.mp3','son-ovation.mp3','son-podium.mp3','son-splat.mp3','son-victoire.mp3','feux-artifice.mp3',
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
-  'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3']);
+  'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
-const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo'].map(n => 'snd/' + n + '.mp3'));
+const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347'].map(n => 'snd/' + n + '.mp3'));
 const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
@@ -271,7 +271,7 @@ const server = http.createServer((req, res) => {
   else {
     const bn0 = path.basename(u).toLowerCase();
     if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json', 'dict-fr.js'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); }
-    const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_]+\.mp3$/.test(u.slice(1));
+    const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
     if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
   }
   if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 25 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
@@ -965,15 +965,19 @@ async function authHttp(req, res, u) {
     const gameId=String(d.gameId||'');
     if(!PERSO_KIND[gameId])return jsonRes(res,400,{ok:false,msg:'Jeu inconnu.'});
     if(!persoAllowed(a,gameId))return jsonRes(res,403,{ok:false,msg:PREMIUM_GAMES.has(gameId)?'Pack premium requis pour ta version de ce jeu.':'Achète ce jeu pour créer ta version.'});
-    if(a.versions.length>=25)return jsonRes(res,403,{ok:false,msg:'25 versions maximum par compte.'});
-    if(!persoRateOk(a))return jsonRes(res,429,{ok:false,msg:'Trop de créations, réessaie dans une heure.'});
+    const existing=u==='/me/versions'&&d.id?a.versions.find(v=>v.id===String(d.id)):null; /* autosave : mise à jour de SA version uniquement, jamais celle d'un autre compte */
+    if(u==='/me/versions'&&d.id&&!existing)return jsonRes(res,404,{ok:false,msg:'Version introuvable.'});
+    if(!existing&&a.versions.length>=25)return jsonRes(res,403,{ok:false,msg:'25 versions maximum par compte.'});
+    if(!existing&&!persoRateOk(a))return jsonRes(res,429,{ok:false,msg:'Trop de créations, réessaie dans une heure.'});
     const name=String(d.name||('Ma version · '+PERSO_NAMES[gameId])).replace(/[<>&"'`]/g,'').trim().slice(0,60)||('Ma version · '+PERSO_NAMES[gameId]);
     if(u==='/me/versions'){
       const items=persoClean(gameId,d.items);
       if(!items)return jsonRes(res,400,{ok:false,msg:'Contenu incomplet ou fichier refusé. Photo JPEG légère, son/musique 6 secondes maximum.'});
-      const v={id:'v'+crypto.randomBytes(8).toString('hex'),gameId,name,items,at:Date.now()};a.versions.unshift(v);accSave();
+      let v=existing;
+      if(v){v.gameId=gameId;v.name=name;v.items=items;v.at=Date.now();}else{v={id:'v'+crypto.randomBytes(8).toString('hex'),gameId,name,items,at:Date.now()};a.versions.unshift(v);}
+      accSave();
       try{audit('version-perso',a.email,{gameId,count:items.length})}catch(e){}
-      return jsonRes(res,200,{ok:true,version:persoPub(v),versions:a.versions.map(persoPub),msg:'✔ Version enregistrée. Active-la dans ton salon, invités gratuits.'});
+      return jsonRes(res,200,{ok:true,version:persoPub(v),versions:a.versions.map(persoPub),msg:'✔ Enregistré automatiquement · privé : toi et ton salon.'});
     }
     /* IA tokens */
     const theme=String(d.theme||'').trim().slice(0,200);
