@@ -462,8 +462,8 @@ const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash
 const accounts = new Map(); // email -> compte joueur
 const GJ = { orders: [], bugs: [], audit: [], promptLog: [], globalDay: '', globalGen: 0, quotaAlertDay: '', freeClaims: {} }; // état admin/anti-abus, persisté avec les comptes
 const refIndex = new Map(); // reference_id Polar -> email
-/* v364 tokens IA : mesure de base ~121 entree + ~586 sortie + reflexion basse
-   = ~900 a 1 200 ; prompt commun elabore v364 (+~90 entree) => ~1 000 a 1 300
+/* v365 tokens IA : mesure de base ~121 entree + ~586 sortie + reflexion basse
+   = ~900 a 1 200 ; prompt commun elabore v365 (+~90 entree) => ~1 000 a 1 300
    par jeu/version. 20 000 tokens = 15 a 20 jeux (20000/1300=15,4 ; /1000=20).
    Debit reel usageMetadata Gemini, plafond 2 000 par generation, echec = 0. */
 const PROMPT_COMMUN = 'Qualité : contenu familial, varié, sans doublon, difficulté progressive, réponses courtes et sans ambiguïté, faits exacts et vérifiables, aucun fait inventé ou daté, aucun lien ni marque imposée. Vérifie chaque élément avant de répondre. ';

@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v364';
+const APP_VER='Version 27/12 · v365';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v364'))return;sessionStorage.setItem('gj_sw_v364','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v365'))return;sessionStorage.setItem('gj_sw_v365','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -2845,13 +2845,22 @@ function buildPublicRoom(){
  ${!p.bot&&!p.me?`<span class="pubacts"><button data-report="${p.rid}">Signaler</button>${pubRoom.hostMe?`<button data-kick="${p.rid}">Exclure</button><button data-host="${p.rid}">Donner la main</button>`:''}</span>`:''}</div>`).join('')}</div>
  ${pubRoom.hostMe?`
  <button class="btn alt gjinvite" id="pubInvite">🔗 Inviter mes proches</button>
- <div class="wzbar" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${r.locked?'🔐 Salon protégé':'🔓 Salon ouvert'}</b><span style="display:block;font-size:12px;opacity:.85">${r.locked?'Tes invités doivent saisir ce mot de passe pour entrer.':'Mets un mot de passe : tes invités devront le saisir pour entrer.'}</span></div><input class="nin2" id="pubRoomPass" maxlength="40" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${pubEsc(window._pubPassDraft!==undefined&&window._pubPassDraft!==null?window._pubPassDraft:(pubRoom.roomPass||''))}" placeholder="Mot de passe du salon" style="flex:1 1 160px;min-height:46px;padding:0 12px;font-size:16px;box-sizing:border-box"><button class="chatbtn on" id="pubPassSave" style="min-height:46px">ENREGISTRER</button>${r.locked?'<button class="chatbtn" id="pubPassClear" style="min-height:46px">RETIRER</button>':''}</div>
- <div class="wzbar"><div style="flex:1"><b>🎤 Son du salon</b><small>Tu ouvres/fermes pour tout le monde · chacun active ensuite son propre micro</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
- <div class="gjhostlinks"><button id="pubRoomEditBtn">Modifier</button><span>·</span><button id="pcOpen">Studio</button><span>·</span><button class="danger" id="pubRoomDelete">Supprimer</button></div>
- ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block"><button class="btn" id="pubRoomSave">✔ ENREGISTRER</button>`:''}`
- :`<div class="wait">⏳ L’hôte prépare la partie…</div>`}
- <div class="wzbar"><div style="flex:1"><b>📷 Ma caméra</b><small>Volontaire : toi seul peux l’activer, jamais l’hôte</small></div><button class="chatbtn" id="pubCam">ACTIVER</button></div>
+ <div class="gjsalonbtns"><button id="pubPassBtn">${r.locked?'🔐 Mot de passe actif':'🔒 Mot de passe'}</button><button id="pubSettingsBtn">⚙️ Paramètres du salon</button></div>
+ ${window._pubPassOpen?`<div class="gjsheet"><b>${r.locked?'🔐 Salon protégé':'🔓 Salon ouvert'}</b><small>${r.locked?'Tes invités doivent saisir ce mot de passe pour entrer.':'Mets un mot de passe : tes invités devront le saisir pour entrer.'}</small><input class="nin2" id="pubRoomPass" maxlength="40" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${pubEsc(window._pubPassDraft!==undefined&&window._pubPassDraft!==null?window._pubPassDraft:(pubRoom.roomPass||''))}" placeholder="Mot de passe du salon"><div class="gjsheetrow"><button class="chatbtn on" id="pubPassSave">ENREGISTRER</button>${r.locked?'<button class="chatbtn" id="pubPassClear">RETIRER</button>':''}<button class="chatbtn" id="pubPassClose">FERMER</button></div></div>`:''}
+ ${window._pubSettingsOpen?`<div class="gjsheet">
+  <div class="wzbar"><div style="flex:1"><b>🎤 Son du salon</b><small>Tu ouvres/fermes pour tout le monde · chacun active ensuite son propre micro</small></div><button class="chatbtn${cfg.voice?' on':''}" id="pubVoice">${cfg.voice?'COUPER':'ACTIVER'}</button></div>
+  <div class="wzbar"><div style="flex:1"><b>📷 Ma caméra</b><small>Volontaire : toi seul peux l’activer, jamais l’hôte</small></div><button class="chatbtn" id="pubCam">ACTIVER</button></div>
   <div class="wzbar"><div style="flex:1"><b>🎤 Mon micro</b><small>${cfg.voice?'Son du salon ouvert : à toi de choisir':'Son du salon coupé par l’hôte'}</small></div><button class="chatbtn" id="pubMicBtn" ${cfg.voice?'':'disabled'}>ACTIVER</button></div>
+  <div class="gjsheetrow"><button class="chatbtn" id="pubRoomEditBtn">Modifier le salon</button><button class="chatbtn" id="pcOpen">Studio</button></div>
+  ${pubRoomEdit?`<input class="nin2" id="pubEditName" maxlength="24" value="${pubEsc(r.name)}" placeholder="Nom du salon" style="display:block"><button class="btn" id="pubRoomSave">✔ ENREGISTRER</button>`:''}
+  <button class="gjdanger" id="pubRoomDelete">Supprimer le salon</button>
+ </div>`:''}`
+ :`<div class="wait">⏳ L’hôte prépare la partie…</div>
+ <div class="gjsalonbtns"><button id="pubSettingsBtn">⚙️ Paramètres du salon</button></div>
+ ${window._pubSettingsOpen?`<div class="gjsheet">
+  <div class="wzbar"><div style="flex:1"><b>📷 Ma caméra</b><small>Volontaire : toi seul peux l’activer, jamais l’hôte</small></div><button class="chatbtn" id="pubCam">ACTIVER</button></div>
+  <div class="wzbar"><div style="flex:1"><b>🎤 Mon micro</b><small>${cfg.voice?'Son du salon ouvert : à toi de choisir':'Son du salon coupé par l’hôte'}</small></div><button class="chatbtn" id="pubMicBtn" ${cfg.voice?'':'disabled'}>ACTIVER</button></div>
+ </div>`:''}`}
  ${made}
  ${(pubRoom.perso&&pubRoom.perso.length)?`<div class="pubcard"><h3>🎨 Mes versions</h3>${pubRoom.perso.map(v=>`<div class="wzbar"><div style="flex:1"><b>${pubEsc(v.name)}</b><small>${pubEsc(v.game)} · invités gratuits</small></div>${pubRoom.hostMe?`<button class="chatbtn${v.on?' on':''}" data-perso="${v.id}">${v.on?'UTILISÉE':'UTILISER'}</button>`:`<span>${v.on?'Utilisée':'Non utilisée'}</span>`}</div>`).join('')}</div>`:''}
  ${pubRoom.hostMe&&pubCustomOpen?`<div class="pubsheet">${pubCustomHtml()}</div>`:''}`;
@@ -2880,7 +2889,8 @@ function buildPublicRoom(){
  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(confirm('Exclure ce joueur du salon ?'))send({t:'pubKick',rid:b.dataset.kick})});
  const inv=$('#pubInvite');if(inv)inv.onclick=async()=>{const rid=pubRoom&&pubRoom.room&&pubRoom.room.id;if(!rid){alert('Salon pas encore prêt, réessaie dans une seconde.');return}const url=location.origin+location.pathname+'?salon='+encodeURIComponent(rid);try{if(navigator.share){await navigator.share({title:'Génère & Joue',text:'Viens jouer avec nous !',url});return}await navigator.clipboard.writeText(url);inv.textContent='✔ Lien copié'}catch(e){window.prompt('Copie ce lien :',url)}setTimeout(()=>inv.textContent='🔗 Inviter mes proches',2200)};
  const ppi=$('#pubRoomPass');if(ppi)ppi.oninput=()=>{window._pubPassDraft=ppi.value};
- const pps=$('#pubPassSave');if(pps)pps.onclick=()=>{const v=(($('#pubRoomPass')||{}).value||'').trim();if(!v){pubErr='Écris un mot de passe, puis Enregistrer. Pour ouvrir le salon, touche Retirer.';buildPublicRoom();return}window._pubPassDraft=null;send({t:'pubCfg',pass:v})};
+ const ppb=$('#pubPassBtn');if(ppb)ppb.onclick=()=>{window._pubPassOpen=!window._pubPassOpen;window._pubSettingsOpen=false;buildPublicRoom()};const psb=$('#pubSettingsBtn');if(psb)psb.onclick=()=>{window._pubSettingsOpen=!window._pubSettingsOpen;window._pubPassOpen=false;buildPublicRoom()};const pcl=$('#pubPassClose');if(pcl)pcl.onclick=()=>{window._pubPassOpen=false;buildPublicRoom()};
+ const pps=$('#pubPassSave');if(pps)pps.onclick=()=>{const v=(($('#pubRoomPass')||{}).value||'').trim();if(!v){pubErr='Écris un mot de passe, puis Enregistrer. Pour ouvrir le salon, touche Retirer.';buildPublicRoom();return}window._pubPassDraft=null;window._pubPassOpen=false;send({t:'pubCfg',pass:v})};
  const ppc=$('#pubPassClear');if(ppc)ppc.onclick=()=>{window._pubPassDraft=null;send({t:'pubCfg',pass:''})};
  const reb=$('#pubRoomEditBtn');if(reb)reb.onclick=()=>{pubRoomEdit=!pubRoomEdit;buildPublicRoom()};
  const rsv=$('#pubRoomSave');if(rsv)rsv.onclick=()=>{const n=(($('#pubEditName')||{}).value||'').trim();if(n.length<2){pubErr='Nom du salon : 2 lettres minimum.';buildPublicRoom();return}send({t:'pubCfg',name:n});pubRoomEdit=false};
@@ -5981,6 +5991,7 @@ body.pub .appver{text-align:center;margin-top:30px}
 #wzpub .pubacts button{background:none;border:0;color:#a49db5;font:800 14px 'Rajdhani',sans-serif;padding:6px 0}
 .gjinvite{display:block;width:100%;min-height:58px;margin:18px 0 12px;border-radius:16px;font-size:17px;font-weight:900;animation:none;transform:none;background:#17141f!important;color:#ffb454!important;border:1px solid #ff8a3d!important;box-shadow:none!important}
 .gjlogged .gjtextlink{flex:none;white-space:nowrap}
+.gjsalonbtns{display:flex;gap:10px;margin-top:12px}.gjsalonbtns button{flex:1;min-height:48px;border-radius:999px;border:1.5px solid #d8c9a8;background:#fffaf0;color:#2E4F3A;font:800 15px 'Rajdhani',sans-serif;cursor:pointer}.gjsheet{margin-top:12px;padding:16px;border-radius:18px;background:#fffaf0;border:1.5px solid #e3d5b8;display:flex;flex-direction:column;gap:10px}.gjsheet small{opacity:.85}.gjsheet input{min-height:48px;padding:0 12px;font-size:16px;box-sizing:border-box;width:100%}.gjsheetrow{display:flex;gap:8px;flex-wrap:wrap}.gjsheetrow button{flex:1;min-height:46px}.gjdanger{min-height:46px;border-radius:999px;border:1.5px solid #e0a49a;background:#fff;color:#9C3320;font:800 15px 'Rajdhani',sans-serif;cursor:pointer}
 .gjhostlinks{display:flex;justify-content:center;gap:10px;align-items:center;margin-top:16px;color:#6f6a80}
 .gjhostlinks button{background:none;border:0;color:#ffb454;font:800 16px 'Rajdhani',sans-serif;cursor:pointer;padding:8px 2px}
 .gjhostlinks button.danger{color:#ff8a8a}
