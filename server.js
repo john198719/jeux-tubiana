@@ -5226,10 +5226,10 @@ async function miniBac(ctx){
  await ctx.announce('PETIT BAC','Une lettre, 6 thèmes, 1 minute !','📝');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]);
- let rounds=3;
+ let rounds=3,roundsChosen=false;
  ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-sub">🎚️ '+esc(ctx.name(host))+' choisit le nombre de manches…</div></div>','PETIT BAC');
  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',configRounds:i===host,hostName:ctx.name(host),letter:'',themes:[],answers:[],id:'baccfg',secs:20}));ctx.push();
- await ctx.collectMulti([host],20000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.rounds)rounds=Math.max(1,Math.min(5,m.rounds|0))},null,()=>false);
+ await ctx.collectMulti([host],20000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.rounds){rounds=Math.max(1,Math.min(5,m.rounds|0));roundsChosen=true}},null,()=>roundsChosen);
  const letters=shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0,rounds);
  for(let manche=0;manche<rounds;manche++){
   const letter=letters[manche],answers={},bacEnds=Date.now()+60000;al.forEach(i=>answers[i]=Array(6).fill(''));
