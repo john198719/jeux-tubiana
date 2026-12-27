@@ -462,9 +462,11 @@ const AUTH_SECRET = String(process.env.AUTH_SECRET || (ADMIN ? crypto.createHash
 const accounts = new Map(); // email -> compte joueur
 const GJ = { orders: [], bugs: [], audit: [], promptLog: [], globalDay: '', globalGen: 0, quotaAlertDay: '', freeClaims: {} }; // état admin/anti-abus, persisté avec les comptes
 const refIndex = new Map(); // reference_id Polar -> email
-/* v318 tokens IA : estimation mesuree ~121 entree + ~586 sortie + reflexion basse
-   = ~900 a 1 200 tokens par jeu cree ; affiche : environ 1 000 tokens par jeu.
+/* v364 tokens IA : mesure de base ~121 entree + ~586 sortie + reflexion basse
+   = ~900 a 1 200 ; prompt commun elabore v364 (+~90 entree) => ~1 000 a 1 300
+   par jeu/version. 20 000 tokens = 15 a 20 jeux (20000/1300=15,4 ; /1000=20).
    Debit reel usageMetadata Gemini, plafond 2 000 par generation, echec = 0. */
+const PROMPT_COMMUN = 'Qualité : contenu familial, varié, sans doublon, difficulté progressive, réponses courtes et sans ambiguïté, faits exacts et vérifiables, aucun fait inventé ou daté, aucun lien ni marque imposée. Vérifie chaque élément avant de répondre. ';
 const TOKEN_PACK = 20000, TOKEN_FREE = 2000, TOKEN_CAP = 2000, TOKEN_EST = 1000;
 const fmtTok = n => String(Math.max(0, Math.round(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 function usageTokens(um) { /* prompt + candidats + reflexion ; total en secours */
@@ -492,7 +494,7 @@ const isAdminAcc = a => !!(a && String(process.env.ADMIN_EMAILS || '').split(','
 const authDev = () => process.env.AUTH_DEV === '1';
 const testModeAcc = a => !!(a && (isAdminAcc(a) || authDev()));
 const testModeConn = c => !!(c && (testModeAcc(c.account) || (c.admin && adminTokenOk(c.admTok, c.pid)))); /* AUTH_DEV seul ne suffit pas : compte authentifié ou jeton admin famille requis, anonyme toujours exclu */
-const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), testMode: testModeAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, tokens: a.credits | 0, licences: a.licences || [], ownKeyCreations: a.ownKeyCreations | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty, retouches: g.retouches | 0, created: g.created || 0 })) } : null;
+const accPub = a => a ? { id: a.id, email: a.email, name: a.name || '', isAdmin: isAdminAcc(a), testMode: testModeAcc(a), premium: !!a.premium || isAdminAcc(a), credits: a.credits | 0, tokens: a.credits | 0, tokensSpent: (a.ledger||[]).reduce((n,x)=>n+(x.delta<0?-x.delta:0),0), tokensReceived: (a.ledger||[]).reduce((n,x)=>n+(x.delta>0?x.delta:0),0), licences: a.licences || [], ownKeyCreations: a.ownKeyCreations | 0, profile: (a.prefs && a.prefs.profile) || null, games: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, rules: g.rules, duration: g.duration, difficulty: g.difficulty, retouches: g.retouches | 0, created: g.created || 0 })) } : null;
 function accGet(email, name) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
@@ -787,7 +789,7 @@ async function promptGenerate(prompt, ownItems, useCredit, tplForce, simulated) 
   if (simulated) items = promptCleanItems(tpl, tpl === 'quiz' ? simGenItems('q', prompt, 10) : tpl === 'draw' ? simGenItems('d', prompt, 10) : tpl === 'intrus' ? simGenItems('i', prompt, 5) : promptFallbackItems(tpl, prompt)); /* mode test admin : aucun appel externe */
   else if (Array.isArray(ownItems) && ownItems.length) { items = promptCleanItems(tpl, ownItems); if (!items.length) return { error: 'Contenu genere avec ta cle non utilisable : reformule ou regenere.' }; }
   else if (useCredit && GKEY) {
-    const ask = 'Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : ' + meta.label + '. Idée du joueur : « ' + prompt + ' ». Réponds uniquement avec un tableau JSON. ' +
+    const ask = PROMPT_COMMUN + 'Tu remplis un modèle de jeu existant, sans inventer de règles ni de code. Modèle : ' + meta.label + '. Idée du joueur : « ' + prompt + ' ». Réponds uniquement avec un tableau JSON. ' +
       (tpl === 'quiz' ? 'Format : [{"q":"question ?","good":"bonne","bad":["a","b","c"]}] exactement 10 questions.' :
        tpl === 'liste' ? 'Format : [{"q":"Cite…","good":["9 à 12 bonnes réponses"],"bad":["pièges"]}] exactement 3 listes.' :
        tpl === 'intrus' ? 'Format : [{"a":"famille A","b":"famille B","wa":["4 mots A"],"wb":["3 mots B"]}] exactement 5 intrus.' :
@@ -1006,7 +1008,7 @@ async function authHttp(req, res, u) {
       if(sim){items=gameId==='quiz'?simGenItems('q',theme,10):gameId==='liste'?simGenItems('l',theme,3):gameId==='intrus'?simGenItems('i',theme,3):Array.from({length:8},(_,i)=>({w:'Mot test '+(i+1)+' '+theme,label:'Mot test '+(i+1),rules:'Règle maison test '+(i+1)+' sur '+theme,d:'Définition test '+(i+1)}));}
       else{
         const schema={quiz:'[{"q":"question ?","good":"bonne","bad":["a","b","c"]}]',liste:'[{"q":"question","good":["9 bonnes réponses"],"bad":["piège"]}]',intrus:'[{"a":"famille A","b":"famille B","wa":["4 mots"],"wb":["3 intrus"]}]',mots:'[{"w":"MOT","d":"définition"}]'}[gameId]||'[{"w":"mot ou phrase","label":"nom court","rules":"règle maison courte"}]';
-        const prompt='Tu prépares uniquement le contenu du jeu « '+PERSO_NAMES[gameId]+' » en français, thème « '+theme+' ». Donne 8 éléments différents, courts, familiaux, sans lien. Réponds uniquement JSON '+schema;
+        const prompt=PROMPT_COMMUN+'Tu prépares uniquement le contenu du jeu « '+PERSO_NAMES[gameId]+' » en français, thème « '+theme+' ». Donne 8 éléments différents, courts, familiaux, sans lien. Réponds uniquement JSON '+schema;
         const body={contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}};
         for(const model of GMODELS){const rr=await gPost(model,body,'');if(rr.status===200){usage=usageTokens(rr.j&&rr.j.usageMetadata);try{const t=rr.j.candidates[0].content.parts.map(x=>x.text||'').join('');const arr=JSON.parse(t.replace(/^```(?:json)?|```$/g,'').trim());if(Array.isArray(arr))items=arr;}catch(e){}break;}if(![429,500,503].includes(rr.status))break;}
       }
@@ -1029,7 +1031,7 @@ async function authHttp(req, res, u) {
         premium: [...PREMIUM_GAMES].map(k => ({ kind: k, name: NAMES[k], unlocked: premium, action: premium ? 'jouer' : 'débloquer' })),
         created: (a.games || []).map(g => ({ id: g.id, title: g.title, template: g.template, retouches: g.retouches | 0, action: 'jouer' })),
         bought: (GJ.market ? GJ.market.listings.filter(l => (a.licences || []).includes(l.id)).map(l => ({ id: l.id, title: l.title, slug: l.slug, action: 'jouer' })) : []) },
-      stats, credits: { total: a.credits | 0, tokens: a.credits | 0, free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
+      stats, credits: { total: a.credits | 0, tokens: a.credits | 0, spent: (a.ledger||[]).reduce((n,x)=>n+(x.delta<0?-x.delta:0),0), received: (a.ledger||[]).reduce((n,x)=>n+(x.delta>0?x.delta:0),0), free: a.freeCredits | 0, paid: a.paidCredits | 0, ledger: (a.ledger || []).slice(-20).reverse() },
       orders: GJ.orders.filter(o => o.email === a.email).slice().reverse(),
       services: a.services || [], versions:(a.versions||[]).map(persoPub),
       creator: GJ.market ? { seller: sellerPub((GJ.market.sellers || {})[a.email]), listings: GJ.market.listings.filter(l => l.creator === a.email).map(l => ({ ...marketPub(l), status: l.status })), ledger: creatorLedger(a.email), payouts: GJ.market.payouts.filter(x => x.email === a.email) } : null });
@@ -3659,7 +3661,7 @@ function pubHandle(ws, c, m) {
       (async () => {
         let added = 0;
         try {
-          const prompt = 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
+          const prompt = PROMPT_COMMUN + 'Tu écris des questions de quiz en français pour un jeu familial. Thème : « ' + theme + ' ». Écris exactement 10 questions de difficulté moyenne, toutes différentes, une seule bonne réponse exacte et 3 mauvaises plausibles. Réponds uniquement avec un tableau JSON [{"q":"question ?","good":"bonne","bad":["a","b","c"]}].';
           const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
           let items = null, usage = 0;
           if (sim) items = simGenItems('q', theme, 10);

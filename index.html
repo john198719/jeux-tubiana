@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v363';
+const APP_VER='Version 27/12 · v364';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v363'))return;sessionStorage.setItem('gj_sw_v363','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v364'))return;sessionStorage.setItem('gj_sw_v364','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -2164,6 +2164,8 @@ const GJ_ILLUS={qui:'illus-qui-v363.jpg',poker:'illus-poker-v363.jpg',grim:'illu
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 const fmtTok=n=>String(Math.max(0,Math.round(+n||0))).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const gjTokens=()=>gjAccount?fmtTok(gjAccount.tokens!=null?gjAccount.tokens:gjAccount.credits):'0'; /* v318 solde en tokens partout */
+const gjTokenGauge=(spentArg,receivedArg)=>{if(!gjAccount)return '';const left=Math.max(0,(gjAccount.tokens!=null?gjAccount.tokens:gjAccount.credits)|0);const spent=spentArg!=null?spentArg:(gjAccount.tokensSpent|0);let received=receivedArg!=null?receivedArg:(gjAccount.tokensReceived|0);if(!received||received<left)received=left+spent;const pct=received?Math.max(0,Math.min(100,Math.round(left/received*100))):0;const col=left<=1000?'#dc2626':left<=3000?'#ea8600':'#2f9e6e';const alert=left<=0?'⚠ Plus de tokens : recharge pour générer.':left<=1000?'⚠ Presque plus de tokens : environ 1 génération restante.':left<=3000?'⚠ Tokens bas : environ '+(left>=2000?'2 générations':'1 génération')+' restantes.':'';return '<div class="gjgauge" role="img" aria-label="Tokens restants '+fmtTok(left)+' sur '+fmtTok(received)+'" style="margin:8px 0;text-align:left"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800"><span>✨ '+fmtTok(left)+' tokens restants</span><span>'+fmtTok(spent)+' dépensés</span></div><div style="height:12px;border-radius:99px;background:#e7ddcb;overflow:hidden;margin:4px 0"><div style="height:100%;width:'+pct+'%;background:'+col+';border-radius:99px;transition:width .4s"></div></div><small>'+pct+' % restant · environ 1 000 à 1 300 tokens par génération</small>'+(alert?'<div style="color:'+col+';font-weight:900;font-size:13px">'+alert+'</div>':'')+'</div>';};
+
 function gjTok(){try{return localStorage.getItem('gj_auth')||''}catch(e){return ''}}
 function gjTestBanner(){const on=!!((typeof gjAccount!=='undefined'&&gjAccount&&gjAccount.testMode)||(typeof lobby!=='undefined'&&lobby&&lobby.cfg&&lobby.cfg.testMode));let b=document.getElementById('gjTestMode');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='gjTestMode';b.textContent='🧪 Mode test admin — IA simulée';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;background:#7c2d12;color:#fff;padding:6px 14px;border-radius:999px;font:700 13px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap';document.body.appendChild(b)}}
 function gjSendAuth(){const t=gjTok();if(t)send({t:'auth',token:t})}
@@ -2380,7 +2382,7 @@ function gjAccountHtml(){
 function gjPromptHtml(){if(!gjAccount)return `<section class="gjmorewrap">
  <div class="gjmore gjlocked"><div class="gjmorebody" style="text-align:center">
   <div style="font-size:34px">🔐</div><b style="font-size:19px">Crée ton jeu avec l’IA</b>
-  <p class="gjmsg">Connecte-toi : 2 000 tokens offerts (environ 2 jeux créés).</p>
+  <p class="gjmsg">Connecte-toi : 2 000 tokens offerts (environ 1 à 2 jeux créés).</p>
   <button class="btn gjwide" id="gjLockLogin">Se connecter pour créer mon jeu</button>
  </div></div>
  <details class="gjmore" id="gjMarketBox" open><summary><span>🛍️ Créations des utilisateurs</span><small>Créés par les joueurs. 70 % pour le créateur.</small></summary>
@@ -2448,7 +2450,7 @@ function gjBindPrompt(){
   try{const j=await(await fetch('/me/dashboard',{headers:{Authorization:'Bearer '+gjTok()}})).json();if(!j.ok){out.innerHTML='<div class="gjempty">'+pubEsc(j.msg||'Indisponible')+'</div>';return}
    const eur=c=>((c||0)/100).toFixed(2).replace('.',',')+' €';
    out.innerHTML='<div class="gjcreator">'
-   +'<div class="gjempty" id="gjSecTokens"><b>✨ Tokens IA</b><br>'+fmtTok(j.credits.total)+' tokens restants · '+(j.account.premium?'Premium débloqué':'Compte gratuit')+'</div>'
+   +'<div class="gjempty" id="gjSecTokens"><b>✨ Tokens IA</b>'+gjTokenGauge(j.credits.spent,j.credits.received)+(j.account.premium?'Premium débloqué':'Compte gratuit')+' · 20 000 tokens = 15 à 20 jeux</div>'
    +'<div class="gjempty" id="gjSecJeux"><b>🎮 Mes jeux</b><br>'+(j.library.created.length?j.library.created.map(g=>pubEsc(g.title)).join(', '):'Aucun jeu créé pour le moment.')+'</div>'
    +'<div class="gjempty"><b>🏆 Mes résultats</b><br>'+(j.stats.length?j.stats.map(x=>pubEsc(x.name)+' : '+x.wins+' victoire(s) · '+x.losses+' défaite(s)').join('<br>'):'Pas encore de partie connectée : tes victoires/défaites par jeu apparaîtront ici.')+'</div>'
    +'<div class="gjempty" id="gjSecBiblio"><b>📚 Bibliothèque — jeux que tu possèdes</b><br>Communs : '+j.library.common.map(g=>pubEsc(g.name)).join(', ')
@@ -2529,7 +2531,7 @@ function gjPersoHtml(versions){
  +'<small>Importe seulement ce que tu as le droit d’utiliser.</small>'
  +'<button class="btn gjwide" id="gjPersoManual">✍️ Enregistrer maintenant · gratuit</button><button class="btn alt gjwide" id="gjPersoNew">➕ Nouvelle version</button>'
  +'<input id="gjPersoTheme" class="nin2" placeholder="Thème pour l’IA, ex. années 80" maxlength="200" style="display:block;width:100%;margin-top:8px">'
- +'<button class="btn alt gjwide" id="gjPersoAi">🤖 Générer avec l’IA · environ 1 000 tokens</button>'
+ +gjTokenGauge()+'<button class="btn alt gjwide" id="gjPersoAi">🤖 Générer avec l’IA · environ 1 000 à 1 300 tokens</button>'
  +'<div id="gjPersoMsg"></div></div>';
 }
 function gjPersoParse(game,text){
@@ -2614,7 +2616,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  secretManual={fam:false,adm:false};
  const secSuffix=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  const premium=[['qui','illus-qui-v363.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['poker','illus-poker-v363.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['grim','illus-grimaces-v363.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['echecs','illus-echecs-v363.jpg','Échecs & Dames','Les grands classiques, en duel.'],['bataille','illus-bataille-v363.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['p4','illus-puissance4-v363.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['imit','illus-imite-v363.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['draw','illus-dessine-v363.jpg','Dessine-moi','Dessine, les autres trouvent.']];
- const offers=[['Tous les jeux premium','Tous les jeux premium sur ton téléphone, dans une seule application. 9 jeux + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 000 tokens IA','Environ 1 000 tokens par jeu créé, soit 16 à 22 jeux selon leur taille','','4,90 €','credits',''],['Pack complet','Premium + 20 000 tokens IA','16,90 €','9,90 €','pack','Meilleur choix']];
+ const offers=[['Tous les jeux premium','Tous les jeux premium sur ton téléphone, dans une seule application. 9 jeux + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 000 tokens IA','Environ 1 000 à 1 300 tokens par jeu créé, soit 15 à 20 jeux selon leur taille','','4,90 €','credits',''],['Pack complet','Premium + 20 000 tokens IA','16,90 €','9,90 €','pack','Meilleur choix']];
  const services=[['Retouche humaine','Choisis ton jeu, décris, paie avant le travail','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
  const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
@@ -2811,7 +2813,7 @@ function pubCustomHtml(){
  ${fields[pubCustomKind]}
  <button class="btn pubbig" id="pcAdd">✔ ENREGISTRER</button>
  <div class="sth">❓ QUESTIONS DE QUIZ POUR CE SALON ${gjAccount?'· '+gjTokens()+' tokens restants':'(TA CLÉ IA)'}</div>
- <div class="help">L’IA crée 10 questions sur ton thème, ajoutées à « Questions éclair » dans ce salon seulement. Environ 1 000 tokens (débit réel, plafond 2 000, échec = 0).</div>
+ <div class="help">L’IA crée 10 questions sur ton thème, ajoutées à « Questions éclair » dans ce salon seulement. Environ 1 000 à 1 300 tokens (débit réel, plafond 2 000, échec = 0).</div>${gjAccount?gjTokenGauge():''}
  <input class="sin" id="pcGenTheme" maxlength="60" value="${pubEsc(pcGenThemeDraft)}" placeholder="Thème du quiz, ex. Cinéma des années 80">
  <input class="sin" id="pcGenKey" type="password" autocomplete="off" placeholder="Ta clé IA : Gemini, OpenAI, Anthropic, Mistral, OpenRouter, Groq (navigateur seul, jamais stockée)">
  <button class="btn alt pubbig" id="pcGenKeyVerify">Vérifier ma clé</button>
