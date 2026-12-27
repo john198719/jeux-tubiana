@@ -1765,6 +1765,18 @@ const send = (ws, m) => { if (ws.readyState !== 1) return; const c = conns.get(w
 const bc = m => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok)) ws.send(s0.split('__FAMTOK__').join(c.famTok)); }; // famille authentifiée seulement, jeton propre à chaque connexion
 const sendPid = (pid, m) => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok) && ws.readyState === 1) ws.send(s0.split('__FAMTOK__').join(c.famTok)); };
 const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family' && famTokenOk(c.famTok)) s.add(c.pid); return s; };
+const joinSeen = new Map(); /* v367 anti-spam reconnexion/rafraichissement */
+function joinNoticeFam(c) {
+  if (!c || !c.pid || PUBLIC_ONLY) return;
+  const now = Date.now(), key = 'family:' + c.pid, last = joinSeen.get(key) || 0;
+  joinSeen.set(key, now);
+  if (now - last < 45000) return;
+  const others = [...conns].filter(([ws, c2]) => ws.readyState === 1 && c2.space === 'family' && c2.pid !== c.pid && famTokenOk(c2.famTok));
+  if (!others.length) return;
+  const mine = claims.find(x => x && x.pid === c.pid) || players.find(x => x && x.pid === c.pid);
+  const msg = { t: 'joinNotice', space: 'family', name: mine ? String(mine.name || '').slice(0, 32) : '' };
+  for (const [ws] of others) send(ws, msg);
+}
 const cleanName = (s, k) => (String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12).toUpperCase()) || CH[k].nick;
 
 function lobbyFor(c) {
@@ -1838,10 +1850,11 @@ wss.on('connection', (ws, req) => {
       if (PUBLIC_ONLY) { if (space === 'family') space = 'home'; }
       else space = 'family'; // accès famille libre sur le service famille uniquement (v309 fail-closed)
       const famAuth = !PUBLIC_ONLY; // session famille émise automatiquement, seul l'admin demande un mot de passe
+      const wasFamHello = space === 'family' && [...conns.values()].some(x => x.pid === pid && x.space === 'family');
       conns.set(ws, { pid, vid: crypto.randomBytes(4).toString('hex'), admin: adm, admTok: adm ? String(m.at) : '', last: 0, space, roomId: '', profile: null, pubMic: false, ip, rate: [], famTok: '' }); /* v129 : notification seulement à l'entrée en famille, jamais pour l'admin */
       if (famAuth) issueFamToken(conns.get(ws));
       if (m.at && !adm) send(ws, { t: 'adminerr', msg: 'Session admin expirée. Reconnecte-toi en admin.' });
-      syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); } clientWarm(); return;
+      syncTo(ws); if (space === 'family') { pushLobby(); pushRole(); if (!wasFamHello && !m.resumed) joinNoticeFam(conns.get(ws)); else if (space === 'family') joinSeen.set('family:' + pid, Date.now()); } clientWarm(); return;
     }
     if (!c) return;
     { if (m.t !== 'va') { const now = Date.now(); c.allRate = (c.allRate || []).filter(x => now - x < 10000); if (c.allRate.length >= 300) return; c.allRate.push(now); } } // plafond global ; va a sa propre limite 60/s
@@ -1874,7 +1887,7 @@ wss.on('connection', (ws, req) => {
         if (isAdm) adminFails.delete(c.ip);
         const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam&&!isAdm)notifyPush(c.pid);
         if (isAdm) { issueAdminToken(c); c.admin = true; } else if (!c.admin) revokeAdminToken(c);
-        syncTo(ws); pushLobby(); pushRole();
+        syncTo(ws); pushLobby(); pushRole(); if (!wasFam) joinNoticeFam(c);
       }
       else { revokeFamToken(c); pubLeave(ws, false); c.space = 'home'; syncTo(ws); }
       return;
@@ -2316,6 +2329,7 @@ wss.on('connection', (ws, req) => {
       if (c.space === 'family') { const mine = claims.find(x => x && x.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'camoff', pid: c.pid, name: mine ? mine.name : 'Joueur' }); }
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
+    if (c && c.space === 'family' && c.pid) joinSeen.set('family:' + c.pid, Date.now());
     if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); if (c.pid && c.pid === hostPid) setTimeout(transferHostIfGone, 4000); /* v312 transfert hôte, grâce reconnexion 4 s */ }
     if (phase !== 'lobby' && onlinePids().size === 0) { const g = gameId; setTimeout(() => { if (phase !== 'lobby' && gameId === g && onlinePids().size === 0) backToLobby(); }, 15000); } });
 });
@@ -3408,6 +3422,7 @@ function pubNoCtl(r) { r.players.forEach((p, i) => { p.done = false; pubCtl(r, i
 const pubSleep = (r, ms) => { const g = r.gid; return guardAbort(new Promise(res => setTimeout(res, ms / TS)).then(() => { if (g !== r.gid || !pubRooms.has(r.id)) throw new Abort(); })); };
 function pubLeave(ws, disconnected) {
   const c = conns.get(ws); if (!c || !c.roomId) return;
+  if (c.pid) joinSeen.set('public:' + c.roomId + ':' + c.pid, Date.now());
   const r = pubRooms.get(c.roomId);
   if (r) { const me = r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === r.id) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
   c.roomId = ''; c.pubMic = false;
@@ -3467,10 +3482,16 @@ function pubJoin(ws, c, r) {
   if (!r) { send(ws, { t: 'pubErr', msg: 'Salon introuvable : il a peut-être été fermé. Choisis-en un autre dans la liste.' }); return false; }
   if (r.phase !== 'lobby') { send(ws, { t: 'pubErr', msg: 'Salon déjà en partie.' }); return false; }
   if (pubHumans(r).length >= 8 && !r.players.some(p => p.pid === c.pid)) { send(ws, { t: 'pubErr', msg: 'Salon plein (8 joueurs).' }); return false; }
+  const alreadyConnected = [...conns].some(([w2, c2]) => w2 !== ws && w2.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pid === c.pid);
+  const hadOthers = [...conns].some(([w2, c2]) => w2 !== ws && w2.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pid !== c.pid);
+  const joinKey = 'public:' + r.id + ':' + c.pid, joinNow = Date.now(), joinLast = joinSeen.get(joinKey) || 0;
   pubLeave(ws, false);
   if (!r.players.some(p => p.pid === c.pid)) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
   c.roomId = r.id; c.pubMic = false; r.emptySince = 0;
-  pubSyncRoom(r); return true;
+  pubSyncRoom(r);
+  joinSeen.set(joinKey, joinNow);
+  if (!alreadyConnected && hadOthers && joinNow - joinLast >= 45000) pubSendRoom(r, { t: 'joinNotice', space: 'public', name: String(c.profile.name || '').slice(0, 32) }, c.pid);
+  return true;
 }
 function pubSaveSalon(c,r){if(!c.account||!r)return;c.account.prefs=c.account.prefs||{};c.account.prefs.salon={id:r.id,name:r.name,mode:r.mode,pass:r.pass||'',cfg:{games:(r.cfg.games||[]).slice(0,25),voice:!!r.cfg.voice}};accSave()}
 function pubCreate(ws, c, m) {
