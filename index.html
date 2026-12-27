@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v360';
+const APP_VER='Version 27/12 · v361';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v360'))return;sessionStorage.setItem('gj_sw_v360','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v361'))return;sessionStorage.setItem('gj_sw_v361','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -6889,7 +6889,11 @@ body.pub .mc2 .mckb button.mcdel,body .mc2 .mckb button.mcdel{background:#f7e3d8
 function snap(){keep={};['#stage','#wzfam .wzscr.on','#wzpub .wzscr.on','#wzfam .wzgames','#wzpub .wzgames'].forEach(function(q){var e=document.querySelector(q);if(e)keep[q]=e.scrollTop});keep._y=window.scrollY}
 function restore(){if(!keep)return;Object.keys(keep).forEach(function(q){if(q==='_y')return;var e=document.querySelector(q);if(e&&Math.abs(e.scrollTop-keep[q])>1)e.scrollTop=keep[q]});if(window.scrollY!==keep._y)window.scrollTo(0,keep._y)}
 function arm(){timers.forEach(clearTimeout);timers=[0,60,180,400,800].map(function(d){return setTimeout(restore,d)});requestAnimationFrame(restore)}
-document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;snap();e.preventDefault();arm()},true);
+var sx=0,sy=0;
+document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;sx=e.clientX;sy=e.clientY;snap()},true);
+/* v361 : un geste de defilement annule la garde, elle ne combat plus le scroll */
+document.addEventListener('pointermove',function(e){if(keep&&Math.hypot(e.clientX-sx,e.clientY-sy)>8){keep=null;timers.forEach(clearTimeout)}},true);
+document.addEventListener('wheel',function(){keep=null;timers.forEach(clearTimeout)},true);
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;if(!keep)snap();if(t.blur)t.blur();arm()},true);
 })();
 </script>
@@ -6930,4 +6934,7 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
 body.pub .lettre-game{color:#241B12!important}
 body.pub .lettre-title,body.pub .lettre-ask,body.pub .lettre-msg{color:#241B12!important}
 body.pub .lettre-title span,body.pub .lettre-ask b{color:#A8431F!important}
+</style>
+<style>/* v361 aucun ecran superpose : une seule etape visible */
+.wzscr:not(.on){display:none!important}
 </style>
