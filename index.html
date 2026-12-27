@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v365';
+const APP_VER='Version 27/12 · v366';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v365'))return;sessionStorage.setItem('gj_sw_v365','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v366'))return;sessionStorage.setItem('gj_sw_v366','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -2238,7 +2238,7 @@ function gjAiBindVerify(inputId,btnId,msgId){const b=document.getElementById(btn
  if(!k){if(m)m.textContent='Colle ta clé IA d’abord (elle reste dans ton navigateur, jamais stockée).';return}
  b.disabled=true;if(m)m.textContent='Vérification chez le fournisseur, depuis ton navigateur…';
  const v=await gjAiVerify(k);if(m)m.textContent=v.msg;b.disabled=false}}
-async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||kind==='pack')&&gjAccount&&gjAccount.premium){gjAuthMsg='✔ Premium déjà débloqué sur ton compte.';if(space==='home')buildHome();return} if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
+async function gjBuy(kind){ if(window._gjBuying)return; if((kind==='premium'||kind==='pack')&&gjAccount&&gjAccount.premium){gjAuthMsg='✔ Premium déjà débloqué sur ton compte.';if(space==='home')buildHome();return} if(kind==='retouche'||kind==='surmesure'){gjServiceForm(kind);return} if(gjAccount&&gjAccount.isAdmin){gjAuthMsg='✔ Admin : tout est à 0 € pour toi, déjà débloqué. Aucun paiement Polar.';if(space==='home')buildHome();return} if(!GJ_POLAR[kind]){gjAuthMsg='Cette offre arrive très bientôt : elle n’est pas encore payable en ligne.';if(space==='home'){buildHome();gjScrollLogin()}return} /* lien Polar avec référence nonce liée au compte (jamais l'id brut) */
  if(!gjAccount){localStorage.setItem('gj_pending_buy',kind);gjAuthMsg='🔐 Connecte-toi d’abord : ton achat sera rattaché à ton compte, puis tu seras redirigé vers le paiement.';space='home';buildHome();gjScrollLogin();return}
  window._gjBuying=true;try{const r=await fetch('/auth/ref',{method:'POST',headers:{Authorization:'Bearer '+gjTok()}});const j=await r.json();
   if(j.ok&&j.links&&j.links[kind]){window.open((j.links&&j.links[kind])+'?customer_email='+encodeURIComponent(j.email)+'&reference_id='+encodeURIComponent(j.ref),'_blank');return}
@@ -2313,7 +2313,7 @@ function gjServiceForm(kind){
  if(!box){box=document.createElement('div');box.id='gjServiceBox';box.className='gjservicebox';const off=document.getElementById('gjOffers');if(off)off.appendChild(box)}
  if(kind==='retouche'){ /* v318 parcours clair en 3 etapes, paiement avant le travail */
   const polar=!!(gjCfg&&gjCfg.retouchePolar);
-  box.innerHTML='<b class="gjsvtitle">Retouche humaine · <s>29 €</s> 19 €</b>'
+  box.innerHTML='<b class="gjsvtitle">Retouche humaine · '+(gjAccount&&gjAccount.isAdmin?'0 € admin':'<s>29 €</s> 19 €')+'</b>'
    +'<p class="gjsvsub">Un humain retouche ton jeu. 1 révision incluse après livraison.</p>'
    +'<div class="gjsvstep"><span class="gjsvnum">1</span><div class="gjsvbody"><b>Choisis ton jeu</b>'
    +(games.length?'<div class="gjsvgames" role="radiogroup" aria-label="Choisis ton jeu">'+games.map((g,i)=>'<label class="gjsvgame"><input type="radio" name="gjSvGame" value="'+g.id+'"'+(i===0?' checked':'')+'><span><b>'+pubEsc(g.title)+'</b><small>'+pubEsc(g.label||'Jeu créé avec les tokens IA')+'</small></span></label>').join('')+'</div>'
@@ -2321,9 +2321,9 @@ function gjServiceForm(kind){
    +'</div></div>'
    +'<div class="gjsvstep"><span class="gjsvnum">2</span><div class="gjsvbody"><b>Décris tes retouches</b>'
    +'<textarea id="gjSvDesc" class="nin2 gjsvdesc" rows="3" maxlength="1000" placeholder="Ex : ajouter une manche bonus avec les prénoms des invités, questions plus faciles pour les enfants" '+(games.length?'':'disabled')+'></textarea></div></div>'
-   +'<div class="gjsvstep"><span class="gjsvnum">3</span><div class="gjsvbody"><b>Paie 19 € avant le travail</b>'
+   +'<div class="gjsvstep"><span class="gjsvnum">3</span><div class="gjsvbody"><b>'+(gjAccount&&gjAccount.isAdmin?'Gratuit admin, 0 €':'Paie 19 € avant le travail')+'</b>'
    +'<p class="gjsvsub">Prix de lancement : <s>29 €</s> <b>19 €</b>. '+(polar?'Paiement Polar, puis le travail commence.':'Tu recevras par e-mail comment régler : le travail commence après le paiement.')+' Livraison dans ton compte, 1 révision incluse.</p>'
-   +'<button class="btn gjwide" id="gjSvGo" '+(games.length?'':'disabled')+'>Payer 19 € et envoyer ma demande</button>'
+   +'<button class="btn gjwide" id="gjSvGo" '+(games.length?'':'disabled')+'>'+(gjAccount&&gjAccount.isAdmin?'Envoyer ma demande · 0 €':'Payer 19 € et envoyer ma demande')+'</button>'
    +'<div class="gjmsg" id="gjSvMsg" role="status"></div></div></div>';
   box.scrollIntoView({behavior:'smooth',block:'center'});
   const cb=document.getElementById('gjSvCreate');
@@ -2341,10 +2341,10 @@ function gjServiceForm(kind){
   return;
  }
  /* sur-mesure : parcours simple, paiement avant le travail aussi */
- box.innerHTML='<b class="gjsvtitle">Sur-mesure événementiel · <s>79 €</s> 59 €</b>'
+ box.innerHTML='<b class="gjsvtitle">Sur-mesure événementiel · '+(gjAccount&&gjAccount.isAdmin?'0 € admin':'<s>79 €</s> 59 €')+'</b>'
   +'<div class="gjsvstep"><span class="gjsvnum">1</span><div class="gjsvbody"><b>Décris ton événement et le jeu voulu</b>'
   +'<textarea id="gjSvDesc" class="nin2 gjsvdesc" rows="3" maxlength="1000" placeholder="Ex : anniversaire, 20 invités, quiz sur la famille"></textarea></div></div>'
-  +'<div class="gjsvstep"><span class="gjsvnum">2</span><div class="gjsvbody"><b>Paie 59 € avant le travail</b>'
+  +'<div class="gjsvstep"><span class="gjsvnum">2</span><div class="gjsvbody"><b>'+(gjAccount&&gjAccount.isAdmin?'Gratuit admin, 0 €':'Paie 59 € avant le travail')+'</b>'
   +'<p class="gjsvsub">Tu recevras par e-mail comment régler. Le travail commence après le paiement. Livraison dans ton compte, 1 révision incluse.</p>'
   +'<button class="btn gjwide" id="gjSvGo">Envoyer ma demande</button><div class="gjmsg" id="gjSvMsg" role="status"></div></div></div>';
  box.scrollIntoView({behavior:'smooth',block:'center'});
@@ -2458,7 +2458,7 @@ function gjBindPrompt(){
    +(j.library.created.length?'<br>Créés : '+j.library.created.map(g=>pubEsc(g.title)).join(', '):'')
    +(j.library.bought.length?'<br>Jeux à l’unité achetés (hors premium) : '+j.library.bought.map(g=>pubEsc(g.title)).join(', '):'')+'</div>'
    +gjPersoHtml(j.versions||[])+(j.account.premium?'':'<button class="btn gjwide" data-buy="premium">Débloquer les jeux premium — 7,90 €</button>')
-   +'<button class="btn alt gjwide" data-buy="credits">Acheter 20 000 tokens IA — 4,90 €</button>'
+   +'<button class="btn alt gjwide" data-buy="credits">'+(j.isAdmin?'Tokens IA admin — 0 €, déjà débloqués':'Acheter 20 000 tokens IA — 4,90 €')+'</button>'
    +'<div class="gjempty" id="gjSecAchats"><b>🧾 Achats — historique des paiements</b><br>'+(j.orders.length?j.orders.map(o=>pubEsc(o.product||o.kind)+' — '+eur(o.amount)+' — '+pubEsc(o.status)).join('<br>'):'Aucun achat pour le moment.')+'</div>'
    +((j.services&&j.services.length)?'<div class="gjempty"><b>🛠️ Mes retouches / sur-mesure</b><br>'+j.services.slice().reverse().map(s=>pubEsc(s.kind==='retouche'?'Retouche':'Sur-mesure')+' · '+eur(s.price)+' · <b>'+pubEsc(s.status)+'</b>'+(s.gameTitle?' · '+pubEsc(s.gameTitle):'')+'<br><small>'+pubEsc(s.payment||'')+(s.history&&s.history.length?' · '+pubEsc(s.history[s.history.length-1].note||''):'' )+'</small>'+(s.status==='livrée'&&(s.revisions|0)<1?' <button class="gjtextlink" data-svrev="'+s.id+'">Demander ma révision incluse</button>':'')+(['demande reçue','paiement à régler','validée — paiement à régler'].includes(s.status)?' <button class="gjtextlink" data-svcancel="'+s.id+'">Annuler</button>':'')).join('<br>')+'</div>':'')
    +'<div class="gjempty" id="gjSecVentes"><b>💶 Ventes</b><br>'+(j.creator&&j.creator.listings.length?j.creator.ledger.sales+' vente(s) · 70 % dus/reçus : '+eur(j.creator.ledger.creatorShare)+' · disponible '+eur(j.creator.ledger.available)+' · déjà versé '+eur(j.creator.ledger.paidOut):'Aucune vente pour le moment. Crée un jeu, vends-le, garde 70 %.')+'</div>'
@@ -2618,7 +2618,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
  const premium=[['qui','illus-qui-v363.jpg','Qui est-ce ?','24 visages, un personnage secret. Trouve avant l’autre.'],['poker','illus-poker-v363.jpg','Poker Texas','Vraies cartes, jetons, bluff entre amis.'],['grim','illus-grimaces-v363.jpg','Grimaces','Ta plus belle grimace, tout le monde vote.'],['echecs','illus-echecs-v363.jpg','Échecs & Dames','Les grands classiques, en duel.'],['bataille','illus-bataille-v363.jpg','Bataille navale','Place tes bateaux, coule la flotte adverse.'],['p4','illus-puissance4-v363.jpg','Puissance 4','Aligne quatre jetons avant ton adversaire.'],['imit','illus-imite-v363.jpg','Imite le son','Imite l’animal ou le bruit, les autres devinent.'],['draw','illus-dessine-v363.jpg','Dessine-moi','Dessine, les autres trouvent.']];
  const offers=[['Tous les jeux premium','Tous les jeux premium sur ton téléphone, dans une seule application. 9 jeux + les à venir, une fois','12,90 €','7,90 €','premium',''],['20 000 tokens IA','Environ 1 000 à 1 300 tokens par jeu créé, soit 15 à 20 jeux selon leur taille','','4,90 €','credits',''],['Pack complet','Premium + 20 000 tokens IA','16,90 €','9,90 €','pack','Meilleur choix']];
  const services=[['Retouche humaine','Choisis ton jeu, décris, paie avant le travail','29 €','19 €','retouche','20 premiers'],['Sur-mesure événementiel','Anniversaire, mariage, entreprise','79 €','59 €','surmesure','10 premiers']];
- const offerRow=x=>`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
+ const adm0=!!(gjAccount&&gjAccount.isAdmin);const offerRow=x=>adm0?`<a href="#" data-buy="${x[4]}" class="gjoffer"><span class="gjoffer-tx"><b>${x[0]}</b><small>${x[1]}</small></span><span class="gjoffer-price"><b>0 € admin</b></span></a>`:`<a href="#" data-buy="${x[4]}" class="gjoffer${x[5]==='Meilleur choix'?' best':''}"><span class="gjoffer-tx"><b>${x[0]}</b>${x[5]?` <em>${x[5]}</em>`:''}<small>${x[1]}</small></span><span class="gjoffer-price">${x[2]?`<s>${x[2]}</s>`:''}<b>${x[3]}</b></span></a>`;
  st.innerHTML=window._pubOnly?`<div class="gjhome">
   <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjMePillHtml()}</div>
   <div class="gjkicker">GÉNÈRE &amp; JOUE</div>
@@ -2820,7 +2820,7 @@ function pubCustomHtml(){
  <div class="help" id="pcGenKeyMsg"></div>
  <div class="help" id="pcGenMsg" role="status">${pubEsc(pcGenMsg)}</div>
  <button class="btn pubbig" id="pcGen" ${pcGenBusy?'disabled':''}>${pcGenBusy?'⏳ CRÉATION EN COURS…':'✨ CRÉER 10 QUESTIONS DE QUIZ POUR CE SALON'}</button>
- <button class="btn pubbig" data-buy="credits" style="display:block;width:100%;text-align:center;background:linear-gradient(90deg,#ff8a3d,#ffb454);color:#1a1033">💳 20 000 TOKENS IA — 4,90 €</button>
+ <button class="btn pubbig" data-buy="credits" style="display:block;width:100%;text-align:center;background:linear-gradient(90deg,#ff8a3d,#ffb454);color:#1a1033">${gjAccount&&gjAccount.isAdmin?'✨ TOKENS IA ADMIN — 0 €':'💳 20 000 TOKENS IA — 4,90 €'}</button>
  <button class="btn alt" id="pcClose">FERMER LE STUDIO</button></div>`;
 }
 function buildPublicRoom(){

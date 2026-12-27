@@ -1041,7 +1041,7 @@ async function authHttp(req, res, u) {
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false });
     const ref = 'gj_' + crypto.randomBytes(12).toString('hex');
     a.refs = a.refs || {}; a.refs[ref] = Date.now(); refIndex.set(ref, a.email); accSave();
-    return jsonRes(res, 200, { ok: true, ref, email: a.email, links: POLAR_LINKS });
+    return jsonRes(res, 200, { ok: true, ref, email: a.email, links: isAdminAcc(a) ? {} : POLAR_LINKS, adminFree: isAdminAcc(a) });
   }
   if (u === '/polar/webhook' && req.method === 'POST') {
     const raw = await readBody(req, 200000); if (!raw) return jsonRes(res, 400, { ok: false });
@@ -1187,7 +1187,7 @@ async function authHttp(req, res, u) {
     if (!kind || desc.length < 8) return jsonRes(res, 400, { ok: false, msg: 'Décris ta demande en quelques mots.' });
     let game = null;
     if (kind === 'retouche') { game = (a.games || []).find(g => g.id === d.gameId); if (!game) return jsonRes(res, 400, { ok: false, msg: 'Choisis d’abord un jeu que tu as créé avec les tokens IA. Sans jeu créé, la retouche humaine est impossible.' }); }
-    const price = kind === 'retouche' ? 1900 : 5900;
+    const price = isAdminAcc(a) ? 0 : kind === 'retouche' ? 1900 : 5900;
     a.services = a.services || [];
     const dup = a.services.find(x => x.kind === kind && x.description === desc && (kind !== 'retouche' || x.gameId === game.id) && !['livrée', 'refusée', 'annulée'].includes(x.status));
     if (dup) { const co = kind === 'retouche' && POLAR_LINK_RETOUCHE && !servicePaid(dup) ? POLAR_LINK_RETOUCHE + (POLAR_LINK_RETOUCHE.includes('?') ? '&' : '?') + 'customer_email=' + encodeURIComponent(a.email) + '&reference_id=' + encodeURIComponent('gjs_' + dup.id) : ''; return jsonRes(res, 200, { ok: true, service: dup, checkoutUrl: co, msg: servicePaid(dup) ? '✔ Demande déjà payée, travail en cours. Statut dans ton dashboard.' : co ? 'Demande déjà enregistrée : paie 19 € pour lancer le travail.' : 'Demande déjà enregistrée, statut « paiement à régler ». Les instructions de règlement sont dans ton e-mail.' }); }
