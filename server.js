@@ -5133,10 +5133,10 @@ async function miniMotus(ctx){
  ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">'+({facile:'🟢 Facile',moyen:'🟡 Moyen',difficile:'🔴 Difficile',melange:'🎲 Mélangé'}[diff])+' · mots de '+nlet+' lettres · 3 manches</div></div>','MOTUS');await ctx.sleep(1800);
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
-  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null;
+  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnEnds=Date.now()+7000;
   const render=msg=>{ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Manche '+(manche+1)+'/3 · mot de '+len+' lettres · commence par <b>'+target[0].toUpperCase()+'</b> · proposition '+(Math.min(guesses.length+1,6))+'/6'+(finished?'':' · 🎤 au tour de <b>'+esc(ctx.name(turn))+'</b>')+'</div>'+(msg?'<div class="motus-msg">'+msg+'</div>':'')+'<div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts'+(foundBy===i?' ✔':'')).join('<br>')+'</div></div>','MOTUS');
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
-  const armTimer=()=>{clearTimeout(timer);if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnEnds,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
+  const armTimer=()=>{clearTimeout(timer);turnEnds=Date.now()+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
   const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
   const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
    /* v374 robot humain : jamais le mot d'un coup, il tatonne avec les indices, erreurs possibles */
@@ -5176,7 +5176,7 @@ async function miniMotus(ctx){
   clearTimeout(timer);clearTimeout(botTimer);
   ctx.noCtl();ctx.push();
   ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Le mot était <b>'+esc(target.toUpperCase())+'</b></div><div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','MOTUS');
-  await ctx.sleep(3500);
+  await ctx.sleep(1500); /* v375 manche suivante directe */
  }
  await ctx.rank(al,i=>scores[i],i=>scores[i]+' pts');
  return tieLoser(al,i=>scores[i]);
@@ -5232,10 +5232,10 @@ async function miniBac(ctx){
  await ctx.collectMulti([host],20000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.rounds)rounds=Math.max(1,Math.min(5,m.rounds|0))},null,()=>false);
  const letters=shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0,rounds);
  for(let manche=0;manche<rounds;manche++){
-  const letter=letters[manche],answers={};al.forEach(i=>answers[i]=Array(6).fill(''));
+  const letter=letters[manche],answers={},bacEnds=Date.now()+60000;al.forEach(i=>answers[i]=Array(6).fill(''));
   let stopped=false;
   const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/'+rounds+' · 1 minute · '+BAC_THEMES.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes:BAC_THEMES,answers:answers[i],id:'bac'+manche,secs:60}));ctx.push()};
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes:BAC_THEMES,answers:answers[i],id:'bac'+manche,secs:60,ends:bacEnds}));ctx.push()};
   render('📝 À toi, 1 minute !');
   await ctx.collectMulti(al,60000,(i,b,m)=>{
    if(m&&m.stop){stopped=true;render('🛑 STOP ! '+esc(ctx.name(i))+' a arrêté la manche');return}
