@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v406';
+const APP_VER='Version 27/12 · v407';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -4131,7 +4131,7 @@ function mgRender(c){
    +'<div class="mclab">Difficulté</div><div class="mcrow">'+D.map(d=>'<button data-b="'+d[0]+'" class="mcbtn'+(ctl.diff===d[0]?' on':'')+'">'+d[1]+'</button>').join('')+'</div>'
    +'<div class="mclab">Taille de la grille</div><div class="mcrow">'+S.map((s,n)=>'<button data-b="'+(11+n)+'" class="mcbtn'+(ctl.size===s[0]?' on':'')+'">'+s[1]+'</button>').join('')+'</div>'
    +'<div class="mclab">Grille</div><div class="mcrow"><button data-b="20" class="mcbtn'+(ctl.source===0?' on':'')+'">📚 Classique (100 grilles)</button><button data-b="21" class="mcbtn'+(ctl.source===1?' on':'')+'">✨ Générée par IA</button></div>'
-   +'<div class="mclab">Thème IA (optionnel)</div><input id="mcTheme" class="sin" maxlength="60" placeholder="Ex : les animaux, la famille, le foot…" value="'+esc(ctl.theme||'')+'">'
+   +'<div class="mclab">Thème IA (optionnel)</div><input id="mcTheme" class="sin" maxlength="60" placeholder="Ex : manga, les animaux, la famille, le foot…" value="'+esc(ctl.theme||'')+'">'
    +'<button data-b="30" class="quibtn" style="margin-top:14px">▶ COMMENCER</button></div>';
   setTimeout(()=>{const ti=document.getElementById('mcTheme');if(ti)ti.oninput=()=>send({t:'press',b:40,theme:ti.value})},0);
  }
