@@ -278,7 +278,7 @@ const server = http.createServer((req, res) => {
   if (PUBLIC_ONLY) { if (!pubFileOk(u)) { res.writeHead(404); return res.end('Introuvable'); } } // v309 : allowlist, tout le reste 404 en public
   else {
     const bn0 = path.basename(u).toLowerCase();
-    if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json', 'dict-fr.js'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); }
+    if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json', 'dict-fr.js', 'motus-dict.js'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); }
     const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
     if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
   }
@@ -5129,9 +5129,12 @@ const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise l
 const MOTUS_STOCK_FILE=path.join(DATA_DIR,'motus-stock.json');
 let motusUsed={};try{motusUsed=JSON.parse(fs.readFileSync(MOTUS_STOCK_FILE,'utf8'))||{}}catch(e){}
 const motusSave=()=>{try{fs.mkdirSync(DATA_DIR,{recursive:true});const t=MOTUS_STOCK_FILE+'.tmp';fs.writeFileSync(t,JSON.stringify(motusUsed));fs.renameSync(t,MOTUS_STOCK_FILE)}catch(e){}};
+/* v405 regles Motus : pas de noms propres, pas de mots composes, pas de verbes conjugues, infinitif seulement (motus-dict.js, Lexique 3.83) */
+let MOTUS_CIBLES=new Set(MOTUS_WORDS),MOTUS_OK=new Set(MOTUS_WORDS);
+try{let _md='./motus-dict.js';try{require.resolve(_md)}catch(e){_md='./public/motus-dict.js'}const _m=require(_md);MOTUS_CIBLES=new Set(_m.cibles.split(' '));MOTUS_OK=new Set(_m.ok.split(' '))}catch(e){console.error('motus-dict absent',e&&e.message)}
 const motusPool=(d,L)=>{const ok=w=>w.length===L&&/^[a-z]+$/.test(w);
- if(d==='facile')return [...new Set([...MOTUS_WORDS,...MOTUS_COMMON])].filter(ok);
- const all=[...DICT_FR].filter(ok),facile=new Set(motusPool('facile',L)),rest=all.filter(w=>!facile.has(w));
+ if(d==='facile')return [...new Set([...MOTUS_WORDS,...MOTUS_COMMON])].filter(w=>ok(w)&&MOTUS_CIBLES.has(w));
+ const all=[...MOTUS_CIBLES].filter(ok),facile=new Set(motusPool('facile',L)),rest=all.filter(w=>!facile.has(w));
  if(d==='difficile'){const hard=rest.filter(w=>/[kwxyzqj]/.test(w)||/(.)\1/.test(w));return hard.length>20?hard:rest}
  return rest};
 const motusDraw=(d,L,exclude=[])=>{const key=d+'-'+L,pool=motusPool(d,L);let used=new Set(motusUsed[key]||[]);
@@ -5172,7 +5175,7 @@ async function miniMotus(ctx){
   const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
   const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!alive()||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
-   let pool=[...new Set([...MOTUS_WORDS,...DICT_FR])].filter(x=>x.length===len&&x[0]===target[0]&&/^[a-z]+$/.test(x)&&!seen.has(x));
+   let pool=[...MOTUS_OK].filter(x=>x.length===len&&x[0]===target[0]&&!seen.has(x)); /* v405 robot : propositions Motus valides seulement */
    const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
    pool.sort((a,b)=>score(a)-score(b));
    const n=guesses.length;
@@ -5186,7 +5189,7 @@ async function miniMotus(ctx){
    propose(turn,w)},delay+3500+Math.random()*2000)};
   const propose=(i,w)=>{
    if(finished||!alive()||i!==turn||Date.now()<turnStarts)return;
-   if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
+   if(!w||w.length!==len||w[0]!==target[0]||(!MOTUS_OK.has(w)&&w!==target)){ /* v405 conjugue/nom propre/compose : au suivant */
     fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b'),invalid:true}); /* v386 mauvaise premiere lettre ou hors dictionnaire : au suivant direct */
     if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
     else{const bad=turn;nextTurn();render('Au suivant !')}
