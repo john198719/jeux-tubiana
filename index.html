@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v407';
+const APP_VER='Version 27/12 · v408';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2098,7 +2098,8 @@ const GAME_ONLY_MSGS=new Set(['stage','lanes','ctl','reveal','ov','vs','duelwin'
 function isLateGameMsg(t,ph){return ph!=='game'&&GAME_ONLY_MSGS.has(t)}
 function cleanGameUi(cutMedia){
  phase='lobby';lanes=[];ctl={mode:'none'};rev=null;optTxt=[];dstrokes=[];dDraw=false;clearTimeout(dTm);dTm=0;
- document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb','motusmode');nvP=null;nvSeen='';
+ document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb','motusmode','mcmode','quimode');nvP=null;nvSeen=''; /* v408 mcmode/quimode oublies : mcmode masque #stage, quitter Mots croises = fond vide famille+public */
+ const wc=$('#watchchoice');if(wc)wc.remove();window._watchChoice=0;
  const app=$('#app');if(app)app.classList.remove('gray');
  const st=$('#stage');if(st){st.classList.remove('rv','sin2');st.style.justifyContent='flex-start';st.scrollTop=0}
  const L=$('#lanes');if(L){L.classList.remove('on','many');L.innerHTML=''}
@@ -4244,7 +4245,7 @@ function duelBar(mine,title,sub,foeName){
  return '<div class="duelbar"><div class="bd-turn'+(mine?' mine':'')+'">'+av+'<div class="bd-turn-tx"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></div></div>';
 }
 /* ---------- boutons du joueur ---------- */
-function renderCtl(){try{document.body.classList.toggle('quimode',!!(typeof ctl!=='undefined'&&ctl.kind==='qui'));document.body.classList.toggle('mcmode',!!(typeof ctl!=='undefined'&&(ctl.kind==='mots'||ctl.kind==='motschoice')));document.body.classList.toggle('motusmode',!!(typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='motus'))}catch(e){} /* v401 Motus epure : ni avatars VS ni micro/chat du haut, grille plein ecran */
+function renderCtl(){try{const inGame=phase==='game';document.body.classList.toggle('quimode',inGame&&!!(typeof ctl!=='undefined'&&ctl.kind==='qui'));document.body.classList.toggle('mcmode',inGame&&!!(typeof ctl!=='undefined'&&(ctl.kind==='mots'||ctl.kind==='motschoice')));document.body.classList.toggle('motusmode',inGame&&!!(typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='motus'))}catch(e){} /* v408 classes de jeu seulement en partie, jamais sur menu/salon ; v401 Motus epure */
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
@@ -5765,8 +5766,11 @@ body.mcmode #stage{flex:none;padding:2px 8px}
 </style>
 <script>/* v165 : pendules échecs qui défilent vraiment */
 /* v166 : écran vide après arrêt de partie = reconstruction automatique, jamais besoin de fermer le jeu */
-setInterval(()=>{try{const st=document.querySelector('#stage');if(!st||st.innerText.trim())return;
+setInterval(()=>{try{const st=document.querySelector('#stage');if(!st)return;
  if(typeof phase==='undefined'||phase!=='lobby')return; /* jamais pendant une partie : l'écran vide de l'intro n'est pas un bug */
+ const hidden=getComputedStyle(st).display==='none'||st.getBoundingClientRect().height===0; /* v408 stage masque par une classe de jeu perimee (mcmode) : innerText peut rester plein */
+ if(!hidden&&st.innerText.trim())return;
+ document.body.classList.remove('game','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb','motusmode','mcmode','quimode');
  if(space==='family'&&typeof lobby!=='undefined'&&lobby){buildLobby();updateLobby()}
  else if(space==='public'){pubRoom?buildPublicRoom():buildPublic()}
  else if(space==='home'){buildHome()}
