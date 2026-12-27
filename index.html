@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v358';
+const APP_VER='Version 27/12 · v359';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v358'))return;sessionStorage.setItem('gj_sw_v358','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v359'))return;sessionStorage.setItem('gj_sw_v359','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -1792,7 +1792,7 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
     tmp.querySelectorAll('[data-wgame]').forEach(t=>{const cur=e.querySelector('[data-wgame="'+t.dataset.wgame+'"]');if(cur){cur.classList.toggle('sel',t.classList.contains('sel'));cur.disabled=t.disabled}});
     const sub=e.querySelector('.wzsub'),tsub=tmp.querySelector('.wzsub');if(sub&&tsub)sub.textContent=tsub.textContent;
     return}}
-  const _gs=e.querySelector('.wzgames')?e.querySelector('.wzgames').scrollTop:0;e._h=h;e.innerHTML=h;const _ng=e.querySelector('.wzgames');if(_ng&&_gs)_ng.scrollTop=_gs};
+  const _gs=e.querySelector('.wzgames')?e.querySelector('.wzgames').scrollTop:0;e._h=h;e.innerHTML=h;const _ng=e.querySelector('.wzgames');if(_ng)_ng.scrollTop=_gs};
  if(s2){const sc=s2.scrollTop;put(s2,'<div class="wzt">2 · Quels jeux ?</div><div class="wzsub">'+tot+' joueurs · '+(selGames.length?selGames.length+' jeu'+(selGames.length>1?'x':'')+' choisi'+(selGames.length>1?'s':''):'touche un ou plusieurs jeux')+'</div>'+chef+wzGamesHtml(tiles)+(isMgr?wzAllBar:''));s2.scrollTop=sc}
  if(s3)put(s3,'<div class="wzt">3 · Quels thèmes ?</div><div class="wzsub">Les thèmes grisés ne vont avec aucun des jeux choisis.</div>'+chef+'<div class="wtiles th" style="grid-template-columns:repeat('+wzCols(cfg.themes.length,true)+',1fr)">'
   +cfg.themes.map(t=>{const prop=(cfg.proposals||[]).filter(x=>x.themes.includes(t.id)).map(x=>x.name);return wzTile(t.e||'🏷️',esc(t.l),t.on&&!t.na,t.na,prop.length?'💡 '+esc(prop.join(', ')):'','data-wtheme="'+t.id+'"')}).join('')+'</div>'
@@ -2825,7 +2825,7 @@ function buildPublicRoom(){
  /* v43 : même salon = mise à jour sur place, défilement conservé au pixel.
     Avant, cleanGameUi remettait #stage à 0 et le rerendu complet faisait
     remonter l'écran à chaque jeu coché/décoché ou réglage de l'hôte. */
- const st0=$('#stage'),keepScroll=(pubRoomShownId===pubRoom.room.id&&st0)?st0.scrollTop:null,keepG=(pubRoomShownId===pubRoom.room.id&&$('#wzpub .wzgames'))?$('#wzpub .wzgames').scrollTop:0;
+ const st0=$('#stage'),keepScroll=(pubRoomShownId===pubRoom.room.id&&st0)?st0.scrollTop:null,keepG=(pubRoomShownId===pubRoom.room.id&&$('#wzpub .wzgames'))?$('#wzpub .wzgames').scrollTop:0,keepW=(pubRoomShownId===pubRoom.room.id&&$('#wzpub .wzscr.on'))?$('#wzpub .wzscr.on').scrollTop:0;
  cleanGameUi(false);
  const st=$('#stage'),r=pubRoom.room,cfg=pubRoom.cfg||r.cfg||{games:[],parties:1,nq:3,voice:false},games=pubRoom.games||{};
  lobbyBuilt=false;$('#ttl').textContent='SALON PUBLIC';
@@ -2925,7 +2925,7 @@ function buildPublicRoom(){
   else if(pubCustomKind==='sound'){if(!stSnd){pubErr='Enregistre ou choisis d’abord un son.';buildPublicRoom();return}m={...m,label:v('pcLabel'),emoji:v('pcEmoji')||'🎤',wav:stSnd.b64}}
   send(m);
  };
- pubRoomShownId=r.id;if(keepScroll!==null)st.scrollTop=keepScroll;if(keepG&&$('#wzpub .wzgames'))$('#wzpub .wzgames').scrollTop=keepG;
+ pubRoomShownId=r.id;const _rs=()=>{if(keepScroll!==null)st.scrollTop=keepScroll;const _g=$('#wzpub .wzgames');if(_g)_g.scrollTop=keepG;const _w=$('#wzpub .wzscr.on');if(_w)_w.scrollTop=keepW};_rs();requestAnimationFrame(_rs);setTimeout(_rs,80);
  menuSync();pttUpdate();
 }
 
@@ -6881,3 +6881,15 @@ body.pub .mc2 .mckb button.mcdel,body .mc2 .mckb button.mcdel{background:#f7e3d8
 .mc2 .mccell.word{background:#f6e6c8!important}
 </style>
 <style>body.pub .mc2 .mccell.black,body .mc2 .mccell.black{background:#dcc7ab!important}body.pub .mc2 .mccell.sel{background:#c96f4a!important;color:#fff!important;outline:none!important}body.pub .mc2 .mccell.ok{background:#e4ecdd!important}body.pub .mc2 .mccell.word{background:#f6e6c8!important}</style>
+
+<style>/* v359 selection sans saut en haut */#stage,.wzscr,.wzgames{overflow-anchor:none!important}</style>
+<script>
+/* v359 : selection jeu/theme famille+public, scroll conserve au pixel malgre rerendu serveur et focus bouton */
+(function(){var keep=null,timers=[];
+function snap(){keep={};['#stage','#wzfam .wzscr.on','#wzpub .wzscr.on','#wzfam .wzgames','#wzpub .wzgames'].forEach(function(q){var e=document.querySelector(q);if(e)keep[q]=e.scrollTop});keep._y=window.scrollY}
+function restore(){if(!keep)return;Object.keys(keep).forEach(function(q){if(q==='_y')return;var e=document.querySelector(q);if(e&&Math.abs(e.scrollTop-keep[q])>1)e.scrollTop=keep[q]});if(window.scrollY!==keep._y)window.scrollTo(0,keep._y)}
+function arm(){timers.forEach(clearTimeout);timers=[0,60,180,400,800].map(function(d){return setTimeout(restore,d)});requestAnimationFrame(restore)}
+document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;snap();e.preventDefault();arm()},true);
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;if(!keep)snap();if(t.blur)t.blur();arm()},true);
+})();
+</script>
