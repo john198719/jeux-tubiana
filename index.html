@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v410';
+const APP_VER='Version 27/12 · v411';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -5328,21 +5328,53 @@ setInterval(()=>{if(camStream&&space!=='family'&&!(space==='public'&&pubRoom))ca
 </script>
 
 <script>
-/* Bouton précédent du téléphone : précédent du menu, double appui = quitter */
+/* Bouton precedent du telephone v411 : retour EXACT a l'endroit clique, scroll
+   conserve, jamais remonte en haut. A chaque clic on memorise la position de
+   defilement de tous les conteneurs ; le retour ferme d'abord la page/overlay
+   du dessus (fiche jeu, mot de passe, regles, Studio, parametres), sinon etape
+   precedente, puis restaure le scroll memorise. Double appui rapide = quitter. */
 let lastBack=0;
+const gjScrollStack=[];
+function gjScrollSnap(){
+ const out=[{sel:'',y:window.scrollY||0}];
+ document.querySelectorAll('#stage,.gjhome,.wzgames,.wzscr.on,#studio,.pubsheet,#gjGamePage').forEach(el=>{if(el.scrollTop>0)out.push({el,y:el.scrollTop,sel:el.id?'#'+el.id:'.'+String(el.className).trim().split(/\s+/).join('.')})});
+ return out;
+}
+function gjScrollRestore(snap){
+ if(!snap||!snap.length)return;
+ const apply=()=>{snap.forEach(s=>{try{
+   if(!s.sel){window.scrollTo(0,s.y);return}
+   const el=(s.el&&s.el.isConnected)?s.el:document.querySelector(s.sel);
+   if(el)el.scrollTop=s.y;
+ }catch(e){}})};
+ requestAnimationFrame(apply);setTimeout(apply,80);setTimeout(apply,300);
+}
+document.addEventListener('click',e=>{
+ const t=e.target&&e.target.closest?e.target.closest('button,a,[data-pgame],[data-wgame],[data-dash],[data-buy]'):null;
+ if(!t)return;
+ if(t.id==='gjGameBack'||t.id==='gjGameRet'||t.id==='gjGameBackTop'){gjScrollRestore(gjScrollStack.pop());return} /* retour fiche : meme endroit, pas en haut */
+ gjScrollStack.push(gjScrollSnap());if(gjScrollStack.length>30)gjScrollStack.shift();
+},true);
 history.pushState({gj:1},'');
 window.addEventListener('popstate',()=>{
  const now=Date.now();
  if(now-lastBack<2000){lastBack=0;return} /* deuxième appui rapide : on laisse quitter */
  lastBack=now;history.pushState({gj:1},'');
+ const snap=gjScrollStack.pop();
+ const gp=document.getElementById('gjGamePage');
+ if(gp){gp.remove();gjScrollRestore(snap);return} /* fiche jeu : la page dessous n'a pas bouge */
+ const po=document.getElementById('gjpassov');
+ if(po){po.remove();window._passPopup=null;gjScrollRestore(snap);return}
+ const rb=document.getElementById('rulesbox');
+ if(rb&&rb.style.display!=='none'){rb.style.display='none';gjScrollRestore(snap);return}
  const studio=document.getElementById('studio');
- if(studio&&studio.classList.contains('on')){studio.classList.remove('on');return}
+ if(studio&&studio.classList.contains('on')){studio.classList.remove('on');gjScrollRestore(snap);return}
  const sheet=document.getElementById('wzsheet');
- if(sheet&&sheet.classList.contains('on')){sheet.classList.remove('on');return}
- if(phase==='game'||(space==='public'&&pubRoom&&pubRoom.room&&pubRoom.room.phase==='playing')){goMenu();return} /* v312 partie en cours prioritaire : retour ne rouvre jamais le salon */
- if(space==='family'&&phase==='lobby'&&wzF>0){wzNav('family','prev');return}
- if(space==='public'&&wzP>0){wzNav('public','prev');return}
- if(space!=='home'){const m=document.querySelector('[data-menu],#menuBtn,.menubtn,#menub');if(m)m.click();else goMenu()}
+ if(sheet&&sheet.classList.contains('on')){sheet.classList.remove('on');gjScrollRestore(snap);return}
+ if(phase==='game'||(space==='public'&&pubRoom&&pubRoom.room&&pubRoom.room.phase==='playing')){goMenu();gjScrollRestore(snap);return} /* v312 partie en cours prioritaire */
+ if(space==='family'&&phase==='lobby'&&wzF>0){wzNav('family','prev');gjScrollRestore(snap);return}
+ if(space==='public'&&wzP>0){wzNav('public','prev');gjScrollRestore(snap);return}
+ if(space!=='home'){const m=document.querySelector('[data-menu],#menuBtn,.menubtn,#menub');if(m)m.click();else goMenu();gjScrollRestore(snap)}
 });
 </script>
 
