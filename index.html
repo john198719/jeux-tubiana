@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v380';
+const APP_VER='Version 27/12 · v381';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -3905,8 +3905,8 @@ function mgRender(c){
   const _tl=(lanes||[]).find(l=>myTurn?l.i===you:(l.name||'')===(ctl.turnName||''))||(lanes||[])[you]||{};
   const _tphoto=_tl.photo||(space==='family'&&_tl.id?src(_tl.id):'');
   const motusPlayers=ctl.done?'':'<div class="turnb motus-turnb" style="--c:'+esc(_tl.color||'#ffd400')+'">'+(_tphoto?'<img src="'+esc(_tphoto)+'" alt="">':'<span class="motus-turnemo">'+esc(_tl.avatar||'🦊')+'</span>')+'<span>'+(myTurn?'⭐ C’est à toi, '+esc(ctl.turnName||_tl.name||'')+' !':'⭐ C’est à '+esc(ctl.turnName||_tl.name||'…')+' !')+'</span></div>';
-  h='<div class="motus-ctl">'+motusPlayers+(ctl.done?'':'<div class="motus-gauge"><i id="motusGauge"></i><span id="motusSecs">7</span></div>')+'<div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Manche terminée')+'</div>':'<div id="motusMic" class="motus-mic">'+(myTurn?(voiceOn?'🎤 Dis ton mot, puis épelle-le':'🔇 Son coupé en haut'):'⏳ Au tour de '+esc(ctl.turnName||'…'))+'</div><div id="motusTalk" class="motus-talk"></div>')+'</div>';
-  setTimeout(()=>{const mg=document.getElementById('motusGauge'),ms=document.getElementById('motusSecs');if(mg&&ctl.turnEnds){const upd=()=>{const r=Math.max(0,ctl.turnEnds-Date.now());mg.style.width=(r/((ctl.gaugeMs||7000)/100))+'%';mg.style.background=r<2500?'#e11d2e':'#ffd400';if(ms)ms.textContent=Math.ceil(r/1000)};upd();clearInterval(window._motusGaugeT);window._motusGaugeT=setInterval(upd,100)}const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo'),mic=document.getElementById('motusMic'),talk=document.getElementById('motusTalk');
+  h='<div class="motus-ctl">'+motusPlayers+(ctl.done?'':'<div class="motus-gauge"><i id="motusGauge"></i><span id="motusSecs">7</span></div>')+'<div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Manche terminée')+'</div>':(myTurn?'<div id="motusMic" class="motus-mic">'+(voiceOn?'🎤 Dis ton mot, puis épelle-le':'🔇 Son coupé en haut')+'</div>':'')+'<div id="motusTalk" class="motus-talk"></div>')+'</div>';
+  setTimeout(()=>{const mg=document.getElementById('motusGauge'),ms=document.getElementById('motusSecs');if(mg&&ctl.turnEnds){const upd=()=>{const wait=Math.max(0,(ctl.turnStarts||0)-Date.now()),r=wait>0?(ctl.gaugeMs||7000):Math.max(0,ctl.turnEnds-Date.now());mg.style.width=Math.min(100,r/((ctl.gaugeMs||7000)/100))+'%';mg.style.background=wait>0?'#ffd400':r<2500?'#e11d2e':'#ffd400';if(ms)ms.textContent=Math.ceil(r/1000)};upd();clearInterval(window._motusGaugeT);window._motusGaugeT=setInterval(upd,100)}const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo'),mic=document.getElementById('motusMic'),talk=document.getElementById('motusTalk');
    const submit=v=>{v=(v||'').trim();if(!v)return;if(inp)inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
    if(go)go.onclick=()=>submit(inp&&inp.value);if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit(inp.value)};
    if(doReveal){window._motusReveal=revealKey;document.querySelectorAll('.motus-reveal').forEach((el,i)=>setTimeout(()=>{const f=el.dataset.mfx==='r'?'rouge':el.dataset.mfx==='j'?'jaune':'bleue';try{new Audio('/snd/motus-'+f+'.mp3').play()}catch(e){}},i*450))}
@@ -3941,7 +3941,7 @@ function mgRender(c){
     rec.onerror=e=>{if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){window._motusRec=null;if(mic){mic.textContent='🎤 Touche ici une fois pour autoriser le micro';mic.onclick=()=>{mic.onclick=null;mic.textContent='🔴 Je t’écoute…';startRec()}}}};
     rec.onend=()=>{if(window._motusRec===rec)window._motusRec=null;if(!sent&&window._motusTurnKey===turnKey&&voiceOn&&document.getElementById('motusMic'))setTimeout(startRec,250)};
     try{rec.start()}catch(e){window._motusRec=null;setTimeout(()=>{if(document.getElementById('motusMic'))startRec()},600)}};
-   startRec();
+   const _wait=Math.max(0,(ctl.turnStarts||0)-Date.now());if(_wait)setTimeout(()=>{if(window._motusTurnKey===turnKey&&document.getElementById('motusMic'))startRec()},_wait);else startRec(); /* v381 micro apres affichage des lettres */
   },0);
   }
  }else if(k==='bac'){

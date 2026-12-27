@@ -5133,12 +5133,12 @@ async function miniMotus(ctx){
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
-  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
+  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
   const render=msg=>{ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
-  const armTimer=()=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnEnds=Date.now()+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
-  const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
-  const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
+  const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
+  const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
+  const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
    let pool=[...new Set([...MOTUS_WORDS,...DICT_FR])].filter(x=>x.length===len&&x[0]===target[0]&&/^[a-z]+$/.test(x)&&!seen.has(x));
    const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
@@ -5151,25 +5151,25 @@ async function miniMotus(ctx){
    else if(n>=3&&Math.random()<0.35&&pool.includes(target))w=target;
    else{const lo=n<2?0:Math.floor(pool.length*0.45),hi=n<2?Math.max(lo+1,Math.floor(pool.length*0.85)):pool.length;w=pool[lo+Math.floor(Math.random()*Math.max(1,hi-lo))]||pick(pool)}
    if(w===target&&n<3)w=pool.find(x=>x!==target)||w;
-   propose(turn,w)},3500+Math.random()*2000)};
+   propose(turn,w)},delay+3500+Math.random()*2000)};
   const propose=(i,w)=>{
-   if(finished||i!==turn)return;
+   if(finished||i!==turn||Date.now()<turnStarts)return;
    if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
     fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b')});
     if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
-    else{const bad=turn;nextTurn();render('Au suivant !')}
+    else{const bad=turn;nextTurn((len-1)*450+450);render('Au suivant !')}
     return}
    if(guesses.some(g=>g.w===w)){fx='poum';fxn++;const bad=turn;nextTurn();render('Au suivant !');return}
    const colors=motusEval(w,target);guesses.push({w,colors});
    if(w===target){foundBy=i;finished=true;fx='trouve';fxn++;clearTimeout(timer);clearTimeout(botTimer);const gain=Math.max(20,120-(guesses.length-1)*20);scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
    else if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
-   else{fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';fxn++;nextTurn();render('🎤 Au tour de '+esc(ctx.name(turn))+' !')}
+   else{fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';fxn++;nextTurn((len-1)*450+450);render('🎤 Au tour de '+esc(ctx.name(turn))+' !')}
   };
   render('🎤 Au tour de '+esc(ctx.name(turn))+' : dis ton mot, épelle-le !');
   armTimer();armBot();
   await ctx.collectMulti(al,180000,(i,b,m)=>{
    if(finished||i!==turn)return;
-   if(m&&m.speaking){if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
+   if(m&&m.speaking){if(Date.now()<turnStarts)return;if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
    propose(i,normWord(m&&m.text));
   },null,()=>finished);
   clearTimeout(timer);clearTimeout(botTimer);
