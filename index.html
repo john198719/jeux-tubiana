@@ -1319,6 +1319,19 @@ body.wiz .wzscr>.wzgames,body.wiz .wzscr>.wtiles{flex:1 1 auto!important;min-hei
 body.wiz .wzfoot{flex:none!important;position:sticky!important;bottom:0!important;z-index:30!important;margin-top:auto!important;padding:8px 0 calc(8px + env(safe-area-inset-bottom))!important}
 body.pub .gjhome{height:100dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;padding-bottom:96px!important;box-sizing:border-box!important}
 </style>
+<style id="gj-plein-ecran-v358">
+/* v358 vrai plein ecran : 100dvh etait plus petit que l'ecran reel (vide en bas), inset:0 fait foi */
+html,body{height:100%!important}
+#app{position:fixed!important;inset:0!important;height:auto!important;max-height:none!important}
+body.wiz #stage{flex:1 1 auto!important;min-height:0!important;height:auto!important;overflow:hidden!important;padding:2px 8px 0!important}
+body.wiz .wz,body.wiz #wzfam,body.wiz #wzpub{height:100%!important;min-height:0!important}
+body.wiz .wzscr.on{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding-bottom:104px!important}
+body.wiz .wzt{line-height:1.2!important;padding-top:6px!important;overflow:visible!important}
+body.wiz .wzfoot{position:fixed!important;left:50%!important;transform:translateX(-50%);bottom:0!important;width:min(560px,calc(100% - 16px))!important;z-index:70!important;margin:0!important;padding:8px 0 calc(10px + env(safe-area-inset-bottom))!important;background:#faf3e6f2!important}
+#top{overflow:hidden!important}
+#top>div:last-child{display:flex;gap:4px;min-width:0}
+@media(max-width:520px){body.wiz #ttl{display:none!important}#top .ib{padding:0 6px!important;font-size:13px!important}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -1340,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v357';
+const APP_VER='Version 27/12 · v358';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1534,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v357'))return;sessionStorage.setItem('gj_sw_v357','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v358'))return;sessionStorage.setItem('gj_sw_v358','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
