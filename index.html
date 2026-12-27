@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v369';
+const APP_VER='Version 27/12 · v370';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1549,7 +1549,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v369'))return;sessionStorage.setItem('gj_sw_v369','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v370'))return;sessionStorage.setItem('gj_sw_v370','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -2258,8 +2258,8 @@ const GJ_GAME_INFO={
  mime:{t:'Mime express',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Mime le mot secret en webcam, sans parler. Les autres devinent avant la fin du temps.',pts:['🎭 Un mot secret à mimer','📷 Webcam, tout le salon regarde','🏆 Bonne réponse = point']},
  quidit:{t:'Qui a dit ça ?',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une phrase est lue à voix haute. Devine qui l’a dite !',pts:['🎤 Une voix, sans se montrer','🗳 Tout le monde vote','🏆 Bonne réponse = point']},
  chanson:{t:'Chanson fredonnée',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Fredonne un titre connu, sans les paroles. Les autres devinent la chanson.',pts:['🎵 Grands titres connus','🎤 Micro, zéro parole','🏆 Bonne réponse = point']},
- motus:{t:'Motus',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Trouve le mot de 5 à 9 lettres en 6 propositions. Rouge bien placée, jaune mal placée.',pts:['🔴 Vraies couleurs du jeu','🎵 Sons lettre rouge, trouvé et perdu','🏆 Moins de propositions = plus de points']},
- bac:{t:'Petit Bac',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases.',pts:['📝 Prénom, ville, animal, métier, fruit ou légume, objet','🛑 Bouton STOP','🏆 Réponse unique 10 pts, partagée 5 pts']},
+ motus:{t:'Motus',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Dis ton mot, épelle-le : rouge bien placée, rond jaune mal placée.',pts:['🔴 Vraies couleurs du jeu','🎵 Sons lettre rouge, trouvé et perdu','🏆 Moins de propositions = plus de points']},
+ bac:{t:'Petit Bac',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une lettre, 6 thèmes, 1 minute : remplis tout !',pts:['📝 Prénom, ville, animal, métier, fruit ou légume, objet','🛑 Bouton STOP','🏆 Réponse unique 10 pts, partagée 5 pts']},
  qui:{t:'Qui est-ce ?',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'24 visages, un personnage secret. Pose les bonnes questions et trouve avant l’autre.',pts:['👥 Duel 2 joueurs','🎤 Questions à la voix ou en liste']},
  echecs:{t:'Échecs',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les échecs classiques en duel, pendule continue, pièces prises affichées.',pts:['👥 Duel 2 joueurs','⏱ Pendule en direct']},
  dames:{t:'Jeu de dames',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les dames classiques : prise obligatoire, rafle, dame couronnée. Sans chrono.',pts:['👥 Duel 2 joueurs']},
@@ -2638,7 +2638,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
    <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-gjgame="${x[0]}" style="cursor:pointer"><img src="/${x[1]}" alt=""><div><small>PREMIUM</small><h3>${x[2]}</h3><p>${x[3]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
   <section class="gjsection"><h2>🟠 À l’unité · 2,90 €</h2><p>Hors premium.</p>
-   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v363.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v363.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v363.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v363.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.'],['motus','/jeu/motus','illus-motus-v363.jpg','Motus','Rouge bien placée, jaune mal placée. 6 propositions.'],['bac','/jeu/petit-bac','illus-bac-v363.jpg','Petit Bac','Une lettre, 6 thèmes, 1 minute.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
+   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v363.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v363.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v363.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v363.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.'],['motus','/jeu/motus','illus-motus-v363.jpg','Motus','Dis ton mot, épelle-le. Rouge bien placée, rond jaune mal placée.'],['bac','/jeu/petit-bac','illus-bac-v363.jpg','Petit Bac','Une lettre, 6 thèmes, 1 minute.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
@@ -3892,11 +3892,30 @@ function mgRender(c){
     try{rec.start()}catch(e){window._letRec=null;setTimeout(()=>{if(document.getElementById('letTalk'))startRec()},600)}};
    startRec()},0);
  }else if(k==='motus'){
-  const guesses=ctl.guesses||[],rows=[];
-  for(let r=0;r<6;r++){const g=guesses[r];let cells='';for(let c=0;c<(ctl.len||5);c++){const ch=g?g.w[c].toUpperCase():(r===guesses.length&&c===0?ctl.first:'·'),col=g?g.colors[c]:'';cells+='<span class="motus-cell '+(col==='r'?'red':col==='j'?'yellow':col==='b'?'blue':'')+'">'+esc(ch)+'</span>'}rows.push('<div class="motus-row">'+cells+'</div>')}
-  h='<div class="motus-ctl"><div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Plus de propositions')+'</div>':'<div class="lettre-row"><input id="motusIn" maxlength="'+(ctl.len||9)+'" placeholder="Mot en '+esc(ctl.first||'')+'… ('+(ctl.len||5)+' lettres)" autocomplete="off" style="text-transform:uppercase"><button id="motusGo">Valider ✓</button></div>')+'</div>';
-  setTimeout(()=>{const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo');const submit=()=>{const v=(inp.value||'').trim();if(!v)return;inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};if(go)go.onclick=submit;if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit()};
-   if(ctl.fx&&window._motusFx!==ctl.id+'/'+ctl.fxn+'/'+ctl.fx){window._motusFx=ctl.id+'/'+ctl.fxn+'/'+ctl.fx;try{new Audio('/snd/motus-'+ctl.fx+'.mp3').play()}catch(e){}}},0);
+  const guesses=ctl.guesses||[],rows=[],reds={};
+  guesses.forEach(g=>g.colors.forEach((c,i)=>{if(c==='r')reds[i]=g.w[i].toUpperCase()}));
+  const revealKey=ctl.id+'/'+guesses.length,doReveal=guesses.length&&window._motusReveal!==revealKey;
+  for(let r=0;r<6;r++){const g=guesses[r];let cells='';for(let c=0;c<(ctl.len||5);c++){const isLast=g&&r===guesses.length-1;const ch=g?g.w[c].toUpperCase():(r===guesses.length&&(c===0||reds[c])?(reds[c]||ctl.first):'·'),col=g?g.colors[c]:(r===guesses.length&&reds[c]?'r':'');cells+='<span class="motus-cell '+(col==='r'?'red':col==='j'?'yellow':col==='b'?'blue':'')+(isLast&&doReveal?' motus-reveal':'')+'"'+(isLast&&doReveal?' style="animation-delay:'+(c*0.45)+'s" data-mfx="'+col+'"':'')+'>'+esc(ch)+'</span>'}rows.push('<div class="motus-row">'+cells+'</div>')}
+  h='<div class="motus-ctl"><div class="motus-enonce">🎤 Dis ton mot, puis épelle-le lettre par lettre !<br><small>🔴 rouge = bien placée · 🟡 rond jaune = dans le mot, mal placée · 🔵 bleu = absente</small></div><div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Plus de propositions')+'</div>':'<button id="motusMic" class="motus-mic">🎤 DIS ET ÉPELLE TON MOT</button><div id="motusTalk" class="motus-talk">Exemple : « MAISON… M-A-I-S-O-N »</div><div class="lettre-row"><input id="motusIn" maxlength="'+(ctl.len||9)+'" placeholder="Ou écris-le : mot en '+esc(ctl.first||'')+'… ('+(ctl.len||5)+' lettres)" autocomplete="off" style="text-transform:uppercase"><button id="motusGo">Valider ✓</button></div>')+'</div>';
+  setTimeout(()=>{const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo'),mic=document.getElementById('motusMic'),talk=document.getElementById('motusTalk');
+   const submit=v=>{v=(v||'').trim();if(!v)return;if(inp)inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
+   if(go)go.onclick=()=>submit(inp&&inp.value);if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit(inp.value)};
+   if(doReveal){window._motusReveal=revealKey;document.querySelectorAll('.motus-reveal').forEach((el,i)=>setTimeout(()=>{const f=el.dataset.mfx==='r'?'rouge':el.dataset.mfx==='j'?'jaune':'bleue';try{new Audio('/snd/motus-'+f+'.mp3').play()}catch(e){}},i*450))}
+   else if(ctl.fx&&window._motusFx!==ctl.id+'/'+ctl.fxn+'/'+ctl.fx){window._motusFx=ctl.id+'/'+ctl.fxn+'/'+ctl.fx;try{new Audio('/snd/motus-'+ctl.fx+'.mp3').play()}catch(e){}}
+   if(mic)mic.onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){if(talk)talk.textContent='🎤 Voix non dispo sur ce navigateur : écris ton mot ci-dessous.';return}
+    const rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.maxAlternatives=3;let finalTxt='';
+    const NAMES={a:'a',bé:'b',be:'b',cé:'c',ce:'c',dé:'d',de:'d',e:'e',èfe:'f',ef:'f',gé:'g',ge:'g',ache:'h',hache:'h',i:'i',ji:'j',ka:'k',èle:'l',el:'l',ème:'m',em:'m',ène:'n',en:'n',o:'o',pé:'p',pe:'p',cul:'q',cu:'q',ère:'r',er:'r',esse:'s',es:'s',té:'t',te:'t',u:'u',vé:'v',ve:'v',doublevé:'w',ixe:'x',ix:'x',igrec:'y',zède:'z',zed:'z'};
+    const parse=txt=>{const norm=txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s-]/g,' ');const toks=norm.split(/[\s-]+/).filter(Boolean);
+     const spelled=toks.map(t=>NAMES[t]||(t.length===1?t:'')).filter(Boolean).join('');
+     if(spelled.length===(ctl.len||0))return spelled;
+     const words=toks.filter(t=>t.length===(ctl.len||0));return words.length?words[words.length-1]:(spelled.length>(ctl.len||0)?spelled.slice(-(ctl.len||0)):'')};
+    mic.textContent='🔴 Je t’écoute… dis ton mot, épelle-le !';mic.disabled=true;
+    rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+' ';else interim+=e.results[i][0].transcript}
+     const heard=(finalTxt+interim).trim();if(talk)talk.textContent='🎤 Entendu : '+heard;const w=parse(heard);if(w&&inp)inp.value=w.toUpperCase()};
+    rec.onerror=()=>{mic.disabled=false;mic.textContent='🎤 DIS ET ÉPELLE TON MOT';if(talk)talk.textContent='🎤 Micro refusé ou rien entendu : réessaie, ou écris ton mot.'};
+    rec.onend=()=>{mic.disabled=false;mic.textContent='🎤 DIS ET ÉPELLE TON MOT';const w=parse(finalTxt);if(w){if(talk)talk.textContent='✔ Mot épelé : '+w.toUpperCase().split('').join('-');submit(w)}else if(finalTxt&&talk)talk.textContent='🎤 Pas compris en '+(ctl.len||5)+' lettres : réessaie en épelant lentement.'};
+    try{rec.start()}catch(e){mic.disabled=false}};
+  },0);
  }else if(k==='bac'){
   h='<div class="bac-ctl"><div class="bac-letter-sm">'+esc(ctl.letter||'')+'</div>'+(ctl.themes||[]).map((t,n)=>'<label class="bac-field"><span>'+esc(t)+'</span><input data-bac="'+n+'" value="'+esc((ctl.answers||[])[n]||'')+'" placeholder="En '+esc(ctl.letter||'')+'…" autocomplete="off"></label>').join('')+'<button id="bacStop" class="bac-stop">🛑 STOP</button></div>';
   setTimeout(()=>{const sendAns=()=>send({t:'press',b:0,answers:[...document.querySelectorAll('[data-bac]')].map(x=>x.value)});document.querySelectorAll('[data-bac]').forEach(x=>x.oninput=sendAns);const st=document.getElementById('bacStop');if(st)st.onclick=()=>{sendAns();send({t:'press',b:1,stop:true})}},0);
@@ -5029,6 +5048,8 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="memory"]::before{background-image:url(/illus-memory-v363.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="nombre"]::before{background-image:url(/illus-nombre-v363.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="mots"]::before{background-image:url(/illus-mots-v363.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="motus"]::before{background-image:url(/illus-motus-v363.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="bac"]::before{background-image:url(/illus-bac-v363.jpg)}
 
 .gjprem img{height:auto!important;aspect-ratio:4/3;object-fit:cover}
 .gjnewgame img{width:72px!important;height:auto!important;aspect-ratio:4/3;object-fit:cover}
@@ -5065,7 +5086,7 @@ img{max-width:100%}
 #wzpub .gjtiles .wtile.illus,#wzpub .gjtiles.gjpremtiles .wtile.illus{background-image:none!important;padding:7px 7px 9px!important}</style>
 <script>
 /* v334 vraie image 4:3 dans chaque tuile, jamais écrasée */
-setInterval(function(){document.querySelectorAll('.gjtiles .wtile.illus[data-pgame],.gjtiles .wtile.illus[data-wgame]').forEach(function(t){
+setInterval(function(){document.querySelectorAll('.wtile.illus[data-pgame],.wtile.illus[data-wgame]').forEach(function(t){
  if(t.querySelector('.gjtileimg'))return;var id=t.dataset.pgame||t.dataset.wgame;if(typeof GJ_ILLUS==='undefined'||!GJ_ILLUS[id])return;
  t.style.setProperty('padding','0','important');t.style.setProperty('background-image','none','important');var img=document.createElement('img');img.className='gjtileimg';img.src='/'+GJ_ILLUS[id];img.alt='';t.insertBefore(img,t.firstChild);});},400);
 </script>
@@ -5078,7 +5099,7 @@ setInterval(function(){document.querySelectorAll('.gjtiles .wtile.illus[data-pga
 .motus-cell.red{background:#e11d2e}.motus-cell.yellow{border-radius:50%;background:#ffd400;color:#111}.motus-cell.blue{background:#123a9e}
 .bac-game{text-align:center;padding:16px}.bac-title{font-size:34px;font-weight:900}.bac-letter{font-size:84px;font-weight:900;color:#c96f4a;line-height:1}.bac-sub{font-size:16px}.bac-results{text-align:left;line-height:1.5;display:grid;gap:12px}
 .bac-ctl{display:grid;gap:10px}.bac-letter-sm{font-size:44px;font-weight:900;text-align:center;color:#c96f4a}.bac-field{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;font-weight:800}.bac-field input{padding:12px;border-radius:12px;border:2px solid #d8c7a8;font-size:17px}.bac-stop{position:sticky;bottom:8px;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:22px;font-weight:900}
-</style></body>
+.motus-enonce{color:#fff;font-weight:800;text-align:center;margin-bottom:10px;line-height:1.4}.motus-enonce small{color:#bcd2ff}.motus-mic{display:block;width:100%;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:20px;font-weight:900;margin-bottom:8px}.motus-talk{color:#bcd2ff;text-align:center;font-weight:700;margin-bottom:10px;min-height:22px}@keyframes motusPop{0%{transform:scale(.4);opacity:.2}60%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}.motus-reveal{animation:motusPop .4s both}</style></body>
 </html>
 
 <style>/* v89 : sélection sans décalage */#lanes .lane.turn{transform:none!important}#lanes.on{padding-bottom:4px!important}</style>
