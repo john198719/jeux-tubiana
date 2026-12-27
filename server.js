@@ -1845,7 +1845,7 @@ wss.on('connection', (ws, req) => {
     const head = raw.slice(0, 24).toString();
     const bigOk = (raw.length < 320000 && head.startsWith('{"t":"pubCustom"')) || (raw.length < 100000 && ['{"t":"gr"', '{"t":"saddgrm"', '{"t":"pubProfile"', '{"t":"pubQuick"', '{"t":"pubCreate"', '{"t":"pubJoin"', '{"t":"cam"'].some(p => head.startsWith(p)))
       || (raw.length < 450000 && head.startsWith('{"t":"sput"')) || (raw.length < 320000 && head.startsWith('{"t":"saddsnd"'))
-      || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
+      || (raw.length < 950000 && head.startsWith('{"t":"press"')) || (raw.length < 180000 && head.startsWith('{"t":"cput"')) || (raw.length < 160000 && head.startsWith('{"t":"imr"'));
     if (raw.length > 8192 && !bigOk) return; // aucune exception admin : taille bornée par type de message
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{1,23}$/.test(m.t) /* v187 : gen2 contient un chiffre, l'ancien filtre le jetait en silence */) return;
@@ -5119,6 +5119,17 @@ async function miniLettre(ctx) {
 /* v362 Motus + Petit Bac : public a l'unite 2,90, famille tout acces */
 const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise lampe porte fenetre cuisine chambre salon bureau ecole cahier crayon livre papier musique guitare piano violon tambour danse chanson theatre cinema acteur chanteur voyage avion train bateau voiture velo moto route pont ville village montagne riviere foret plage soleil lune etoile nuage pluie neige vent feu terre ocean desert ile lac arbre fleur herbe feuille racine branche fruit legume tomate carotte salade fromage pain beurre lait cafe sucre miel chocolat gateau bonbon pizza soupe viande poisson poulet cheval chien chat oiseau lapin souris renard loup ours lion tigre elephant girafe singe panda koala zebre kangourou tortue grenouille papillon abeille fourmi araignee serpent requin baleine dauphin pingouin hibou aigle canard poule cochon vache mouton chevre ane cerf sanglier ecureuil herisson renard'.split(' ').filter(w=>w.length>=5&&w.length<=9);
 const motusEval=(guess,target)=>{const r=Array(target.length).fill('b'),rest={};for(let i=0;i<target.length;i++){if(guess[i]===target[i])r[i]='r';else rest[target[i]]=(rest[target[i]]||0)+1}for(let i=0;i<target.length;i++){if(r[i]!=='r'&&rest[guess[i]]>0){r[i]='j';rest[guess[i]]--}}return r};
+
+/* v400 prototype voix Motus : audio WAV enregistre au bouton, transcription serveur Gemini (cle deja posee), plus de SpeechRecognition navigateur */
+let motusVoiceLog=[];
+async function motusTranscribe(audioB64,len,first){
+ if(!GKEY||typeof audioB64!=='string'||audioB64.length<2000||audioB64.length>900000||!/^[A-Za-z0-9+/=]+$/.test(audioB64))return '';
+ const now=Date.now();motusVoiceLog=motusVoiceLog.filter(t=>now-t<60000);if(motusVoiceLog.length>=20)return '';motusVoiceLog.push(now);
+ const prompt='Transcris cet audio en francais. Le joueur dit UN mot de '+len+' lettres commencant par '+first.toUpperCase()+', puis il epelle ce mot lettre par lettre. Reponds uniquement en JSON {"word":"mot entendu sans accent","letters":"lettres epelees sans accent ni separateur"}. Si tu n entends rien de clair, {"word":"","letters":""}. Ne corrige pas vers un autre mot.';
+ const body={contents:[{parts:[{text:prompt},{inlineData:{mimeType:'audio/wav',data:audioB64}}]}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'},temperature:0}};
+ for(const model of GMODELS){const r=await gPost(model,body);if(r.status===200){try{const t=r.j.candidates[0].content.parts.map(x=>x.text||'').join('');const j=JSON.parse(t.replace(/^```(?:json)?|```$/g,'').trim());const letters=normWord(j.letters||''),word=normWord(j.word||'');return letters.length===len?letters:(word.length===len?word:'')}catch(e){return ''}}if(![429,500,503].includes(r.status))break}
+ return ''}
+
 async function miniMotus(ctx){
  const alive=()=>!ctx.alive||ctx.alive(); /* v399 minuteurs Motus lies a la partie : arretee/remplacee = plus aucun rendu */
  await ctx.announce('MOTUS','Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.','🔴');
@@ -5138,10 +5149,10 @@ async function miniMotus(ctx){
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
-  let turn=al[manche%al.length],foundBy=null,winGain=0,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
+  let turn=al[manche%al.length],foundBy=null,winGain=0,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false,voiceBusy=false,voiceMsg='',voiceRetry=0;
   const render=msg=>{if(!alive())return;ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,winName:foundBy!=null?ctx.name(foundBy):'',winGain,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
-  const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished||!alive())return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,winName:foundBy!=null?ctx.name(foundBy):'',winGain,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,voiceMsg,voiceRetry,id:'motus'+manche,secs:7}));ctx.push()};
+  const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;voiceBusy=false;voiceMsg='';gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished||!alive())return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
   const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
   const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!alive()||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
@@ -5172,9 +5183,10 @@ async function miniMotus(ctx){
   };
   render('🎤 Au tour de '+esc(ctx.name(turn))+' : dis ton mot, épelle-le !');
   armTimer();armBot();
-  await ctx.collectMulti(al,180000,(i,b,m)=>{
+  await ctx.collectMulti(al,180000,async(i,b,m)=>{
    if(finished||i!==turn)return;
-   if(m&&m.speaking){if(Date.now()<turnStarts)return;if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished||!alive())return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
+   if(m&&m.speaking){if(Date.now()<turnStarts)return;if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=m.recording?17000:10000;turnEnds=Date.now()+gaugeMs;timer=setTimeout(()=>{if(finished||!alive()||voiceBusy)return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},gaugeMs);render()}return}
+   if(m&&m.audio){if(voiceBusy||Date.now()<turnStarts)return;voiceBusy=true;clearTimeout(timer);voiceMsg='🎤 Je vérifie ton mot…';render();const w=await motusTranscribe(m.audio,len,target[0]);if(finished||!alive()||i!==turn)return;voiceBusy=false;if(!w){voiceRetry++;voiceMsg='🎤 Pas entendu clairement — redis ton mot';speaking=false;armTimer();render();return}voiceMsg='';propose(i,w);return}
    propose(i,normWord(m&&m.text));
   },null,()=>finished).finally(()=>{clearTimeout(timer);clearTimeout(botTimer)});
   clearTimeout(timer);clearTimeout(botTimer);
