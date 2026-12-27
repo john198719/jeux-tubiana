@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v415';
+const APP_VER='Version 27/12 · v416';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1996,10 +1996,10 @@ function onMsg(m){
   case 'adminok':ADMIN_TOK=m.at||'';isAdmin=true;adminOpen=false;pubErr='';admLoginSync('✔ Admin connecté.');admPushSync();roleUi();break;
   case 'adminout':ADMIN_TOK='';isAdmin=false;adminOpen=false;admLoginSync('Mode admin quitté.');admPushSync();roleUi();break;
   case 'adminerr':ADMIN_TOK='';isAdmin=false;adminOpen=true;admLoginSync(m.msg||'Code admin refusé.');admPushSync();break;
-  case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;if(window._resumeSalon&&window._resumeSalon.id){const _rs=window._resumeSalon;window._resumeSalon=null;send({t:'pubCreate',resumeId:_rs.id,name:_rs.name||'',profile:pubProfile||undefined});break}voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
+  case 'pubList':space='public';pubRooms=m.rooms||[];pubOnline=m.online||0;pubRoom=null;if(window._resumeSalon&&window._resumeSalon.id){const _rs=window._resumeSalon;window._resumeSalon=null;send({t:'pubCreate',resumeId:_rs.id,name:_rs.name||'',profile:pubProfile||undefined});break}if(window._gjPlayPending){const _pn=(pubProfile&&pubProfile.name&&pubProfile.name.length>=2)?pubProfile:((gjAccount&&(gjAccount.name||gjAccount.email))?{name:String(gjAccount.name||gjAccount.email.split('@')[0]).slice(0,18),avatar:'🦊',photo:''}:null);if(_pn){pubProfile=_pn;send({t:'pubCreate',name:'Salon de '+_pn.name,mode:'mix',profile:_pn});break}}voiceOn=false;you=-1;mk=-1;isMgr=false;role=null;pubRoomEdit=false;pubCustomOpen=false;cleanGameUi(true);buildPublic();break;
   case 'snap':try{sessionStorage.setItem('tb_snap',JSON.stringify(m.snap))}catch(e){}break;
   case 'joinNotice':joinNoticeShow(m);break;
-  case 'pubRoom':{try{if(m.hostMe)localStorage.setItem('gj_salon',JSON.stringify({id:m.room.id,name:m.room.name}))}catch(e){}const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
+  case 'pubRoom':{try{if(m.hostMe)localStorage.setItem('gj_salon',JSON.stringify({id:m.room.id,name:m.room.name}))}catch(e){}const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}if(window._gjPlayPending&&m.hostMe&&m.room.phase!=='playing'){const _pg=window._gjPlayPending;window._gjPlayPending=null;send({t:'pubCfg',onlyGame:_pg});send({t:'pubStart'})}else if(window._gjPlayPending&&m.room.phase==='playing')window._gjPlayPending=null;pttUpdate();menuSync();mediaSettingsSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
   case 'pubInvite':window._inviteRoom=m.room||null;window._inviteChecked=true;if(space==='public'&&phase==='lobby'&&!pubRoom)buildPublic();break; /* v412 */
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
@@ -2293,10 +2293,22 @@ async function gjBuyUnit(id){
   if(/Licence|déjà|admin/i.test(j.msg||'')){await gjRefreshAccount();gjGamePage(id)}
  }catch(e){if(m)m.textContent='Paiement impossible, réessaie.'}}
 function gjCloseGamePage(){const o=document.getElementById('gjGamePage');if(o)o.remove()}
+/* v416 fiche jeu débloqué : « Débloqué — jouer », un clic lance directement
+   ce jeu dans le salon (créé ou retrouvé si on est sur l'accueil) */
+function gjPlayGame(id){
+ if(pubRoom){
+  if(!pubRoom.hostMe){const m=document.getElementById('gjGameMsg');if(m)m.textContent='⏳ Seul l’hôte peut lancer la partie : demande-lui de toucher Jouer.';return}
+  gjCloseGamePage();try{menuSnd('lancer')}catch(e){}
+  send({t:'pubCfg',onlyGame:id});send({t:'pubStart'});return;
+ }
+ window._gjPlayPending=id;gjCloseGamePage();pubErr='';
+ try{const sv=JSON.parse(localStorage.getItem('gj_salon')||'null');if(sv&&sv.id)window._resumeSalon=sv}catch(e){}
+ send({t:'choose',space:'public'});if(pubProfile)send({t:'pubProfile',profile:pubProfile});
+}
 function gjGamePage(id){
  const g=GJ_GAME_INFO[id];if(!g)return;gjCloseGamePage();
  const owned=gjGameOwned(id);
- const payBtn=owned?'<button class="gjgamepay ok" id="gjGameBackTop">✔ Débloqué — retour au salon</button>'
+ const payBtn=owned?'<button class="gjgamepay ok" id="gjGamePlayTop">✔ Débloqué — jouer</button>'
   :'<button class="gjgamepay" id="gjGamePayTop">💳 Payer '+(g.old?'<s>'+g.old+'</s> ':'')+g.price+(g.unit?'':' · tout le pack')+'</button>'; /* v410 premium = pack entier */
  const o=document.createElement('div');o.id='gjGamePage';o.setAttribute('role','dialog');o.setAttribute('aria-label',g.t);
  o.innerHTML='<div class="gjgametop"><button class="gjgameback" id="gjGameBack">← Retour</button><div class="gjgameprice">'+(g.old?'<s>'+g.old+'</s> ':'')+'<b>'+g.price+'</b><small>'+(g.unit?'une fois, hors premium':'une fois, tous les premium')+'</small></div>'+payBtn+'</div>'
@@ -2305,16 +2317,17 @@ function gjGamePage(id){
   +'<h1>'+g.t+'</h1><p class="gjgamedesc">'+g.d+'</p>'
   +'<ul class="gjgamepts">'+g.pts.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
   +(g.unit?'':'<p class="gjgamenote"><b>⭐ Pack premium : 7,90 € une fois pour les 9 jeux, pas 7,90 € par jeu.</b><br>Tous les jeux premium sur ton téléphone, dans une seule application. Nouveaux jeux premium à venir inclus, invités gratuits.</p><ul class="gjgamepts">'+Object.keys(GJ_GAME_INFO).filter(k=>!GJ_GAME_INFO[k].unit).map(k=>'<li>✔ '+GJ_GAME_INFO[k].t+(k===id?' <b>(ce jeu)</b>':'')+'</li>').join('')+'</ul>') /* v410 fiche premium : liste complete du pack et sa valeur */
-  +(owned?'<p class="gjgamenote">✔ Ce jeu est débloqué pour ton salon. Tes invités jouent gratuitement.</p>'
+  +(owned?'<p class="gjgamenote">✔ Débloqué. Touche <b>Jouer</b> : la partie démarre directement dans ton salon. Tes invités jouent gratuitement.</p>'
     :'<p class="gjgamenote">Après paiement : jeu débloqué dans ton salon et ta bibliothèque. Tes invités jouent gratuitement. Connexion requise avant de payer, achat rattaché à ton compte.</p>')
   +'<div class="gjmsg" id="gjGameMsg" role="status"></div>'
-  +(owned?'':'<button class="gjgamepay big" id="gjGamePayBottom">💳 Payer '+g.price+(g.unit?' et débloquer ce jeu':' et débloquer les 9 jeux premium')+'</button>')
+  +(owned?'<button class="gjgamepay big" id="gjGamePlayBottom">▶ Jouer</button>':'<button class="gjgamepay big" id="gjGamePayBottom">💳 Payer '+g.price+(g.unit?' et débloquer ce jeu':' et débloquer les 9 jeux premium')+'</button>')
   +'<button class="gjgameret" id="gjGameRet">← Retour au salon</button></div>';
  document.body.append(o);o.scrollTop=0;
  const back=()=>{gjCloseGamePage();if(pubRoom)buildPublicRoom();else if(space==='home')buildHome()};
  o.querySelector('#gjGameBack').onclick=back;
  o.querySelector('#gjGameRet').onclick=back;
- const bt=o.querySelector('#gjGameBackTop');if(bt)bt.onclick=back;
+ const bt=o.querySelector('#gjGamePlayTop');if(bt)bt.onclick=()=>gjPlayGame(id);
+ const bb=o.querySelector('#gjGamePlayBottom');if(bb)bb.onclick=()=>gjPlayGame(id);
  const pay=()=>{if(g.unit)gjBuyUnit(id);else gjBuy('premium')};
  const pt=o.querySelector('#gjGamePayTop');if(pt&&!owned)pt.onclick=pay;
  const pb=o.querySelector('#gjGamePayBottom');if(pb)pb.onclick=pay;
