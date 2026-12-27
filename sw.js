@@ -3,7 +3,7 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'genere-et-joue-pwa-v356';
+const CACHE = 'genere-et-joue-pwa-v357';
 const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png', '/badge-public.png', '/badge-family.png'];
 
 self.addEventListener('install', e => {
