@@ -1350,7 +1350,8 @@ async function adminHttp(req, res, u) {
         jeux: (a.games || []).length, creations: (a.games || []).map(g => g.title || 'Jeu sans titre').slice(0, 6), versions: (a.versions || []).length,
         achats: ords.length, paiementsTotal: ords.filter(o => o.applied).reduce((n, o) => n + (o.amount || 0) - (o.refund || 0), 0), dernierPaiement: ords.length ? Math.max(...ords.map(o => o.at || 0)) : 0,
         debloques: (a.licences || []).map(id => unitNames[id] || ((GJ.market && GJ.market.listings.find(l => l.id === id)) || {}).title || id),
-        duCreateur: led.due | 0, verseCreateur: led.paidOut | 0, ventesCreateur: led.sales | 0,
+        duCreateur: led.due | 0, verseCreateur: led.paidOut | 0, ventesCreateur: led.sales | 0, gainsCreateur: led.creatorShare | 0,
+        jeuxVendus: ((GJ.market && GJ.market.listings) || []).filter(l => l.creator === a.email).map(l => ({ title: l.title || 'Jeu sans titre', price: l.price | 0, sales: l.sales | 0, gains: l.creatorEarnings | 0, status: l.status || '' })),
         vendeur: ((GJ.market && GJ.market.sellers && GJ.market.sellers[a.email]) || {}).status || '',
         suspendu: !!(a.suspendedUntil > Date.now()) }; });
     return jsonRes(res, 200, { ok: true, accounts: arr.slice(0, 200) });
@@ -1477,6 +1478,10 @@ h2{font-size:21px;font-weight:900;margin:26px 0 12px}
 .gauge{height:9px;background:#E8D9B8;border-radius:99px;overflow:hidden;margin-top:7px}.gauge i{display:block;height:100%;background:#2F5D46;border-radius:99px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chip{background:#DDEBD9;color:#2F5D46;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800}
 .chip.prem{background:#A8431F;color:#fff}.chip.none{background:#F0E2C2;color:#776857}
+.ucontact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#2F5D46;color:#FFF8E7;border-radius:16px;padding:12px 14px;margin:12px 0}
+.ucontact b{font-size:17px;word-break:break-all;flex:1;min-width:180px}
+.ucontact a,.ucontact button{background:#FFF8E7;color:#2F5D46;border:0;border-radius:11px;padding:9px 14px;font-weight:900;font-size:14px;text-decoration:none;cursor:pointer;font-family:inherit}
+.usold{background:#F6EBCE;border-radius:16px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.6}
 .uparams{color:#776857;font-weight:600;font-size:13px;margin:10px 0;line-height:1.55}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#241B12;color:#FFF3D6;border-radius:999px;display:flex;gap:4px;padding:7px;box-shadow:0 10px 30px rgba(36,27,18,.35);z-index:5}
 nav a{color:#FFF3D6;text-decoration:none;font-weight:800;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer}
@@ -1567,7 +1572,8 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
  if(tab==='comptes'){
   const us=D.accounts.filter(a=>matchQ(a.email+' '+(a.name||'')+' '+(a.debloques||[]).join(' ')));
   h='<h2>Utilisateurs ('+us.length+')</h2>'+(us.length?'<div class="users">'+us.map(a=>{const totTok=(a.credits||0)+(a.tokensUtilises||0);const pct=totTok?Math.max(2,Math.round(100*(a.credits||0)/totTok)):0;
-   return '<div class="user"><div class="uhead"><div class="uava">'+esc(String(a.name||a.email||'?').trim().charAt(0).toUpperCase())+'</div><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+'</small></div></div>'
+   return '<div class="user"><div class="uhead"><div class="uava">'+esc(String(a.name||a.email||'?').trim().charAt(0).toUpperCase())+'</div><div><b>'+esc(a.name||'Utilisateur')+'</b><small>'+(a.premium?'⭐ Premium':'Gratuit')+' · '+(a.achats||0)+' achat(s) · '+eur(a.paiementsTotal||0)+' payés</small></div></div>'
+   +'<div class="ucontact"><span>✉️</span><b>'+esc(a.email)+'</b><a href="mailto:'+esc(a.email)+'">Écrire</a><button data-copy="'+esc(a.email)+'">Copier</button></div>'
    +'<div class="chips">'+(a.premium?'<span class="chip prem">⭐ Premium débloqué</span>':'<span class="chip none">Gratuit</span>')+(a.debloques||[]).map(d=>'<span class="chip">🎮 '+esc(d)+'</span>').join('')+(a.vendeur?'<span class="chip">🛍️ Vendeur '+esc(a.vendeur)+'</span>':'')+(a.suspendu?'<span class="chip" style="background:#F8D7CE;color:#9C3320">Suspendu</span>':'')+'</div>'
    +'<div class="ustats">'
    +'<div class="ustat"><div class="lab">💳 Paiements</div><div class="val">'+eur(a.paiementsTotal||0)+'</div><small>'+(a.achats||0)+' achat(s)'+(a.dernierPaiement?' · dernier '+quand(a.dernierPaiement):'')+'</small></div>'
@@ -1575,7 +1581,8 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
    +'<div class="ustat"><div class="lab">🎨 Créations</div><div class="val">'+((a.jeux||0)+(a.versions||0))+'</div><small>'+(a.jeux||0)+' jeu(x) · '+(a.versions||0)+' version(s) Studio</small></div>'
    +'<div class="ustat"><div class="lab">💶 Dû créateur</div><div class="val">'+eur(a.duCreateur||0)+'</div><small>'+(a.ventesCreateur||0)+' vente(s) · déjà versé '+eur(a.verseCreateur||0)+'</small></div>'
    +'</div>'
-   +((a.creations&&a.creations.length)?'<div class="uparams">🎲 '+a.creations.map(esc).join(' · ')+'</div>':'')
+   +((a.creations&&a.creations.length)?'<div class="usold">🎨 <b>Jeux créés :</b> '+a.creations.map(esc).join(' · ')+'</div>':'<div class="usold">🎨 Aucun jeu créé pour le moment.</div>')
+   +((a.jeuxVendus&&a.jeuxVendus.length)?'<div class="usold">🛍️ <b>Jeux vendus :</b><br>'+a.jeuxVendus.map(l=>'• '+esc(l.title)+' — '+eur(l.price)+' · '+l.sales+' vente(s) · gagné '+eur(l.gains)+' · '+esc(l.status)).join('<br>')+'<br>💶 Total gagné : <b>'+eur(a.gainsCreateur||0)+'</b> · dû : <b>'+eur(a.duCreateur||0)+'</b> · déjà versé : '+eur(a.verseCreateur||0)+'</div>':'<div class="usold">🛍️ Aucun jeu en vente.</div>')
    +'<div class="uparams">⚙️ Paramètres : '+(a.method?esc(a.method)+' · ':'')+'inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+(a.lastActivity?' · dernière activité '+quand(a.lastActivity):'')+'</div>'
    +'<div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button>'+(a.premium?'':'<button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>')+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'}).join('')+'</div>':'<div class="card"><p class="empty">Aucun utilisateur.</p></div>');
  }
@@ -1596,6 +1603,7 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
 }
 async function action(body){const j=await api('/admin/action',{method:'POST',body:JSON.stringify(body)});if(j&&j.ok){await load()}else{alert((j&&j.msg)||'Refusé')}return j}
 document.addEventListener('click',async e=>{
+ const cp=e.target.closest('[data-copy]');if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);cp.textContent='✔ Copié'}catch(err){prompt('Copie cet e-mail :',cp.dataset.copy)}return}
  const g=e.target.closest('[data-goto]');if(g){tab=g.dataset.goto;render();window.scrollTo(0,0);return}
  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.id,email=b.dataset.email;
  if(act==='approve')await action({action:'marketApprove',listingId:id});
