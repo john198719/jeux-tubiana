@@ -17,7 +17,7 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3','musique-menu-v352.mp3','lancer-v352.mp3','suivant-v352.mp3','retour-v352.mp3','qui-face-v351.jpg']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
-const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352','motus-rouge','motus-jaune','motus-bleue','motus-valider','motus-trouve','motus-perdu'].map(n => 'snd/' + n + '.mp3'));
+const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352','motus-rouge','motus-jaune','motus-bleue','motus-valider','motus-trouve','motus-perdu','motus-poum'].map(n => 'snd/' + n + '.mp3'));
 const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
@@ -5116,24 +5116,50 @@ async function miniLettre(ctx) {
 const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise lampe porte fenetre cuisine chambre salon bureau ecole cahier crayon livre papier musique guitare piano violon tambour danse chanson theatre cinema acteur chanteur voyage avion train bateau voiture velo moto route pont ville village montagne riviere foret plage soleil lune etoile nuage pluie neige vent feu terre ocean desert ile lac arbre fleur herbe feuille racine branche fruit legume tomate carotte salade fromage pain beurre lait cafe sucre miel chocolat gateau bonbon pizza soupe viande poisson poulet cheval chien chat oiseau lapin souris renard loup ours lion tigre elephant girafe singe panda koala zebre kangourou tortue grenouille papillon abeille fourmi araignee serpent requin baleine dauphin pingouin hibou aigle canard poule cochon vache mouton chevre ane cerf sanglier ecureuil herisson renard'.split(' ').filter(w=>w.length>=5&&w.length<=9);
 const motusEval=(guess,target)=>{const r=Array(target.length).fill('b'),rest={};for(let i=0;i<target.length;i++){if(guess[i]===target[i])r[i]='r';else rest[target[i]]=(rest[target[i]]||0)+1}for(let i=0;i<target.length;i++){if(r[i]!=='r'&&rest[guess[i]]>0){r[i]='j';rest[guess[i]]--}}return r};
 async function miniMotus(ctx){
- await ctx.announce('MOTUS','Dis ton mot, épelle-le : rouge bien placée, rond jaune mal placée !','🔴');
+ await ctx.announce('MOTUS','À tour de rôle : dis ton mot, épelle-le ! 7 s de silence = poum, au suivant !','🔴');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
- const words=shuffle(MOTUS_WORDS.slice()).slice(0,3);
+ /* v372 : choix au debut, facile/moyen/difficile/melange + nombre de lettres, dictionnaire complet DICT_FR en base */
+ let diff='melange',nlet=0;const host=al[0];
+ ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">🎚️ '+esc(ctx.name(host))+' choisit : niveau et nombre de lettres…</div></div>','MOTUS');
+ al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',config:i===host,hostName:ctx.name(host),len:6,first:'',guesses:[],done:false,found:false,turn:false,turnName:'',fx:'',fxn:0,id:'motuscfg',secs:30}));ctx.push();
+ await ctx.collectMulti([host],30000,(i,b,m)=>{if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},(i,emit)=>{const t=setTimeout(()=>emit(0,100),1500);return()=>clearTimeout(t)},()=>nlet>0);
+ if(!nlet)nlet=pick([5,6,7,8,9]);
+ const poolFor=d=>{const L=nlet;
+  if(d==='facile')return MOTUS_WORDS.filter(w=>w.length===L);
+  const all=[...DICT_FR].filter(w=>w.length===L&&/^[a-z]+$/.test(w));
+  if(d==='difficile'){const hard=all.filter(w=>/[kwxyzqj]/.test(w)||/(.)\1/.test(w));return hard.length>20?hard:all}
+  return all.filter(w=>!MOTUS_WORDS.includes(w))};
+ const words=[];for(let k=0;k<3;k++){const d=diff==='melange'?['facile','moyen','difficile'][k]:diff;let pool=poolFor(d).filter(w=>!words.includes(w));if(pool.length<3)pool=[...DICT_FR].filter(w=>w.length===nlet&&!words.includes(w));if(pool.length<3)pool=MOTUS_WORDS.filter(w=>!words.includes(w));words.push(pick(pool))}
+ ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">'+({facile:'🟢 Facile',moyen:'🟡 Moyen',difficile:'🔴 Difficile',melange:'🎲 Mélangé'}[diff])+' · mots de '+nlet+' lettres · 3 manches</div></div>','MOTUS');await ctx.sleep(1800);
  for(let manche=0;manche<3;manche++){
-  const target=words[manche],len=target.length,state={};al.forEach(i=>state[i]={guesses:[],done:false,found:false,fx:''});
-  const render=msg=>{ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Manche '+(manche+1)+'/3 · mot de '+len+' lettres · commence par <b>'+target[0].toUpperCase()+'</b> · 6 propositions</div>'+(msg?'<div class="motus-msg">'+msg+'</div>':'')+'<div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts · '+state[i].guesses.length+'/6'+(state[i].found?' ✔':'')).join('<br>')+'</div></div>','MOTUS');
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses:state[i].guesses,done:state[i].done,found:state[i].found,fx:state[i].fx,fxn:state[i].guesses.length,id:'motus'+manche,secs:120}));ctx.push()};
-  render('🎤 Dis ton mot, épelle-le !');
-  await ctx.collectMulti(al,120000,(i,b,m)=>{
-   const st=state[i];if(!st||st.done)return;
-   let w=normWord(m&&m.text);if(ctx.bot&&ctx.bot(i)){const pool=MOTUS_WORDS.filter(x=>x.length===len&&x[0]===target[0]&&!st.guesses.some(g=>g.w===x));w=pool.length?pick(pool):target}
-   if(!w||w.length!==len||w[0]!==target[0]){st.fx='bleue';render('❌ '+esc(ctx.name(i))+' : '+len+' lettres, commence par '+target[0].toUpperCase());return}
-   if(st.guesses.some(g=>g.w===w))return;
-   const colors=motusEval(w,target);st.guesses.push({w,colors});
-   if(w===target){st.found=true;st.done=true;st.fx='trouve';const gain=Math.max(20,120-(st.guesses.length-1)*20);scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
-   else if(st.guesses.length>=6){st.done=true;st.fx='perdu';render('💀 '+esc(ctx.name(i))+' : plus de propositions')}
-   else{st.fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';render('')}
-  },(i,emit)=>{let k=0;const iv=setInterval(()=>{if(k++>=6||state[i].done){clearInterval(iv);return}emit(0,100)},3500);return()=>clearInterval(iv)},()=>al.every(i=>state[i].done));
+  const target=words[manche],len=target.length,guesses=[];
+  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null;
+  const render=msg=>{ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Manche '+(manche+1)+'/3 · mot de '+len+' lettres · commence par <b>'+target[0].toUpperCase()+'</b> · proposition '+(Math.min(guesses.length+1,6))+'/6'+(finished?'':' · 🎤 au tour de <b>'+esc(ctx.name(turn))+'</b> (7 s de silence = poum)')+'</div>'+(msg?'<div class="motus-msg">'+msg+'</div>':'')+'<div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts'+(foundBy===i?' ✔':'')).join('<br>')+'</div></div>','MOTUS');
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
+  const armTimer=()=>{clearTimeout(timer);if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Poum ! '+esc(ctx.name(late))+' : 7 secondes de silence, trop tard, au suivant !')},7000)};
+  const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
+  const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;const pool=MOTUS_WORDS.filter(x=>x.length===len&&x[0]===target[0]&&!guesses.some(g=>g.w===x));propose(turn,pool.length?pick(pool):target)},2500)};
+  const propose=(i,w)=>{
+   if(finished||i!==turn)return;
+   if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
+    fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b')});
+    if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
+    else{const bad=turn;nextTurn();render('📖 Poum ! « '+esc((w||'').toUpperCase())+' » pas dans le dictionnaire : '+esc(ctx.name(bad))+' passe, au suivant !')}
+    return}
+   if(guesses.some(g=>g.w===w)){fx='poum';fxn++;const bad=turn;nextTurn();render('🔁 Poum ! Mot déjà proposé : '+esc(ctx.name(bad))+' passe, au suivant !');return}
+   const colors=motusEval(w,target);guesses.push({w,colors});
+   if(w===target){foundBy=i;finished=true;fx='trouve';fxn++;clearTimeout(timer);clearTimeout(botTimer);const gain=Math.max(20,120-(guesses.length-1)*20);scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
+   else if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
+   else{fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';fxn++;nextTurn();render('🎤 Au tour de '+esc(ctx.name(turn))+' !')}
+  };
+  render('🎤 Au tour de '+esc(ctx.name(turn))+' : dis ton mot, épelle-le !');
+  armTimer();armBot();
+  await ctx.collectMulti(al,180000,(i,b,m)=>{
+   if(finished||i!==turn)return;
+   if(m&&m.speaking){armTimer();return} /* il parle : le silence de 7 s repart de zero */
+   propose(i,normWord(m&&m.text));
+  },null,()=>finished);
+  clearTimeout(timer);clearTimeout(botTimer);
   ctx.noCtl();ctx.push();
   ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Le mot était <b>'+esc(target.toUpperCase())+'</b></div><div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','MOTUS');
   await ctx.sleep(3500);
