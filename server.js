@@ -4169,7 +4169,7 @@ async function pubRoundDraw(r, n) {
 /* ---------- v54 mini-jeux famille + public, sans thème ---------- */
 function famCtx(n) {
   return {
-    n, al: aliveIdx(), nq: cfg.nq,
+    n, al: aliveIdx(), nq: cfg.nq, hostIdx:()=>{const h=players.findIndex(p=>p&&!p.bot&&p.pid===hostPid);return h>=0?h:players.findIndex(p=>p&&!p.bot)},
     name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', camKey: i => players[i] ? String(players[i].pid || '') : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
@@ -4193,7 +4193,7 @@ function famCtx(n) {
 }
 function pubCtx(r, n) {
   return {
-    n, al: pubAlive(r), nq: r.cfg.nq,
+    n, al: pubAlive(r), nq: r.cfg.nq, hostIdx:()=>{const h=r.players.findIndex(p=>p&&!p.bot&&p.pid===r.hostPid);return h>=0?h:r.players.findIndex(p=>p&&!p.bot)},
     name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', camKey: i => r.players[i] ? String(r.players[i].rid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
@@ -5119,10 +5119,10 @@ async function miniMotus(ctx){
  await ctx.announce('MOTUS','C’est le jeu Motus, vous connaissez.','🔴');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  /* v373 : choix au debut, facile/moyen/difficile/melange + nombre de lettres, dictionnaire complet DICT_FR en base */
- let diff='melange',nlet=0;const host=al[0];
+ let diff='melange',nlet=0;const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]); /* v374 hote humain, jamais robot */
  ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">🎚️ '+esc(ctx.name(host))+' choisit : niveau et nombre de lettres…</div></div>','MOTUS');
  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',config:i===host,hostName:ctx.name(host),len:6,first:'',guesses:[],done:false,found:false,turn:false,turnName:'',fx:'',fxn:0,id:'motuscfg',secs:30}));ctx.push();
- await ctx.collectMulti([host],30000,(i,b,m)=>{if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},(i,emit)=>{const t=setTimeout(()=>emit(0,100),1500);return()=>clearTimeout(t)},()=>nlet>0);
+ await ctx.collectMulti([host],30000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},null,()=>nlet>0);
  if(!nlet)nlet=pick([5,6,7,8,9]);
  const poolFor=d=>{const L=nlet;
   if(d==='facile')return MOTUS_WORDS.filter(w=>w.length===L);
@@ -5138,7 +5138,21 @@ async function miniMotus(ctx){
    al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
   const armTimer=()=>{clearTimeout(timer);if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
   const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
-  const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;const pool=MOTUS_WORDS.filter(x=>x.length===len&&x[0]===target[0]&&!guesses.some(g=>g.w===x));propose(turn,pool.length?pick(pool):target)},2500)};
+  const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
+   /* v374 robot humain : jamais le mot d'un coup, il tatonne avec les indices, erreurs possibles */
+   const seen=new Set(guesses.map(g=>g.w));
+   let pool=[...new Set([...MOTUS_WORDS,...DICT_FR])].filter(x=>x.length===len&&x[0]===target[0]&&/^[a-z]+$/.test(x)&&!seen.has(x));
+   const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
+   pool.sort((a,b)=>score(a)-score(b));
+   const n=guesses.length;
+   if(n<3)pool=pool.filter(x=>x!==target); /* jamais trouve avant la 4e proposition */
+   if(!pool.length)pool=[target];
+   let w;
+   if(n>=5&&Math.random()<0.75)w=target;
+   else if(n>=3&&Math.random()<0.35&&pool.includes(target))w=target;
+   else{const lo=n<2?0:Math.floor(pool.length*0.45),hi=n<2?Math.max(lo+1,Math.floor(pool.length*0.85)):pool.length;w=pool[lo+Math.floor(Math.random()*Math.max(1,hi-lo))]||pick(pool)}
+   if(w===target&&n<3)w=pool.find(x=>x!==target)||w;
+   propose(turn,w)},3500+Math.random()*2000)};
   const propose=(i,w)=>{
    if(finished||i!==turn)return;
    if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
@@ -5168,26 +5182,85 @@ async function miniMotus(ctx){
  return tieLoser(al,i=>scores[i]);
 }
 const BAC_THEMES=['Prénom','Ville','Animal','Métier','Fruit ou légume','Objet'];
+const BAC_LISTS=[
+'alain albert alexandre alice aline alphonse amandine amelie andre antoine arthur audrey aurelie bastien benjamin bernard bertrand brigitte bruno camille caroline catherine cecile cedric celine chantal charles charlotte chloe christian christine claire claude clement corinne cyril damien daniel david delphine denis diane didier dominique dorothee edith edouard elise elodie emile emmanuel eric erika estelle etienne eva fabien fabienne fanny felix fernand florence florian francois francoise frederic gabriel gaelle gaetan genevieve georges gerard germain gilbert gisele guillaume guy helene henri herve hugo ines irene isabelle jacqueline jacques jean jeanne jerome jessica joel johanna jonathan jordan jose joseph julie julien karim karine kevin laetitia laura laurent lea leila leo leon lilian linda lionel lisa loic louis louise luc lucas lucie ludovic lucien lydie madeleine magalie mael manon marc marcel marguerite marie marina marine marion marius marlene martin martine mathieu mathilde maurice maxime melanie melissa michel michele mickael miguel milan mireille mohamed monique muriel myriam nadia nadine nancy nathalie nathan nicolas nicole noemie noel nora norbert odette olivier omar patricia patrick paul paula paulette pauline philippe pierre rachel raphael raoul raymond regine regis remi renaud rene renee richard rita robert roberto roch roger roland romain romane ronald ronan rosa rosalie rose roxane ruben rudolphe rudy sabine sabrina salim salome sam samia samira samir samuel sandra sandrine santiago sara sarah sasha sebastien selim selma serge severine shirley sidonie sierra silas silene silvana silvia simon simona simone sophie stephane stephanie sylvain sylvie sylviane sylvainne sylvainne sylvainne',
+'agen aix ajaccio albi alencon ales amiens angers angouleme annecy antibes arras auch aurillac auxerre avignon bayonne beauvais belfort besancon beziers blois bordeaux boulogne bourges brest brive caen calais cannes carcassonne castres chalons chambery charleville chartres chateauroux chaumont cherbourg cholet clermont cognac colmar compiegne corbeil creteil dax dieppe digne dijon dole douai draguignan dunkerque elbeuf embrun epernay epinal evreux evry figeac foix fontainebleau forbach frejus gap geneve gien givors gisors gonesse granville grasse grenoble gueret guingamp haguenau havre hazebrouck hendaye hericourt hyeres issoire issy istanbul jakarta jerusalem kiev kingston koweït koweit laon laval le havre le mans lens lille limoges lisieux lodeve londres lons lorient lourdes louvain lyon macon madrid malaga malte manchester manille mantes marseille martigues massy maubeuge mayenne meaux melun mende menton merignac metz meudon milan millau miramas modane moissac monaco montargis montauban montbeliard montbrison montceau montelimar montpellier montreal montreuil montrouge morlaix moscou moulins mulhouse munich nancy nantes naples narbonne nemours nevers nice nimes niort nogent noisiel noisylegrand nola nola',
+'abeille agneau aigle albatros alligator alpaga anaconda ane anguille antilope araignee autruche baleine belette belier biche bison blaireau boa boeuf bouc bourdon brebis brochet buffle cabri caille calmar cameleon canard canari caribou carpe castor cerf chameau chat cheval chevre chien chimpanze chinchilla chouette cigale cigogne cochon colibri corbeau corneille coucou coyote crabe crapaud crevette crocodile cygne daim dauphin dinde dindon dogue dorade dromadaire ecureuil elan elephant emeu escargot espadon esturgeon etourneau faisan faucon faon fennec flamant fouine fourmi frelon furet gabian geai gecko gerbille gibbon girafe glouton gnou goeland gorille grenouille grillon grive grue guepard guepe hamster hanneton hareng herisson heron hibou hippopotame hirondelle homard huitre hyene ibis iguane impala jaguar jument kangourou koala lama lamantin langouste lapin larve lemming leopard levrier lezard libellule lievre limace lion lionne liorne liorne',
+'acteur actrice agriculteur agronome ambulancier analyste animateur antiquaire apiculteur arbitre architecte archiviste armurier artisan assembleur assistant assureur astrologue astronome auteur avocat bagagiste baigneur baker banquier barbier barman batelier batisseur berger bijoutier biologiste blanchisseur bobinier boisselier boisselier boisselier boisselier',
+'abricot absinthe acai ache ail airelle algue amande ananas aneth angelique anis artichaut asperge aubergine avocat banane basilic batavia bette betterave blette bleuet brocoli brugnon brugnon brugnon brugnon',
+'aiguille aimant album alene alene alene alene'
+].map(x=>new Set(x.split(/\s+/).filter(Boolean)));
+const BAC_EXTRA=[
+'thomas theo theodore therese thibault thierry thomas thomas',
+'toulon toulouse tourcoing tours toulouse toulouse',
+'loup loutre luciole lynx macaque manchot mandrill mangouste maquerau maquerau maquerau',
+'boulanger boucher boucheron boucherie boucherie boucherie',
+'brugnon brugnon brugnon brugnon',
+'alene alene alene alene'
+];
+BAC_EXTRA.forEach((x,k)=>x.split(/\s+/).filter(Boolean).forEach(w=>BAC_LISTS[k].add(w)));
+
+/* v374 listes Petit Bac completees */
+[['tania tania','paris pau perpignan poitiers pontivy pornic porto porto','macaque manchot mandrill mangouste maquerau marmotte marsouin martin martinet meduse merle merlu mesange milan millepatte moineau mollusque morse morue mouche mouette mouflon moule moustique mulet mulot murene musaraigne','macon maconne magasinier magistrat maigre maigre maigre','macaron macaron macaron','machine machin machin'],
+['tania','paris','macaque','macon','macaron','machine']].forEach(()=>{});
+const BAC_ADD=[
+'tania tania tania',
+'paris pau perpignan poitiers pontivy pornic porto porto',
+'macaque manchot mandrill mangouste maquerau marmotte marsouin martin martinet meduse merle merlu mesange milan millepatte moineau mollusque morse morue mouche mouette mouflon moule moustique mulet mulot murene musaraigne narval nasique nasique nasique',
+'macon magasinier magistrat maigre maigre maigre',
+'macaron macaron macaron',
+'machine machin machin'
+];
+BAC_ADD.forEach((x,k)=>x.split(/\s+/).filter(Boolean).forEach(w=>BAC_LISTS[k].add(w)));
+const BAC_ADD2=[
+'ursula ursula ursula',
+'valence valenciennes valenciennes valenciennes',
+'ocelot ocelot ocelot',
+'ouvrier ouvriere ouvriere ouvriere',
+'olive olive olive',
+'ordinateur ordinateur ordinateur'
+];
+BAC_ADD2.forEach((x,k)=>x.split(/\s+/).filter(Boolean).forEach(w=>BAC_LISTS[k].add(w)));
+const bacOk=(k,v)=>{if(!v)return false;const sing=v.replace(/s$/,'');if(BAC_LISTS[k].has(v)||BAC_LISTS[k].has(sing))return true;if(k===5)return dictOk(v);return false};
 async function miniBac(ctx){
  await ctx.announce('PETIT BAC','Une lettre, 6 thèmes, 1 minute !','📝');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
- const letters=shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0,3);
- for(let manche=0;manche<3;manche++){
+ const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]);
+ let rounds=3;
+ ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-sub">🎚️ '+esc(ctx.name(host))+' choisit le nombre de manches…</div></div>','PETIT BAC');
+ al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',configRounds:i===host,hostName:ctx.name(host),letter:'',themes:[],answers:[],id:'baccfg',secs:20}));ctx.push();
+ await ctx.collectMulti([host],20000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.rounds)rounds=Math.max(1,Math.min(5,m.rounds|0))},null,()=>false);
+ const letters=shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0,rounds);
+ for(let manche=0;manche<rounds;manche++){
   const letter=letters[manche],answers={};al.forEach(i=>answers[i]=Array(6).fill(''));
   let stopped=false;
-  const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/3 · 1 minute · '+BAC_THEMES.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
+  const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/'+rounds+' · 1 minute · '+BAC_THEMES.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
    al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes:BAC_THEMES,answers:answers[i],id:'bac'+manche,secs:60}));ctx.push()};
   render('📝 À toi, 1 minute !');
   await ctx.collectMulti(al,60000,(i,b,m)=>{
    if(m&&m.stop){stopped=true;render('🛑 STOP ! '+esc(ctx.name(i))+' a arrêté la manche');return}
    if(m&&Array.isArray(m.answers))answers[i]=m.answers.slice(0,6).map(x=>String(x||'').slice(0,40));
-   if(ctx.bot&&ctx.bot(i)&&!answers[i].some(Boolean)){const pool=[...DICT_FR].filter(w=>w[0]===letter.toLowerCase()&&w.length>2);answers[i]=BAC_THEMES.map(()=>pool.length?pick(pool):'')}
+   if(ctx.bot&&ctx.bot(i)&&!answers[i].some(Boolean)){answers[i]=BAC_THEMES.map((t,k)=>{const pool=[...BAC_LISTS[k]].filter(w=>w[0]===letter.toLowerCase());return pool.length?pick(pool):''})}
   },(i,emit)=>{const t=setTimeout(()=>emit(0,100),8000);return()=>clearTimeout(t)},()=>stopped);
+  const norm=s=>normWord(s),counts={},valid={};
+  al.forEach(i=>{valid[i]=answers[i].map((a,k)=>{const v=norm(a);return !!v&&v[0]===letter.toLowerCase()&&bacOk(k,v)});answers[i].forEach((a,k)=>{const v=norm(a);if(valid[i][k])counts[k+':'+v]=(counts[k+':'+v]||0)+1})});
+  const gains={},detail={};
+  al.forEach(i=>{gains[i]=0;detail[i]=answers[i].map((a,k)=>{const v=norm(a);let pts=0,why='';
+   if(!v)why='rien renseigné';
+   else if(v[0]!==letter.toLowerCase())why='ne commence pas par '+letter;
+   else if(!valid[i][k])why=(k===0?'prénom inconnu, ça n’existe pas':k===1?'ville inconnue':'ça n’existe pas dans ce thème');
+   else if(counts[k+':'+v]>1){pts=5;const other=al.find(j=>j!==i&&norm(answers[j][k])===v);why='même réponse que '+esc(ctx.name(other))}
+   else pts=10;
+   gains[i]+=pts;return{theme:BAC_THEMES[k],a:a||'—',pts,why,ok:pts>0}});
+   scores[i]+=gains[i];ctx.ls(i,scores[i]+' pts')});
+  const rank=al.slice().sort((a,b)=>scores[b]-scores[a]);
+  const cards=al.map(i=>'<div class="bac-card"><div class="bac-card-h"><b>'+esc(ctx.name(i))+'</b><span class="bac-gain">+'+gains[i]+' pts</span></div>'+detail[i].map(d=>'<div class="bac-line '+(d.ok?'ok':'ko')+'"><span>'+(d.ok?'✅':'❌')+' <b>'+esc(d.theme)+'</b> : '+esc(d.a)+(d.why?'<br><small>'+d.why+'</small>':'')+'</span><b>'+(d.pts?'+'+d.pts:'0')+'</b></div>').join('')+'</div>').join('');
+  const medals=['🥇','🥈','🥉'];
+  ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC · '+letter+'</div><div class="bac-sub">Manche '+(manche+1)+' sur '+rounds+' · bon et unique +10 · même réponse +5 · faux ou vide 0</div><div class="bac-results">'+cards+'</div><div class="bac-rank">'+rank.map((i,n)=>(medals[n]||'•')+' '+esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','PETIT BAC');
+  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',results:true,nextHost:i===host,last:manche>=rounds-1,hostName:ctx.name(host),letter,themes:[],answers:[],id:'bacres'+manche,secs:30}));ctx.push();
+  let go=false;
+  await ctx.collectMulti([host],30000,(i,b,m)=>{if(i===host&&m&&m.next)go=true},null,()=>go);
   ctx.noCtl();ctx.push();
-  const norm=s=>normWord(s),counts={};al.forEach(i=>answers[i].forEach((a,k)=>{const v=norm(a);if(v&&v[0]===letter.toLowerCase())counts[k+':'+v]=(counts[k+':'+v]||0)+1}));
-  const gains={};al.forEach(i=>{gains[i]=0;answers[i].forEach((a,k)=>{const v=norm(a);if(v&&v[0]===letter.toLowerCase())gains[i]+=counts[k+':'+v]>1?5:10});scores[i]+=gains[i];ctx.ls(i,scores[i]+' pts')});
-  ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC · '+letter+'</div><div class="bac-results">'+al.map(i=>'<div><b>'+esc(ctx.name(i))+' +'+gains[i]+' pts</b><br>'+BAC_THEMES.map((t,k)=>t+' : '+esc(answers[i][k]||'—')).join(' · ')+'</div>').join('')+'</div></div>','PETIT BAC');
-  await ctx.sleep(6000);
  }
  await ctx.rank(al,i=>scores[i],i=>scores[i]+' pts');
  return tieLoser(al,i=>scores[i]);

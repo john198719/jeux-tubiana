@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v373';
+const APP_VER='Version 27/12 · v374';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -3932,8 +3932,14 @@ function mgRender(c){
   },0);
   }
  }else if(k==='bac'){
+  if(ctl.configRounds!==undefined&&ctl.id==='baccfg'){h='<div class="bac-ctl"><div class="cmsg">'+(ctl.configRounds?'🎚️ À toi de choisir : combien de manches ?':'⏳ '+esc(ctl.hostName||'L’hôte')+' choisit le nombre de manches…')+'</div>'+(ctl.configRounds?'<div style="display:flex;gap:8px;justify-content:center">'+[1,2,3,4,5].map(n=>'<button data-brounds="'+n+'" style="width:56px;height:56px;border:0;border-radius:50%;background:#c96f4a;color:#fff;font-size:22px;font-weight:900">'+n+'</button>').join('')+'</div>':'')+'</div>';
+   setTimeout(()=>document.querySelectorAll('[data-brounds]').forEach(b=>b.onclick=()=>send({t:'press',b:0,rounds:+b.dataset.brounds})),0);
+  }else if(ctl.results){h='<div class="bac-ctl"><div class="cmsg">Résultats ci-dessus ☝️</div>'+(ctl.nextHost?'<button id="bacNext" class="bac-stop">'+(ctl.last?'🏆 VOIR LE PODIUM':'LETTRE SUIVANTE →')+'</button>':'<div class="cmsg">⏳ '+esc(ctl.hostName||'L’hôte')+' passe à la suite…</div>')+'</div>';
+   setTimeout(()=>{const b=document.getElementById('bacNext');if(b)b.onclick=()=>send({t:'press',b:0,next:true})},0);
+  }else{
   h='<div class="bac-ctl"><div class="bac-letter-sm">'+esc(ctl.letter||'')+'</div>'+(ctl.themes||[]).map((t,n)=>'<label class="bac-field"><span>'+esc(t)+'</span><input data-bac="'+n+'" value="'+esc((ctl.answers||[])[n]||'')+'" placeholder="En '+esc(ctl.letter||'')+'…" autocomplete="off"></label>').join('')+'<button id="bacStop" class="bac-stop">🛑 STOP</button></div>';
   setTimeout(()=>{const sendAns=()=>send({t:'press',b:0,answers:[...document.querySelectorAll('[data-bac]')].map(x=>x.value)});document.querySelectorAll('[data-bac]').forEach(x=>x.oninput=sendAns);const st=document.getElementById('bacStop');if(st)st.onclick=()=>{sendAns();send({t:'press',b:1,stop:true})}},0);
+  }
  }else if(k==='nombre'){const lo=ctl.lo||1,hi=ctl.hi||100;if(nbSt.id!==ctl.id)nbSt={id:ctl.id,v:'',sent:false,t0:Date.now()};
   const n=+nbSt.v,ok=nbSt.v!==''&&n>=lo&&n<=hi;
   h='<div class="cmsg">'+esc(ctl.msg||'Choisis un nombre')+'</div>'+(nbSt.sent?'<div class="nbpad"><b class="nbval">'+n+'</b><div class="cmsg">✔ Envoyé</div></div>'
@@ -5112,7 +5118,7 @@ setInterval(function(){document.querySelectorAll('.wtile.illus[data-pgame],.wtil
 .motus-ctl{background:#071a4d;border-radius:16px;padding:14px}.motus-grid{display:grid;gap:6px;justify-content:center;margin-bottom:12px}.motus-row{display:flex;gap:6px;justify-content:center}
 .motus-cell{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#123a9e;color:#fff;font-size:26px;font-weight:900;border-radius:6px;border:2px solid #6ea8ff}
 .motus-cell.red{background:#e11d2e}.motus-cell.yellow{border-radius:50%;background:#ffd400;color:#111}.motus-cell.blue{background:#123a9e}
-.bac-game{text-align:center;padding:16px}.bac-title{font-size:34px;font-weight:900}.bac-letter{font-size:84px;font-weight:900;color:#c96f4a;line-height:1}.bac-sub{font-size:16px}.bac-results{text-align:left;line-height:1.5;display:grid;gap:12px}
+.bac-game{text-align:center;padding:16px}.bac-title{font-size:34px;font-weight:900}.bac-letter{font-size:84px;font-weight:900;color:#c96f4a;line-height:1}.bac-sub{font-size:16px}.bac-results{text-align:left;line-height:1.4;display:grid;gap:12px;margin-top:12px}.bac-card{background:#fffdf6;border:2px solid #e5d3ae;border-radius:16px;padding:12px;color:#241a12}.bac-card-h{display:flex;justify-content:space-between;font-size:20px;margin-bottom:8px}.bac-gain{color:#c96f4a}.bac-line{display:flex;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:10px;margin-top:5px}.bac-line.ok{background:#e2f2df}.bac-line.ko{background:#fbe0dc}.bac-line small{opacity:.75}.bac-rank{margin-top:14px;font-size:18px;font-weight:800;line-height:1.6}
 .bac-ctl{display:grid;gap:10px}.bac-letter-sm{font-size:44px;font-weight:900;text-align:center;color:#c96f4a}.bac-field{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;font-weight:800}.bac-field input{padding:12px;border-radius:12px;border:2px solid #d8c7a8;font-size:17px}.bac-stop{position:sticky;bottom:8px;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:22px;font-weight:900}
 .motus-enonce{color:#fff;font-weight:800;text-align:center;margin-bottom:10px;line-height:1.4}.motus-enonce small{color:#bcd2ff}.motus-mic{display:block;width:100%;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:20px;font-weight:900;margin-bottom:8px}.motus-talk{color:#bcd2ff;text-align:center;font-weight:700;margin-bottom:10px;min-height:22px}@keyframes motusPop{0%{transform:scale(.4);opacity:.2}60%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}.motus-reveal{animation:motusPop .4s both}</style></body>
 </html>
