@@ -593,7 +593,7 @@ function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, 
     { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres votent parmi 4 propositions : bonne réponse = point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime-v363.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
     { id:'qui-a-dit-ca', slug:'qui-a-dit-ca', gameId:'quidit', title:'Qui a dit ça ?', label:'Une phrase est lue à voix haute : devine qui l’a dite !', rules:'Un joueur dit la phrase à voix haute sans se montrer, tout le monde vote pour qui parle. Bonne réponse = point. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-quidit-v363.jpg', item:'Exemple : « Je déteste les lundis » — qui a dit ça ?' },
     { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson-v363.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' },
-    { id:'motus', slug:'motus', gameId:'motus', title:'Motus', label:'Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', rules:'Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', duration:'3 manches', category:'Mots', illus:'/illus-motus-v363.jpg', item:'' },
+    { id:'motus', slug:'motus', gameId:'motus', title:'Motus', label:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', rules:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', duration:'3 manches', category:'Mots', illus:'/illus-motus-v363.jpg', item:'' },
     { id:'petit-bac', slug:'petit-bac', gameId:'bac', title:'Petit Bac', label:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases !', rules:'Lettre tirée, thèmes prénom, ville, animal, métier, fruit ou légume, objet. 1 minute, bouton STOP. Réponse unique 10 points, partagée 5 points. Jouable en salon complet après achat, invités gratuits.', duration:'3 manches de 1 minute', category:'Mots', illus:'/illus-bac-v363.jpg', item:'Exemple : lettre B — prénom, ville, animal, métier, fruit, objet en B.' }
   ];
   for (const d of defs) {
@@ -5116,7 +5116,7 @@ async function miniLettre(ctx) {
 const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise lampe porte fenetre cuisine chambre salon bureau ecole cahier crayon livre papier musique guitare piano violon tambour danse chanson theatre cinema acteur chanteur voyage avion train bateau voiture velo moto route pont ville village montagne riviere foret plage soleil lune etoile nuage pluie neige vent feu terre ocean desert ile lac arbre fleur herbe feuille racine branche fruit legume tomate carotte salade fromage pain beurre lait cafe sucre miel chocolat gateau bonbon pizza soupe viande poisson poulet cheval chien chat oiseau lapin souris renard loup ours lion tigre elephant girafe singe panda koala zebre kangourou tortue grenouille papillon abeille fourmi araignee serpent requin baleine dauphin pingouin hibou aigle canard poule cochon vache mouton chevre ane cerf sanglier ecureuil herisson renard'.split(' ').filter(w=>w.length>=5&&w.length<=9);
 const motusEval=(guess,target)=>{const r=Array(target.length).fill('b'),rest={};for(let i=0;i<target.length;i++){if(guess[i]===target[i])r[i]='r';else rest[target[i]]=(rest[target[i]]||0)+1}for(let i=0;i<target.length;i++){if(r[i]!=='r'&&rest[guess[i]]>0){r[i]='j';rest[guess[i]]--}}return r};
 async function miniMotus(ctx){
- await ctx.announce('MOTUS','Tout se fait à la voix : vous dites le mot, puis vous l’épelez.','🔴');
+ await ctx.announce('MOTUS','Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.','🔴');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  /* v373 : choix au debut, facile/moyen/difficile/melange + nombre de lettres, dictionnaire complet DICT_FR en base */
  let diff='melange',nlet=0;const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]); /* v374 hote humain, jamais robot */
@@ -5155,9 +5155,9 @@ async function miniMotus(ctx){
   const propose=(i,w)=>{
    if(finished||i!==turn||Date.now()<turnStarts)return;
    if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
-    fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b')});
+    fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b'),invalid:true}); /* v386 mauvaise premiere lettre ou hors dictionnaire : au suivant direct */
     if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
-    else{const bad=turn;nextTurn((len-1)*450+450);render('Au suivant !')}
+    else{const bad=turn;nextTurn();render('Au suivant !')}
     return}
    if(guesses.some(g=>g.w===w)){fx='poum';fxn++;const bad=turn;nextTurn();render('Au suivant !');return}
    const colors=motusEval(w,target);guesses.push({w,colors});
