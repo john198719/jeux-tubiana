@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v382';
+const APP_VER='Version 27/12 · v383';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -3904,7 +3904,9 @@ function mgRender(c){
   if(ctl.done){try{window._motusTurnActive=true;window._motusMicState=null;if(voiceOn&&micWant&&!micManualOff){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&!vOpening)vOpen()}}catch(e){}}
   const _tl=(lanes||[]).find(l=>myTurn?l.i===you:(l.name||'')===(ctl.turnName||''))||(lanes||[])[you]||{};
   const _tphoto=_tl.photo||(space==='family'&&_tl.id?src(_tl.id):'');
-  const motusPlayers=ctl.done?'':'<div class="turnb motus-turnb" style="--c:'+esc(_tl.color||'#ffd400')+'">'+(_tphoto?'<img src="'+esc(_tphoto)+'" alt="">':'<span class="motus-turnemo">'+esc(_tl.avatar||'🦊')+'</span>')+'<span>'+(myTurn?'⭐ C’est à toi, '+esc(ctl.turnName||_tl.name||'')+' !':'⭐ C’est à '+esc(ctl.turnName||_tl.name||'…')+' !')+'</span></div>';
+  const _revealWait=Math.max(0,(ctl.turnStarts||0)-Date.now());
+  const motusPlayers=ctl.done?'':'<div class="turnb motus-turnb" id="motusTurnB" style="--c:'+esc(_tl.color||'#ffd400')+(_revealWait>0?';visibility:hidden':'')+'">'+(_tphoto?'<img src="'+esc(_tphoto)+'" alt="">':'<span class="motus-turnemo">'+esc(_tl.avatar||'🦊')+'</span>')+'<span>'+(myTurn?'⭐ C’est à toi, '+esc(ctl.turnName||_tl.name||'')+' !':'⭐ C’est à '+esc(ctl.turnName||_tl.name||'…')+' !')+'</span></div>';
+  if(_revealWait>0)setTimeout(()=>{const tb=document.getElementById('motusTurnB');if(tb)tb.style.visibility=''},_revealWait); /* v383 C'est a toi apres toutes les lettres affichees */
   h='<div class="motus-ctl">'+motusPlayers+(ctl.done?'':'<div class="motus-gauge"><i id="motusGauge"></i><span id="motusSecs">7</span></div>')+'<div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Manche terminée')+'</div>':(myTurn?'<div id="motusMic" class="motus-mic">🔴 Je t’écoute… dis ton mot, puis épelle-le</div>':'')+'<div id="motusTalk" class="motus-talk">'+esc(window._motusHeardTxt||'')+'</div>')+'</div>';
   setTimeout(()=>{const mg=document.getElementById('motusGauge'),ms=document.getElementById('motusSecs');if(mg&&ctl.turnEnds){const upd=()=>{const wait=Math.max(0,(ctl.turnStarts||0)-Date.now()),r=wait>0?(ctl.gaugeMs||7000):Math.max(0,ctl.turnEnds-Date.now());mg.style.width=Math.min(100,r/((ctl.gaugeMs||7000)/100))+'%';mg.style.background=wait>0?'#ffd400':r<2500?'#e11d2e':'#ffd400';if(ms)ms.textContent=Math.ceil(r/1000)};upd();clearInterval(window._motusGaugeT);window._motusGaugeT=setInterval(upd,100)}const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo'),mic=document.getElementById('motusMic'),talk=document.getElementById('motusTalk');
    const submit=v=>{v=(v||'').trim();if(!v)return;if(inp)inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
@@ -7054,4 +7056,30 @@ body.wiz:not(.pub) .wzteam-t,body.wiz:not(.pub) .wzteam-v{color:#fff!important}
 #wzfam .famtiles .wtile:has(.gjtileimg) .av{display:none!important}
 #wzfam .famtiles .wtile .gjtileimg{display:block!important;width:100%!important;aspect-ratio:4/3!important;height:auto!important;object-fit:cover!important;border-radius:0!important;flex:none!important}
 #wzfam .famtiles .wtile{padding:0!important;overflow:hidden!important}
+</style>
+<style>/* v383 Petit Bac resultats animes colonnes theme par theme, avatars bas enleves */
+body:has(.bac-anim) #lanes{display:none!important}
+.bac-anim{width:min(920px,100%);text-align:left}
+.bac-top{display:flex;align-items:center;gap:12px}.bac-top .bac-letterbox{width:62px;height:62px;flex:none;border-radius:18px;background:#c96f4a;color:#fff;font-size:40px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px #c96f4a55}
+.bac-top h2{font-size:25px;margin:0}.bac-top .bac-sub2{color:#7a6a55;font-weight:700}
+.bac-dots{display:flex;gap:6px;margin:12px 0}.bac-dot{flex:1;height:8px;border-radius:99px;background:#e3d3b4;overflow:hidden}.bac-dot i{display:block;height:100%;width:0;background:#46604f;border-radius:99px;animation:bacDot .5s both}
+@keyframes bacDot{to{width:100%}}
+.bac-heads{display:grid;gap:8px;margin-bottom:8px;position:sticky;top:0;z-index:5}
+.bac-head{background:#fffdf7;border:2px solid #e8d9ba;border-radius:16px;padding:9px 6px;text-align:center;color:#241a12}
+.bac-head .n{font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bac-head .t{font-weight:900;font-size:22px;color:#46604f}.bac-head.lead{border-color:#f2b63c;box-shadow:0 0 0 3px #f2b63c66}
+.bac-theme{margin:14px 0 8px;text-align:center;opacity:0;animation:bacPop .45s cubic-bezier(.2,1.6,.4,1) both}
+.bac-theme span{display:inline-block;background:#46604f;color:#fff;font-weight:900;font-size:18px;padding:8px 22px;border-radius:999px;box-shadow:0 6px 14px #46604f44}
+@keyframes bacPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.bac-cells{display:grid;gap:8px}
+.bac-cell{border-radius:16px;padding:12px 8px;text-align:center;min-height:92px;display:flex;flex-direction:column;justify-content:center;gap:2px;opacity:0;animation:bacFlip .45s cubic-bezier(.2,1.4,.4,1) both;color:#241a12}
+@keyframes bacFlip{0%{opacity:0;transform:rotateX(70deg) translateY(10px)}100%{opacity:1;transform:none}}
+.bac-cell.ok{background:#e3f2e2;border:2px solid #8fce8f}.bac-cell.shared{background:#eef6df;border:2px solid #b9d98a}.bac-cell.bad{background:#fde3e0;border:2px solid #f2a49c}
+.bac-cell .a{font-weight:900;font-size:19px;word-break:break-word}.bac-cell .why{font-size:12px;font-weight:700;color:#a33b32}.bac-cell.shared .why{color:#5c7a2e}
+.bac-cell .p{font-weight:900;font-size:24px;animation:bacBump .5s both}.bac-cell.ok .p,.bac-cell.shared .p{color:#1e7a38}.bac-cell.bad .p{color:#d92d20}
+@keyframes bacBump{40%{transform:scale(1.45)}}
+.bac-rank2{margin-top:16px;background:#fffdf7;border:2px solid #e8d9ba;border-radius:20px;padding:14px;color:#241a12;opacity:0;animation:bacRank .5s both}
+@keyframes bacRank{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.bac-rank2 h3{font-size:19px;margin:0 0 8px}.bac-rrow{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #efe3c8;font-weight:800}.bac-rrow:last-child{border:0}.bac-rrow .rname{flex:1}.bac-rrow .rs{font-weight:900;font-size:18px}
+body:not(.pub) .bac-top .bac-letterbox{background:#f2b63c;color:#20344d}body:not(.pub) .bac-theme span{background:#20344d}body:not(.pub) .bac-head .t{color:#20344d}body:not(.pub) .bac-dot i{background:#20344d}
 </style>

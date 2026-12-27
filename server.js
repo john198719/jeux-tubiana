@@ -5253,9 +5253,14 @@ async function miniBac(ctx){
    gains[i]+=pts;return{theme:BAC_THEMES[k],a:a||'—',pts,why,ok:pts>0}});
    scores[i]+=gains[i];ctx.ls(i,scores[i]+' pts')});
   const rank=al.slice().sort((a,b)=>scores[b]-scores[a]);
-  const cards=al.map(i=>'<div class="bac-card"><div class="bac-card-h"><b>'+esc(ctx.name(i))+'</b><span class="bac-gain">+'+gains[i]+' pts</span></div>'+detail[i].map(d=>'<div class="bac-line '+(d.ok?'ok':'ko')+'"><span>'+(d.ok?'✅':'❌')+' <b>'+esc(d.theme)+'</b> : '+esc(d.a)+(d.why?'<br><small>'+d.why+'</small>':'')+'</span><b>'+(d.pts?'+'+d.pts:'0')+'</b></div>').join('')+'</div>').join('');
   const medals=['🥇','🥈','🥉'];
-  ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC · '+letter+'</div><div class="bac-sub">Manche '+(manche+1)+' sur '+rounds+' · bon et unique +10 · même réponse +5 · faux ou vide 0</div><div class="bac-results">'+cards+'</div><div class="bac-rank">'+rank.map((i,n)=>(medals[n]||'•')+' '+esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','PETIT BAC');
+  /* v383 resultats animes : colonnes joueurs, theme par theme, avatars bas enleves */
+  const cols=al.length<=3?al.length:1,bestGain=Math.max(...al.map(i=>gains[i]));
+  const heads='<div class="bac-heads" style="grid-template-columns:repeat('+cols+',1fr)">'+al.map(i=>'<div class="bac-head'+(gains[i]===bestGain&&bestGain>0?' lead':'')+'"><div class="n">'+esc(ctx.name(i))+'</div><div class="t">+'+gains[i]+' pts</div></div>').join('')+'</div>';
+  const dots='<div class="bac-dots">'+BAC_THEMES.map((t,ti)=>'<div class="bac-dot"><i style="animation-delay:'+(ti*1.15+cols*0.28)+'s"></i></div>').join('')+'</div>';
+  const rows=BAC_THEMES.map((t,ti)=>'<div class="bac-theme" style="animation-delay:'+(ti*1.15)+'s"><span>'+(ti+1)+'. '+esc(t)+'</span></div><div class="bac-cells" style="grid-template-columns:repeat('+cols+',1fr)">'+al.map((i,pi)=>{const d=detail[i][ti],cls=d.pts===10?'ok':d.pts===5?'shared':'bad',dl=(ti*1.15+0.15+pi*0.28).toFixed(2);return '<div class="bac-cell '+cls+'" style="animation-delay:'+dl+'s"><div class="a">'+(d.ok?'✓':'✗')+' '+esc(d.a)+'</div>'+(d.why?'<div class="why">'+d.why+'</div>':'')+'<div class="p" style="animation-delay:'+dl+'s">'+(d.pts?'+'+d.pts:'0')+'</div></div>'}).join('')+'</div>').join('');
+  const rankHtml='<div class="bac-rank2" style="animation-delay:'+(BAC_THEMES.length*1.15+0.4)+'s"><h3>🏆 Classement</h3>'+rank.map((i,n)=>'<div class="bac-rrow"><span>'+(medals[n]||'•')+'</span><span class="rname">'+esc(ctx.name(i))+'</span><span class="rs">'+scores[i]+' pts</span></div>').join('')+'</div>';
+  ctx.stage('<div class="bac-game bac-anim"><div class="bac-top"><div class="bac-letterbox">'+letter+'</div><div><h2>Résultats — lettre '+letter+'</h2><div class="bac-sub2">Manche '+(manche+1)+' sur '+rounds+' · thème par thème</div></div></div>'+dots+heads+rows+rankHtml+'</div>','PETIT BAC');
   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',results:true,nextHost:i===host,last:manche>=rounds-1,hostName:ctx.name(host),letter,themes:[],answers:[],id:'bacres'+manche,secs:30}));ctx.push();
   let go=false;
   await ctx.collectMulti([host],30000,(i,b,m)=>{if(i===host&&m&&m.next)go=true},null,()=>go);
