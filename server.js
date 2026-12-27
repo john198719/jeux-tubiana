@@ -340,6 +340,11 @@ const studioM = new Map(); // photos de grimaces du Studio : {id,label,img (JPEG
 const studioS = new Map(); // sons « Imite le son » créés dans le Studio : {id,label,emoji,wav (WAV 16 bits mono en base64),owner}
 const studioQ = new Map(), studioP = new Map(), studioT = new Map(), studioL = new Map(), studioG = new Map(); // studioG : jeux de l'intrus (kind i) et mots à dessiner (kind d) // créations de l'admin
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DATA_FILE = path.join(DATA_DIR, 'studio.json');
+/* v403 stock de mots commun a tous les jeux de mots : tirage sans remise persistant, remelange seulement a epuisement */
+const WORD_STOCK_FILE=path.join(DATA_DIR,'word-stock.json');let wordUsed={};try{wordUsed=JSON.parse(fs.readFileSync(WORD_STOCK_FILE,'utf8'))||{}}catch(e){}
+const wordStockSave=()=>{try{fs.mkdirSync(DATA_DIR,{recursive:true});const t=WORD_STOCK_FILE+'.tmp';fs.writeFileSync(t,JSON.stringify(wordUsed));fs.renameSync(t,WORD_STOCK_FILE)}catch(e){}};
+const wordStockFresh=(key,pool,keyFn=x=>x)=>{const used=new Set(wordUsed[key]||[]);const fresh=pool.filter(x=>!used.has(keyFn(x)));return fresh.length?fresh:pool};
+const wordStockMark=(key,val)=>{const used=new Set(wordUsed[key]||[]);used.add(val);wordUsed[key]=[...used].slice(-5000);wordStockSave()};
 let saveTm = null;
 function saveStudio() {
   clearTimeout(saveTm);
@@ -3146,11 +3151,11 @@ const DRAW_RAW = {
   'Actions': 'dormir,manger,courir,nager,danser,chanter,pleurer,rire,sauter,pêcher,cuisiner,lire,écrire,téléphoner,photographier,conduire,voler,grimper,tomber,faire du vélo,se brosser les dents,prendre une douche,jardiner,peindre,éternuer,bâiller,applaudir,saluer,faire un câlin,faire du feu'
 };
 const DRAW_WORDS = (() => { const out = [], seen = new Set(); for (const [cat, str] of Object.entries(DRAW_RAW)) for (const it of str.split(',')) { const a = it.trim().split('|').map(x => x.trim()).filter(Boolean); if (!a.length || seen.has(a[0].toLowerCase())) continue; seen.add(a[0].toLowerCase()); out.push({ w: a[0], alt: a.slice(1), cat }); } return out; })();
-const usedDraw = new Set();
+const usedDraw = new Set(wordUsed.draw||[]); /* v403 stock dessine-moi persistant */
 function pickDrawWord(three) {
   const cu = custG('d').filter(g => !usedDraw.has(g.w)); if (cu.length && Math.random() < .7) { const g = pick(cu); usedDraw.add(g.w); return { w: g.w, alt: g.alt || [], cat: themeInfo(tk(g.theme))[1] || g.theme }; } // trois mots au hasard possibles ; on évite les répétitions
-  let pool = DRAW_WORDS.filter(x => !usedDraw.has(x.w)); if (pool.length < 20) { usedDraw.clear(); pool = DRAW_WORDS.slice(); }
-  const x = pick(pool); usedDraw.add(x.w); return x;
+  let pool = DRAW_WORDS.filter(x => !usedDraw.has(x.w)); if (pool.length < 20) { usedDraw.clear(); wordUsed.draw=[]; pool = DRAW_WORDS.slice(); }
+  const x = pick(pool); usedDraw.add(x.w); wordStockMark('draw',x.w); return x;
 }
 const dNorm = t => normT(String(t).replace(/^(un|une|le|la|les|l|des|du|de|d)\s+/i, '').replace(/^(un|une|le|la|les)\s+/i, '')).replace(/ /g, '');
 function levNear(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 1) return 2; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
@@ -4133,7 +4138,7 @@ async function pubRoundDraw(r, n) {
     for (let ti = 0; ti < drawers.length; ti++) {
       const d = drawers[ti];
       const cu = pubCu(r, 'draw').length && Math.random() < .7 ? pubPick(r, 'dcu', pubCu(r, 'draw'), x => x.w) : null;
-      const X = cu ? { w: cu.w, alt: cu.alt || [], cat: 'Création du salon' } : pubPick(r, 'd', DRAW_WORDS, x => x.w);
+      const X = cu ? { w: cu.w, alt: cu.alt || [], cat: 'Création du salon' } : (()=>{const x=pubPick(r,'d',wordStockFresh('draw',DRAW_WORDS,y=>y.w),y=>y.w);wordStockMark('draw',x.w);return x})(); /* v403 */
       const found = {}, guessers = al.filter(i => i !== d), t0 = Date.now();
       r.draw = { active: true, drawer: d, strokes: [], hint: dHint(X.w, 0) };
       al.forEach(k => { r.players[k].turn = k === d; r.players[k].done = false; }); pubPushLanes(r);
@@ -4569,7 +4574,7 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
     const others = al.filter(i => i !== performer);
     let secret, options, answer;
     if (kind === 'quidit') { const phrases=ctx.customWords?ctx.customWords('quidit'):[]; secret = phrases.length&&Math.random()<.8?'« '+pick(phrases)+' »':'« Je suis le meilleur de la famille ! »'; options = shuffle(al.slice()); answer = options.indexOf(performer); }
-    else { const fresh = cleanPool.filter(w => !usedSecrets.has(w)); const bag = shuffle((fresh.length >= 4 ? fresh : cleanPool).slice()); secret = bag[0]; usedSecrets.add(secret); options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); }
+    else { const fresh = wordStockFresh(kind,cleanPool).filter(w => !usedSecrets.has(w)); const bag = shuffle((fresh.length >= 4 ? fresh : cleanPool).slice()); secret = bag[0]; usedSecrets.add(secret); wordStockMark(kind,secret); options = shuffle(bag.slice(0, 4)); answer = options.indexOf(secret); } /* v403 stock sans remise mime/chanson */
     ctx.stage(`<div class="theme">${title}</div><div class="qtxt">${kind === 'quidit' ? '🗣️ Quelqu’un dit la phrase… qui parle ?' : '👀 ' + esc(ctx.name(performer)) + ' joue, les autres devinent !'}</div>`, title); /* v320 quidit : la scène ne révèle jamais le performeur */
     const perfInfo = { perf: performer, perfName: ctx.name(performer), perfCam: ctx.camKey ? ctx.camKey(performer) : '', perfBot: !!ctx.bot(performer) }; /* v327 mime : le performeur en grand en webcam pour tous */
     const dur = kind === 'mime' ? 60 : 30; /* v328 mime : manche d'au moins 1 minute */
@@ -4586,7 +4591,7 @@ async function guessGame(ctx, kind, title, rule, pool, secretLabel) {
   await ctx.rank(al, i => score[i], i => score[i] + ' pts');
   return tieLoser(al, i => score[i]);
 }
-const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Mime ton mot secret, les autres devinent !', MIME_WORDS.concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
+const miniMime = ctx => guessGame(ctx, 'mime', '🎭 MIME EXPRESS', 'Mime ton mot secret, les autres devinent !', MIME_WORDS.concat(DRAW_WORDS.filter(x=>!x.w.includes(' ')).map(x=>'Un '+x.w)).concat(ctx.customWords ? ctx.customWords('mime') : [...studioG.values()].filter(x => x.kind === 'm').map(x => x.w)), '🤫 Mime : ');
 const miniChanson = ctx => guessGame(ctx, 'chanson', '🎵 CHANSON FREDONNÉE', 'Fredonne sans paroles, les autres devinent !', SONG_TITLES.concat(ctx.customWords ? ctx.customWords('chanson') : [...studioG.values()].filter(x => x.kind === 'c').map(x => x.w)), '🤫 Fredonne : ');
 const miniQuidit = ctx => guessGame(ctx, 'quidit', '🗣️ QUI A DIT ÇA ?', 'Devine qui dit la phrase !', [], '🤫 Dis à voix haute : ');
 async function p4Match(ctx, a, b, label, resume) {
@@ -4776,8 +4781,9 @@ async function miniMots(ctx) {
     if (ai) { grid = ai.rows; defs = ai.defs; gridLabel = '✨ Grille IA vérifiée'; }
   }
   if (!grid) {
-    const pool = MC_DATA.grids.filter(g => g.s === size && g.d === diff);
-    const g = pick(pool.length ? pool : MC_DATA.grids.filter(x => x.s === size));
+    const pool0 = MC_DATA.grids.filter(g => g.s === size && g.d === diff);
+    const pool = wordStockFresh('mc-'+size+'-'+diff, pool0.length ? pool0 : MC_DATA.grids.filter(x => x.s === size), g => MC_DATA.grids.indexOf(g));
+    const g = pick(pool); wordStockMark('mc-'+size+'-'+diff, MC_DATA.grids.indexOf(g)); /* v403 grilles sans repetition */
     grid = g.rows; defs = MC_DATA.defs;
     gridLabel = 'Grille n° ' + (MC_DATA.grids.indexOf(g) + 1) + ' / ' + MC_DATA.grids.length + (source === 1 ? ' (IA indisponible, grille intégrée)' : '');
   }
