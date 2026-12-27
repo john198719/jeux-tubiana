@@ -1483,6 +1483,16 @@ h2{font-size:21px;font-weight:900;margin:26px 0 12px}
 .ucontact a,.ucontact button{background:#FFF8E7;color:#2F5D46;border:0;border-radius:11px;padding:9px 14px;font-weight:900;font-size:14px;text-decoration:none;cursor:pointer;font-family:inherit}
 .usold{background:#F6EBCE;border-radius:16px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.6}
 .uparams{color:#776857;font-weight:600;font-size:13px;margin:10px 0;line-height:1.55}
+.utablewrap{overflow-x:auto;border:2px solid #E8D9B8;border-radius:22px;background:#FFFBF1}
+.utable{min-width:1080px}
+.urow{display:grid;grid-template-columns:2.3fr .95fr 1.5fr 1fr .85fr 1.15fr .95fr auto;gap:14px;align-items:center;padding:14px 18px;border-bottom:1.5px solid #F0E2C2}
+.urow:last-child{border-bottom:0}
+.urow.head{background:#2F5D46;color:#FFF8E7;font-size:11.5px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;padding:11px 18px}
+.urow .big{font-size:19px;font-weight:900}
+.urow small{display:block;color:#776857;font-weight:600;font-size:12.5px;margin-top:2px;line-height:1.45}
+.umail{color:#2F5D46;font-weight:900;font-size:15.5px;word-break:break-all;text-decoration:none}
+.ucopy{background:#DDEBD9;color:#2F5D46;border:0;border-radius:9px;padding:4px 10px;font-weight:900;font-size:12px;cursor:pointer;font-family:inherit;margin-left:6px}
+.uacts{display:flex;flex-direction:column;gap:6px}.uacts .btn{padding:7px 11px;font-size:12.5px;white-space:nowrap}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#241B12;color:#FFF3D6;border-radius:999px;display:flex;gap:4px;padding:7px;box-shadow:0 10px 30px rgba(36,27,18,.35);z-index:5}
 nav a{color:#FFF3D6;text-decoration:none;font-weight:800;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer}
 nav a.on{background:#A8431F;color:#fff}
@@ -1571,20 +1581,18 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
  }
  if(tab==='comptes'){
   const us=D.accounts.filter(a=>matchQ(a.email+' '+(a.name||'')+' '+(a.debloques||[]).join(' ')));
-  h='<h2>Utilisateurs ('+us.length+')</h2>'+(us.length?'<div class="users">'+us.map(a=>{const totTok=(a.credits||0)+(a.tokensUtilises||0);const pct=totTok?Math.max(2,Math.round(100*(a.credits||0)/totTok)):0;
-   return '<div class="user"><div class="uhead"><div class="uava">'+esc(String(a.name||a.email||'?').trim().charAt(0).toUpperCase())+'</div><div><b>'+esc(a.name||'Utilisateur')+'</b><small>'+(a.premium?'⭐ Premium':'Gratuit')+' · '+(a.achats||0)+' achat(s) · '+eur(a.paiementsTotal||0)+' payés</small></div></div>'
-   +'<div class="ucontact"><span>✉️</span><b>'+esc(a.email)+'</b><a href="mailto:'+esc(a.email)+'">Écrire</a><button data-copy="'+esc(a.email)+'">Copier</button></div>'
-   +'<div class="chips">'+(a.premium?'<span class="chip prem">⭐ Premium débloqué</span>':'<span class="chip none">Gratuit</span>')+(a.debloques||[]).map(d=>'<span class="chip">🎮 '+esc(d)+'</span>').join('')+(a.vendeur?'<span class="chip">🛍️ Vendeur '+esc(a.vendeur)+'</span>':'')+(a.suspendu?'<span class="chip" style="background:#F8D7CE;color:#9C3320">Suspendu</span>':'')+'</div>'
-   +'<div class="ustats">'
-   +'<div class="ustat"><div class="lab">💳 Paiements</div><div class="val">'+eur(a.paiementsTotal||0)+'</div><small>'+(a.achats||0)+' achat(s)'+(a.dernierPaiement?' · dernier '+quand(a.dernierPaiement):'')+'</small></div>'
-   +'<div class="ustat"><div class="lab">✨ Tokens restants</div><div class="val">'+(a.credits||0).toLocaleString('fr-FR')+'</div><small>'+(a.tokensUtilises||0).toLocaleString('fr-FR')+' utilisés</small><div class="gauge"><i style="width:'+pct+'%"></i></div></div>'
-   +'<div class="ustat"><div class="lab">🎨 Créations</div><div class="val">'+((a.jeux||0)+(a.versions||0))+'</div><small>'+(a.jeux||0)+' jeu(x) · '+(a.versions||0)+' version(s) Studio</small></div>'
-   +'<div class="ustat"><div class="lab">💶 Dû créateur</div><div class="val">'+eur(a.duCreateur||0)+'</div><small>'+(a.ventesCreateur||0)+' vente(s) · déjà versé '+eur(a.verseCreateur||0)+'</small></div>'
-   +'</div>'
-   +((a.creations&&a.creations.length)?'<div class="usold">🎨 <b>Jeux créés :</b> '+a.creations.map(esc).join(' · ')+'</div>':'<div class="usold">🎨 Aucun jeu créé pour le moment.</div>')
-   +((a.jeuxVendus&&a.jeuxVendus.length)?'<div class="usold">🛍️ <b>Jeux vendus :</b><br>'+a.jeuxVendus.map(l=>'• '+esc(l.title)+' — '+eur(l.price)+' · '+l.sales+' vente(s) · gagné '+eur(l.gains)+' · '+esc(l.status)).join('<br>')+'<br>💶 Total gagné : <b>'+eur(a.gainsCreateur||0)+'</b> · dû : <b>'+eur(a.duCreateur||0)+'</b> · déjà versé : '+eur(a.verseCreateur||0)+'</div>':'<div class="usold">🛍️ Aucun jeu en vente.</div>')
-   +'<div class="uparams">⚙️ Paramètres : '+(a.method?esc(a.method)+' · ':'')+'inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+(a.lastActivity?' · dernière activité '+quand(a.lastActivity):'')+'</div>'
-   +'<div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button>'+(a.premium?'':'<button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>')+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'}).join('')+'</div>':'<div class="card"><p class="empty">Aucun utilisateur.</p></div>');
+  const head='<div class="urow head"><span>👤 Personne · e-mail</span><span>💳 Payé</span><span>🔓 Accès débloqués</span><span>✨ Tokens</span><span>🎨 Créés</span><span>🛍️ Vendus</span><span>💶 Dû</span><span>Actions</span></div>';
+  const lignes=us.map(a=>'<div class="urow">'
+   +'<div><b style="font-size:16.5px">'+esc(a.name||'Utilisateur')+(a.isAdmin?' 👑 admin':'')+'</b><br><a class="umail" href="mailto:'+esc(a.email)+'">✉️ '+esc(a.email)+'</a><button class="ucopy" data-copy="'+esc(a.email)+'">Copier</button><small>'+(a.method?esc(a.method)+' · ':'')+'inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+(a.lastActivity?' · vu '+quand(a.lastActivity):'')+'</small></div>'
+   +'<div><span class="big">'+eur(a.paiementsTotal||0)+'</span><small>'+(a.achats||0)+' achat(s)'+(a.dernierPaiement?'<br>dernier '+quand(a.dernierPaiement):'')+'</small></div>'
+   +'<div>'+(a.premium?'<span class="chip prem">⭐ Premium</span>':'<span class="chip none">Gratuit</span>')+'<div class="chips">'+(a.debloques||[]).map(d=>'<span class="chip">🎮 '+esc(d)+'</span>').join('')+(a.vendeur?'<span class="chip">🛍️ Vendeur '+esc(a.vendeur)+'</span>':'')+(a.suspendu?'<span class="chip" style="background:#F8D7CE;color:#9C3320">Suspendu</span>':'')+'</div></div>'
+   +'<div><span class="big">'+(a.credits||0).toLocaleString('fr-FR')+'</span><small>restants<br>'+(a.tokensUtilises||0).toLocaleString('fr-FR')+' utilisés</small></div>'
+   +'<div><span class="big">'+((a.jeux||0)+(a.versions||0))+'</span><small>'+(a.jeux||0)+' jeu(x) · '+(a.versions||0)+' version(s)'+((a.creations&&a.creations.length)?'<br>'+a.creations.map(esc).join(' · '):'')+'</small></div>'
+   +'<div><span class="big">'+(a.ventesCreateur||0)+' vente(s)</span><small>gagné '+eur(a.gainsCreateur||0)+((a.jeuxVendus&&a.jeuxVendus.length)?'<br>'+a.jeuxVendus.map(l=>esc(l.title)+' '+eur(l.price)+' · '+l.sales+'× · '+esc(l.status==='approved'?'en vente':l.status==='pending'?'en attente':l.status)).join('<br>'):'<br>aucun jeu en vente')+'</small></div>'
+   +'<div><span class="big"'+((a.duCreateur||0)>0?' style="color:#A8431F"':'')+'>'+eur(a.duCreateur||0)+'</span><small>à lui payer<br>déjà versé '+eur(a.verseCreateur||0)+'</small></div>'
+   +'<div class="uacts"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button>'+(a.premium?'':'<button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>')+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div>'
+   +'</div>').join('');
+  h='<h2>Utilisateurs ('+us.length+') — une ligne par personne</h2>'+(us.length?'<div class="utablewrap"><div class="utable">'+head+lignes+'</div></div><p class="uparams">Sur téléphone, fais glisser le tableau vers la gauche pour voir toutes les colonnes.</p>':'<div class="card"><p class="empty">Aucun utilisateur.</p></div>');
  }
  if(tab==='jeux'){
   h=card('Jeux des créateurs en vente',D.listings.filter(l=>matchQ(l.title+' '+l.creator)).map(l=>'<div class="row"><div><b>'+esc(l.title)+'</b><small>par '+esc(l.creator)+' · '+l.sales+' vente(s) · '+eur(l.creatorEarnings)+' gagnés par le créateur</small>'+(l.status==='approved'?'<span class="pill ok">En vente</span>':l.status==='pending'?'<span class="pill wait">En attente de validation</span>':'<span class="pill late">'+esc(l.status)+'</span>')+'</div><div class="price">'+eur(l.price)+'</div>'+(l.status==='pending'?'<div class="btns"><button class="btn go" data-act="approve" data-id="'+esc(l.id)+'">Approuver</button><button class="btn ghost" data-act="refuse" data-id="'+esc(l.id)+'">Refuser</button></div>':'')+'</div>'),'Aucun jeu de créateur.')
