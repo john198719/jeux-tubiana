@@ -5133,9 +5133,9 @@ async function miniMotus(ctx){
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
-  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
+  let turn=al[manche%al.length],foundBy=null,winGain=0,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
   const render=msg=>{ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,winName:foundBy!=null?ctx.name(foundBy):'',winGain,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
   const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
   const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
   const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
@@ -5161,7 +5161,7 @@ async function miniMotus(ctx){
     return}
    if(guesses.some(g=>g.w===w)){fx='poum';fxn++;const bad=turn;nextTurn();render('Au suivant !');return}
    const colors=motusEval(w,target);guesses.push({w,colors});
-   if(w===target){foundBy=i;finished=true;fx='trouve';fxn++;clearTimeout(timer);clearTimeout(botTimer);const gain=Math.max(20,120-(guesses.length-1)*20);scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
+   if(w===target){foundBy=i;finished=true;fx='trouve';fxn++;clearTimeout(timer);clearTimeout(botTimer);const gain=Math.max(20,120-(guesses.length-1)*20);winGain=gain;scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
    else if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
    else{fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';fxn++;nextTurn((len-1)*450+450);render('🎤 Au tour de '+esc(ctx.name(turn))+' !')}
   };
@@ -5173,6 +5173,8 @@ async function miniMotus(ctx){
    propose(i,normWord(m&&m.text));
   },null,()=>finished);
   clearTimeout(timer);clearTimeout(botTimer);
+  if(foundBy!=null)await ctx.sleep(len*450+3800); /* v384 victoire ralentie : toutes les lettres rouges affichees, puis Bravo, on laisse regarder avant la manche suivante */
+  else if(finished)await ctx.sleep(len*450+1000); /* v384 lettres affichees avant le resultat */
   ctx.noCtl();ctx.push();
   ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Le mot était <b>'+esc(target.toUpperCase())+'</b></div><div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','MOTUS');
   await ctx.sleep(1500); /* v375 manche suivante directe */
