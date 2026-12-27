@@ -4739,11 +4739,11 @@ function mcBuild(words, size, target) { /* placement croisé vérifié, pour gri
   if (placed.length < Math.max(4, target - 3)) return null;
   return grid.map(r => r.join(''));
 }
-async function mcAiGrid(size, diff) {
+async function mcAiGrid(size, diff, theme) { /* v404 theme libre + mots du Studio */
   if (!GKEY) return null;
   const lv = ['', 'mots du quotidien, définitions simples', 'mots courants, définitions précises', 'mots plus rares, définitions fines'][diff] || 'mots courants';
   const studioWords = [...studioG.values()].filter(x => x.kind === 'x');
-  const r = await genJson(`Tu prépares un jeu de mots croisés en français. Donne exactement 40 mots DIFFÉRENTS de 3 à ${size} lettres, ${lv}. Chaque mot est un vrai mot français courant au singulier, sans accent dans le champ "w" (lettres A-Z seulement). Champs JSON : "w" = le mot sans accent en majuscules, "d" = sa définition exacte et courte en français, qui correspond exactement au mot et ne contient pas le mot. Réponds uniquement avec un tableau JSON : [{"w":"CHAT","d":"Animal domestique qui miaule"}].`, true);
+  const th=String(theme||'').replace(/[<>&"'`]/g,'').slice(0,60); const r = await genJson(`Tu prépares un jeu de mots croisés en français${th?' sur le thème « '+th+' »':''}. Donne exactement 40 mots DIFFÉRENTS de 3 à ${size} lettres, ${lv}. Chaque mot est un vrai mot français courant au singulier, sans accent dans le champ "w" (lettres A-Z seulement). Champs JSON : "w" = le mot sans accent en majuscules, "d" = sa définition exacte et courte en français, qui correspond exactement au mot et ne contient pas le mot. Réponds uniquement avec un tableau JSON : [{"w":"CHAT","d":"Animal domestique qui miaule"}].`, true);
   const defs = {};
   studioWords.forEach(x => { const w = mcNorm(x.w); if (w.length >= 3 && x.def) defs[w] = String(x.def).slice(0, 120); });
   if (r && r.ok) for (const it of r.items || []) {
@@ -4762,12 +4762,12 @@ async function miniMots(ctx) {
   await ctx.announce('MOTS CROISÉS', 'Remplis la grille à ton rythme !', '✏️');
   const al = ctx.al, humans = al.filter(i => !ctx.bot(i));
   const chooser = humans.length ? humans[0] : al[0];
-  let diff = 1, size = 9, source = 0, started = false;
+  let diff = 1, size = 9, source = 0, started = false, mcTheme = '';
   ctx.stage('<div class="theme">✏️ MOTS CROISÉS</div><div class="qtxt">' + esc(ctx.name(chooser)) + ' choisit la grille…</div>', 'MOTS CROISÉS');
   const showChoice = () => ctx.ctl(chooser, { mode: 'mini', kind: 'motschoice', diff, size, source, secs: 0 });
   al.forEach(i => { if (i !== chooser) ctx.ctl(i, { mode: 'mini', kind: 'watch' }); });
   showChoice(); ctx.push();
-  await ctx.collectMulti([chooser], 120000, (i, b) => {
+  await ctx.collectMulti([chooser], 120000, (i, b, m) => { if (m && typeof m.theme === 'string') mcTheme = m.theme.replace(/[<>&"'`]/g,'').slice(0,60);
     if (b >= 1 && b <= 3) diff = b;
     else if (b >= 11 && b <= 13) size = [5, 9, 13][b - 11];
     else if (b === 20 || b === 21) source = b - 20;
@@ -4777,8 +4777,8 @@ async function miniMots(ctx) {
   let grid = null, defs = MC_DATA.defs, gridLabel = '';
   if (source === 1) {
     ctx.stage('<div class="theme">✏️ MOTS CROISÉS</div><div class="qtxt">✨ L’IA prépare et vérifie la grille…</div>', 'MOTS CROISÉS'); ctx.noCtl(); ctx.push();
-    const ai = await mcAiGrid(size, diff).catch(() => null);
-    if (ai) { grid = ai.rows; defs = ai.defs; gridLabel = '✨ Grille IA vérifiée'; }
+    const ai = await mcAiGrid(size, diff, mcTheme).catch(() => null);
+    if (ai) { grid = ai.rows; defs = ai.defs; gridLabel = '✨ Grille IA vérifiée' + (mcTheme ? ' · thème : ' + mcTheme : ''); }
   }
   if (!grid) {
     const pool0 = MC_DATA.grids.filter(g => g.s === size && g.d === diff);
