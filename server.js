@@ -117,11 +117,18 @@ async function sendPush(sub,payload){
   if(r.status===404||r.status===410){pushSubs.delete(endpoint);try{GJ.pushSubs=[...pushSubs.values()].slice(-5000);accSave()}catch(e){}}
   return r.status;
 }
-const PUSH_ENTRY=false; /* notifications d'entrée mises de côté pendant les tests (2026-12-23), à réactiver : passer à true. L'envoi admin depuis les Paramètres reste actif. */
-function notifyPush(exceptPid){if(!PUSH_ENTRY)return;
-  const now=Date.now();if(now-lastPushAt<30000)return;lastPushAt=now;
-  const payload=JSON.stringify({title:'Génère & Joue',body:'Quelqu’un vient de se connecter, tu n’es pas seul !',url:'/'});
-  for(const sub of pushSubs.values())if(sub.pid!==exceptPid)sendPush(sub,payload).then(st=>console.log('Push envoyé :',st)).catch(e=>console.log('Push échec :',String(e&&e.message||e)));
+/* v369 : push d'arrivée ciblé, lien direct vers le salon concerné */
+function notifyPushSalon(pids, exceptPid, name, url){
+  const title=PUBLIC_ONLY?'Génère & Joue':'Tubiana Battle';
+  const body=(name?(name+' s’est connecté'):'Une nouvelle personne s’est connectée')+' · Touche pour aller au salon';
+  const payload=JSON.stringify({title,body,url:url||'/'});
+  const targets=pids?new Set(pids):null;
+  for(const sub of pushSubs.values()){
+    if(!sub.pid||sub.pid===exceptPid)continue;
+    if(targets&&!targets.has(sub.pid))continue;
+    if(sub.svc&&sub.svc!==(PUBLIC_ONLY?'public':'family'))continue;
+    sendPush(sub,payload).then(st=>console.log('Push arrivée salon :',st)).catch(e=>console.log('Push échec :',String(e&&e.message||e)));
+  }
 }
 
 /* ---------- HTTP (fichiers statiques) ---------- */
@@ -1774,7 +1781,8 @@ function joinNoticeFam(c) {
   const others = [...conns].filter(([ws, c2]) => ws.readyState === 1 && c2.space === 'family' && c2.pid !== c.pid && famTokenOk(c2.famTok));
   if (!others.length) return;
   const mine = claims.find(x => x && x.pid === c.pid) || players.find(x => x && x.pid === c.pid);
-  const msg = { t: 'joinNotice', space: 'family', name: mine ? String(mine.name || '').slice(0, 32) : '' };
+  const msg = { t: 'joinNotice', space: 'family', name: mine ? String(mine.name || '').slice(0, 32) : '', url: '/' };
+  notifyPushSalon(null, c.pid, msg.name, '/');
   for (const [ws] of others) send(ws, msg);
 }
 const cleanName = (s, k) => (String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12).toUpperCase()) || CH[k].nick;
@@ -1885,7 +1893,7 @@ wss.on('connection', (ws, req) => {
         const code = typeof m.code === 'string' ? m.code.slice(0, 200) : '';
         const isAdm = !!code && !!ADMIN && safeEq(code, ADMIN);
         if (isAdm) adminFails.delete(c.ip);
-        const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); if(!wasFam&&!isAdm)notifyPush(c.pid);
+        const wasFam=[...conns.values()].some(x=>x!==c&&x.pid===c.pid&&x.space==='family'); pubLeave(ws, false); c.space = 'family'; issueFamToken(c); /* v369 push arrivée géré par joinNoticeFam, pas de doublon */
         if (isAdm) { issueAdminToken(c); c.admin = true; } else if (!c.admin) revokeAdminToken(c);
         syncTo(ws); pushLobby(); pushRole(); if (!wasFam) joinNoticeFam(c);
       }
@@ -3490,7 +3498,7 @@ function pubJoin(ws, c, r) {
   c.roomId = r.id; c.pubMic = false; r.emptySince = 0;
   pubSyncRoom(r);
   joinSeen.set(joinKey, joinNow);
-  if (!alreadyConnected && hadOthers && joinNow - joinLast >= 45000) pubSendRoom(r, { t: 'joinNotice', space: 'public', name: String(c.profile.name || '').slice(0, 32) }, c.pid);
+  if (!alreadyConnected && hadOthers && joinNow - joinLast >= 45000) { const _jn=String(c.profile.name || '').slice(0, 32), _url='/?salon='+encodeURIComponent(r.id); pubSendRoom(r, { t: 'joinNotice', space: 'public', name: _jn, roomId: r.id, url: _url }, c.pid); notifyPushSalon(r.players.filter(p=>!p.bot).map(p=>p.pid), c.pid, _jn, _url); }
   return true;
 }
 function pubSaveSalon(c,r){if(!c.account||!r)return;c.account.prefs=c.account.prefs||{};c.account.prefs.salon={id:r.id,name:r.name,mode:r.mode,pass:r.pass||'',cfg:{games:(r.cfg.games||[]).slice(0,25),voice:!!r.cfg.voice}};accSave()}

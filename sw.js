@@ -3,11 +3,12 @@
    Réseau d'abord pour la page du jeu : une nouvelle version n'est jamais bloquée.
    Cache uniquement pour les icônes, le manifest, et une copie de secours de la page
    (utilisée seulement hors-ligne). Les WebSockets ne passent pas par fetch. */
-const CACHE = 'genere-et-joue-pwa-v368';
-const ASSETS = ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/icon-public.png', '/badge-public.png', '/badge-family.png'];
+const CACHE = 'genere-et-joue-pwa-v369';
+const FAM = /^jeuxtubiana\./.test(self.location.hostname);
+const ASSETS = FAM ? ['/manifest.webmanifest?v=29', '/icon-game-192.png', '/icon-game-512.png', '/apple-touch-game.png', '/badge-family.png'] : ['/manifest.webmanifest?v=29', '/icon-public.png', '/badge-public.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(ASSETS.map(a => c.add(a)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -64,9 +65,10 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) if ('focus' in c) return c.focus();
-    return clients.openWindow((e.notification.data && e.notification.data.url) || '/');
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
+    const url = (e.notification.data && e.notification.data.url) || '/';
+    for (const c of list) { if ('focus' in c) { if ('navigate' in c) { try { await c.navigate(url); } catch (err) {} } return c.focus(); } }
+    return clients.openWindow(url);
   }));
 });
 

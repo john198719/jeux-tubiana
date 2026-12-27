@@ -389,7 +389,7 @@ body.game #stopg{right:88px;top:calc(4px + env(safe-area-inset-top))}
 #sttoast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-30px);z-index:90;max-width:92vw;padding:11px 12px;border-radius:14px;border:2px solid #fff;background:#c4223f;color:#fff;font:700 clamp(15px,4vw,19px)/1.2 'Rajdhani',sans-serif;text-align:center;box-shadow:0 8px 30px #000a;opacity:0;pointer-events:none;transition:.25s}
 #sttoast.on{opacity:1;transform:translate(-50%,0)}#sttoast.ok{background:#12b45f;color:#04140a}
 #jointoast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-18px);z-index:210;max-width:92vw;padding:11px 16px;border-radius:999px;border:2px solid #fff;background:#2E4F3A;color:#fff;font:800 clamp(15px,4vw,18px)/1.2 'Rajdhani',sans-serif;text-align:center;box-shadow:0 8px 30px #0008;opacity:0;pointer-events:none;transition:.25s}
-#jointoast.on{opacity:1;transform:translate(-50%,0)}
+#jointoast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
 .ar.miss b,.sin.miss,.an.miss{animation:shk .4s}
 @keyframes shk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #stage.sin2>*{animation:stin .45s cubic-bezier(.2,.9,.3,1.2) both}
@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v368';
+const APP_VER='Version 27/12 · v369';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1549,7 +1549,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v367'))return;sessionStorage.setItem('gj_sw_v367','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v369'))return;sessionStorage.setItem('gj_sw_v369','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -1985,7 +1985,7 @@ function wsSchedule(gen,msg){
 addEventListener('online',()=>{if(!ws||ws.readyState>1)connect(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect(true)});
 let joinToastT=0;
-function joinNoticeShow(m){const name=String((m&&m.name)||'').trim().slice(0,32);let o=document.getElementById('jointoast');if(!o){o=document.createElement('div');o.id='jointoast';o.setAttribute('role','status');document.body.append(o)}o.textContent=name?('👋 '+name+' vient d’arriver dans le salon'):'👋 Une nouvelle personne vient d’arriver dans le salon';o.className='on';clearTimeout(joinToastT);joinToastT=setTimeout(()=>{o.className=''},4200);try{if(!muted&&!pageAway){const a=new Audio('/snd/mic-v352.mp3');a.volume=.18*auSons();a.play().catch(()=>{})}}catch(e){}try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}}
+function joinNoticeShow(m){const name=String((m&&m.name)||'').trim().slice(0,32);let o=document.getElementById('jointoast');if(!o){o=document.createElement('div');o.id='jointoast';o.setAttribute('role','status');document.body.append(o)}const url=String((m&&m.url)||'/');o.textContent=(name?('👋 '+name+' s’est connecté'):'👋 Une nouvelle personne s’est connectée')+' · Touche pour aller au salon';o.title='Aller directement au salon';o.onclick=()=>{o.className='';const rid=m&&m.roomId;if(rid&&pubRoom&&pubRoom.room&&pubRoom.room.id===rid){window.scrollTo(0,0);return}location.href=url};o.className='on';clearTimeout(joinToastT);joinToastT=setTimeout(()=>{o.className=''},6000);try{if(!muted&&!pageAway){const a=new Audio('/snd/mic-v352.mp3');a.volume=.18*auSons();a.play().catch(()=>{})}}catch(e){}try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}}
 function onMsg(m){
  if(isLateGameMsg(m.t,phase))return; /* message de partie en retard : jamais repeint sur le menu/salon */
  switch(m.t){
@@ -5289,7 +5289,7 @@ let lastPlayers=-1;
 setInterval(()=>{try{
  const cards=document.querySelectorAll('#lanes .lane').length;
  if(lastPlayers>=0&&cards>lastPlayers&&document.hidden&&'Notification'in window&&Notification.permission==='granted'){
-  const _famN=/^jeuxtubiana\./.test(location.hostname);new Notification(_famN?'Tubiana Battle':'Génère & Joue',{body:'Quelqu’un vient de se connecter, tu n’es pas seul !',icon:_famN?'/icon-game-512.png':'/icon-public.png',badge:_famN?'/badge-family.png':'/badge-public.png'});}
+  const _famN=/^jeuxtubiana\./.test(location.hostname);const _url=(!_famN&&typeof pubRoom!=='undefined'&&pubRoom&&pubRoom.room)?('/?salon='+encodeURIComponent(pubRoom.room.id)):'/';const _n=new Notification(_famN?'Tubiana Battle':'Génère & Joue',{body:'Une nouvelle personne s’est connectée · Touche pour aller au salon',icon:_famN?'/icon-game-512.png':'/icon-public.png',badge:_famN?'/badge-family.png':'/badge-public.png',data:{url:_url}});_n.onclick=()=>{window.focus();if(location.pathname+location.search!==_url)location.href=_url;_n.close()};}
  lastPlayers=cards;
 }catch(e){}},2000);
 async function pushSubscribe(){try{
