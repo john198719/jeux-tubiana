@@ -4187,7 +4187,7 @@ function famCtx(n) {
       const h = (i, b, m) => { if (done || g !== gameId || !who.includes(i)) return; onAns(i, b | 0, m); try { if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); if (laneH === h) laneH = null; setTimeout(() => res(), 500 / TS); } } catch (e) { finish(); } };
       laneH = h;
       const cleanups = []; who.forEach(i => { if (players[i] && players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { h(i, b, null); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } }); tm.push(setTimeout(() => cleanups.forEach(f => { try { f(); } catch (e) {} }), dur / TS));
-      tm.push(setTimeout(finish, dur / TS));
+      tm.push(setTimeout(finish, dur / TS)); const iv=setInterval(()=>{try{if(isDone&&isDone()){clearInterval(iv);finish()}}catch(e){clearInterval(iv);finish()}},300); tm.push(iv);
     }))
   };
 }
@@ -5133,10 +5133,10 @@ async function miniMotus(ctx){
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
-  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnEnds=Date.now()+7000;
+  let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
   const render=msg=>{ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnEnds,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
-  const armTimer=()=>{clearTimeout(timer);turnEnds=Date.now()+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
+  const armTimer=()=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnEnds=Date.now()+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
   const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
   const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
@@ -5169,7 +5169,7 @@ async function miniMotus(ctx){
   armTimer();armBot();
   await ctx.collectMulti(al,180000,(i,b,m)=>{
    if(finished||i!==turn)return;
-   if(m&&m.speaking){armTimer();return} /* il parle : le silence de 7 s repart de zero */
+   if(m&&m.speaking){if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
    propose(i,normWord(m&&m.text));
   },null,()=>finished);
   clearTimeout(timer);clearTimeout(botTimer);
