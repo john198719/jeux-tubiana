@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v413';
+const APP_VER='Version 27/12 · v414';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1763,8 +1763,9 @@ function wzNav(spaceName,dir){
 }
 function wzValidFam(step){if(!lobby||!lobby.cfg)return false;
  if(step===0)return (lobby.total||0)>=1;
- if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on)||document.querySelectorAll('#wzfam .wzscr.on .wtile.sel').length>0; /* v344 Suivant des un jeu choisi, sans attendre le serveur */
+ if(step===1)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&(r.sel||r.on))||document.querySelectorAll('#wzfam .wzscr.on .wtile.sel').length>0; /* v344 Suivant des un jeu choisi, sans attendre le serveur */
  if(step===2)return !wzNeedThemes(lobby.cfg.themes)||lobby.cfg.themes.some(t=>t.on&&!t.na);
+ if(step===3)return lobby.cfg.rounds.some(r=>r.id!=='voice'&&r.on); /* v414 lancer seulement si un jeu choisi est lancable */
  return true}
 function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot=pubRoom.players.length;
  if(step===0)return tot>=1;
@@ -1774,17 +1775,18 @@ function wzValidPub(step){if(!pubRoom)return false;const cfg=pubRoom.cfg||{},tot
 function wzSyncFam(){const wz=$('#wzfam');if(!wz)return;
  wz.querySelectorAll('.wzscr').forEach((e,i)=>e.classList.toggle('on',i===wzF));
  const bar=wz.querySelector('.wzsteps'),bh=wzStepsHtml(wzF);if(bar&&bar._h!==bh){bar.outerHTML=bh;wz.querySelector('.wzsteps')._h=bh}
- let foot=wz.querySelector('.wzfoot');const fh=wzFootHtml(wzF,wzF===3?isMgr:wzValidFam(wzF),isMgr?'▶ Lancer la partie':'⏳ Attends le chef…');
+ let foot=wz.querySelector('.wzfoot');const fh=wzFootHtml(wzF,wzF===3?(isMgr&&wzValidFam(3)):wzValidFam(wzF),isMgr?'▶ Lancer la partie':'⏳ Attends le chef…');
  if(!foot){wz.insertAdjacentHTML('beforeend',fh);foot=wz.querySelector('.wzfoot');foot._h=fh;foot._step=wzF;wzBindFoot(wz,'family')}else if(foot._step===wzF){/* v346 pas de flash : Suivant active/desactive en place, sans remplacer le menu */
-  const nb=foot.querySelector('[data-wz="next"]');if(nb){nb.disabled=!(wzF===3?isMgr:wzValidFam(wzF));nb.textContent=wzF===3?(isMgr?'▶ Lancer la partie':'⏳ Attends le chef…'):'Suivant →'}foot._h=fh}
+  const nb=foot.querySelector('[data-wz="next"]');if(nb){nb.disabled=!(wzF===3?(isMgr&&wzValidFam(3)):wzValidFam(wzF));nb.textContent=wzF===3?(isMgr?'▶ Lancer la partie':'⏳ Attends le chef…'):'Suivant →'}foot._h=fh}
  else{foot.outerHTML=fh;const nf=wz.querySelector('.wzfoot');nf._h=fh;nf._step=wzF;wzBindFoot(wz,'family')}}
 function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;const cfg=lobby.cfg,tot=lobby.total||0;
  const s2=wz.querySelector('[data-wzscr="1"]'),s3=wz.querySelector('[data-wzscr="2"]'),s4=wz.querySelector('[data-wzscr="3"]');
  const games=cfg.rounds.filter(r=>r.id!=='voice');
- const selGames=games.filter(r=>r.on);
+ const selGames=games.filter(r=>r.sel||r.on);const availGames=games.filter(r=>r.on); /* v414 recap = selection reelle */
+ if(isMgr){try{if(selGames.length)localStorage.setItem('gj_fam_sel',JSON.stringify({games:selGames.map(r=>r.id),themes:cfg.themes.filter(t=>t.on).map(t=>t.id),parties:cfg.parties||1}));else if(wzF>=1&&!window._wzFamRestored){const sv=JSON.parse(localStorage.getItem('gj_fam_sel')||'null');if(sv&&sv.games&&sv.games.length){window._wzFamRestored=1;send({t:'cfg',gamesSet:sv.games,themesSet:sv.themes||[],parties:sv.parties||1})}}}catch(e){}}
  const chef=isMgr?'':'<div class="wzchef">'+(role&&role.host?'<span>👑 '+esc(role.host)+' choisit les jeux et lance la partie.</span>':role&&role.hold?'<span>👑 L’administrateur choisit les jeux.</span>':'<span>Personne ne choisit encore les jeux.</span><button data-wchef="1">👑 C’est moi</button>')+'</div>';
  const tiles={};games.forEach(r=>{const min=WZ_MIN[r.id]||2,few=((r.id==='dames'||r.id==='echecs')&&tot>2)||(r.id==='poker'&&tot>10)||(r.id==='mots'&&tot>1),ok=!few&&!(r.na&&!isMgr);
-  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),r.on,few,few?(r.id==='mots'?'solo seulement':r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"','').replace('class="wtile','class="wtile illus'+(isMgr?'':' ro'))});
+  const prop=(cfg.proposals||[]).filter(x=>x.games.includes(r.id)).map(x=>x.name);tiles[r.id]=wzTile(WZ_ICON[r.id]||'🎮',esc(r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(.*$/,'')),(r.sel||r.on),few,few?(r.id==='mots'?'solo seulement':r.id==='poker'?'10 joueurs max':'2 joueurs max'):prop.length?'💡 '+esc(prop.join(', ')):'','data-wgame="'+r.id+'"','').replace('class="wtile','class="wtile illus'+(isMgr?'':' ro'))});
  const put=(e,h)=>{if(e._h===h)return;
   /* v346 selection stable : si seuls les choix/compteur changent, on garde le DOM et le scroll, aucun flash */
   if(e.dataset.wzscr==='1'&&e.querySelector('.wzgames')){
@@ -1805,11 +1807,11 @@ function wzFamPanels(){const wz=$('#wzfam');if(!wz||!lobby||!lobby.cfg)return;co
   +'<div class="wzlab">Nombre de parties</div><div class="wzseg">'+[1,2,3,4,5].map(n=>'<button data-wparties="'+n+'" class="'+((cfg.parties||1)===n?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+n+'</button>').join('')+'</div>'
   +(selGames.some(r=>r.id==='draw')?'<div class="wzlab">🎨 Durée du dessin (Dessine-moi)</div><div class="wzseg">'+[[60,'1 minute'],[90,'1 minute 30'],[120,'2 minutes']].map(([n,l])=>'<button data-wdraw="'+n+'" class="'+(((cfg.drawDur||60)===n)?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+l+'</button>').join('')+'</div>':'')
   +(selGames.some(r=>['quiz','dames','echecs','poker'].includes(r.id))?'<div class="wzlab">Difficulté</div><div class="wzseg df">'+lvn.map((t,k)=>'<button data-wlv="'+k+'" class="'+((cfg.level||0)===k?'sel':'')+'"'+(isMgr?'':' disabled')+'>'+t+'</button>').join('')+'</div>':'')
-  +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b>'+(wzNeedThemes(cfg.themes)?'<br>🏷️ '+esc(cfg.themes.filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):'')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b></div>'
+  +'<div class="wzrecap">👥 <b>'+tot+' joueurs</b><br>🎮 <b>'+esc(selGames.map(r=>r.l.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').replace(/ \(min.*$/,'')).join(', ')||'—')+'</b>'+(wzNeedThemes(cfg.themes)?'<br>🏷️ '+esc(cfg.themes.filter(t=>t.on&&!t.na).map(t=>t.l).join(', ')||'—'):'')+(selGames.length&&!availGames.length?'<br>⚠️ Choisis un thème compatible à l’étape précédente.':'')+'<br>🏁 <b>'+(cfg.parties||1)+' partie'+((cfg.parties||1)>1?'s':'')+'</b></div>'
   +'<div id="wzgoerr" class="pubwarn" style="display:none"></div>');
  const wzFootUpd=()=>{const nb=wz.querySelector('[data-wz="next"]');if(nb&&wzF<3)nb.disabled=!wzValidFam(wzF)};
- wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(!isMgr)return;const on=b.dataset.wzg==='all';wz.querySelectorAll('[data-wgame]:not(:disabled)').forEach(t=>t.classList.toggle('sel',on));wzFootUpd();send({t:'cfg',games:b.dataset.wzg})});
- wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');wzFootUpd();send({t:'cfg',round:b.dataset.wgame})});
+ wz.querySelectorAll('[data-wzg]').forEach(b=>b.onclick=()=>{if(!isMgr)return;const on=b.dataset.wzg==='all';if(!on)try{localStorage.removeItem('gj_fam_sel')}catch(e){} /* v414 deselection volontaire */wz.querySelectorAll('[data-wgame]:not(:disabled)').forEach(t=>t.classList.toggle('sel',on));wzFootUpd();send({t:'cfg',games:b.dataset.wzg})});
+ wz.querySelectorAll('[data-wgame]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',game:b.dataset.wgame});return}b.classList.toggle('sel');if(!wz.querySelectorAll('[data-wgame].sel').length)try{localStorage.removeItem('gj_fam_sel')}catch(e){}wzFootUpd();send({t:'cfg',round:b.dataset.wgame})});
  wz.querySelectorAll('[data-wtheme]').forEach(b=>b.onclick=()=>{if(!isMgr){send({t:'propose',theme:b.dataset.wtheme});return}b.classList.toggle('sel');wzFootUpd();send({t:'cfg',theme:b.dataset.wtheme})});
  wz.querySelectorAll('[data-wzall]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',theme:'x',all:b.dataset.wzall==='1',none:b.dataset.wzall!=='1'})});
  wz.querySelectorAll('[data-wparties]').forEach(b=>b.onclick=()=>{if(isMgr)send({t:'cfg',parties:+b.dataset.wparties})});

@@ -1835,7 +1835,7 @@ function lobbyFor(c) {
     cards: claims.map(x => x ? { name: x.name, bot: !!x.bot, online: !!x.bot || on.has(x.pid), mine: x.pid === c.pid } : null),
     cfg: { studio: { q: studioQ.size + studioL.size, p: studioP.size }, themes: allThemes().map(id => ({ id, e: themeInfo(id)[0], l: themeInfo(id)[1], on: cfg.themes.has(id), na: themeNa(id), sup: themeSupport(id) })),
       nq: cfg.nq, parties: cfg.parties || 1, level: cfg.level, drawDur: cfg.drawDur || 60, vm: cfg.vm, vv: cfg.vv, gen: !!GKEY || testModeConn(c), testMode: testModeConn(c), genUsed: (genLog.get(c.pid) || []).filter(x => Date.now() - x < 600000).length, genLimit: 15, step: cfg.step || 0, proposals: [...proposals.values()].map(x => ({ name: x.name, games: [...x.games], themes: [...x.themes] })),
-      rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()).concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
+      rounds: (av => Object.keys(RDEF).map(id => ({ id, l: RDEF[id], sel: cfg.rounds.has(id), on: cfg.rounds.has(id) && av[id], na: !av[id] })))(roundAvail()) /* v414 sel=choisi, on=choisi+theme compatible */.concat([{ id: 'voice', l: '🎙 CHAT VOCAL', on: cfg.voice }]) },
     online: on.size, chosen: claims.filter(x => x && !x.bot).length, total: claims.filter(Boolean).length,
     role: roleFor(c)
   };
@@ -2227,6 +2227,7 @@ wss.on('connection', (ws, req) => {
         if (m.nq !== undefined) { cfg.nq = Math.max(1, Math.min(15, m.nq | 0 || 5)); }
         if (m.parties !== undefined) { cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1)); }
         if (m.drawDur !== undefined && [60, 90, 120].includes(m.drawDur | 0)) cfg.drawDur = m.drawDur | 0;
+        else if (Array.isArray(m.gamesSet)) { /* v414 restauration selection apres redemarrage, idempotent */ cfg.rounds = new Set(m.gamesSet.filter(g => g in RDEF)); if (Array.isArray(m.themesSet)) cfg.themes = new Set(m.themesSet.filter(t => allThemes().includes(t))); }
         else if (m.level !== undefined) { cfg.level = Math.max(0, Math.min(4, m.level | 0)); pushLobby(); }
         else if (m.theme !== undefined) {
           const id = String(m.theme);
@@ -2249,6 +2250,7 @@ wss.on('connection', (ws, req) => {
             }
           }
         }
+        ensureSelThemes(); /* v414 un jeu choisi ne disparait jamais faute de theme */
         pushLobby(); break;
       }
       case 'pkLeave': if (c.pid) pkGone.add(c.pid); break; /* quitte le poker : couché, retiré, on n'attend pas */
@@ -2272,7 +2274,7 @@ wss.on('connection', (ws, req) => {
         const need = Math.max(...en.map(gameMin)); /* v312 : mots seul -> need=1, aucun robot ajouté */
         en = gamesForCount(en, Math.max(humansN, need)); /* v312 max serveur : dames/échecs 2, mots 1, poker 10 */
         if (!en.length) { send(ws, { t: 'pubErr', msg: 'Trop de joueurs pour les jeux choisis.' }); break; }
-        cfg.rounds = new Set(en);
+        /* v414 selection conservee telle quelle, en = jeux lancables cette fois */
         while (claims.filter(Boolean).length < need) { const k = claims.findIndex(x => !x); if (k < 0) break; claims[k] = { pid: 'bot' + k, name: CH[k].nick, bot: true }; }
         if (claims.filter(Boolean).length < need) { send(ws, { t: 'pubErr', msg: 'Pas assez de personnages disponibles.' }); break; }
         pushLobby();
@@ -2548,6 +2550,7 @@ function roundAvail() { // quelles manches ont du contenu pour les thèmes coch�
   for (const id of Object.keys(RDEF)) r[id] = !RSUP[id] || RSUP[id].soft ? true : [...cfg.themes].some(t => S[id].has(t));
   return r;
 }
+function ensureSelThemes() { const S = supSets(); for (const id of cfg.rounds) if (RSUP[id] && !RSUP[id].soft && ![...cfg.themes].some(t => S[id].has(t))) allThemes().forEach(t => { if (S[id].has(t)) cfg.themes.add(t); }); } /* v414 */
 function themeSupport(id) { // manches pour lesquelles ce thème a du contenu
   const S = supSets(); return Object.keys(S).filter(r => S[r].has(id));
 }
