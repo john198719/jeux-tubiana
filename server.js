@@ -376,7 +376,7 @@ function applyData(d) {
   (d.hs || []).forEach(h => { if (!hist.some(x => x.t === h.t && x.k === h.k)) hist.push(h); }); hist.sort((a, b) => a.t < b.t ? -1 : 1); hist = hist.slice(-150);
   (d.t || []).forEach(t => studioT.set(t.name, t)); (d.q || []).forEach(q => { studioQ.set(q.id, q); if (!studioT.has(q.theme)) studioT.set(q.theme, { name: q.theme, emoji: '✨' }); });
   (d.l || []).forEach(l => { studioL.set(l.id, l); if (!studioT.has(l.theme)) studioT.set(l.theme, { name: l.theme, emoji: '✨' }); });
-  (d.g || []).forEach(g => { if (g && g.id && (g.kind === 'i' || g.kind === 'd')) { studioG.set(g.id, g); if (!studioT.has(g.theme)) studioT.set(g.theme, { name: g.theme, emoji: '✨' }); } });
+  (d.g || []).forEach(g => { if (g && g.id && typeof g.kind === 'string') { studioG.set(g.id, g); if (!studioT.has(g.theme)) studioT.set(g.theme, { name: g.theme, emoji: '✨' }); } });
   (d.m || []).forEach(x => { if (x && x.id && typeof x.img === 'string' && grImgOk(x.img)) studioM.set(String(x.id), { id: String(x.id), label: String(x.label || 'Grimace').slice(0, 30), img: x.img, owner: x.owner }); });
   (d.s || []).forEach(x => { if (x && x.id && typeof x.wav === 'string' && wavOk(x.wav)) studioS.set(x.id, { id: String(x.id), label: String(x.label || 'Son').slice(0, 30), emoji: String(x.emoji || '🔊').slice(0, 8), wav: x.wav, owner: x.owner }); });
   (d.p || []).forEach(p => { studioP.set(p.id, p); if (!studioT.has(p.theme)) studioT.set(p.theme, { name: p.theme, emoji: '✨' }); });
@@ -883,15 +883,17 @@ function persoClean(gameId,items){
   const arr=(x,n,max)=>(Array.isArray(x)?x:String(x||'').split(/[\n,;]+/)).map(v=>txt(v,max)).filter(Boolean).slice(0,n);
   if(gameId==='quiz'){const q=txt(m.q,140),good=txt(m.good,60),bad=arr(m.bad,3,60);if(q.length>=5&&good&&bad.length===3)it={q,good,bad,label:q};}
   else if(gameId==='liste'){const q=txt(m.q,120),good=arr(m.good,12,50),bad=arr(m.bad,6,50);if(q.length>=5&&good.length>=9&&bad.length)it={q,good,bad,label:q};}
-  else if(gameId==='blur'||gameId==='cases'||gameId==='qui'||gameId==='memory'){const label=txt(m.label,50),bad=arr(m.bad,3,50);const img=grImgOk(m.img)?m.img:'';if(label.length>=2&&(img||gameId==='memory'))it={label,bad:bad.length===3?bad:['Autre','Encore un','Pas celui-ci'],img,emoji:txt(m.emoji,8)||'⭐'};}
+  else if(gameId==='blur'||gameId==='cases'||gameId==='qui'||gameId==='memory'){const label=txt(m.label,50),bad=arr(m.bad,3,50);const img=grImgOk(m.img)?m.img:'';if(label.length>=2&&(img||gameId==='memory'||gameId==='qui'))it={label,bad:bad.length===3?bad:['Autre','Encore un','Pas celui-ci'],img,emoji:txt(m.emoji,8)||'⭐'};}
   else if(gameId==='intrus'){const a=txt(m.a,50),b=txt(m.b,50),wa=arr(m.wa,10,35),wb=arr(m.wb,6,35);if(a.length>=2&&b.length>=2&&wa.length>=4&&wb.length>=3)it={a,b,wa,wb,label:a+' / '+b,sh:['On le voit dans la vie de tous les jours','Les enfants le connaissent'],ao:['Il appartient à la première famille'],bo:['Il appartient à une autre famille']};}
   else if(gameId==='draw'||gameId==='mime'){const w=txt(m.w,60);if(w.length>=2)it={w,alt:arr(m.alt,4,30),label:w};}
-  else if(gameId==='imit'){const label=txt(m.label,40);if(label.length>=2&&wavOk(m.wav))it={label,emoji:txt(m.emoji,8)||'🎤',wav:m.wav};}
-  else if(gameId==='grim'){const label=txt(m.label,40);if(label.length>=2&&grImgOk(m.img))it={label,img:m.img};}
+  else if(gameId==='imit'){const label=txt(m.label,40);if(label.length>=2)it={label,emoji:txt(m.emoji,8)||'🎤',wav:wavOk(m.wav)?m.wav:''};}
+  else if(gameId==='grim'){const label=txt(m.label,40);if(label.length>=2)it={label,img:grImgOk(m.img)?m.img:''};}
   else if(gameId==='chanson'){const w=txt(m.w,80);if(w.length>=2)it={w,label:w,wav:wavOk(m.wav)?m.wav:''};}
   else if(gameId==='quidit'){const w=txt(m.w,140);if(w.length>=5)it={w,label:w};}
   else if(gameId==='lettre'){const w=txt(m.w,40);if(w.length>=2)it={w,label:w};}
   else if(gameId==='mots'){const w=txt(m.w,20).toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ-]/g,''),d=txt(m.d||m.def,120);if(w.length>=3&&d.length>=5)it={w,d,label:w};}
+  else if(gameId==='motus'){const w=txt(m.w||m.label,20).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(/^[a-z]{5,9}$/.test(w))it={w,label:w};}
+  else if(gameId==='bac'){const w=txt(m.w||m.label,40);if(w.length>=2)it={w,label:w};}
   else{const label=txt(m.label,60),rules=txt(m.rules||m.w,240);if(label.length>=2&&rules.length>=5)it={label,rules};}
   if(!it)continue;
   media+=(it.img||'').length+(it.wav||'').length;if(media>700000)break;
@@ -900,6 +902,29 @@ function persoClean(gameId,items){
   out.push(it);
  }
  return out.length?out:null;
+}
+
+/* v406 Studio famille : les 27 jeux, creations stockees et injectees dans les pools du jeu */
+function famStore(c,gameId,items){
+ const clean=persoClean(gameId,items);if(!clean)return 0;
+ if(!studioT.has('Mes créations'))studioT.set('Mes créations',{name:'Mes créations',emoji:'🎨',owner:c.pid});
+ const have=new Set([...studioG.values()].filter(x=>x.kind==='v:'+gameId).map(x=>normT(x.label||x.w||x.q||'')));let n=0;
+ for(const it of clean){const key=normT(it.label||it.w||it.q||'');if(!key||have.has(key))continue;have.add(key);
+  const id='g'+Math.random().toString(36).slice(2,10),x=id+'x',owner=c.pid,theme='Mes créations';
+  studioG.set(id,{id,kind:'v:'+gameId,theme,...it,owner});
+  if(gameId==='quiz')studioQ.set(x,{id:x,theme,q:it.q,opts:[it.good,...it.bad],ok:0,owner});
+  else if(gameId==='liste')studioL.set(x,{id:x,theme,q:it.q,props:[...it.good.map(t=>({t,good:true})),...it.bad.map(t=>({t,good:false}))],owner});
+  else if(gameId==='blur'||gameId==='cases')studioP.set(x,{id:x,theme,label:it.label,img:it.img,opts:[it.label,...it.bad],ok:0,owner});
+  else if(gameId==='intrus')studioG.set(x,{id:x,kind:'i',theme,a:it.a,b:it.b,wa:it.wa,wb:it.wb,sh:it.sh,ao:it.ao,bo:it.bo,owner});
+  else if(gameId==='draw')studioG.set(x,{id:x,kind:'d',theme,w:it.w,alt:it.alt||[],owner});
+  else if(gameId==='mime')studioG.set(x,{id:x,kind:'m',theme,w:it.w,alt:[],owner});
+  else if(gameId==='chanson')studioG.set(x,{id:x,kind:'c',theme,w:it.w,alt:[],owner});
+  else if(gameId==='mots')studioG.set(x,{id:x,kind:'x',theme,w:it.w,def:it.d,owner});
+  else if(gameId==='imit'&&it.wav)studioS.set(x,{id:x,label:it.label,emoji:it.emoji||'🎤',wav:it.wav,owner});
+  else if(gameId==='grim'&&it.img)studioM.set(x,{id:x,label:it.label,img:it.img,owner});
+  n++;}
+ if(n){syncThemes();saveStudio();pushLobby();}
+ return n;
 }
 const persoRate=new Map();
 function persoRateOk(a){const now=Date.now(),arr=(persoRate.get(a.email)||[]).filter(x=>now-x<3600000);if(arr.length>=20)return false;arr.push(now);persoRate.set(a.email,arr);return true;}
@@ -1017,7 +1042,7 @@ async function authHttp(req, res, u) {
     const guard=promptGuard(a,'jeu '+theme,ipOf(req),'',sim);if(guard.err)return jsonRes(res,429,{ok:false,msg:guard.err});
     try{
       let items=null,usage=0;
-      if(sim){items=gameId==='quiz'?simGenItems('q',theme,10):gameId==='liste'?simGenItems('l',theme,3):gameId==='intrus'?simGenItems('i',theme,3):Array.from({length:8},(_,i)=>({w:'Mot test '+(i+1)+' '+theme,label:'Mot test '+(i+1),rules:'Règle maison test '+(i+1)+' sur '+theme,d:'Définition test '+(i+1)}));}
+      if(sim){items=gameId==='quiz'?simGenItems('q',theme,10):gameId==='liste'?simGenItems('l',theme,3):gameId==='intrus'?simGenItems('i',theme,3):Array.from({length:8},(_,i)=>({w:gameId==='motus'?['soleil','jardin','banane','citron','maison','pomme','table','livre'][i]:'Mot test '+(i+1)+' '+theme,label:'Mot test '+(i+1),rules:'Règle maison test '+(i+1)+' sur '+theme,d:'Définition test '+(i+1)}));}
       else{
         const schema={quiz:'[{"q":"question ?","good":"bonne","bad":["a","b","c"]}]',liste:'[{"q":"question","good":["9 bonnes réponses"],"bad":["piège"]}]',intrus:'[{"a":"famille A","b":"famille B","wa":["4 mots"],"wb":["3 intrus"]}]',mots:'[{"w":"MOT","d":"définition"}]'}[gameId]||'[{"w":"mot ou phrase","label":"nom court","rules":"règle maison courte"}]';
         const prompt=PROMPT_COMMUN+'Tu prépares uniquement le contenu du jeu « '+PERSO_NAMES[gameId]+' » en français, thème « '+theme+' ». Donne 8 éléments différents, courts, familiaux, sans lien. Réponds uniquement JSON '+schema;
@@ -2257,6 +2282,42 @@ wss.on('connection', (ws, req) => {
         rq.from.delete(ws); if (!rq.from.size) rq.done(); break;
       }
       case 'guess': { if (!guessH) return; const i = players.findIndex(p => p.pid === c.pid); if (i < 0 || !players[i].alive) return; guessH(i, { text: String(m.text || '').slice(0, 60), voice: !!m.voice }); break; }
+
+      case 'fadd': { /* v406 Studio famille 27 jeux : creation manuelle adaptee */
+        if (!c.pid) return; const gameId = String(m.gameId || '');
+        if (!PERSO_KIND[gameId]) return send(ws, { t: 'fres', ok: false, msg: 'Jeu inconnu.' });
+        const n = famStore(c, gameId, m.items);
+        send(ws, n ? { t: 'fres', ok: true, n, gameId } : { t: 'fres', ok: false, msg: 'Contenu incomplet pour ce jeu : vérifie le format, photo ou son demandé.' });
+        break;
+      }
+      case 'fdel': {
+        if (!c.pid) return; const id = String(m.id || ''), x = studioG.get(id);
+        if (x && canEdit(x, c)) { studioG.delete(id); [studioQ, studioP, studioL, studioG, studioS, studioM].forEach(mp => mp.delete(id + 'x')); saveStudio(); pushLobby(); }
+        send(ws, { t: 'fres', ok: true, n: 0 }); break;
+      }
+      case 'fgen': { /* v406 Studio famille : IA par theme pour chaque jeu */
+        if (!c.pid) return; const gameId = String(m.gameId || ''), theme = String(m.theme || '').trim().slice(0, 80), sim = testModeConn(c);
+        if (!PERSO_KIND[gameId] || theme.length < 3) return send(ws, { t: 'fres', ok: false, msg: 'Donne un thème en quelques mots.' });
+        if (!GKEY && !sim) return send(ws, { t: 'fres', ok: false, msg: 'IA non activée sur ce service.' });
+        const now = Date.now(), mine = (genLog.get(c.pid) || []).filter(x => now - x < 600000); genGlobal = genGlobal.filter(x => now - x < 3600000);
+        if (!sim && (mine.length >= 15 || genGlobal.length >= 80)) return send(ws, { t: 'fres', ok: false, msg: 'Quota IA atteint, réessaie dans quelques minutes.' });
+        if (c.genBusy) return send(ws, { t: 'fres', ok: false, msg: 'Une génération est déjà en cours.' });
+        c.genBusy = true; setTimeout(() => { c.genBusy = false; }, 45000);
+        if (!sim) { mine.push(now); genLog.set(c.pid, mine); genGlobal.push(now); }
+        (async () => {
+          let items = null;
+          if (sim) items = gameId === 'quiz' ? simGenItems('q', theme, 8) : gameId === 'liste' ? simGenItems('l', theme, 3) : gameId === 'intrus' ? simGenItems('i', theme, 3) : Array.from({ length: 8 }, (_, i) => ({ w: gameId === 'motus' ? ['soleil','jardin','banane','citron','maison','pomme','table','livre'][i] : 'Mot test ' + (i + 1) + ' ' + theme, label: 'Mot test ' + (i + 1), rules: 'Règle maison test ' + (i + 1) + ' sur ' + theme, d: 'Définition test ' + (i + 1) }));
+          else {
+            const schema = { quiz: '[{"q":"question ?","good":"bonne","bad":["a","b","c"]}]', liste: '[{"q":"question","good":["9 bonnes réponses"],"bad":["piège"]}]', intrus: '[{"a":"famille A","b":"famille B","wa":["4 mots"],"wb":["3 intrus"]}]', mots: '[{"w":"MOT","d":"définition"}]' }[gameId] || '[{"w":"mot ou phrase","label":"nom court","rules":"règle maison courte"}]';
+            const prompt = PROMPT_COMMUN + 'Tu prépares uniquement le contenu du jeu « ' + PERSO_NAMES[gameId] + ' » en français, thème « ' + theme + ' ». Donne 8 éléments différents, courts, familiaux, sans lien. Réponds uniquement JSON ' + schema;
+            const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
+            for (const model of GMODELS) { const rr = await gPost(model, body, ''); if (rr.status === 200) { try { const t = rr.j.candidates[0].content.parts.map(x => x.text || '').join(''); const arr = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); if (Array.isArray(arr)) items = arr; } catch (e) {} break; } if (![429, 500, 503].includes(rr.status)) break; }
+          }
+          const n = items ? famStore(c, gameId, items) : 0; c.genBusy = false;
+          send(ws, n ? { t: 'fres', ok: true, n, gameId } : { t: 'fres', ok: false, msg: 'Version non utilisable, réessaie.' });
+        })().catch(() => { c.genBusy = false; send(ws, { t: 'fres', ok: false, msg: 'Erreur pendant la génération.' }); });
+        break;
+      }
       case 'gadd': { // ajout manuel de mots à dessiner (séparés par des virgules ou des retours à la ligne)
         if (!c.pid) return; const theme = normTheme(String(m.theme || '').slice(0, 60)); if (!theme) return;
         const words = [...new Set(String(m.words || '').split(/[,;\n]/).map(x => x.replace(/[<>&"`]/g, '').trim().slice(0, 30)).filter(x => x.length >= 2))].slice(0, 60);
@@ -3466,7 +3527,7 @@ function pubDeleteRoom(r, why) {
   const name = r.name;
   r.gid++; r.phase = 'deleted'; r.handler = null; r.ov = null;
   r.draw = { active: false, drawer: -1, strokes: [], hint: '' };
-  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [] };
+  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] };
   r.players = [];
   for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id) {
     c.roomId = ''; c.pubMic = false;
@@ -3514,7 +3575,7 @@ function pubCreate(ws, c, m) {
   if(resumeId&&pubRooms.has(resumeId)){const ex=pubRooms.get(resumeId);ex.hostPid=c.pid;ex.emptySince=0;pubJoin(ws,c,ex);pubSaveSalon(c,ex);return ex;}
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
+  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); r.hostSaved=!!c.account;pubSaveSalon(c,r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3634,7 +3695,7 @@ function pubHandle(ws, c, m) {
       let room = [...pubRooms.values()].find(x => x.name === name); if (room && pubBanned(room, c)) return send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
       if (!room && snapOk(m.snap) && (!PREMIUM_GAMES.has(m.snap.kind) || (c.account && (c.account.premium || isAdminAcc(c.account))))) { /* partie en cours restaurée telle quelle */
-        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
+        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
         pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
@@ -4178,6 +4239,7 @@ function famCtx(n) {
     alive: () => g0 === gameId && phase === 'game', /* v399 cette partie est-elle encore la partie en cours ? */
     n, al: aliveIdx(), nq: cfg.nq, hostIdx:()=>{const h=players.findIndex(p=>p&&!p.bot&&p.pid===hostPid);return h>=0?h:players.findIndex(p=>p&&!p.bot)},
     name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', camKey: i => players[i] ? String(players[i].pid || '') : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
+    customWords: kind => [...studioG.values()].filter(x => x.kind === 'v:' + kind || (kind === 'mime' && x.kind === 'm') || (kind === 'chanson' && x.kind === 'c') || (kind === 'mots' && x.kind === 'x')).map(x => x.w || x.label).filter(Boolean), /* v406 creations Studio famille */
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
     ctl: (i, o) => { if (players[i]) setCtl(i, players[i].bot ? { mode: 'none' } : o); },
@@ -5164,7 +5226,7 @@ async function miniMotus(ctx){
  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',config:i===host,hostName:ctx.name(host),len:6,first:'',guesses:[],done:false,found:false,turn:false,turnName:'',fx:'',fxn:0,id:'motuscfg',secs:30}));ctx.push();
  await ctx.collectMulti([host],30000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},null,()=>nlet>0);
  if(!nlet)nlet=pick([5,6,7,8,9]);
- const words=[];for(let k=0;k<3;k++){const d=diff==='melange'?['facile','moyen','difficile'][k]:diff;words.push(motusDraw(d,nlet,words))} /* v402 tirage sans remise dans tout le dictionnaire, stock persistant par niveau et lettres */
+ const words=shuffle([...new Set((ctx.customWords?ctx.customWords('motus'):[]).map(w=>normWord(w)).filter(w=>w.length===nlet&&/^[a-z]+$/.test(w)))]).slice(0,3);while(words.length<3){const d=diff==='melange'?['facile','moyen','difficile'][words.length]:diff;words.push(motusDraw(d,nlet,words))} /* v406 mots Motus du Studio d'abord */ /* v402 tirage sans remise dans tout le dictionnaire, stock persistant par niveau et lettres */
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
@@ -5276,6 +5338,7 @@ const bacOk=(k,v)=>{if(!v)return false;const c=[v,v.replace(/(s|x)$/,''),v.repla
 'jonathan rina mamie papy papi mami david sarah rachel rebecca ruth esther miriam naomi leah lea judith deborah hannah anna marie jeanne francoise monique nicole jacqueline sylvie martine catherine isabelle nathalie christine valerie sandrine veronique celine julie emilie laura manon camille chloe lea emma jade louise alice lina mia rose lucie agathe margaux adele romy iris eva nina lola clea zoe lena ines jean pierre paul jacques michel alain patrick nicolas christophe laurent stephane frederic eric olivier philippe bruno daniel gerard bernard andre Muse francois christian serge pascal didier thierry antoine maxime alexandre thomas matthieu julien romain kevin florian quentin bastien clement valentin adrien damien jeremy anthony samuel benjamin lucas nathan enzo gabin sacha tiago amir rayan mohamed yanis ibrahim ismael sofiane karim nadia fatima aicha khadija yasmine salma leila nour amina sara hana maya noor rania dounia gabriel louis raphael jules adam arthur hugo liam noah ethan theo leo mael aaron abel abraham isaac jacob joseph samuel benjamin daniel elie elias moise salomon ariel uriel raphael michael gabriel nathaniel ezekiel jeremie zacharie tobias matthias silas timothee titus barnabe barthelemy andre philippe thomas matthieu jacques jean luc marc paul pierre simon jude matthias etienne laurent vincent sebastien nicolas martin denis fabien fabrice fabienne fabiola fabienne'.split(/\s+/).forEach(w=>BAC_LISTS[0].add(normWord(w)));
 async function miniBac(ctx){
  await ctx.announce('PETIT BAC','Une lettre, 6 thèmes, 1 minute !','📝');
+ const themes=[...new Set([...(ctx.customWords?ctx.customWords('bac'):[]),...BAC_THEMES])].slice(0,6); /* v406 themes Petit Bac du Studio d'abord */
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]);
  let rounds=3,roundsChosen=false;
@@ -5286,16 +5349,16 @@ async function miniBac(ctx){
  for(let manche=0;manche<rounds;manche++){
   const letter=letters[manche],answers={},bacEnds=Date.now()+60000;al.forEach(i=>answers[i]=Array(6).fill(''));
   let stopped=false;
-  const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/'+rounds+' · 1 minute · '+BAC_THEMES.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
-   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes:BAC_THEMES,answers:answers[i],id:'bac'+manche,secs:60,ends:bacEnds}));ctx.push()};
+  const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/'+rounds+' · 1 minute · '+themes.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes,answers:answers[i],id:'bac'+manche,secs:60,ends:bacEnds}));ctx.push()};
   render('📝 À toi, 1 minute !');
   await ctx.collectMulti(al,60000,(i,b,m)=>{
    if(m&&m.stop){stopped=true;render('🛑 STOP ! '+esc(ctx.name(i))+' a arrêté la manche');return}
    if(m&&Array.isArray(m.answers))answers[i]=m.answers.slice(0,6).map(x=>String(x||'').slice(0,40));
-   if(ctx.bot&&ctx.bot(i)&&!answers[i].some(Boolean)){answers[i]=BAC_THEMES.map((t,k)=>{const pool=[...BAC_LISTS[k]].filter(w=>w[0]===letter.toLowerCase());return pool.length?pick(pool):''})}
+   if(ctx.bot&&ctx.bot(i)&&!answers[i].some(Boolean)){answers[i]=themes.map((t,k)=>{const pool=[...(BAC_LISTS[BAC_THEMES.indexOf(themes[k])]||[])].filter(w=>w[0]===letter.toLowerCase());return pool.length?pick(pool):''})}
   },(i,emit)=>{const t=setTimeout(()=>emit(0,100),8000);return()=>clearTimeout(t)},()=>stopped);
   const norm=s=>normWord(s),counts={},valid={};
-  al.forEach(i=>{valid[i]=answers[i].map((a,k)=>{const v=norm(a);return !!v&&v[0]===letter.toLowerCase()&&bacOk(k,v)});answers[i].forEach((a,k)=>{const v=norm(a);if(valid[i][k])counts[k+':'+v]=(counts[k+':'+v]||0)+1})});
+  al.forEach(i=>{valid[i]=answers[i].map((a,k)=>{const v=norm(a);return !!v&&v[0]===letter.toLowerCase()&&(BAC_THEMES.includes(themes[k])?bacOk(BAC_THEMES.indexOf(themes[k]),v):dictOk(v))});answers[i].forEach((a,k)=>{const v=norm(a);if(valid[i][k])counts[k+':'+v]=(counts[k+':'+v]||0)+1})});
   const gains={},detail={};
   al.forEach(i=>{gains[i]=0;detail[i]=answers[i].map((a,k)=>{const v=norm(a);let pts=0,why='';
    if(!v)why='rien renseigné';
@@ -5303,16 +5366,16 @@ async function miniBac(ctx){
    else if(!valid[i][k])why=(k===0?'prénom inconnu, ça n’existe pas':k===1?'ville inconnue':'ça n’existe pas dans ce thème');
    else if(counts[k+':'+v]>1){pts=5;const other=al.find(j=>j!==i&&norm(answers[j][k])===v);why='même réponse que '+esc(ctx.name(other))}
    else pts=10;
-   gains[i]+=pts;return{theme:BAC_THEMES[k],a:a||'—',pts,why,ok:pts>0}});
+   gains[i]+=pts;return{theme:themes[k],a:a||'—',pts,why,ok:pts>0}});
    scores[i]+=gains[i];ctx.ls(i,scores[i]+' pts')});
   const rank=al.slice().sort((a,b)=>scores[b]-scores[a]);
   const medals=['🥇','🥈','🥉'];
   /* v383 resultats animes : colonnes joueurs, theme par theme, avatars bas enleves */
   const cols=al.length<=3?al.length:1,bestGain=Math.max(...al.map(i=>gains[i]));
   const heads='<div class="bac-heads" style="grid-template-columns:repeat('+cols+',1fr)">'+al.map(i=>'<div class="bac-head'+(gains[i]===bestGain&&bestGain>0?' lead':'')+'"><div class="n">'+esc(ctx.name(i))+'</div><div class="t">+'+gains[i]+' pts</div></div>').join('')+'</div>';
-  const dots='<div class="bac-dots">'+BAC_THEMES.map((t,ti)=>'<div class="bac-dot"><i style="animation-delay:'+(ti*1.15+cols*0.28)+'s"></i></div>').join('')+'</div>';
-  const rows=BAC_THEMES.map((t,ti)=>'<div class="bac-theme" style="animation-delay:'+(ti*1.15)+'s"><span>'+(ti+1)+'. '+esc(t)+'</span></div><div class="bac-cells" style="grid-template-columns:repeat('+cols+',1fr)">'+al.map((i,pi)=>{const d=detail[i][ti],cls=d.pts===10?'ok':d.pts===5?'shared':'bad',dl=(ti*1.15+0.15+pi*0.28).toFixed(2);return '<div class="bac-cell '+cls+'" style="animation-delay:'+dl+'s"><div class="a">'+(d.ok?'✓':'✗')+' '+esc(d.a)+'</div>'+(d.why?'<div class="why">'+d.why+'</div>':'')+'<div class="p" style="animation-delay:'+dl+'s">'+(d.pts?'+'+d.pts:'0')+'</div></div>'}).join('')+'</div>').join('');
-  const rankHtml='<div class="bac-rank2" style="animation-delay:'+(BAC_THEMES.length*1.15+0.4)+'s"><h3>🏆 Classement</h3>'+rank.map((i,n)=>'<div class="bac-rrow"><span>'+(medals[n]||'•')+'</span><span class="rname">'+esc(ctx.name(i))+'</span><span class="rs">'+scores[i]+' pts</span></div>').join('')+'</div>';
+  const dots='<div class="bac-dots">'+themes.map((t,ti)=>'<div class="bac-dot"><i style="animation-delay:'+(ti*1.15+cols*0.28)+'s"></i></div>').join('')+'</div>';
+  const rows=themes.map((t,ti)=>'<div class="bac-theme" style="animation-delay:'+(ti*1.15)+'s"><span>'+(ti+1)+'. '+esc(t)+'</span></div><div class="bac-cells" style="grid-template-columns:repeat('+cols+',1fr)">'+al.map((i,pi)=>{const d=detail[i][ti],cls=d.pts===10?'ok':d.pts===5?'shared':'bad',dl=(ti*1.15+0.15+pi*0.28).toFixed(2);return '<div class="bac-cell '+cls+'" style="animation-delay:'+dl+'s"><div class="a">'+(d.ok?'✓':'✗')+' '+esc(d.a)+'</div>'+(d.why?'<div class="why">'+d.why+'</div>':'')+'<div class="p" style="animation-delay:'+dl+'s">'+(d.pts?'+'+d.pts:'0')+'</div></div>'}).join('')+'</div>').join('');
+  const rankHtml='<div class="bac-rank2" style="animation-delay:'+(themes.length*1.15+0.4)+'s"><h3>🏆 Classement</h3>'+rank.map((i,n)=>'<div class="bac-rrow"><span>'+(medals[n]||'•')+'</span><span class="rname">'+esc(ctx.name(i))+'</span><span class="rs">'+scores[i]+' pts</span></div>').join('')+'</div>';
   ctx.stage('<div class="bac-game bac-anim"><div class="bac-top"><div class="bac-letterbox">'+letter+'</div><div><h2>Résultats — lettre '+letter+'</h2><div class="bac-sub2">Manche '+(manche+1)+' sur '+rounds+' · thème par thème</div></div></div>'+dots+heads+rows+rankHtml+'</div>','PETIT BAC');
   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',results:true,nextHost:i===host,last:manche>=rounds-1,hostName:ctx.name(host),letter,themes:[],answers:[],id:'bacres'+manche,secs:30}));ctx.push();
   let go=false;

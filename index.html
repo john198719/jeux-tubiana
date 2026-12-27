@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v405';
+const APP_VER='Version 27/12 · v406';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2022,6 +2022,7 @@ function onMsg(m){
   case 'vol':setVol(m.m,m.v);break;
   case 'duelwin':duelWin(m);break;
   case 'vs':vsShow(m.vs,m.ms,m.title);{const nn=(m.vs||[]).map(x=>String(x.n).toLowerCase());if(nn.length>1)sayQ([nn.length<=4?nn.join(' contre '):nn.join(', ')],1,1.08)}break;
+  case 'fres':stMsg(m.ok?'✔ '+m.n+' création(s) ajoutée(s) pour ce jeu':'⚠ '+m.msg,!!m.ok);if(m.ok)send({t:'sget'});break;
   case 'sdata':{stG=Array.isArray(m.gs)?m.gs:[];stS=Array.isArray(m.ss)?m.ss:[];stM=Array.isArray(m.ms)?m.ms:[];studio=stNorm({themes:m.themes,qs:m.qs,pics:m.pics,ls:m.ls});stSave();if($('#studio')&&$('#studio').className==='on')stRender()}break;
   case 'grmres':if(m.ok){stGrm=null;stMsg(m.del?'Grimace supprimée':'✔ Grimace « '+m.label+' » ajoutée',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
   case 'sndres':if(m.ok){stSnd=null;stMsg(m.del?'Son supprimé':'✔ Son « '+m.label+' » ajouté',1);send({t:'sget'})}else stMsg('⚠ '+m.msg);break;
@@ -2524,7 +2525,7 @@ function pubEsc(s){return esc(String(s||''))}
 /* v341 Ta version de chaque jeu */
 const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison'],['motus','Motus','Un mot de 5 à 9 lettres par ligne'],['bac','Petit Bac','Un thème par ligne']];
 let gjPersoMedia={};
-const gjPersoOwned=id=>!gjAccount?(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id]):!!(gjAccount.isAdmin||gjAccount.testMode||(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id])||(GJ_PREMIUM.includes(id)&&gjAccount.premium)||(GJ_UNIT[id]&&(gjAccount.licences||[]).includes(GJ_UNIT[id])));
+const gjPersoOwned=id=>isAdmin?true:!gjAccount?(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id]):!!(gjAccount.isAdmin||gjAccount.testMode||(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id])||(GJ_PREMIUM.includes(id)&&gjAccount.premium)||(GJ_UNIT[id]&&(gjAccount.licences||[]).includes(GJ_UNIT[id])));
 const gjPersoGames=()=>GJ_PERSO_GAMES.filter(g=>gjPersoOwned(g[0]));
 function gjPersoHtml(versions){
  return '<div class="gjempty" id="gjPerso"><b>🎨 Ta version de chaque jeu</b><br><small>À la main gratuit, ou IA avec tokens.<br>🔒 Enregistrement automatique · privé : toi et ton salon. Jamais public.</small>'
@@ -2562,7 +2563,7 @@ function gjBindPerso(){
  game.onchange=hint;hint();
  const msg=t=>{$('#gjPersoMsg').textContent=t};
  const photo=$('#gjPersoPhoto');if(photo)photo.onchange=async()=>{const f=photo.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);msg('Photo prête.')}catch(e){msg('Photo refusée.')}};
- const audio=$('#gjPersoAudio');if(audio)audio.onchange=async()=>{const f=audio.files[0];if(!f)return;if(f.size>12*1024*1024){msg('Fichier trop gros.');return}try{gjPersoMedia.wav=await stSndFrom(await f.arrayBuffer());msg('Extrait prêt (6 s max).')}catch(e){msg('Audio refusé : essaie un autre fichier.')}};
+ const audio=$('#gjPersoAudio');if(audio)audio.onchange=async()=>{const f=audio.files[0];if(!f)return;if(f.size>12*1024*1024){msg('Fichier trop gros.');return}try{gjPersoMedia.wav=(await stSndFrom(await f.arrayBuffer())).b64;msg('Extrait prêt (6 s max).')}catch(e){msg('Audio refusé : essaie un autre fichier.')}};
  const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(body)});return r.json();};
  /* Autosave manuel : brouillon local toujours gardé, envoi serveur dès contenu valide, même version mise à jour. Privé compte/salon, aucune diffusion. */
  let persoId='',persoTimer=null,persoBusy=false;
@@ -2579,6 +2580,7 @@ function gjBindPerso(){
 
 /* v347 Studio séparé : choisis un jeu, crée dedans. Privé toi et ton salon. */
 function gjStudioPage(gameId){
+ if(gjTok()&&!gjAccount&&!window._gjStudioRefresh){window._gjStudioRefresh=1;gjRefreshAccount().then(()=>{window._gjStudioRefresh=0;gjStudioPage(gameId)}).catch(()=>{window._gjStudioRefresh=0})} /* v406 admin : compte recharge, tous les jeux */
  const st=$('#stage');document.body.classList.remove('wiz');
  if(!gameId){
   st.innerHTML=`<div class="gjhome"><button class="gjtextlink" id="gjStudioBack">← Retour</button>
@@ -4331,7 +4333,7 @@ function cDraw(cv,w,hh){const g=cv.getContext('2d');g.fillStyle='#12051f';g.fill
 let stCimOld=null;
 function cPrev(){const cv=$('#cpv');if(cv)cDraw(cv,240,300)}
 function stCloadOld(u,cb){const im=new Image();im.onload=()=>{stCimOld=im;cb&&cb()};im.src=u}
-let stG=[],stS=[],stM=[],stGrm=null,stSnd=null,stSndRec=null,studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
+let stG=[],stS=[],stM=[],stGrm=null,stSnd=null,stSndRec=null,studio={themes:[],qs:[],pics:[],ls:[]},stBatch=null,stForm=false,stFth='',stView='home',stGame='',stTheme='',stTab='q',stEdit=null,stImg='',stEmo='✨',stArm='';
 function stNorm(o){o=o||{};const qs=Array.isArray(o.qs)?o.qs:[],pics=Array.isArray(o.pics)?o.pics:[],ls=Array.isArray(o.ls)?o.ls:[],th=Array.isArray(o.themes)?o.themes.filter(t=>t&&t.name):[];
  pics.forEach(p=>{if(!p.theme)p.theme='MES PHOTOS'});qs.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});ls.forEach(q=>{if(!q.theme)q.theme='MES QUESTIONS'});
  [...qs,...pics,...ls].forEach(x=>{if(!th.some(t=>t.name===x.theme))th.push({name:x.theme,emoji:'✨'})});return{themes:th,qs,pics,ls}}
@@ -4396,9 +4398,12 @@ function stRender0(){stBase();
  const opt=(k,v,chk)=>`<label class="ar"><input type="radio" name="ok" value="${k}"${chk===k?' checked':''}><b>${SH[k]}</b><input class="an" maxlength="60" placeholder="Réponse ${SH[k]}" value="${esc(v||'')}"></label>`;
  const top=(back)=>`<div class="sttabs">${back?'<button data-a="home">‹ Thèmes</button>':'<button class="on" data-a="home">🎨 Mes thèmes</button>'}${back?'':'<button data-a="save">💾</button>'}<button data-a="close" class="cl">✕</button></div><div id="stmsg"></div>`;
  if(stView==='home'){
-  body=top(false)+`<div class="hint">🔒 Privé : famille seulement. Jamais public.</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Choisis le type de jeu, puis le thème.</div><div class="tgrid">${GAMES.flatMap(g=>g.cards.map(c=>`<button class="tcard" data-a="ntype" data-t="${g.tab}"><span class="te">${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></button>`)).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
+  body=top(false)+`<div class="hint">🔒 Privé : famille seulement. Jamais public.</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Les 27 jeux : choisis un jeu, crée ton contenu adapté, à la main ou par IA avec un thème.</div><div class="tgrid">${GJ_PERSO_GAMES.map(g=>`<button class="tcard" data-a="fgame" data-g="${g[0]}"><span class="te">${WZ_ICON[g[0]]||'🎮'}</span><b>${esc(g[1].toUpperCase())}</b><small>${esc(g[2])}</small></button>`).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''} · ${c.i} intrus · ${c.d} mot${c.d>1?'s':''}</small></button>`}).join('')+
    `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><button class="btn" data-a="backup" style="width:100%;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</button><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
+ }else if(stView==='fgame'){
+  const g=GJ_PERSO_GAMES.find(x=>x[0]===stGame)||GJ_PERSO_GAMES[0];const mine=stG.filter(x=>x.kind==='v:'+g[0]);
+  body=top(true)+`<div class="sth">${WZ_ICON[g[0]]||'🎮'} ${esc(g[1].toUpperCase())} — TA VERSION</div><div class="hint">🔒 Privé : famille seulement. Jamais public. Ton contenu est utilisé dans ce jeu.</div><div class="hint">Format, un élément par ligne : <b>${esc(g[2])}</b></div><textarea id="fgtext" class="sin" rows="6" placeholder="Un élément par ligne"></textarea><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">📷 Photo (si le jeu en demande une)<input type="file" id="fgphoto" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">🎵 Son / musique, extrait 6 s max<input type="file" id="fgaudio" accept="audio/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><button class="btn" data-a="fadd" style="width:100%;margin:6px 0">✍️ ENREGISTRER · GRATUIT</button><div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div><input id="fgtheme" class="sin" maxlength="80" placeholder="Thème, ex. les animaux, la famille, le foot…"><button class="btn" data-a="fgen" style="width:100%">✨ GÉNÉRER POUR ${esc(g[1].toUpperCase())}</button></div><div class="sth">MES CRÉATIONS (${mine.length})</div>`+(mine.length?mine.map(x=>`<div class="sit"><div class="st"><b>${esc(x.label||x.w||x.q||'Création')}</b><small>${esc(x.rules||x.d||'')}</small></div><div class="rb"><button class="tx dl" data-a="fdel" data-id="${x.id}">${stArm==='f'+x.id?'SÛR ?':'🗑'}</button></div></div>`).join(''):'<div class="hint">Aucune création pour ce jeu pour l’instant.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
  }else if(stView==='char'){
@@ -4465,6 +4470,7 @@ function stRender0(){stBase();
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
  if(stView==='char')cPrev();
  if(stView==='snd')stSndInfo();
+ if(stView==='fgame'){const fp=$('#fgphoto'),fa=$('#fgaudio');if(fp)fp.onchange=async()=>{const f=fp.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);stMsg('Photo prête.',1)}catch(e){stMsg('Photo refusée.')}};if(fa)fa.onchange=async()=>{const f=fa.files[0];if(!f)return;if(f.size>12*1024*1024){stMsg('Fichier trop gros.');return}try{const r=await stSndFrom(await f.arrayBuffer());gjPersoMedia.wav=r.b64||r;stMsg('Extrait prêt (6 s max).',1)}catch(e){stMsg('Audio refusé.')}}}
  const ak=$('#aik');if(ak){const up=()=>{stAiN=+$('#ain').value;stAiLv=+$('#ailv').value;stAiInfo()};ak.onchange=()=>{stAiK=ak.value;stAiN=+$('#ain').value;stRender()};$('#ain').onchange=up;$('#ailv').onchange=up;stAiInfo()}
 }
 /* ---------- génération par IA dans un thème ---------- */
@@ -4532,6 +4538,10 @@ function stClick(e){
  if(a==='close'){$('#studio').className='';stEdit=null;stImg='';return}
  if(a==='home'){stView='home';stEdit=null;stImg='';stForm=false;stRender();return}
  if(a==='save'){stView='save';stRender();return}
+ if(a==='fgame'){stGame=b.dataset.g;gjPersoMedia={};stView='fgame';stArm='';send({t:'sget'});stRender();$('#studio').scrollTop=0;return}
+ if(a==='fadd'){const items=gjPersoParse(stGame,$('#fgtext').value);if(!items.length){stMsg('Écris au moins un élément, un par ligne.');return}send({t:'fadd',gameId:stGame,items});stMsg('Envoi…',1);return}
+ if(a==='fgen'){const th=($('#fgtheme').value||'').trim();if(th.length<3){stMsg('Donne un thème en quelques mots.');return}stMsg('✨ IA en cours…',1);send({t:'fgen',gameId:stGame,theme:th});return}
+ if(a==='fdel'){if(stArm!=='f'+id){stArm='f'+id;stRender();setTimeout(()=>{if(stArm==='f'+id){stArm='';stRender()}},3000);return}stArm='';send({t:'fdel',id});return}
  if(a==='fthc'){stFth=b.dataset.n;const h=$('#fth');if(h)h.value=stFth;$('#studio').querySelectorAll('.thc .chip').forEach(x=>x.classList.toggle('on',x===b));return}
  if(a==='inew'){stForm=true;stFth='';stRender();$('#studio').scrollTop=0;return}
  if(a==='iadd'){const g=k=>($('#'+k)||{value:''}).value,w=v=>v.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean),ln=v=>v.split('\n').map(x=>x.trim()).filter(Boolean);send({t:'iadd',theme:thSel(),a:g('ia'),b:g('ib'),wa:w(g('iwa')),wb:w(g('iwb')),sh:ln(g('ish')),ao:ln(g('iao')),bo:ln(g('ibo'))});stMsg('Envoi…',1);return}
