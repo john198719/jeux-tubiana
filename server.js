@@ -143,7 +143,8 @@ for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche
 console.log(POOL.length ? 'Banque de photos : ' + POOL.length + ' images' : 'Banque de photos absente : ' + POOLERR);
 const POOLIDX = new Map(POOL.map(x => [x[0], x]));
 const SEC_H = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' data: blob:; connect-src 'self' ws: wss: https://fr.wikipedia.org https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com https://api.mistral.ai https://openrouter.ai https://api.groq.com; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' };
-const STATIC_CACHE = new Map(); /* v351 fichiers statiques en memoire */
+const STATIC_CACHE = new Map(); let STATIC_BYTES = 0; /* v409 cache statique plafonne en octets, pas en nombre de fichiers */
+const APP_VER_CACHE = (() => { try { const m = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').match(/APP_VER='([^']+)'/); return m ? m[1] : ''; } catch (e) { return ''; } })(); /* v409 lu une fois au demarrage : /appver ne relit plus 750 Ko en synchrone a chaque appel */
 const server = http.createServer((req, res) => {
   for (const [k, v] of Object.entries(SEC_H)) res.setHeader(k, v);
   if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -206,8 +207,7 @@ const server = http.createServer((req, res) => {
 <p><a href="/">← Retour à Génère &amp; Joue</a></p></body></html>`);
   }
   if (u === '/appver') {
-    let ver=''; try { const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const m=html.match(/APP_VER='([^']+)'/); ver=m?m[1]:''; } catch(e){}
-    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver}));
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ver: APP_VER_CACHE}));
   }
   if (u === '/pushkey') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ key: b64u(vapidPub) })); }
   if (u === '/pushsub') {
@@ -219,7 +219,7 @@ const server = http.createServer((req, res) => {
     }catch(e){res.writeHead(400);res.end('{}');}});
     return;
   }
-  if (u === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (u === '/healthz') { const mu = process.memoryUsage(); res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({ ok: true, ver: APP_VER_CACHE, up: Math.round(process.uptime()), rssMo: Math.round(mu.rss/1048576), heapMo: Math.round(mu.heapUsed/1048576), clients: wss.clients.size })); } /* v409 healthcheck Railway leger, aucun disque */
   if (u === '/version') { if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Accès refusé'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }); return res.end('Questions : ' + QS.length + '\nListes 12 coups : ' + LS.length + '\nThèmes : ' + BASE_THEMES.length + '\nQuestions vues (mémorisées) : ' + usedQ.size + '\n'); }
   if (u === '/history') {
     if (!adminHttpOk(req)) { res.writeHead(403); return res.end('Code admin invalide ou temporairement bloqué'); }
@@ -309,7 +309,7 @@ const server = http.createServer((req, res) => {
     if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return sendStatic(hit.d, st);
     fs.readFile(f, (e, d) => {
       if (e) { res.writeHead(404); return res.end('Introuvable'); }
-      if (d.length < 2097152) { if (STATIC_CACHE.size > 220) STATIC_CACHE.clear(); STATIC_CACHE.set(f, { d, size: st.size, mtimeMs: st.mtimeMs }); }
+      if (d.length < 2097152) { if (STATIC_BYTES + d.length > 25165824) { STATIC_CACHE.clear(); STATIC_BYTES = 0; } const old = STATIC_CACHE.get(f); if (old) STATIC_BYTES -= old.d.length; STATIC_CACHE.set(f, { d, size: st.size, mtimeMs: st.mtimeMs }); STATIC_BYTES += d.length; } /* v409 plafond 24 Mo */
       sendStatic(d, st);
     });
   });
@@ -652,6 +652,12 @@ function accSave() {
 }
 process.on('SIGTERM', () => { accFlush().catch(() => {}).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });
 process.on('unhandledRejection', e => { if (typeof Abort !== 'undefined' && e instanceof Abort) return; console.error('Rejet async non gere (filet v314) :', String(e && e.message || e)); });
+/* v409 filet anti-crash : avant, aucune erreur synchrone (minuteur de jeu, fermeture
+   socket...) n'etait rattrapee hors messages WS -> le processus mourait, Railway
+   redemarre, tous les joueurs stoppes. On journalise et on continue : une partie
+   degradee vaut mieux que tous les salons coupes. */
+let crashN = 0;
+process.on('uncaughtException', e => { crashN++; console.error('Erreur rattrapee v409 (#' + crashN + ', serveur maintenu) :', String(e && e.stack || e).split('\n').slice(0, 4).join(' | ')); });
 process.on('SIGINT', () => { accFlush().catch(() => {}).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });
 GJ.audit = GJ.audit || [];
 function audit(action, email, data) {
@@ -1317,7 +1323,7 @@ async function adminHttp(req, res, u) {
     const rev = arr => ({ brut: arr.reduce((a, o) => a + (o.amount || 0), 0), remboursements: arr.reduce((a, o) => a + (o.refund || 0), 0), commandes: arr.length });
     const byProduct = {}; for (const o of GJ.orders) { byProduct[o.kind] = byProduct[o.kind] || { commandes: 0, brut: 0 }; byProduct[o.kind].commandes++; byProduct[o.kind].brut += o.amount || 0; }
     const accs = [...accounts.values()];
-    let ver = ''; try { const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'); const m = html.match(/APP_VER='([^']+)'/); ver = m ? m[1] : ''; } catch (e) { }
+    const ver = APP_VER_CACHE;
     const max = +(process.env.PROMPT_GLOBAL_DAILY_MAX || 300);
     return jsonRes(res, 200, { ok: true, version: ver, publicOnly: PUBLIC_ONLY,
       revenus: { j7: rev(period(7)), j30: rev(period(30)), total: rev(GJ.orders), parProduit: byProduct, note: 'Brut Polar ; net et frais exacts dans Polar (lien commandes).' },
@@ -1798,7 +1804,12 @@ function scrubPub(m) {
   };
   return walk(m, '');
 }
-const send = (ws, m) => { if (ws.readyState !== 1) return; const c = conns.get(ws); ws.send(JSON.stringify(c && c.space === 'family' && famTokenOk(c.famTok) ? m : scrubPub(m))); };
+const send = (ws, m) => { if (ws.readyState !== 1) return; /* v409 anti-saturation : un client lent ne doit pas faire gonfler la RAM du serveur (webcam/voix relayees) jusqu'au redemarrage OOM. Images/voix en retard = jetees, client bloque > 4 Mo = coupe, il se reconnecte tout seul. */
+  const buf = ws.bufferedAmount || 0;
+  if (buf > 1048576 && m && (m.t === 'cam' || m.t === 'va')) return;
+  if (buf > 4194304) { try { ws.terminate(); } catch (e) {} return; }
+  const c = conns.get(ws); ws.send(JSON.stringify(c && c.space === 'family' && famTokenOk(c.famTok) ? m : scrubPub(m))); };
+const sendRaw = (ws, out) => { if (ws.readyState !== 1 || (ws.bufferedAmount || 0) > 1048576) return; ws.send(out); }; /* v409 relais voix : jamais de file d'attente memoire */
 const bc = m => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (ws.readyState === 1 && c.space === 'family' && famTokenOk(c.famTok)) ws.send(s0.split('__FAMTOK__').join(c.famTok)); }; // famille authentifiée seulement, jeton propre à chaque connexion
 const sendPid = (pid, m) => { const s0 = JSON.stringify(m); for (const [ws, c] of conns) if (c.pid === pid && c.space === 'family' && famTokenOk(c.famTok) && ws.readyState === 1) ws.send(s0.split('__FAMTOK__').join(c.famTok)); };
 const onlinePids = () => { const s = new Set(); for (const [ws, c] of conns) if (ws.readyState === 1 && c.pid && c.space === 'family' && famTokenOk(c.famTok)) s.add(c.pid); return s; };
@@ -1997,7 +2008,7 @@ wss.on('connection', (ws, req) => {
         const d = String(m.d || ''); if (d.length > 6000 || !/^[A-Za-z0-9+\/=]+$/.test(d)) return;
         const now = Date.now(); if (now - (c.vw || 0) > 1000) { c.vw = now; c.vn = 0; } if (++c.vn > 60) return;
         const out = JSON.stringify({ t: 'va', i: me >= 0 ? CH[inGame ? players[me].k : me].id : ('fam' + (c.vid || 'x')), d });
-        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (!inGame || players.some(p => p.pid === c2.pid))) w.send(out); // réception indépendante du micro et du personnage en salon
+        for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'family' && famTokenOk(c2.famTok) && c2.pid && (!inGame || players.some(p => p.pid === c2.pid))) sendRaw(w, out); // réception indépendante du micro et du personnage en salon
         break;
       }
       case 'cput': {
@@ -2198,6 +2209,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'cam': { // webcam : chacun n'envoie que la sienne, les autres la voient en petit
         if (!c.pid || typeof m.img !== 'string' || m.img.length > 60000 || !m.img.startsWith('data:image/jpeg')) break;
+        const nowC = Date.now(); if (nowC - (c.camAt || 0) < 300) break; c.camAt = nowC; /* v409 meme limite famille que public : avant, aucun frein, relais illimite a tout le monde */
         const mine = claims.find(x => x && x.pid === c.pid);
         for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'family') send(w2, { t: 'cam', pid: c.pid, name: mine ? mine.name : 'Joueur', img: m.img });
         break;
@@ -3868,7 +3880,7 @@ function pubHandle(ws, c, m) {
       if (me < 0) return;
       const out = JSON.stringify({ t: 'va', i: PUB_CHARS[r.players[me].k % PUB_CHARS.length].id, d });
       // Réception pour tous les joueurs du salon pendant le jeu : pubMic ne sert qu'à émettre, jamais à entendre.
-      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) w.send(out);
+      for (const [w, c2] of conns) if (w !== ws && w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && r.players.some(p => p.pid === c2.pid && !p.kicked)) sendRaw(w, out);
       break;
     }
     case 'tomato': { if (!r) break; const now = Date.now(); if (now - (c.lt || 0) < 120) break; if (now - (c.lt || 0) > 20000) c.tomN = 0; if ((c.tomN = (c.tomN || 0) + 1) > 3) break; c.lt = now; const ti = r.players.findIndex(p => p.pid === c.pid); const deadPids = new Set(r.players.filter(p => !p.alive && p.pid !== c.pid).map(p => p.pid)); for (const [w, c2] of conns) if (w.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && deadPids.has(c2.pid)) w.send(JSON.stringify({ t: 'tomato', i: ti })); break; }
@@ -5556,4 +5568,16 @@ function backToLobby() {
   syncAll();
 }
 
+/* v409 menage periodique : jetons expires et compteurs anti-abus ne grossissent plus sans fin */
+setInterval(() => { const now = Date.now();
+  for (const [k, v] of famTokens) if (!v || v.exp <= now) famTokens.delete(k);
+  for (const [k, v] of adminTokens) if (!v || v.exp <= now) adminTokens.delete(k);
+  for (const [k, v] of adminFails) if (!v || now - (v.at || 0) > 3600000) adminFails.delete(k);
+  for (const [k, v] of helloLog) if (!Array.isArray(v) || !v.some(t => now - t < 3600000)) helloLog.delete(k);
+  for (const [k, v] of joinSeen) if (now - v > 3600000) joinSeen.delete(k);
+  for (const [k, v] of pushTestAt) if (now - v > 3600000) pushTestAt.delete(k);
+  const mu = process.memoryUsage(); console.log('Sante v409 : rss ' + Math.round(mu.rss/1048576) + ' Mo, heap ' + Math.round(mu.heapUsed/1048576) + ' Mo, clients ' + wss.clients.size + ', salons publics ' + pubRooms.size + ', erreurs rattrapees ' + crashN);
+}, 300000).unref();
+server.on('error', e => console.error('Erreur serveur HTTP rattrapee v409 :', String(e && e.message || e)));
+wss.on('error', e => console.error('Erreur WebSocket rattrapee v409 :', String(e && e.message || e)));
 accLoad().then(() => server.listen(PORT, () => console.log('Génère & Joue sur le port ' + PORT + (ADMIN ? '' : ' · admin verrouillé (ADMIN_PASSWORD absent)') + (accPersistBlocked ? ' · PERSISTANCE COMPTES BLOQUEE (fail-closed)' : '')))); /* v314 accLoad attendu avant ouverture */

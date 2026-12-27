@@ -1,9 +1,15 @@
 {
   "name": "family-neon-battle",
   "version": "1.0.0",
-  "description": "Jeu de famille temps réel (manga / néon)",
+  "description": "Jeu de famille temps r\u00e9el (manga / n\u00e9on)",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node --max-old-space-size=384 server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }

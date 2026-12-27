@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v408';
+const APP_VER='Version 27/12 · v409';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1966,10 +1966,10 @@ function connect(manual){
  sock.onopen=()=>{if(gen!==wsGen)return;clearTimeout(hsT);
   /* v305 : si le serveur ne repond pas au hello sous 8 s, on reconnecte */
   helloT=setTimeout(()=>{if(!gotMsg)fail('Le serveur ne répond pas.')},8000);
-  if(window._wsOnce){lobbyBuilt=false;wzF=0;wzP=0;try{cleanGameUi(true)}catch(e){}}window._wsOnce=1;send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home'),resumed:(()=>{try{const x=JSON.parse(sessionStorage.getItem('tb_session')||'null');return !!(x&&x.space==='family')}catch(e){return false}})()});setTimeout(gjSendAuth,350);
+  const reconnect=!!window._wsOnce;if(window._wsOnce){lobbyBuilt=false;wzF=0;wzP=0;try{cleanGameUi(true)}catch(e){}}window._wsOnce=1;send({t:'hello',pid:PID,at:ADMIN_TOK,space:(space==='family'?'family':'home'),resumed:(()=>{try{const x=JSON.parse(sessionStorage.getItem('tb_session')||'null');return !!(x&&x.space==='family')}catch(e){return false}})()});setTimeout(gjSendAuth,350);
   try{const ses=JSON.parse(sessionStorage.getItem('tb_session')||'null');
-   if(ses&&ses.space==='public'&&ses.name&&pubProfile){setTimeout(()=>{if(space!=='public'||!pubRoom){send({t:'choose',space:'public'});setTimeout(()=>send({t:'pubResume',name:ses.name,games:ses.games||[],voice:ses.voice,profile:pubProfile,snap:(()=>{try{return JSON.parse(sessionStorage.getItem('tb_snap')||'null')}catch(e){return null}})()}),350);}},600);}
-   else if(ses&&ses.space==='family'&&space!=='family'){setTimeout(()=>{if(space!=='family'){send({t:'choose',space:'family'});setTimeout(()=>{try{const snap=JSON.parse(sessionStorage.getItem('tb_snap')||'null');if(snap&&snap.space==='family')send({t:'famResume',snap})}catch(e){}},700);}},600);}
+   if(ses&&ses.space==='public'&&ses.name&&pubProfile){setTimeout(()=>{if(reconnect||space!=='public'||!pubRoom){ /* v409 reprise renvoyee a CHAQUE reconnexion : apres un redemarrage serveur, le client se croit toujours en salon et ne renvoyait rien, joueurs figes */send({t:'choose',space:'public'});setTimeout(()=>send({t:'pubResume',name:ses.name,games:ses.games||[],voice:ses.voice,profile:pubProfile,snap:(()=>{try{return JSON.parse(sessionStorage.getItem('tb_snap')||'null')}catch(e){return null}})()}),350);}},600);}
+   else if(ses&&ses.space==='family'&&(reconnect||space!=='family')){setTimeout(()=>{if(reconnect||space!=='family'){ /* v409 idem famille : reprise exacte renvoyee apres redemarrage, le serveur ignore si la partie tourne deja */send({t:'choose',space:'family'});setTimeout(()=>{try{const snap=JSON.parse(sessionStorage.getItem('tb_snap')||'null');if(snap&&snap.space==='family')send({t:'famResume',snap})}catch(e){}},700);}},600);}
   }catch(e){}};
  sock.onmessage=e=>{if(gen!==wsGen)return;gotMsg=true;window._wsMsgOnce=1;wsTry=0;clearTimeout(helloT);
   const c=$('#conn');if(c)c.classList.remove('on');
