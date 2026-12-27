@@ -5120,7 +5120,7 @@ async function miniMotus(ctx){
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  /* v373 : choix au debut, facile/moyen/difficile/melange + nombre de lettres, dictionnaire complet DICT_FR en base */
  let diff='melange',nlet=0;const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]); /* v374 hote humain, jamais robot */
- ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">🎚️ '+esc(ctx.name(host))+' choisit : niveau et nombre de lettres…</div></div>','MOTUS');
+ ctx.stage('','MOTUS'); /* v377 pas de gros bloc bleu, choix dans le panneau */
  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',config:i===host,hostName:ctx.name(host),len:6,first:'',guesses:[],done:false,found:false,turn:false,turnName:'',fx:'',fxn:0,id:'motuscfg',secs:30}));ctx.push();
  await ctx.collectMulti([host],30000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},null,()=>nlet>0);
  if(!nlet)nlet=pick([5,6,7,8,9]);
@@ -5130,22 +5130,21 @@ async function miniMotus(ctx){
   if(d==='difficile'){const hard=all.filter(w=>/[kwxyzqj]/.test(w)||/(.)\1/.test(w));return hard.length>20?hard:all}
   return all.filter(w=>!MOTUS_WORDS.includes(w))};
  const words=[];for(let k=0;k<3;k++){const d=diff==='melange'?['facile','moyen','difficile'][k]:diff;let pool=poolFor(d).filter(w=>!words.includes(w));if(pool.length<3)pool=[...DICT_FR].filter(w=>w.length===nlet&&!words.includes(w));if(pool.length<3)pool=MOTUS_WORDS.filter(w=>!words.includes(w));words.push(pick(pool))}
- ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">'+({facile:'🟢 Facile',moyen:'🟡 Moyen',difficile:'🔴 Difficile',melange:'🎲 Mélangé'}[diff])+' · mots de '+nlet+' lettres · 3 manches</div></div>','MOTUS');await ctx.sleep(1800);
+ ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
   let turn=al[manche%al.length],foundBy=null,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnEnds=Date.now()+7000;
-  const render=msg=>{ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Manche '+(manche+1)+'/3 · mot de '+len+' lettres · commence par <b>'+target[0].toUpperCase()+'</b> · proposition '+(Math.min(guesses.length+1,6))+'/6'+(finished?'':' · 🎤 au tour de <b>'+esc(ctx.name(turn))+'</b>')+'</div>'+(msg?'<div class="motus-msg">'+msg+'</div>':'')+'<div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts'+(foundBy===i?' ✔':'')).join('<br>')+'</div></div>','MOTUS');
+  const render=msg=>{ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
    al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnEnds,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
   const armTimer=()=>{clearTimeout(timer);turnEnds=Date.now()+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},7000)};
   const nextTurn=()=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer();armBot()};
   const armBot=()=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
-   /* v374 robot humain : jamais le mot d'un coup, il tatonne avec les indices, erreurs possibles */
    const seen=new Set(guesses.map(g=>g.w));
    let pool=[...new Set([...MOTUS_WORDS,...DICT_FR])].filter(x=>x.length===len&&x[0]===target[0]&&/^[a-z]+$/.test(x)&&!seen.has(x));
    const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
    pool.sort((a,b)=>score(a)-score(b));
    const n=guesses.length;
-   if(n<3)pool=pool.filter(x=>x!==target); /* jamais trouve avant la 4e proposition */
+   if(n<3)pool=pool.filter(x=>x!==target);
    if(!pool.length)pool=[target];
    let w;
    if(n>=5&&Math.random()<0.75)w=target;
