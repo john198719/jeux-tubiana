@@ -2394,7 +2394,7 @@ function collect({ who, dur, botFn, onLock, other, max = 3, valid }) {
     };
     laneH = h;
     who.forEach(i => { if (players[i] && players[i].bot) { const d = botFn(i); if (d) tm.push(setTimeout(() => { try { h(i, d.b, null); } catch (e) {} }, d.t / TS)); } });
-    tm.push(setTimeout(finish, (dur + 900) / TS));
+    tm.push(setTimeout(finish, (dur + 900) / TS)); const iv=setInterval(()=>{if(g!==gameId){clearInterval(iv);finish()}},300); tm.push(iv); /* v399 arret : collecte coupee tout de suite, jamais de vieux jeu qui continue */
   }));
 }
 
@@ -4168,7 +4168,9 @@ async function pubRoundDraw(r, n) {
 }
 /* ---------- v54 mini-jeux famille + public, sans thème ---------- */
 function famCtx(n) {
+  const g0 = gameId;
   return {
+    alive: () => g0 === gameId && phase === 'game', /* v399 cette partie est-elle encore la partie en cours ? */
     n, al: aliveIdx(), nq: cfg.nq, hostIdx:()=>{const h=players.findIndex(p=>p&&!p.bot&&p.pid===hostPid);return h>=0?h:players.findIndex(p=>p&&!p.bot)},
     name: i => players[i] ? players[i].name : 'Joueur', player: i => players[i], curKind: globalThis.__curKind||'', color: i => players[i] ? colorOf(i) : '#888', bot: i => !players[i] || !!players[i].bot, online: i => !!players[i] && (!!players[i].bot || onlinePids().has(players[i].pid)), pid: i => players[i] ? players[i].pid : '', camKey: i => players[i] ? String(players[i].pid || '') : '', face: i => players[i] ? ({u: portrait(i), avatar: players[i].bot ? '🤖' : ''}) : ({u: '', avatar: '🤖'}),
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
@@ -4187,12 +4189,14 @@ function famCtx(n) {
       const h = (i, b, m) => { if (done || g !== gameId || !who.includes(i)) return; onAns(i, b | 0, m); try { if (isDone && isDone()) { done = true; tm.forEach(clearTimeout); if (laneH === h) laneH = null; setTimeout(() => res(), 500 / TS); } } catch (e) { finish(); } };
       laneH = h;
       const cleanups = []; who.forEach(i => { if (players[i] && players[i].bot && botEvents) { try { const cu = botEvents(i, (b, delay) => tm.push(setTimeout(() => { try { h(i, b, null); } catch (e) {} }, delay / TS))); if (typeof cu === 'function') cleanups.push(cu); } catch (e) {} } }); tm.push(setTimeout(() => cleanups.forEach(f => { try { f(); } catch (e) {} }), dur / TS));
-      tm.push(setTimeout(finish, dur / TS)); const iv=setInterval(()=>{try{if(isDone&&isDone()){clearInterval(iv);finish()}}catch(e){clearInterval(iv);finish()}},300); tm.push(iv);
+      tm.push(setTimeout(finish, dur / TS)); const iv=setInterval(()=>{if(g!==gameId){clearInterval(iv);if(!done){done=true;tm.forEach(clearTimeout);cleanups.forEach(f=>{try{f()}catch(e){}});if(laneH===h)laneH=null;rej(new Abort())}return}try{if(isDone&&isDone()){clearInterval(iv);finish()}}catch(e){clearInterval(iv);finish()}},300); tm.push(iv); /* v399 arret/reset : la collecte meurt avec la partie, le jeu suivant n'est plus ecrase */
     }))
   };
 }
 function pubCtx(r, n) {
+  const g0 = r.gid;
   return {
+    alive: () => g0 === r.gid && r.phase === 'playing' && pubRooms.has(r.id), /* v399 */
     n, al: pubAlive(r), nq: r.cfg.nq, hostIdx:()=>{const h=r.players.findIndex(p=>p&&!p.bot&&p.pid===r.hostPid);return h>=0?h:r.players.findIndex(p=>p&&!p.bot)},
     name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', camKey: i => r.players[i] ? String(r.players[i].rid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
@@ -5116,6 +5120,7 @@ async function miniLettre(ctx) {
 const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise lampe porte fenetre cuisine chambre salon bureau ecole cahier crayon livre papier musique guitare piano violon tambour danse chanson theatre cinema acteur chanteur voyage avion train bateau voiture velo moto route pont ville village montagne riviere foret plage soleil lune etoile nuage pluie neige vent feu terre ocean desert ile lac arbre fleur herbe feuille racine branche fruit legume tomate carotte salade fromage pain beurre lait cafe sucre miel chocolat gateau bonbon pizza soupe viande poisson poulet cheval chien chat oiseau lapin souris renard loup ours lion tigre elephant girafe singe panda koala zebre kangourou tortue grenouille papillon abeille fourmi araignee serpent requin baleine dauphin pingouin hibou aigle canard poule cochon vache mouton chevre ane cerf sanglier ecureuil herisson renard'.split(' ').filter(w=>w.length>=5&&w.length<=9);
 const motusEval=(guess,target)=>{const r=Array(target.length).fill('b'),rest={};for(let i=0;i<target.length;i++){if(guess[i]===target[i])r[i]='r';else rest[target[i]]=(rest[target[i]]||0)+1}for(let i=0;i<target.length;i++){if(r[i]!=='r'&&rest[guess[i]]>0){r[i]='j';rest[guess[i]]--}}return r};
 async function miniMotus(ctx){
+ const alive=()=>!ctx.alive||ctx.alive(); /* v399 minuteurs Motus lies a la partie : arretee/remplacee = plus aucun rendu */
  await ctx.announce('MOTUS','Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.','🔴');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  /* v373 : choix au debut, facile/moyen/difficile/melange + nombre de lettres, dictionnaire complet DICT_FR en base */
@@ -5134,11 +5139,11 @@ async function miniMotus(ctx){
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
   let turn=al[manche%al.length],foundBy=null,winGain=0,finished=false,fx='',fxn=0,timer=null,botTimer=null,turnStarts=Date.now(),turnEnds=Date.now()+7000,gaugeMs=7000,speaking=false;
-  const render=msg=>{ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
+  const render=msg=>{if(!alive())return;ctx.stage('','MOTUS'); /* v377 resultat seulement a la fin de manche */
    al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses,done:finished,found:foundBy===i,winName:foundBy!=null?ctx.name(foundBy):'',winGain,turn:!finished&&turn===i,turnName:ctx.name(turn),players:al.map(j=>({name:ctx.name(j),turn:!finished&&turn===j,me:j===i})),turnStarts,turnEnds,gaugeMs,fx,fxn,id:'motus'+manche,secs:7}));ctx.push()};
-  const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
+  const armTimer=(delay=0)=>{clearTimeout(timer);speaking=false;gaugeMs=7000;turnStarts=Date.now()+delay;turnEnds=turnStarts+7000;if(finished)return;timer=setTimeout(()=>{if(finished||!alive())return;fx='poum';fxn++;const late=turn;nextTurn();render('⏰ Trop tard, au suivant !')},delay+7000)}; /* v381 chrono 7 s seulement apres affichage complet des lettres */
   const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
-  const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!(ctx.bot&&ctx.bot(turn)))return;
+  const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!alive()||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
    let pool=[...new Set([...MOTUS_WORDS,...DICT_FR])].filter(x=>x.length===len&&x[0]===target[0]&&/^[a-z]+$/.test(x)&&!seen.has(x));
    const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
@@ -5153,7 +5158,7 @@ async function miniMotus(ctx){
    if(w===target&&n<3)w=pool.find(x=>x!==target)||w;
    propose(turn,w)},delay+3500+Math.random()*2000)};
   const propose=(i,w)=>{
-   if(finished||i!==turn||Date.now()<turnStarts)return;
+   if(finished||!alive()||i!==turn||Date.now()<turnStarts)return;
    if(!w||w.length!==len||w[0]!==target[0]||(!dictOk(w)&&w!==target&&!MOTUS_WORDS.includes(w))){
     fx='poum';fxn++;if(w&&w.length===len)guesses.push({w,colors:Array(len).fill('b'),invalid:true}); /* v386 mauvaise premiere lettre ou hors dictionnaire : au suivant direct */
     if(guesses.length>=6){finished=true;fx='perdu';fxn++;clearTimeout(timer);clearTimeout(botTimer);render('💀 Plus de propositions ! Le mot était '+esc(target.toUpperCase()))}
@@ -5169,9 +5174,9 @@ async function miniMotus(ctx){
   armTimer();armBot();
   await ctx.collectMulti(al,180000,(i,b,m)=>{
    if(finished||i!==turn)return;
-   if(m&&m.speaking){if(Date.now()<turnStarts)return;if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished)return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
+   if(m&&m.speaking){if(Date.now()<turnStarts)return;if(!speaking){speaking=true;clearTimeout(timer);gaugeMs=10000;turnEnds=Date.now()+10000;timer=setTimeout(()=>{if(finished||!alive())return;fx='poum';fxn++;nextTurn();render('⏰ Trop tard, au suivant !')},10000);render()}return} /* v378 il commence a dire : 7 s arretees, 10 s pour epeler */
    propose(i,normWord(m&&m.text));
-  },null,()=>finished);
+  },null,()=>finished).finally(()=>{clearTimeout(timer);clearTimeout(botTimer)});
   clearTimeout(timer);clearTimeout(botTimer);
   if(foundBy!=null)await ctx.sleep(len*450+3800); /* v384 victoire ralentie : toutes les lettres rouges affichees, puis Bravo, on laisse regarder avant la manche suivante */
   else if(finished)await ctx.sleep(len*450+1000); /* v384 lettres affichees avant le resultat */
