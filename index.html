@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v367';
+const APP_VER='Version 27/12 · v368';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -6974,4 +6974,16 @@ body.pub .lettre-title span,body.pub .lettre-ask b{color:#A8431F!important}
 </style>
 <style>/* v363 aucun ecran superpose : une seule etape visible */
 .wzscr:not(.on){display:none!important}
+</style>
+<style>/* v368 famille A eclairecie bleu ciel, Suivant sans fond blanc */
+body:not(.pub){--bg:#2f7fc4;--surf:#1d5f9e;--surf2:#256fae;--line:#ffffff38;--mut:#e3f2ff}
+body:not(.pub) .bg{background:radial-gradient(60% 45% at 15% 0%,#bfe6ff66,transparent),radial-gradient(55% 45% at 90% 95%,#ffd98a40,transparent),linear-gradient(180deg,#6db9ef,#3a8fd2 55%,#2b74b8)!important}
+body:not(.pub) .card,body:not(.pub) .lane,body:not(.pub) .opt,body:not(.pub) .row,body:not(.pub) .params,body:not(.pub) .wzbar{background:#1d5f9ed9!important;border-color:#ffffff38!important}
+body:not(.pub) #top{background:#1d5f9ed9!important}
+body.wiz:not(.pub) .wzfoot{background:#1d5f9ef2!important;border-top:1px solid #ffffff38!important;border-radius:16px 16px 0 0;padding-left:8px!important;padding-right:8px!important}
+body.wiz:not(.pub) .wzfoot .wznext{background:#f6c453!important;color:#3a2a00!important;opacity:1!important}
+body.wiz:not(.pub) .wzfoot .wznext:disabled{background:#8fb8d8!important;color:#173a56!important;opacity:1!important}
+body.wiz:not(.pub) .wzfoot .wzprev{background:#174a7d!important;color:#fff!important}
+body.wiz:not(.pub) .wzteam{margin-bottom:86px!important;color:#fff!important}
+body.wiz:not(.pub) .wzteam-t,body.wiz:not(.pub) .wzteam-v{color:#fff!important}
 </style>
