@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v397';
+const APP_VER='Version 27/12 · v398';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -2150,6 +2150,7 @@ function showWatchChoice(){if(phase!=='game'||you>=0)return;let o=$('#watchchoic
  o.querySelector('#wcsee').onclick=()=>o.remove();
  o.querySelector('#wcmenu').onclick=()=>{o.remove();window._watchChoice=0;space='home';you=-1;mk=-1;isMgr=false;role=null;cleanGameUi(true);buildHome();send({t:'choose',space:'home'})}}
 function goMenu(){const ovEl=$('#ov'),ended=ovEl&&ovEl.classList.contains('show')&&(ovEl.classList.contains('win')||ovEl.classList.contains('elim'));if(phase==='game'&&!ended&&!confirm(isMgr?'Tu es le chef : quitter arrête la partie pour tout le monde. Continuer ?':'Quitter la partie et revenir au menu ?'))return;if(ovEl){ovEl.className='';ovEl.innerHTML=''}
+ if(typeof motusStopAll==='function')motusStopAll(false); /* v398 menu : aucun micro Motus ne reste actif */
  if(phase==='game'&&ctl.kind==='poker')send({t:'pkLeave'}); /* poker : couché et retiré tout de suite */
  if(phase==='game'&&isMgr)send({t:'reset'}); /* le chef qui part arrête toute la partie */
  pubErr='';pubRoom=null;pubEdit=false;pubCreateOpen=false;pubRoomEdit=false;pubCustomOpen=false;famTok='';famCodePending='';try{sessionStorage.removeItem('tb_session');sessionStorage.removeItem('tb_snap')}catch(e){}
@@ -3348,12 +3349,12 @@ function mediaMicAllowed(){try{
  if(space==='public')return !!(pubRoom&&pubRoom.cfg&&pubRoom.cfg.voice&&pubRoom.room&&(pubRoom.room.phase==='playing'||pubRoom.room.phase==='lobby')&&(phase==='game'||phase==='lobby'));
  return false}catch(e){return false}}
 function mediaCamAllowed(){try{return !!window.__tstCamOn||!!(ctl&&ctl.mode==='grim'&&(ctl.ph==='study'||ctl.ph==='shoot'))}catch(e){return false}}
-function mediaCutAll(){try{micManualCut()}catch(e){}
+function mediaCutAll(){try{if(typeof motusStopAll==='function')motusStopAll(false)}catch(e){}try{micManualCut()}catch(e){}
  try{if(typeof grStop==='function')grStop()}catch(e){}
  try{if(window.__tstStopAll)window.__tstStopAll()}catch(e){}
  try{stopRec()}catch(e){}}
 setInterval(()=>{try{
- if(window._motusTurnActive===false&&!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='mini'&&ctl.kind==='motus')&&Date.now()>(window._motusUntil||0)){window._motusTurnActive=true;window._motusSalonClosed=false;window._motusMicState=null;if(window._motusRec){try{window._motusRec.stop()}catch(e){}window._motusRec=null} /* v388 sortie Motus : reconnaissance arretee, micro salon restaure */if(voiceOn&&micWant&&!micManualOff){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&typeof vOpen==='function')vOpen()}} /* v379 sortie Motus : micro salon restaure */
+ if(window._motusTurnActive===false&&!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='mini'&&ctl.kind==='motus')&&typeof motusStopAll==='function')motusStopAll(); /* v398 sortie/changement de jeu : arret immediat, plus d'attente 25 s */
  if(typeof ctl!=='undefined'&&ctl&&ctl.mode==='mini'&&ctl.kind==='motus'){const _ms=window._motusSt||{};if(_ms.myTurn&&!_ms.done&&Date.now()>=(_ms.turnStarts||0)&&(!window._motusRec||window._motusRecManche!==_ms.id||Date.now()-(window._motusRecBeat||0)>18000)&&typeof motusMicAlways==='function')motusMicAlways()} /* v395 reprise micro chaque manche/tour */
  const micOn=micStreamOn(),camOn=typeof grLive==='function'&&grLive();
  if(micOn&&!mediaMicAllowed()){if(space==='public')send({t:'pubMic',on:false});micSoftCut()}
@@ -3857,6 +3858,13 @@ function nvHtml(){
   +(ctl.reveal?'':'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>')
   +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':'<div class="mgbar'+(ctl.turn?'':' off')+'">'+(ctl.turn?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>')+'</div>';
 }
+function motusStopAll(restore=true){ /* v398 arret complet Motus : changement de jeu, menu, coupure media. Aucune reconnaissance ne survit ni ne redemarre dans le jeu suivant. */
+ const rec=window._motusRec;window._motusRec=null;window._motusPTT=null;window._motusSt={myTurn:false,done:true,turnKey:'',len:0,turnStarts:0};window._motusBuf=null;window._motusHeardTxt='';window._motusRecManche=null;window._motusRecFails=0;clearInterval(window._motusGaugeT);
+ if(rec){try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onspeechstart=null}catch(e){}try{rec.abort()}catch(e){try{rec.stop()}catch(x){}}}
+ const wasMotus=window._motusTurnActive===false;window._motusTurnActive=true;window._motusUntil=0;window._motusSalonClosed=false;
+ if(window._motusMicState!==null){window._motusMicState=null;if(space==='public'&&!restore)send({t:'pubMic',on:false})}
+ if(restore&&wasMotus&&voiceOn&&micWant&&!micManualOff&&(phase==='game'||phase==='lobby')){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&typeof vOpen==='function')vOpen()}
+ try{vBar()}catch(e){}}
 function motusMicAlways(){ /* v388 : micro TOUJOURS active pendant tout Motus (config, tours des autres, fin de manche), plus d'activation/desactivation a chaque tour. La reconnaissance reste ouverte en continu ; seuls l'envoi du mot et le ping "je parle" sont limites a mon tour, apres l'affichage des lettres. Le flux micro salon reste ferme pendant tout le jeu (conflit Android v382), restaure a la sortie du jeu. */
  try{window._motusTurnActive=false;window._motusUntil=Date.now()+25000; /* v395 entre manches : salon reste ferme */micManualOff=false;micAutoFailed=false;micWant=true;voiceOn=true; /* v390 micro permanent tout le jeu Motus */
   if(!window._motusSalonClosed){window._motusSalonClosed=true;try{if(vStream||vProc)vClose(true);if(imS){imS.getTracks().forEach(t=>t.stop());imS=null}}catch(e){}} /* v390 flux salon ferme une seule fois, pas a chaque tour */
@@ -3875,7 +3883,7 @@ function motusMicAlways(){ /* v388 : micro TOUJOURS active pendant tout Motus (c
   if(spelled.length===len)return spelled;
   const words=toks.filter(t=>t.length===len);return words.length?words[words.length-1]:(spelled.length>len?spelled.slice(-len):'')};
  const submit=v=>{v=(v||'').trim();if(!v)return;try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
- const startRec=()=>{if(window._motusRec)return;const st0=window._motusSt||{};if(!st0.myTurn||st0.done||Date.now()<(st0.turnStarts||0)||window._motusPTT!==st0.turnKey)return; /* v396 PTT */ /* v391 retour avant : micro seulement a mon tour, apres les lettres */
+ const startRec=()=>{if(window._motusRec)return;if(!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='mini'&&ctl.kind==='motus'))return; /* v398 jamais de redemarrage dans un autre jeu */const st0=window._motusSt||{};if(!st0.myTurn||st0.done||Date.now()<(st0.turnStarts||0)||window._motusPTT!==st0.turnKey)return; /* v396 PTT */ /* v391 retour avant : micro seulement a mon tour, apres les lettres */
   const rec=new SR();window._motusRec=rec;window._motusRecManche=(window._motusSt||{}).id;window._motusRecBeat=Date.now();rec._motusStartedAt=Date.now();rec.onstart=()=>{window._motusRecBeat=Date.now();window._motusRecFails=0;try{vBar()}catch(e){}};setTimeout(()=>{if(window._motusRec===rec&&Date.now()-(window._motusRecBeat||0)>1700){try{rec.abort()}catch(e){}if(window._motusRec===rec)window._motusRec=null;window._motusRecFails=(window._motusRecFails||0)+1;const st5=window._motusSt||{};if(st5.myTurn&&!st5.done&&window._motusPTT===st5.turnKey&&window._motusRecFails<3)setTimeout(startRec,700);else if(window._motusRecFails>=3){window._motusPTT=null;const m3=document.getElementById('motusMic');if(m3&&m3.tagName==='BUTTON'){m3.textContent='🎤 APPUIE POUR PARLER';m3.classList.remove('on')}}}},1800); /* v397 pas de boucle : 2 relances max si demarrage mort, puis bouton a rappuyer */rec.lang='fr-FR';rec.continuous=true; /* v397 appui unique : reconnaissance continue tout le tour, plus de fin/redemarrage apres chaque phrase */rec.interimResults=true;rec.maxAlternatives=10; /* v393 alternatives vraiment utilisees */
   rec.onresult=e=>{window._motusRecBeat=Date.now();window._motusRecFails=0;const st=window._motusSt||{},b=buf();
    if(b.key!==st.turnKey){b.key=st.turnKey;b.finalTxt='';b.sent=false;b.wordCand='';clearTimeout(b.wordTimer);window._motusHeardTxt=''}
@@ -3892,11 +3900,11 @@ function motusMicAlways(){ /* v388 : micro TOUJOURS active pendant tout Motus (c
     else{/* v393 mot mal entendu (mauvaise longueur/premiere lettre) : on continue d'ecouter au lieu d'envoyer un invalide qui fait perdre le tour */}}};
   rec.onspeechstart=()=>{const st4=window._motusSt||{};if(st4.myTurn&&!st4.done)send({t:'press',b:0,speaking:true})}; /* v393 des qu'il parle, les 7 s s'arretent, avant meme la transcription */
   rec.onerror=e=>{const tk=document.getElementById('motusTalk');if(e&&e.error&&e.error!=='no-speech'&&e.error!=='aborted'&&tk)tk.textContent='🎤 Micro : '+e.error+' — reparle';if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){window._motusRec=null;window._motusPTT=null;const m2=document.getElementById('motusMic');if(m2){m2.textContent='🎤 Touche ici une fois pour autoriser le micro';m2.classList.remove('on');try{vBar()}catch(x){}}}};
-  rec.onend=()=>{if(window._motusRec===rec)window._motusRec=null;const st3=window._motusSt||{};if(st3.myTurn&&!st3.done&&window._motusPTT===st3.turnKey)setTimeout(startRec,Date.now()-(rec._motusStartedAt||0)<1500?900:200)}; /* v397 continu : onend seulement si navigateur coupe, relance espacee, jamais boucle active/desactive */
+  rec.onend=()=>{if(window._motusRec===rec)window._motusRec=null;const st3=window._motusSt||{};if(typeof ctl!=='undefined'&&ctl&&ctl.mode==='mini'&&ctl.kind==='motus'&&st3.myTurn&&!st3.done&&window._motusPTT===st3.turnKey)setTimeout(startRec,Date.now()-(rec._motusStartedAt||0)<1500?900:200)}; /* v397 continu : onend seulement si navigateur coupe, relance espacee, jamais boucle active/desactive */
   try{rec.start()}catch(e){window._motusRec=null;window._motusRecFails=(window._motusRecFails||0)+1;if(window._motusRecFails<3)setTimeout(startRec,700);else{window._motusPTT=null;const m4=document.getElementById('motusMic');if(m4&&m4.tagName==='BUTTON'){m4.textContent='🎤 APPUIE POUR PARLER';m4.classList.remove('on')}}}}; /* v397 */
  window._motusStartRec=startRec;startRec()}
 function mgRender(c){
- let h='';const k=ctl.kind;if(k!=='lettre'&&window._letRec){try{window._letRec.stop()}catch(e){}window._letRec=null}
+ let h='';const k=ctl.kind;if(k!=='motus'&&typeof motusStopAll==='function')motusStopAll(); /* v398 passage a un autre jeu : Motus arrete completement */if(k!=='lettre'&&window._letRec){try{window._letRec.stop()}catch(e){}window._letRec=null}
  const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'')+((k==='dames'||k==='echecs')?'|sel'+window._bsel:'')+(k==='qui'?'|qui'+(window._qui?window._qui.v:0):'')+(k==='mots'?'|mc'+(window._mc?window._mc.sel+'/'+window._mc.entry:''):'');
  if(c.dataset.mg===key&&c.firstChild)return; /* rien n'a changé : on ne reconstruit pas (saisie et animations conservées) */
  if(k==='bataille'){
