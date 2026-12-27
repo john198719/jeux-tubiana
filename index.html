@@ -1329,7 +1329,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v355';
+const APP_VER='Version 27/12 · v356';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1523,7 +1523,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v355'))return;sessionStorage.setItem('gj_sw_v355','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v356'))return;sessionStorage.setItem('gj_sw_v356','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -4961,10 +4961,10 @@ body.tb #stage .vsline,body.tb #stage .qtxt{display:none!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="p4"]::before{background-image:url(/illus-puissance4-v351.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="imit"]::before{background-image:url(/illus-imite-v351.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="draw"]::before{background-image:url(/illus-dessine-v351.jpg)}
-#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]::before{background-image:url(/illus-lettre-v351.jpg)}
-#wzpub .gjtiles .wtile.illus[data-pgame="mime"]::before{background-image:url(/illus-mime-v351.jpg)}
-#wzpub .gjtiles .wtile.illus[data-pgame="quidit"]::before{background-image:url(/illus-quidit-v351.jpg)}
-#wzpub .gjtiles .wtile.illus[data-pgame="chanson"]::before{background-image:url(/illus-chanson-v351.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]::before{background-image:url(/illus-lettre-v2-v351.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="mime"]::before{background-image:url(/illus-mime-v2-v351.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="quidit"]::before{background-image:url(/illus-quidit-v2-v351.jpg)}
+#wzpub .gjtiles .wtile.illus[data-pgame="chanson"]::before{background-image:url(/illus-chanson-v2-v351.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="quiz"]::before{background-image:url(/illus-quiz-v351.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="liste"]::before{background-image:url(/illus-liste-v351.jpg)}
 #wzpub .gjtiles .wtile.illus[data-pgame="blur"]::before{background-image:url(/illus-blur-v351.jpg)}
@@ -5749,7 +5749,7 @@ body.pub input::placeholder,.pubsheet input::placeholder,body.pub textarea::plac
 #wzpub .wtile[data-pgame="p4"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-puissance4-v351.jpg)}
 #wzpub .wtile[data-pgame="imit"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-imite-v351.jpg)}
 #wzpub .wtile[data-pgame="draw"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-dessine-v351.jpg)}
-#wzpub .wtile[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-lettre-v351.jpg)}
+#wzpub .wtile[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 38%,#000c),url(/illus-lettre-v2-v351.jpg)}
 #wzpub .wtile[data-pgame="qui"] .av,#wzpub .wtile[data-pgame="poker"] .av,
 #wzpub .wtile[data-pgame="grim"] .av,#wzpub .wtile[data-pgame="echecs"] .av,
 #wzpub .wtile[data-pgame="dames"] .av,#wzpub .wtile[data-pgame="bataille"] .av,
@@ -6336,7 +6336,7 @@ body.pub .btn:disabled{background:#D8CFC0!important;color:#57493A!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="memory"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-memory-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="nombre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-nombre-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="mots"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-mots-v351.jpg)!important}
-#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-lettre-v351.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]{background-image:linear-gradient(180deg,#0000 42%,#17142bd9),url(/illus-lettre-v2-v351.jpg)!important}
 </style>
 <style>
 #wzpub .gjtiles .wtile.illus{justify-content:flex-end!important;align-items:stretch!important;text-align:left!important;padding:8px!important;min-height:118px!important;overflow:hidden}
@@ -6580,10 +6580,10 @@ body.pub .btn.alt,#wzpub .wzprev{background:var(--gj-ivoire)!important;color:var
 #wzpub .gjtiles .wtile.illus[data-pgame="p4"]{background-image:url(/illus-puissance4-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="imit"]{background-image:url(/illus-imite-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="draw"]{background-image:url(/illus-dessine-v351.jpg)!important}
-#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]{background-image:url(/illus-lettre-v351.jpg)!important}
-#wzpub .gjtiles .wtile.illus[data-pgame="mime"]{background-image:url(/illus-mime-v351.jpg)!important}
-#wzpub .gjtiles .wtile.illus[data-pgame="quidit"]{background-image:url(/illus-quidit-v351.jpg)!important}
-#wzpub .gjtiles .wtile.illus[data-pgame="chanson"]{background-image:url(/illus-chanson-v351.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="lettre"]{background-image:url(/illus-lettre-v2-v351.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="mime"]{background-image:url(/illus-mime-v2-v351.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="quidit"]{background-image:url(/illus-quidit-v2-v351.jpg)!important}
+#wzpub .gjtiles .wtile.illus[data-pgame="chanson"]{background-image:url(/illus-chanson-v2-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="quiz"]{background-image:url(/illus-quiz-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="liste"]{background-image:url(/illus-liste-v351.jpg)!important}
 #wzpub .gjtiles .wtile.illus[data-pgame="blur"]{background-image:url(/illus-blur-v351.jpg)!important}
