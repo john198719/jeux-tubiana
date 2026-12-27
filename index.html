@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v386';
+const APP_VER='Version 27/12 · v387';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -3353,7 +3353,7 @@ function mediaCutAll(){try{micManualCut()}catch(e){}
  try{if(window.__tstStopAll)window.__tstStopAll()}catch(e){}
  try{stopRec()}catch(e){}}
 setInterval(()=>{try{
- if(window._motusTurnActive===false&&!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus')){window._motusTurnActive=true;window._motusMicState=null;if(voiceOn&&micWant&&!micManualOff){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&typeof vOpen==='function')vOpen()}} /* v379 sortie Motus : micro salon restaure */
+ if(window._motusTurnActive===false&&!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus')){window._motusTurnActive=true;window._motusMicState=null;if(window._motusRec){try{window._motusRec.stop()}catch(e){}window._motusRec=null} /* v387 sortie Motus : reconnaissance arretee, micro salon restaure */if(voiceOn&&micWant&&!micManualOff){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&typeof vOpen==='function')vOpen()}} /* v379 sortie Motus : micro salon restaure */
  const micOn=micStreamOn(),camOn=typeof grLive==='function'&&grLive();
  if(micOn&&!mediaMicAllowed()){if(space==='public')send({t:'pubMic',on:false});micSoftCut()}
  /* Caméra Grimace : elle peut suspendre l'audio ou tuer la piste micro sur
@@ -3856,6 +3856,38 @@ function nvHtml(){
   +(ctl.reveal?'':'<div class="nv-foot"><button class="nv-peek" data-nv="peek">'+(showRadar?nvMini(ctl.mine,ctl.inc,ctl.lost)+'Ma flotte':nvMini([],ctl.shots,ctl.sunk)+'Mon radar')+'</button><div class="nv-count">💀 Coulés ennemis : '+ctl.sunk.length+'/4'+nvDots(ctl.fleet,ctl.hitsFoe)+'💀 Mes coulés : '+ctl.lost.length+'/4'+nvDots(ctl.fleet,ctl.hitsMe)+'</div></div>')
   +(ctl.reveal?'<div class="nv-acts"><button data-b="0" class="ok">SUIVANT ▶</button></div>':'<div class="mgbar'+(ctl.turn?'':' off')+'">'+(ctl.turn?'<i style="animation-duration:'+ctl.secs+'s"></i>':'')+'</div>')+'</div>';
 }
+function motusMicAlways(){ /* v387 : micro TOUJOURS active pendant tout Motus (config, tours des autres, fin de manche), plus d'activation/desactivation a chaque tour. La reconnaissance reste ouverte en continu ; seuls l'envoi du mot et le ping "je parle" sont limites a mon tour, apres l'affichage des lettres. Le flux micro salon reste ferme pendant tout le jeu (conflit Android v382), restaure a la sortie du jeu. */
+ try{window._motusTurnActive=false;micManualOff=false;micAutoFailed=false;micWant=true;
+  try{if(vStream||vProc)vClose(true);if(imS){imS.getTracks().forEach(t=>t.stop());imS=null}}catch(e){}
+  if(window._motusMicState!==1){window._motusMicState=1;if(space==='public')send({t:'pubMic',on:true})}
+  try{vBar()}catch(e){}}catch(e){}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){const tk=document.getElementById('motusTalk');if(tk)tk.textContent='🎤 Voix non dispo sur ce navigateur.';return}
+ if(window._motusRec)return;
+ const NAMES={a:'a',efe:'f',ele:'l',eme:'m',ene:'n',ere:'r',zede:'z',double:'w',bé:'b',be:'b',cé:'c',ce:'c',dé:'d',de:'d',e:'e',èfe:'f',ef:'f',gé:'g',ge:'g',ache:'h',hache:'h',i:'i',ji:'j',ka:'k',èle:'l',el:'l',ème:'m',em:'m',ène:'n',en:'n',o:'o',pé:'p',pe:'p',cul:'q',cu:'q',ère:'r',er:'r',esse:'s',es:'s',té:'t',te:'t',u:'u',vé:'v',ve:'v',doublevé:'w',ixe:'x',ix:'x',igrec:'y',zède:'z',zed:'z'};
+ const buf=()=>window._motusBuf||(window._motusBuf={key:'',finalTxt:'',sent:false,lastPing:0,wordCand:'',wordTimer:null});
+ const parse=(txt,len)=>{const norm=txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s-]/g,' ');const toks=norm.split(/[\s-]+/).filter(Boolean);
+  const spelled=toks.map(t=>NAMES[t]||(t.length===1?t:'')).filter(Boolean).join('');
+  if(spelled.length===len)return spelled;
+  const words=toks.filter(t=>t.length===len);return words.length?words[words.length-1]:(spelled.length>len?spelled.slice(-len):'')};
+ const submit=v=>{v=(v||'').trim();if(!v)return;try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
+ const startRec=()=>{if(window._motusRec)return;if(!(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus'))return;
+  const rec=new SR();window._motusRec=rec;rec.lang='fr-FR';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=5; /* v382 non-continu + redemarrage : fiable Android, v387 redemarre toujours pendant Motus */
+  rec.onresult=e=>{const st=window._motusSt||{},b=buf();
+   if(b.key!==st.turnKey){b.key=st.turnKey;b.finalTxt='';b.sent=false;b.wordCand='';clearTimeout(b.wordTimer);window._motusHeardTxt=''}
+   if(!st.myTurn||st.done||Date.now()<(st.turnStarts||0)){b.finalTxt='';return} /* micro ouvert, mais on n'ecoute le mot qu'a mon tour, apres les lettres */
+   let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)b.finalTxt+=e.results[i][0].transcript+' ';else interim+=e.results[i][0].transcript}
+   const heard=(b.finalTxt+interim).trim();const tk=document.getElementById('motusTalk');if(heard){window._motusHeardTxt='🎤 Entendu : '+heard;if(tk)tk.textContent=window._motusHeardTxt}
+   const now=Date.now();if(heard&&now-b.lastPing>800){b.lastPing=now;send({t:'press',b:0,speaking:true})} /* il parle : 7 s arretees, 10 s pour epeler */
+   const len=st.len||5,w=parse(heard,len);
+   if(!b.sent&&e.results[e.results.length-1].isFinal){const norm=heard.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s-]/g,' ');const toks=norm.split(/[\s-]+/).filter(Boolean);const spelled=toks.map(x=>NAMES[x]||(x.length===1?x:'')).filter(Boolean).join('');
+    if(spelled.length===len){b.sent=true;clearTimeout(b.wordTimer);window._motusHeardTxt='✔ '+spelled.toUpperCase().split('').join('-');const t2=document.getElementById('motusTalk');if(t2)t2.textContent=window._motusHeardTxt;submit(spelled)}
+    else if(w){b.wordCand=w;clearTimeout(b.wordTimer);b.wordTimer=setTimeout(()=>{const st2=window._motusSt||{};if(!b.sent&&st2.myTurn&&st2.turnKey===b.key){b.sent=true;submit(b.wordCand)}},3000)}
+    else{const cand=spelled.length>=3?spelled:(toks.find(x=>x.length>=3)||'');if(cand){b.wordCand=cand;clearTimeout(b.wordTimer);b.wordTimer=setTimeout(()=>{const st2=window._motusSt||{};if(!b.sent&&st2.myTurn&&st2.turnKey===b.key){b.sent=true;submit(b.wordCand)}},3000)}}}};
+  rec.onerror=e=>{const tk=document.getElementById('motusTalk');if(e&&e.error&&e.error!=='no-speech'&&e.error!=='aborted'&&tk)tk.textContent='🎤 Micro : '+e.error+' — reparle';if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){window._motusRec=null;const m2=document.getElementById('motusMic');if(m2){m2.textContent='🎤 Touche ici une fois pour autoriser le micro';m2.onclick=()=>{m2.onclick=null;m2.textContent='🔴 Micro activé';startRec()}}}};
+  rec.onend=()=>{if(window._motusRec===rec)window._motusRec=null;if(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus')setTimeout(startRec,200)}; /* v387 : jamais coupe pendant Motus, redemarrage immediat */
+  try{rec.start()}catch(e){window._motusRec=null;setTimeout(startRec,600)}};
+ window._motusStartRec=startRec;startRec()}
 function mgRender(c){
  let h='';const k=ctl.kind;if(k!=='lettre'&&window._letRec){try{window._letRec.stop()}catch(e){}window._letRec=null}
  const key=JSON.stringify(ctl)+(k==='nombre'?JSON.stringify(nbSt):'')+(k==='bataille'?JSON.stringify([nvP&&nvP.ships,nvP&&nvP.sel,nvP&&nvP.sent,nvPeek]):'')+((k==='dames'||k==='echecs')?'|sel'+window._bsel:'')+(k==='qui'?'|qui'+(window._qui?window._qui.v:0):'')+(k==='mots'?'|mc'+(window._mc?window._mc.sel+'/'+window._mc.entry:''):'');
@@ -3897,59 +3929,24 @@ function mgRender(c){
   guesses.forEach(g=>g.colors.forEach((c,i)=>{if(c==='r')reds[i]=g.w[i].toUpperCase()}));
   const revealKey=ctl.id+'/'+guesses.length,doReveal=guesses.length&&!(guesses[guesses.length-1]||{}).invalid&&window._motusReveal!==revealKey; /* v386 mot invalide : pas d'attente d'affichage, au suivant direct */
   for(let r=0;r<6;r++){const g=guesses[r];let cells='';for(let c=0;c<(ctl.len||5);c++){const isLast=g&&r===guesses.length-1;const ch=g?g.w[c].toUpperCase():(r===guesses.length&&(c===0||reds[c])?(reds[c]||ctl.first):'·'),col=g?g.colors[c]:(r===guesses.length&&reds[c]?'r':'');cells+='<span class="motus-cell '+(col==='r'?'red':col==='j'?'yellow':col==='b'?'blue':'')+(isLast&&doReveal?' motus-reveal':'')+'"'+(isLast&&doReveal?' style="animation-delay:'+(c*0.45)+'s" data-mfx="'+col+'"':'')+'>'+esc(ch)+'</span>'}rows.push('<div class="motus-row">'+cells+'</div>')}
-  if(ctl.id==='motuscfg'){h='<div class="motus-ctl"><div class="motus-enonce">🔴 MOTUS<br><small>'+(ctl.config?'À toi de choisir':'⏳ '+esc(ctl.hostName||'L’hôte')+' choisit…')+'</small></div>'+(ctl.config?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+[['facile','🟢 Facile'],['moyen','🟡 Moyen'],['difficile','🔴 Difficile'],['melange','🎲 Mélangé']].map(d=>'<button data-mdiff="'+d[0]+'" style="padding:14px;border:0;border-radius:14px;background:#123a9e;color:#fff;font-size:18px;font-weight:900">'+d[1]+'</button>').join('')+'</div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px">'+[5,6,7,8,9].map(n=>'<button data-mlet="'+n+'" style="width:52px;height:52px;border:0;border-radius:50%;background:#ffd400;color:#111;font-size:20px;font-weight:900">'+n+'</button>').join('')+'</div><div id="motusCfgMsg" class="motus-talk"></div>':'')+'</div>';
-   setTimeout(()=>{let d='melange';document.querySelectorAll('[data-mdiff]').forEach(b=>b.onclick=()=>{d=b.dataset.mdiff;document.querySelectorAll('[data-mdiff]').forEach(x=>x.style.outline=x===b?'3px solid #ffd400':'');const m=document.getElementById('motusCfgMsg');if(m)m.textContent=''});document.querySelectorAll('[data-mlet]').forEach(b=>b.onclick=()=>send({t:'press',b:0,diff:d,nlet:+b.dataset.mlet}))},0);
+  if(ctl.id==='motuscfg'){h='<div class="motus-ctl"><div class="motus-enonce">🔴 MOTUS<br><small>'+(ctl.config?'À toi de choisir':'⏳ '+esc(ctl.hostName||'L’hôte')+' choisit…')+'</small></div>'+(ctl.config?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+[['facile','🟢 Facile'],['moyen','🟡 Moyen'],['difficile','🔴 Difficile'],['melange','🎲 Mélangé']].map(d=>'<button data-mdiff="'+d[0]+'" style="padding:14px;border:0;border-radius:14px;background:#123a9e;color:#fff;font-size:18px;font-weight:900">'+d[1]+'</button>').join('')+'</div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px">'+[5,6,7,8,9].map(n=>'<button data-mlet="'+n+'" style="width:52px;height:52px;border:0;border-radius:50%;background:#ffd400;color:#111;font-size:20px;font-weight:900">'+n+'</button>').join('')+'</div><div id="motusCfgMsg" class="motus-talk"></div>':'')+'<div id="motusMic" class="motus-mic">🔴 Micro activé</div></div>';
+   setTimeout(()=>{window._motusSt={myTurn:false,done:false,turnKey:'cfg',len:0,turnStarts:0};motusMicAlways();let d='melange';document.querySelectorAll('[data-mdiff]').forEach(b=>b.onclick=()=>{d=b.dataset.mdiff;document.querySelectorAll('[data-mdiff]').forEach(x=>x.style.outline=x===b?'3px solid #ffd400':'');const m=document.getElementById('motusCfgMsg');if(m)m.textContent=''});document.querySelectorAll('[data-mlet]').forEach(b=>b.onclick=()=>send({t:'press',b:0,diff:d,nlet:+b.dataset.mlet}))},0);
   }else{
   const myTurn=!!ctl.turn&&!ctl.done;
-  if(ctl.done){try{window._motusTurnActive=true;window._motusMicState=null;if(voiceOn&&micWant&&!micManualOff){vMic=true;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=true)}catch(e){}if(space==='public')send({t:'pubMic',on:true});if(!vProc&&!vOpening)vOpen()}}catch(e){}}
+  window._motusSt={myTurn:myTurn,done:!!ctl.done,turnKey:ctl.id+'/'+guesses.length+'/'+(ctl.turnName||''),len:ctl.len||5,turnStarts:ctl.turnStarts||0}; /* v387 etat lu par le micro toujours actif */
   const _tl=(lanes||[]).find(l=>myTurn?l.i===you:(l.name||'')===(ctl.turnName||''))||(lanes||[])[you]||{};
   const _tphoto=_tl.photo||(space==='family'&&_tl.id?src(_tl.id):'');
   const _revealWait=Math.max(0,(ctl.turnStarts||0)-Date.now());
   const motusPlayers=ctl.done?'':'<div class="turnb motus-turnb" id="motusTurnB" style="--c:'+esc(_tl.color||'#ffd400')+(_revealWait>0?';visibility:hidden':'')+'">'+(_tphoto?'<img src="'+esc(_tphoto)+'" alt="">':'<span class="motus-turnemo">'+esc(_tl.avatar||'🦊')+'</span>')+'<span>'+(myTurn?'⭐ C’est à toi, '+esc(ctl.turnName||_tl.name||'')+' !':'⭐ C’est à '+esc(ctl.turnName||_tl.name||'…')+' !')+'</span></div>';
   if(_revealWait>0)setTimeout(()=>{const tb=document.getElementById('motusTurnB');if(tb)tb.style.visibility=''},_revealWait); /* v383 C'est a toi apres toutes les lettres affichees */
-  h='<div class="motus-ctl">'+motusPlayers+(ctl.done?'':'<div class="motus-gauge"><i id="motusGauge"></i><span id="motusSecs">7</span></div>')+'<div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?(ctl.winName?'<div class="cmsg motus-bravo" id="motusBravo" style="visibility:'+(window._motusBravo===revealKey+'/'+ctl.winName?'visible':'hidden')+'">🎉 Bravo, '+esc(ctl.winName)+' a gagné !'+(ctl.winGain?'<br><small>+'+ctl.winGain+' pts</small>':'')+'</div>':'<div class="cmsg">💀 Manche terminée</div>'):(myTurn?'<div id="motusMic" class="motus-mic">🔴 Je t’écoute… dis ton mot, puis épelle-le</div>':'')+'<div id="motusTalk" class="motus-talk">'+esc(window._motusHeardTxt||'')+'</div>')+'</div>';
+  h='<div class="motus-ctl">'+motusPlayers+(ctl.done?'':'<div class="motus-gauge"><i id="motusGauge"></i><span id="motusSecs">7</span></div>')+'<div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?(ctl.winName?'<div class="cmsg motus-bravo" id="motusBravo" style="visibility:'+(window._motusBravo===revealKey+'/'+ctl.winName?'visible':'hidden')+'">🎉 Bravo, '+esc(ctl.winName)+' a gagné !'+(ctl.winGain?'<br><small>+'+ctl.winGain+' pts</small>':'')+'</div>':'<div class="cmsg">💀 Manche terminée</div>')+'<div id="motusMic" class="motus-mic">🔴 Micro activé</div>':'<div id="motusMic" class="motus-mic">'+(myTurn?'🔴 Je t’écoute… dis ton mot, puis épelle-le':'🔴 Micro activé')+'</div>'+'<div id="motusTalk" class="motus-talk">'+esc(window._motusHeardTxt||'')+'</div>')+'</div>';
   setTimeout(()=>{const mg=document.getElementById('motusGauge'),ms=document.getElementById('motusSecs');if(mg&&ctl.turnEnds){const upd=()=>{const wait=Math.max(0,(ctl.turnStarts||0)-Date.now()),r=wait>0?(ctl.gaugeMs||7000):Math.max(0,ctl.turnEnds-Date.now());mg.style.width=Math.min(100,r/((ctl.gaugeMs||7000)/100))+'%';mg.style.background=wait>0?'#ffd400':r<2500?'#e11d2e':'#ffd400';if(ms)ms.textContent=Math.ceil(r/1000)};upd();clearInterval(window._motusGaugeT);window._motusGaugeT=setInterval(upd,100)}const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo'),mic=document.getElementById('motusMic'),talk=document.getElementById('motusTalk');
    const submit=v=>{v=(v||'').trim();if(!v)return;if(inp)inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};
    if(go)go.onclick=()=>submit(inp&&inp.value);if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit(inp.value)};
    if(doReveal){window._motusReveal=revealKey;document.querySelectorAll('.motus-reveal').forEach((el,i)=>setTimeout(()=>{const f=el.dataset.mfx==='r'?'rouge':el.dataset.mfx==='j'?'jaune':'bleue';try{new Audio('/snd/motus-'+f+'.mp3').play()}catch(e){}},i*450))}
    if(ctl.fx&&window._motusFx!==ctl.id+'/'+ctl.fxn+'/'+ctl.fx){window._motusFx=ctl.id+'/'+ctl.fxn+'/'+ctl.fx;const _fx=ctl.fx;setTimeout(()=>{try{new Audio('/snd/motus-'+_fx+'.mp3').play()}catch(e){}},_fx==='trouve'?(ctl.len||5)*450+600:0)} /* v384 son trouve apres toutes les lettres rouges */
    if(ctl.done&&ctl.winName&&window._motusBravo!==revealKey+'/'+ctl.winName)setTimeout(()=>{window._motusBravo=revealKey+'/'+ctl.winName;const bv=document.getElementById('motusBravo');if(bv)bv.style.visibility='visible'},doReveal?(ctl.len||5)*450+600:0); /* v384 Bravo seulement apres toutes les lettres rouges affichees */
-   /* v379 : son/micro salon actif seulement pour celui qui parle, coupe pour les autres */
-   try{const _on=!!myTurn;window._motusTurnActive=_on; /* v382 micro active par defaut a mon tour, desactive aux autres */
-    if(_on){micManualOff=false;micAutoFailed=false;micWant=true;
-     /* v382 conflit Android : micro salon getUserMedia arrete pendant mon tour, reconnaissance vocale seule sur le micro */
-     try{if(vStream||vProc)vClose(true);if(imS){imS.getTracks().forEach(t=>t.stop());imS=null}}catch(e){}
-     if(window._motusMicState!==1){window._motusMicState=1;if(space==='public')send({t:'pubMic',on:true})}}
-    else{vMic=false;vSpeaking=false;try{(vStream||imS)&&((vStream||imS).getAudioTracks()||[]).forEach(t=>t.enabled=false)}catch(e){}
-     if(window._motusMicState!==0){window._motusMicState=0;if(space==='public')send({t:'pubMic',on:false})}}
-    try{vBar()}catch(e){}}catch(e){}
-   /* v373 : micro toujours ouvert pendant mon tour, sans bouton ; coupe seulement si son du salon desactive en haut (voiceOn) */
-   const turnKey=ctl.id+'/'+guesses.length+'/'+(ctl.turnName||'');
-   if(!myTurn){if(window._motusRec){try{window._motusRec.stop()}catch(e){}window._motusRec=null}return}
-   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-   if(!SR){if(talk)talk.textContent='🎤 Voix non dispo sur ce navigateur.';return}
-   if(window._motusRec&&window._motusTurnKey===turnKey)return;
-   if(window._motusRec){try{window._motusRec.stop()}catch(e){}}
-   window._motusTurnKey=turnKey;window._motusHeardTxt='';let sent=false,lastPing=0,finalTxt='',wordCand='',wordTimer=null;
-   const NAMES={a:'a',efe:'f',ele:'l',eme:'m',ene:'n',ere:'r',zede:'z',double:'w',bé:'b',be:'b',cé:'c',ce:'c',dé:'d',de:'d',e:'e',èfe:'f',ef:'f',gé:'g',ge:'g',ache:'h',hache:'h',i:'i',ji:'j',ka:'k',èle:'l',el:'l',ème:'m',em:'m',ène:'n',en:'n',o:'o',pé:'p',pe:'p',cul:'q',cu:'q',ère:'r',er:'r',esse:'s',es:'s',té:'t',te:'t',u:'u',vé:'v',ve:'v',doublevé:'w',ixe:'x',ix:'x',igrec:'y',zède:'z',zed:'z'};
-   const parse=txt=>{const norm=txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s-]/g,' ');const toks=norm.split(/[\s-]+/).filter(Boolean);
-    const spelled=toks.map(t=>NAMES[t]||(t.length===1?t:'')).filter(Boolean).join('');
-    if(spelled.length===(ctl.len||0))return spelled;
-    const words=toks.filter(t=>t.length===(ctl.len||0));return words.length?words[words.length-1]:(spelled.length>(ctl.len||0)?spelled.slice(-(ctl.len||0)):'')};
-   const startRec=()=>{if(sent||window._motusTurnKey!==turnKey)return;const rec=new SR();window._motusRec=rec;rec.lang='fr-FR';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=5; /* v382 non-continu + redemarrage : fiable Android */
-    rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+' ';else interim+=e.results[i][0].transcript}
-     const heard=(finalTxt+interim).trim();const tk=document.getElementById('motusTalk');if(heard){window._motusHeardTxt='🎤 Entendu : '+heard;if(tk)tk.textContent=window._motusHeardTxt}
-     const now=Date.now();if(heard&&now-lastPing>800){lastPing=now;send({t:'press',b:0,speaking:true})} /* il parle : 7 s arretees, 10 s pour epeler */
-     const w=parse(heard);
-     if(!sent&&e.results[e.results.length-1].isFinal){const norm=heard.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s-]/g,' ');const toks=norm.split(/[\s-]+/).filter(Boolean);const spelled=toks.map(x=>NAMES[x]||(x.length===1?x:'')).filter(Boolean).join('');
-      /* v382 : mot dit seul = on attend l'epellation 3 s ; epellation complete = envoi direct */
-      if(spelled.length===(ctl.len||0)){sent=true;clearTimeout(wordTimer);window._motusHeardTxt='✔ '+spelled.toUpperCase().split('').join('-');const t2=document.getElementById('motusTalk');if(t2)t2.textContent=window._motusHeardTxt;submit(spelled)}
-      else if(w){wordCand=w;clearTimeout(wordTimer);wordTimer=setTimeout(()=>{if(!sent&&window._motusTurnKey===turnKey){sent=true;submit(wordCand)}},3000)}
-      else{const cand=spelled.length>=3?spelled:(toks.find(x=>x.length>=3)||'');if(cand){wordCand=cand;clearTimeout(wordTimer);wordTimer=setTimeout(()=>{if(!sent&&window._motusTurnKey===turnKey){sent=true;submit(wordCand)}},3000)}}}};
-    rec.onerror=e=>{const tk=document.getElementById('motusTalk');if(e&&e.error&&e.error!=='no-speech'&&e.error!=='aborted'&&tk)tk.textContent='🎤 Micro : '+e.error+' — reparle';if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){window._motusRec=null;const m2=document.getElementById('motusMic');if(m2){m2.textContent='🎤 Touche ici une fois pour autoriser le micro';m2.onclick=()=>{m2.onclick=null;m2.textContent='🔴 Je t’écoute…';startRec()}}}};
-    rec.onend=()=>{if(window._motusRec===rec)window._motusRec=null;if(!sent&&window._motusTurnKey===turnKey&&document.getElementById('motusMic'))setTimeout(startRec,200)};
-    try{rec.start()}catch(e){window._motusRec=null;setTimeout(()=>{if(document.getElementById('motusMic'))startRec()},600)}};
-   const _wait=Math.max(0,(ctl.turnStarts||0)-Date.now());if(_wait)setTimeout(()=>{if(window._motusTurnKey===turnKey&&document.getElementById('motusMic'))startRec()},_wait);else startRec(); /* v381 micro apres affichage des lettres */
+   motusMicAlways(); /* v387 micro toujours active pendant tout Motus, plus de galere activer/desactiver a chaque tour */
   },0);
   }
  }else if(k==='bac'){
@@ -4722,7 +4719,7 @@ function vBar(){
  const micOk=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
  mb.disabled=!micOk;
  if(!micOk){mb.textContent='🎤 Ton micro : indisponible';mb.className='pt mute'}
- else if(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus'&&window._motusTurnActive===false){mb.textContent='🔇 Ton micro : coupé, pas ton tour';mb.className='pt mute'}
+ else if(typeof ctl!=='undefined'&&ctl&&ctl.mode==='motus'&&window._motusTurnActive===false){mb.textContent='🎤 Ton micro : ACTIVÉ';mb.className='pt live'}
  else if(micManualOff){mb.textContent='🔇 Ton micro : COUPÉ';mb.className='pt mute'}
  else if(vStream&&vMic){mb.textContent='🎤 Ton micro : ACTIVÉ';mb.className='pt live'+(vSpeaking?' talk':'')}
  else if(micWant||vOpening){mb.textContent='🎤 Ton micro : …';mb.className='pt off'}
