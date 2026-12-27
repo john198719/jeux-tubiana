@@ -1342,7 +1342,17 @@ async function adminHttp(req, res, u) {
   }
   if (u === '/admin/api/accounts') {
     const q = (qs.get('q') || '').toLowerCase();
-    const arr = [...accounts.values()].filter(a => !q || a.email.includes(q) || (a.name || '').toLowerCase().includes(q)).map(a => ({ email: a.email, name: a.name, created: a.created, method: a.method, lastActivity: a.lastActivity, premium: !!a.premium, credits: a.credits | 0, freeCredits: a.freeCredits | 0, paidCredits: a.paidCredits | 0, jeux: (a.games || []).length, achats: GJ.orders.filter(o => o.email === a.email).length, suspendu: !!(a.suspendedUntil > Date.now()) }));
+    const unitNames = { 'lettre-en-folie': 'Le plus de mots', 'mime-express': 'Mime express', 'qui-a-dit-ca': 'Qui a dit ça ?', 'chanson-fredonnee': 'Chanson fredonnée', motus: 'Motus', 'petit-bac': 'Petit Bac' };
+    const arr = [...accounts.values()].filter(a => !q || a.email.includes(q) || (a.name || '').toLowerCase().includes(q)).map(a => { const ords = GJ.orders.filter(o => o.email === a.email); const led = (GJ.market && GJ.market.sales) ? creatorLedger(a.email) : { due: 0, paidOut: 0, sales: 0 };
+      return { email: a.email, name: a.name, created: a.created, method: a.method, lastActivity: a.lastActivity, premium: !!a.premium, isAdmin: isAdminAcc(a),
+        credits: a.credits | 0, freeCredits: a.freeCredits | 0, paidCredits: a.paidCredits | 0,
+        tokensRecus: (a.ledger || []).filter(l => l.delta > 0).reduce((n, l) => n + l.delta, 0), tokensUtilises: (a.ledger || []).filter(l => l.delta < 0).reduce((n, l) => n - l.delta, 0),
+        jeux: (a.games || []).length, creations: (a.games || []).map(g => g.title || 'Jeu sans titre').slice(0, 6), versions: (a.versions || []).length,
+        achats: ords.length, paiementsTotal: ords.filter(o => o.applied).reduce((n, o) => n + (o.amount || 0) - (o.refund || 0), 0), dernierPaiement: ords.length ? Math.max(...ords.map(o => o.at || 0)) : 0,
+        debloques: (a.licences || []).map(id => unitNames[id] || ((GJ.market && GJ.market.listings.find(l => l.id === id)) || {}).title || id),
+        duCreateur: led.due | 0, verseCreateur: led.paidOut | 0, ventesCreateur: led.sales | 0,
+        vendeur: ((GJ.market && GJ.market.sellers && GJ.market.sellers[a.email]) || {}).status || '',
+        suspendu: !!(a.suspendedUntil > Date.now()) }; });
     return jsonRes(res, 200, { ok: true, accounts: arr.slice(0, 200) });
   }
   if (u === '/admin/api/account') {
@@ -1456,6 +1466,18 @@ h2{font-size:21px;font-weight:900;margin:26px 0 12px}
 .btn.ghost{background:#F3E7C8;color:#5C4B33}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .empty{color:#776857;font-weight:600;padding:8px 0}
+.strip{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 6px}.strip span{background:#FFFBF1;border:2px solid #E8D9B8;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px}
+.users{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.user{background:#FFFBF1;border:2px solid #E8D9B8;border-radius:22px;padding:18px}
+.uhead{display:flex;gap:12px;align-items:center}.uava{width:52px;height:52px;border-radius:50%;background:#2F5D46;color:#FFF8E7;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
+.uhead b{font-size:18px;display:block}.uhead small{color:#776857;font-weight:600;word-break:break-all}
+.ustats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.ustat{background:#F6EBCE;border-radius:16px;padding:12px}.ustat .lab{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#776857}
+.ustat .val{font-size:23px;font-weight:900;margin:2px 0}.ustat small{color:#776857;font-weight:600}
+.gauge{height:9px;background:#E8D9B8;border-radius:99px;overflow:hidden;margin-top:7px}.gauge i{display:block;height:100%;background:#2F5D46;border-radius:99px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chip{background:#DDEBD9;color:#2F5D46;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800}
+.chip.prem{background:#A8431F;color:#fff}.chip.none{background:#F0E2C2;color:#776857}
+.uparams{color:#776857;font-weight:600;font-size:13px;margin:10px 0;line-height:1.55}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#241B12;color:#FFF3D6;border-radius:999px;display:flex;gap:4px;padding:7px;box-shadow:0 10px 30px rgba(36,27,18,.35);z-index:5}
 nav a{color:#FFF3D6;text-decoration:none;font-weight:800;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer}
 nav a.on{background:#A8431F;color:#fff}
@@ -1523,6 +1545,7 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
   +'<div class="kpi"><div class="lab">Comptes</div><div class="val">'+D.ov.comptes.total+'</div><div class="det">+'+D.ov.comptes.nouveaux7j+' cette semaine</div></div>'
   +'<div class="kpi"><div class="lab">Jeux créés</div><div class="val">'+D.games.length+'</div><div class="det">par les utilisateurs</div></div>'
   +'<div class="kpi alert"><div class="lab">À payer aux créateurs</div><div class="val">'+eur(du)+'</div><div class="det">'+p.payer.length+' virement'+(p.payer.length>1?'s':'')+', '+prochaine+'</div></div></div>'
+  +'<div class="strip"><span>👥 '+D.accounts.length+' utilisateurs</span><span>⭐ '+D.accounts.filter(a=>a.premium).length+' premium débloqués</span><span>🎮 '+D.accounts.reduce((n,a)=>n+(a.debloques?a.debloques.length:0),0)+' jeux à l’unité débloqués</span><span>✨ '+D.accounts.reduce((n,a)=>n+(a.credits||0),0).toLocaleString('fr-FR')+' tokens restants</span><span>🎨 '+D.accounts.reduce((n,a)=>n+(a.jeux||0)+(a.versions||0),0)+' créations</span><span>💶 '+eur(du)+' dus aux créateurs</span></div>'
   +'<h2>À faire maintenant</h2><div class="actions">'
   +'<button class="act" data-goto="traiter"><span class="n'+(p.jeux.length?'':' zero')+'">'+p.jeux.length+'</span><b>Valider des jeux</b><span>En attente de ton accord</span></button>'
   +'<button class="act" data-goto="traiter"><span class="n'+(p.payer.length?'':' zero')+'">'+p.payer.length+'</span><b>Payer un créateur</b><span>'+eur(du)+' · '+prochaine+'</span></button>'
@@ -1542,7 +1565,19 @@ function render(){if(!D)return;const p=pending(),todo=totalTodo();
   +card('Versements faits aux créateurs',D.payouts.map(x=>'<div class="row"><div><b>'+esc(x.email)+'</b><small>'+quand(x.paidAt||x.at)+(x.reference?' · référence '+esc(x.reference):'')+'</small></div><div class="price">'+eur(x.amount)+'</div></div>'),'Aucun versement pour le moment.');
  }
  if(tab==='comptes'){
-  h=card('Comptes ('+D.accounts.length+')',D.accounts.filter(a=>matchQ(a.email+' '+(a.name||''))).map(a=>'<div class="row"><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+' · inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+' · '+a.jeux+' jeu(x) · '+a.achats+' achat(s)</small>'+(a.premium?'<span class="pill ok">Premium</span> ':'')+(a.suspendu?'<span class="pill late">Suspendu</span>':'')+'</div><div class="price">'+a.credits+'<small>tokens IA</small></div><div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button><button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>'+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'),'Aucun compte.');
+  const us=D.accounts.filter(a=>matchQ(a.email+' '+(a.name||'')+' '+(a.debloques||[]).join(' ')));
+  h='<h2>Utilisateurs ('+us.length+')</h2>'+(us.length?'<div class="users">'+us.map(a=>{const totTok=(a.credits||0)+(a.tokensUtilises||0);const pct=totTok?Math.max(2,Math.round(100*(a.credits||0)/totTok)):0;
+   return '<div class="user"><div class="uhead"><div class="uava">'+esc(String(a.name||a.email||'?').trim().charAt(0).toUpperCase())+'</div><div><b>'+esc(a.name||a.email)+'</b><small>'+esc(a.email)+'</small></div></div>'
+   +'<div class="chips">'+(a.premium?'<span class="chip prem">⭐ Premium débloqué</span>':'<span class="chip none">Gratuit</span>')+(a.debloques||[]).map(d=>'<span class="chip">🎮 '+esc(d)+'</span>').join('')+(a.vendeur?'<span class="chip">🛍️ Vendeur '+esc(a.vendeur)+'</span>':'')+(a.suspendu?'<span class="chip" style="background:#F8D7CE;color:#9C3320">Suspendu</span>':'')+'</div>'
+   +'<div class="ustats">'
+   +'<div class="ustat"><div class="lab">💳 Paiements</div><div class="val">'+eur(a.paiementsTotal||0)+'</div><small>'+(a.achats||0)+' achat(s)'+(a.dernierPaiement?' · dernier '+quand(a.dernierPaiement):'')+'</small></div>'
+   +'<div class="ustat"><div class="lab">✨ Tokens restants</div><div class="val">'+(a.credits||0).toLocaleString('fr-FR')+'</div><small>'+(a.tokensUtilises||0).toLocaleString('fr-FR')+' utilisés</small><div class="gauge"><i style="width:'+pct+'%"></i></div></div>'
+   +'<div class="ustat"><div class="lab">🎨 Créations</div><div class="val">'+((a.jeux||0)+(a.versions||0))+'</div><small>'+(a.jeux||0)+' jeu(x) · '+(a.versions||0)+' version(s) Studio</small></div>'
+   +'<div class="ustat"><div class="lab">💶 Dû créateur</div><div class="val">'+eur(a.duCreateur||0)+'</div><small>'+(a.ventesCreateur||0)+' vente(s) · déjà versé '+eur(a.verseCreateur||0)+'</small></div>'
+   +'</div>'
+   +((a.creations&&a.creations.length)?'<div class="uparams">🎲 '+a.creations.map(esc).join(' · ')+'</div>':'')
+   +'<div class="uparams">⚙️ Paramètres : '+(a.method?esc(a.method)+' · ':'')+'inscrit le '+new Date(a.created).toLocaleDateString('fr-FR')+(a.lastActivity?' · dernière activité '+quand(a.lastActivity):'')+'</div>'
+   +'<div class="btns"><button class="btn ghost" data-act="credit" data-email="'+esc(a.email)+'">+1 000 tokens</button>'+(a.premium?'':'<button class="btn ghost" data-act="unlock" data-email="'+esc(a.email)+'">Premium offert</button>')+(a.suspendu?'<button class="btn ghost" data-act="reactivate" data-email="'+esc(a.email)+'">Réactiver</button>':'<button class="btn ghost" data-act="suspend" data-email="'+esc(a.email)+'">Suspendre</button>')+'</div></div>'}).join('')+'</div>':'<div class="card"><p class="empty">Aucun utilisateur.</p></div>');
  }
  if(tab==='jeux'){
   h=card('Jeux des créateurs en vente',D.listings.filter(l=>matchQ(l.title+' '+l.creator)).map(l=>'<div class="row"><div><b>'+esc(l.title)+'</b><small>par '+esc(l.creator)+' · '+l.sales+' vente(s) · '+eur(l.creatorEarnings)+' gagnés par le créateur</small>'+(l.status==='approved'?'<span class="pill ok">En vente</span>':l.status==='pending'?'<span class="pill wait">En attente de validation</span>':'<span class="pill late">'+esc(l.status)+'</span>')+'</div><div class="price">'+eur(l.price)+'</div>'+(l.status==='pending'?'<div class="btns"><button class="btn go" data-act="approve" data-id="'+esc(l.id)+'">Approuver</button><button class="btn ghost" data-act="refuse" data-id="'+esc(l.id)+'">Refuser</button></div>':'')+'</div>'),'Aucun jeu de créateur.')
