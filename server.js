@@ -1840,7 +1840,7 @@ function lobbyFor(c) {
     role: roleFor(c)
   };
 }
-function autoHost() { if (phase !== 'lobby' || (adminHold && adminOnline())) return; const on = [...onlinePids()]; if (on.length === 1 && hostPid !== on[0]) hostPid = on[0]; } /* seul connecté = chef automatiquement */
+function autoHost() { if (phase !== 'lobby' || (adminHold && adminOnline()) || hostPid) return; const on = [...onlinePids()]; if (on.length === 1) hostPid = on[0]; } /* v413 : seul connecté = chef seulement si aucun chef ; un arrivant ne vole jamais la main */
 function transferHostIfGone() { /* v312 : hôte famille déconnecté (salon OU partie) -> premier humain connecté de la partie/du salon */
   if (!hostPid || (adminHold && adminOnline()) || onlinePids().has(hostPid)) return;
   const on = onlinePids();
@@ -1942,7 +1942,7 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (m.t === 'lmres') { const rq = lmReq.get(m.id | 0); if (rq && rq.from.has(ws)) { const ok = rq.from.get(ws); (Array.isArray(m.r) ? m.r : []).slice(0, 30).forEach(p => { if (Array.isArray(p) && ok.has(String(p[0])) && okWikiUrl(String(p[1] || ''))) lmCache.set(String(p[0]), String(p[1])); }); rq.from.delete(ws); if (!rq.from.size) rq.done(); } return; } // public aussi : résolution d'images génériques par les navigateurs
-    if (m.t === 'auth') { const p2 = verifyTok(m.token, 'session'); c.account = (!accPersistBlocked && p2) ? (accById(p2.uid) || accGet(p2.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); const r2 = pubRoomOf(c); if (r2) pubSyncRoom(r2); if (c.space === 'family') pushLobby(); return; }
+    if (m.t === 'auth') { const p2 = verifyTok(m.token, 'session'); c.account = (!accPersistBlocked && p2) ? (accById(p2.uid) || accGet(p2.email)) : null; send(ws, { t: 'account', account: accPub(c.account) }); const r2 = pubRoomOf(c); if (r2) { pubClaimHost(c, r2); pubSyncRoom(r2); } /* v413 */ if (c.space === 'family') pushLobby(); return; }
     if (String(m.t || '').startsWith('pub')) { if (c.space === 'public') pubHandle(ws, c, m); return; }
     if (c.space === 'public' && ['press', 'gr', 'gv', 'imr', 'va', 'cam', 'camoff', 'react', 'tomato', 'reset', 'guess', 'dg', 'dr', 'drc'].includes(m.t)) { pubHandle(ws, c, m); return; }
     if (c.space !== 'family') return; // public/home : aucun message famille/Studio accepté, même client modifié
@@ -2281,7 +2281,7 @@ wss.on('connection', (ws, req) => {
       case 'reset': if (isMgr(c)) backToLobby(); break;
       case 'host': { // un joueur se déclare chef de partie (le premier qui coche)
         if (!c.pid || c.admin) return;
-        if (m.on) { if (phase === 'lobby' && !(adminHold && adminOnline()) && (!hostPid || hostPid === c.pid || !hostLive())) hostPid = c.pid; }
+        if (m.on) { if (phase === 'lobby' && !(adminHold && adminOnline()) && (!hostPid || hostPid === c.pid)) hostPid = c.pid; } /* v413 : chef déconnecté garde la main, il la retrouve au retour */
         else if (hostPid === c.pid) hostPid = '';
         pushLobby(); pushRole(); break;
       }
@@ -2416,7 +2416,7 @@ wss.on('connection', (ws, req) => {
       if (c.space === 'public' && c.roomId) { const r = pubRooms.get(c.roomId); const me = r && r.players.find(p => p.pid === c.pid); for (const [w2, c2] of conns) if (w2 !== ws && c2.space === 'public' && c2.roomId === c.roomId) send(w2, { t: 'camoff', rid: me ? me.rid : '', name: me ? me.name : 'Joueur' }); }
     }
     if (c && c.space === 'family' && c.pid) joinSeen.set('family:' + c.pid, Date.now());
-    if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); if (c.pid && c.pid === hostPid) setTimeout(transferHostIfGone, 4000); /* v312 transfert hôte, grâce reconnexion 4 s */ }
+    if (c && c.space === 'public') pubLeave(ws, true); conns.delete(ws); if (adminHold && !adminOnline()) adminHold = false; if (c && c.space === 'family') { pushLobby(); pushRole(); if (phase !== 'lobby') pushLanes(); /* v413 : pas de transfert de chef à la déconnexion, le chef retrouve la main au retour */ }
     if (phase !== 'lobby' && onlinePids().size === 0) { const g = gameId; setTimeout(() => { if (phase !== 'lobby' && gameId === g && onlinePids().size === 0) backToLobby(); }, 15000); } });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch (e) { } } }, 25000);
@@ -3516,7 +3516,7 @@ function pubLeave(ws, disconnected) {
   const p = r.players.find(x => x.pid === c.pid);
   if (r.phase === 'lobby') r.players = r.players.filter(x => x.pid !== c.pid);
   else if (p && disconnected) p.off = true;
-  if (r.hostPid === c.pid) { const h = pubHumans(r).find(x => x.pid !== c.pid); r.hostPid = h ? h.pid : ''; }
+  /* v413 : l'hôte créateur reste hôte même déconnecté (partage du lien, arrière-plan, redémarrage) : aucun transfert à l'invité */
   if (!pubHumans(r).length && !(r.pass || r.hostSaved)) { r.gid++; pubRooms.delete(r.id); } /* v412 : salon mot de passe/persistant garde meme hote deconnecte, lien invitation valable */
   else if (!pubHumans(r).length) { r.emptySince = Date.now(); }
   else if (r.phase === 'playing' && pubHumans(r).filter(x => x.pid !== c.pid && [...conns.values()].some(cc => cc.space === 'public' && cc.roomId === r.id && cc.pid === x.pid)).length === 0) pubStop(r); // v281 : plus aucun humain connecté = partie interrompue, retour salon, jamais bloqué
@@ -3559,10 +3559,16 @@ function pubKick(r, target, why) {
   if (!r.bannedPids) r.bannedPids = new Set(); if (!r.bannedEmails) r.bannedEmails = new Set();
   r.bannedPids.add(target);
   for (const [ws, c] of conns) if (c.space === 'public' && c.pid === target) { if (c.account && c.account.email) r.bannedEmails.add(String(c.account.email).toLowerCase()); if (c.roomId === r.id) { send(ws, { t: 'pubKicked', msg: 'Tu as été exclu du salon.' }); c.roomId = ''; c.pubMic = false; send(ws, pubListMsg()); } }
-  if (r.hostPid === target) { const h = pubHumans(r)[0]; r.hostPid = h ? h.pid : ''; }
   logH('exclusion-public', true, why);
   if (!pubHumans(r).length) { r.gid++; pubRooms.delete(r.id); } else { pubSyncRoom(r); pubPushLanes(r); }
   pubPushList(); return true;
+}
+const pubOwnerEmail = c => (c && c.account && c.account.email) ? String(c.account.email).toLowerCase() : '';
+const pubIsOwner = (c, r) => !!r && ((!!r.ownerPid && r.ownerPid === c.pid) || (!!r.ownerEmail && !!pubOwnerEmail(c) && r.ownerEmail === pubOwnerEmail(c)));
+function pubClaimHost(c, r) { /* v413 : le créateur retrouve toujours la main en revenant, l'invité ne la prend jamais */
+  if (!r) return;
+  if (!r.ownerPid && !r.ownerEmail && r.hostPid) { r.ownerPid = r.hostPid; }
+  if (pubIsOwner(c, r)) { r.ownerPid = c.pid; if (pubOwnerEmail(c)) r.ownerEmail = pubOwnerEmail(c); r.hostPid = c.pid; }
 }
 function pubJoin(ws, c, r) {
   if (r && (pubBanned(r, c) || r.players.some(p => p.pid === c.pid && p.kicked))) { send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); return false; }
@@ -3573,6 +3579,7 @@ function pubJoin(ws, c, r) {
   const hadOthers = [...conns].some(([w2, c2]) => w2 !== ws && w2.readyState === 1 && c2.space === 'public' && c2.roomId === r.id && c2.pid !== c.pid);
   const joinKey = 'public:' + r.id + ':' + c.pid, joinNow = Date.now(), joinLast = joinSeen.get(joinKey) || 0;
   pubLeave(ws, false);
+  pubClaimHost(c, r); /* v413 */
   if (!r.players.some(p => p.pid === c.pid)) r.players.push({ rid: 'r' + Math.random().toString(36).slice(2, 10), pid: c.pid, name: c.profile.name, avatar: c.profile.avatar, photo: c.profile.photo, bot: false, alive: true, ls: '', k: r.players.length, ctl: { mode: 'none' } });
   c.roomId = r.id; c.pubMic = false; r.emptySince = 0;
   pubSyncRoom(r);
@@ -3584,7 +3591,7 @@ function pubRoomByInvite(id){ /* v412 : lien invitation retrouve le salon meme h
  id=String(id||''); if(!/^p[a-z0-9]{5,12}$/.test(id))return null;
  const ex=pubRooms.get(id); if(ex)return ex;
  for(const a of accounts.values()){const sv=a&&a.prefs&&a.prefs.salon; if(sv&&sv.id===id){
-  const r={id,name:pubCleanName(sv.name)||'Salon de tes proches',mode:PUB_MODES[sv.mode]?sv.mode:'mix',cfg:Object.assign(pubCfgDef(PUB_MODES[sv.mode]?sv.mode:'mix'),sv.cfg||{}),custom:{q:[],l:[],grim:[],draw:[],intrus:[],photo:[],sound:[],mime:[],chanson:[],quidit:[],lettre:[],mots:[],qui:[],memory:[],rules:[],motus:[],bac:[]},draw:{active:false,drawer:-1,strokes:[],hint:''},hostPid:'',pass:String(sv.pass||''),phase:'lobby',players:[],gid:0,stage:'',title:'SALON PUBLIC',ov:null,handler:null,used:[],usedImg:new Set(),usedC:{},bannedPids:new Set(),bannedEmails:new Set(),emptySince:Date.now(),hostSaved:true};
+  const r={id,name:pubCleanName(sv.name)||'Salon de tes proches',mode:PUB_MODES[sv.mode]?sv.mode:'mix',cfg:Object.assign(pubCfgDef(PUB_MODES[sv.mode]?sv.mode:'mix'),sv.cfg||{}),custom:{q:[],l:[],grim:[],draw:[],intrus:[],photo:[],sound:[],mime:[],chanson:[],quidit:[],lettre:[],mots:[],qui:[],memory:[],rules:[],motus:[],bac:[]},draw:{active:false,drawer:-1,strokes:[],hint:''},hostPid:'',ownerPid:'',ownerEmail:String(a.email||'').toLowerCase(),pass:String(sv.pass||''),phase:'lobby',players:[],gid:0,stage:'',title:'SALON PUBLIC',ov:null,handler:null,used:[],usedImg:new Set(),usedC:{},bannedPids:new Set(),bannedEmails:new Set(),emptySince:Date.now(),hostSaved:true};
   pubRooms.set(id,r); return r; }}
  return null; }
 function pubSaveSalon(c,r){if(!c.account||!r)return;c.account.prefs=c.account.prefs||{};c.account.prefs.salon={id:r.id,name:r.name,mode:r.mode,pass:r.pass||'',cfg:{games:(r.cfg.games||[]).slice(0,25),voice:!!r.cfg.voice}};accSave()}
@@ -3592,10 +3599,10 @@ function pubCreate(ws, c, m) {
   /* v349 salon persistant : retrouvé tel quel, jamais recréé à zéro, suppression volontaire seulement */
   const saved=(c.account&&c.account.prefs&&c.account.prefs.salon)||null;
   const resumeId=/^p[a-z0-9]{5,12}$/.test(String(m.resumeId||''))?m.resumeId:(saved&&saved.id);
-  if(resumeId&&pubRooms.has(resumeId)){const ex=pubRooms.get(resumeId);ex.hostPid=c.pid;ex.emptySince=0;pubJoin(ws,c,ex);pubSaveSalon(c,ex);return ex;}
+  if(resumeId&&pubRooms.has(resumeId)){const ex=pubRooms.get(resumeId);ex.emptySince=0;pubJoin(ws,c,ex);if(pubIsOwner(c,ex)||(!ex.ownerPid&&!ex.ownerEmail&&saved&&resumeId===saved.id)){ex.ownerPid=c.pid;if(pubOwnerEmail(c))ex.ownerEmail=pubOwnerEmail(c);ex.hostPid=c.pid;pubSaveSalon(c,ex);pubSyncRoom(ex);}return ex;} /* v413 : reprendre un salon ne donne la main qu'à son créateur */
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
+  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, ownerPid: c.pid, ownerEmail: pubOwnerEmail(c), pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); r.hostSaved=!!c.account;pubSaveSalon(c,r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3751,13 +3758,14 @@ function pubHandle(ws, c, m) {
       if (m.theme && BASE_THEMES.includes(m.theme)) { if (r.cfg.themes.has(m.theme)) { if (r.cfg.themes.size > 1) r.cfg.themes.delete(m.theme); } else r.cfg.themes.add(m.theme); }
       if (m.allThemes) r.cfg.themes = new Set(BASE_THEMES);
       if (m.noneThemes) r.cfg.themes = new Set(['gen']); // au moins culture générale, jamais zéro thème
+      { const usable = BASE_THEMES.filter(id => !pubThemeNa(r, id)); if (usable.length && !usable.some(id => r.cfg.themes.has(id))) usable.forEach(id => r.cfg.themes.add(id)); } /* v413 : jamais bloqué sur des thèmes grisés, un thème utilisable toujours coché */
       if (m.parties !== undefined) r.cfg.parties = Math.max(1, Math.min(5, m.parties | 0 || 1));
       if (m.drawDur !== undefined && [60, 90, 120].includes(m.drawDur | 0)) r.cfg.drawDur = m.drawDur | 0;
       if (m.nq !== undefined) r.cfg.nq = Math.max(1, Math.min(8, m.nq | 0 || 3));
       if (m.level !== undefined) r.cfg.level = Math.max(0, Math.min(4, m.level | 0));
       pubSyncRoom(r); break;
     }
-    case 'pubHost': if (r && c.pid === r.hostPid && r.phase === 'lobby') { const t = pubHumans(r).find(p => p.rid === String(m.rid || '')); if (t) { r.hostPid = t.pid; pubSyncRoom(r); } } break;
+    case 'pubHost': break; /* v413 : le créateur reste hôte tout le temps, pas de don de main */
     case 'pubGen': { /* v318 tokens : compte requis, promptGuard, debit reel usageMetadata apres resultat, echec = 0 token */
       if (!r || c.pid !== r.hostPid) { send(ws, { t: 'pubGenStatus', busy:false, msg: '⚠ Seul l’hôte peut créer des questions de quiz pour ce salon.' }); return; }
       if (m.ownKey) { send(ws, { t: 'pubErr', msg: 'Ta cle IA ne doit jamais etre envoyee au serveur : recharge la page, elle reste dans ton navigateur.' }); return; }
