@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v411';
+const APP_VER='Version 27/12 · v412';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1999,6 +1999,7 @@ function onMsg(m){
   case 'joinNotice':joinNoticeShow(m);break;
   case 'pubRoom':{try{if(m.hostMe)localStorage.setItem('gj_salon',JSON.stringify({id:m.room.id,name:m.room.name}))}catch(e){}const _po=document.getElementById('gjpassov');if(_po)_po.remove();window._passPopup=null}space='public';pubRoom=m;if(m.room.phase!=='playing'){try{sessionStorage.removeItem('tb_snap')}catch(e){}}try{sessionStorage.setItem('tb_session',JSON.stringify({space:'public',name:m.room.name,games:(m.cfg&&m.cfg.games)||[],voice:!!(m.cfg&&m.cfg.voice)}))}catch(e){}you=m.you;isMgr=!!m.hostMe;if(!m.hostMe)pubCustomOpen=false;voiceOn=!!(m.cfg&&m.cfg.voice);if(!voiceOn)try{micManualCut()}catch(e){} /* v304 : son public salon d'attente + partie, comme la famille ; coupure hote = aucun rallumage auto a la reouverture */if(m.room.phase!=='playing'){buildPublicRoom()}else{setPhase('game')}pttUpdate();menuSync();mediaSettingsSync();break;
   case 'pubSync':space='public';you=m.you;setPhase('game');break;
+  case 'pubInvite':window._inviteRoom=m.room||null;window._inviteChecked=true;if(space==='public'&&phase==='lobby'&&!pubRoom)buildPublic();break; /* v412 */
   case 'pubProfileOk':pubProfile=m.profile;try{localStorage.setItem('fnb_pub_profile',JSON.stringify(pubProfile))}catch(e){}break;
   case 'account':gjAccount=m.account||null;gjTestBanner();if(space==='home')buildHome();else if(space==='public'&&phase==='lobby'){pubRoom?buildPublicRoom():buildPublic()}break;
   case 'pubGenStatus':pcGenMsg=m.msg||'';pcGenBusy=!!m.busy;{const e=document.getElementById('pcGenMsg');if(e)e.textContent=pcGenMsg;const b=document.getElementById('pcGen');if(b){b.disabled=pcGenBusy;b.textContent=pcGenBusy?'⏳ CRÉATION EN COURS…':'✨ CRÉER 10 QUESTIONS DE QUIZ POUR CE SALON'}}break;
@@ -2776,7 +2777,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccount?gjAccountHtml():''}
   ${pubProfileHtml()}
-  ${(()=>{const iid=new URLSearchParams(location.search).get('salon');const rm=iid?open.find(r=>r.id===iid):null;return rm&&!window._inviteDone?`<section class="gjsection" style="border:3px solid #35573F"><h2>🎉 Tu es invité !</h2><p>Salon <b>${rm.locked?'🔐 ':''}${pubEsc(rm.name)}</b> · ${rm.humans} joueur${rm.humans>1?'s':''} déjà là.${rm.locked?' Il te faudra le mot de passe donné par l’hôte.':''}</p><button class="btn gjstart" id="inviteJoin" style="margin-top:10px">▶ REJOINDRE CE SALON</button></section>`:''})()}
+  ${(()=>{const iid=new URLSearchParams(location.search).get('salon');const rm=iid?(open.find(r=>r.id===iid)||(window._inviteRoom&&window._inviteRoom.id===iid?window._inviteRoom:null)):null;return rm&&!window._inviteDone?`<section class="gjsection" style="border:3px solid #35573F"><h2>🎉 Tu es invité !</h2><p>Salon <b>${rm.locked?'🔐 ':''}${pubEsc(rm.name)}</b> · ${rm.humans} joueur${rm.humans>1?'s':''} déjà là.${rm.locked?' Il te faudra le mot de passe donné par l’hôte.':''}</p><button class="btn gjstart" id="inviteJoin" style="margin-top:10px">▶ REJOINDRE CE SALON</button></section>`:''})()}
   <section class="gjsection gjrooms"><h2>${open.length?'Salons ouverts':'Aucun salon ouvert'}</h2>
   ${open.length?`<div class="pubrooms">${open.map(r=>`<div class="pubroom"><div class="pubroom-tx"><b>${r.locked?'🔐 ':''}${pubEsc(r.name)}</b><span>${r.humans} joueur${r.humans>1?'s':''}</span></div><button class="btn pubjoin" data-join="${r.id}" data-locked="${r.locked?1:''}">REJOINDRE</button></div>`).join('')}</div>`
    :'<p>Crée le tien et invite tes proches.</p>'}
@@ -2793,7 +2794,7 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
  document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const id=b.dataset.join;const profile=await pubEnsureProfile();if(!profile)return;
   if(b.dataset.locked){gjPassPopup(id,profile)}else send({t:'pubJoin',id,pass:'',profile})});
  const inviteId=new URLSearchParams(location.search).get('salon');
- if(inviteId&&!window._inviteDone){const room=open.find(r=>r.id===inviteId);
+ if(inviteId&&!window._inviteDone){const room=open.find(r=>r.id===inviteId)||(window._inviteRoom&&window._inviteRoom.id===inviteId?window._inviteRoom:null);
   const doJoin=async()=>{const profile=await pubEnsureProfile();if(!profile)return;
    window._inviteDone=true;
    if(room.locked)gjPassPopup(inviteId,profile);else send({t:'pubJoin',id:inviteId,pass:'',profile})};
@@ -2801,7 +2802,8 @@ function buildPublic(){document.body.classList.remove('wiz');document.body.class
    const nn=$('#pubName');if(nn)nn.addEventListener('keydown',e=>{if(e.key==='Enter')doJoin()});
    if(pubProfile&&pubProfile.name&&!pubEdit)doJoin(); /* profil connu : entrée directe, zéro clic */
    else {const n2=$('#pubName');if(n2)n2.focus()}}
-  else {window._inviteDone=true;pubErr='Ce salon d’invitation n’existe plus ou est déjà en partie. Demande un nouveau lien à l’hôte.';const w=$('.pubwarn');if(!w)buildPublic()}}
+  else if(!window._inviteChecked){if(!window._inviteAsk){window._inviteAsk=true;send({t:'pubInvite',id:inviteId})}pubErr='⏳ On retrouve ton salon…'} /* v412 : jamais lien mort avant verification serveur */
+  else {window._inviteDone=true;pubErr='Ce salon d’invitation n’existe plus. Demande un nouveau lien à l’hôte.';const w=$('.pubwarn');if(!w)buildPublic()}}
  menuSync();pttUpdate();
 }
 
@@ -5328,7 +5330,7 @@ setInterval(()=>{if(camStream&&space!=='family'&&!(space==='public'&&pubRoom))ca
 </script>
 
 <script>
-/* Bouton precedent du telephone v411 : retour EXACT a l'endroit clique, scroll
+/* Bouton precedent du telephone v412 : retour EXACT a l'endroit clique, scroll
    conserve, jamais remonte en haut. A chaque clic on memorise la position de
    defilement de tous les conteneurs ; le retour ferme d'abord la page/overlay
    du dessus (fiche jeu, mot de passe, regles, Studio, parametres), sinon etape
