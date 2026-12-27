@@ -17,7 +17,7 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'gameover1.mp3','gameover2.mp3','grimaces-musique-complete.mp3','musique-selection.mp3','musique-gagnant.mp3',
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3','musique-menu-v352.mp3','lancer-v352.mp3','suivant-v352.mp3','retour-v352.mp3','qui-face-v351.jpg']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
-const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352'].map(n => 'snd/' + n + '.mp3'));
+const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352','motus-rouge','motus-jaune','motus-bleue','motus-valider','motus-trouve','motus-perdu'].map(n => 'snd/' + n + '.mp3'));
 const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
@@ -181,7 +181,7 @@ const server = http.createServer((req, res) => {
   if (u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u.startsWith('/service/') || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(PUBLIC_ONLY ? 'User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://genereetjoue.fr/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n'); }
   if (u === '/sitemap.xml') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'application/xml' }); const urls = ['/', '/confidentialite', '/conditions']; try { if (PUBLIC_ONLY && typeof GJ !== 'undefined' && GJ.market) for (const l of GJ.market.listings) if (l.status === 'approved' && l.slug) urls.push('/jeu/' + l.slug); } catch (e) {} return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.map(x => '<url><loc>https://genereetjoue.fr' + x + '</loc></url>').join('') + '</urlset>'); }
-  if (u === '/llms.txt') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n25 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
+  if (u === '/llms.txt') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n27 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
   if (u === '/confidentialite' || u === '/conditions') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité et conditions — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;max-width:760px;margin:auto;padding:24px;line-height:1.6}h1{font-size:28px}h2{margin-top:28px}a{color:#46604F;font-weight:700}</style></head><body>
@@ -275,7 +275,7 @@ const server = http.createServer((req, res) => {
     const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
     if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
   }
-  if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 25 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
+  if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 27 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
@@ -432,7 +432,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', chanson: '🎵 CHANSON FREDONNÉE', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', chanson: '🎵 CHANSON FREDONNÉE', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE', motus: '🔴 MOTUS', bac: '📝 PETIT BAC' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v281 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -583,7 +583,9 @@ function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, 
   const defs = [
     { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres votent parmi 4 propositions : bonne réponse = point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime-v2-v351.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
     { id:'qui-a-dit-ca', slug:'qui-a-dit-ca', gameId:'quidit', title:'Qui a dit ça ?', label:'Une phrase est lue à voix haute : devine qui l’a dite !', rules:'Un joueur dit la phrase à voix haute sans se montrer, tout le monde vote pour qui parle. Bonne réponse = point. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-quidit-v2-v351.jpg', item:'Exemple : « Je déteste les lundis » — qui a dit ça ?' },
-    { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson-v2-v351.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' }
+    { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson-v2-v351.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' },
+    { id:'motus', slug:'motus', gameId:'motus', title:'Motus', label:'Trouve le mot de 5 à 9 lettres en 6 propositions : rouge bien placée, jaune mal placée !', rules:'Mot de 5 à 9 lettres, première lettre donnée, 6 propositions. Case rouge lettre bien placée, rond jaune lettre mal placée, sons du jeu. Jouable en salon complet après achat, invités gratuits.', duration:'3 manches', category:'Mots', illus:'/illus-motus-v362.jpg', item:'Exemple : mot de 6 lettres en M — propose MAISON.' },
+    { id:'petit-bac', slug:'petit-bac', gameId:'bac', title:'Petit Bac', label:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases !', rules:'Lettre tirée, thèmes prénom, ville, animal, métier, fruit ou légume, objet. 1 minute, bouton STOP. Réponse unique 10 points, partagée 5 points. Jouable en salon complet après achat, invités gratuits.', duration:'3 manches de 1 minute', category:'Mots', illus:'/illus-bac-v362.jpg', item:'Exemple : lettre B — prénom, ville, animal, métier, fruit, objet en B.' }
   ];
   for (const d of defs) {
     let l = GJ.market.listings.find(x => x.id === d.id);
@@ -847,15 +849,15 @@ const bugReports = GJ.bugs;
 
 const hostAccount = r => { for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid && c.account) return c.account; return null; };
 const hostPremium = r => { const a = hostAccount(r); return !!(a && (a.premium || isAdminAcc(a))); };
-const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
+const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee', motus: 'motus', bac: 'petit-bac' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
 const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdminAcc(a) || (a.licences || []).includes(UNIT_GAMES[g]))); };
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
 
 /* v339 Ta version de chaque jeu : contenu personnel du compte, jamais public.
    Droits vérifiés serveur : gratuit libre, premium si pack, unité si licence.
    Manuel gratuit ; IA tokens débit réel plafond 2000, échec 0. */
-const PERSO_KIND={quiz:'q',liste:'l',blur:'photo',cases:'photo',intrus:'intrus',draw:'draw',imit:'sound',grim:'grim',mime:'mime',chanson:'chanson',quidit:'quidit',lettre:'lettre',mots:'mots',qui:'qui',memory:'memory',morpion:'rules',pfc:'rules',reflex:'rules',tapfast:'rules',nombre:'rules',bataille:'rules',p4:'rules',dames:'rules',echecs:'rules',poker:'rules'};
-const PERSO_NAMES={quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',mime:'Mime express',chanson:'Chanson fredonnée',quidit:'Qui a dit ça ?',lettre:'Le plus de mots en 1 minute',mots:'Mots croisés',qui:'Qui est-ce ?',memory:'Mémoire couleurs',morpion:'Morpion tournoi',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas'};
+const PERSO_KIND={quiz:'q',liste:'l',blur:'photo',cases:'photo',intrus:'intrus',draw:'draw',imit:'sound',grim:'grim',mime:'mime',chanson:'chanson',quidit:'quidit',lettre:'lettre',mots:'mots',qui:'qui',memory:'memory',morpion:'rules',pfc:'rules',reflex:'rules',tapfast:'rules',nombre:'rules',bataille:'rules',p4:'rules',dames:'rules',echecs:'rules',poker:'rules',motus:'motus',bac:'bac'};
+const PERSO_NAMES={quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',mime:'Mime express',chanson:'Chanson fredonnée',quidit:'Qui a dit ça ?',lettre:'Le plus de mots en 1 minute',mots:'Mots croisés',qui:'Qui est-ce ?',memory:'Mémoire couleurs',morpion:'Morpion tournoi',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',motus:'Motus',bac:'Petit Bac'};
 const persoAllowed=(a,g)=>!!(a&&PERSO_KIND[g]&&(isAdminAcc(a)||(!PREMIUM_GAMES.has(g)&&!UNIT_GAMES[g])||(PREMIUM_GAMES.has(g)&&a.premium)||(UNIT_GAMES[g]&&(a.licences||[]).includes(UNIT_GAMES[g]))));
 const persoPub=v=>({id:v.id,gameId:v.gameId,game:PERSO_NAMES[v.gameId]||v.gameId,name:v.name,count:(v.items||[]).length,at:v.at});
 function persoClean(gameId,items){
@@ -1020,7 +1022,7 @@ async function authHttp(req, res, u) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
     const admin = isAdminAcc(a), premium = !!a.premium || admin;
-    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)',mime:'Mime express (à l’unité)',quidit:'Qui a dit ça ? (à l’unité)',chanson:'Chanson fredonnée (à l’unité)' };
+    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)',mime:'Mime express (à l’unité)',quidit:'Qui a dit ça ? (à l’unité)',chanson:'Chanson fredonnée (à l’unité)',motus:'Motus (à l’unité)',bac:'Petit Bac (à l’unité)' };
     const stats = Object.entries(a.stats || {}).map(([kind, v]) => ({ kind, name: NAMES[kind] || kind, wins: v.w | 0, losses: v.l | 0, score: v.score | 0 })).sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
     return jsonRes(res, 200, { ok: true, account: accPub(a), isAdmin: admin, prefs: a.prefs || {},
       library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k) && !(k in UNIT_GAMES)).map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
@@ -3332,7 +3334,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mime: 'Mime express', quidit: 'Qui a dit ça ?', chanson: 'Chanson fredonnée', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mime: 'Mime express', quidit: 'Qui a dit ça ?', chanson: 'Chanson fredonnée', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute', motus: 'Motus', bac: 'Petit Bac' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, drawDur: 60, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -5078,7 +5080,62 @@ async function miniLettre(ctx) {
   }
   return tieLoser(al, i => scores[i]); /* v312 égalité en dernière place : personne éliminé */
 }
-const PUB_RFN = { lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
+
+/* v362 Motus + Petit Bac : public a l'unite 2,90, famille tout acces */
+const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise lampe porte fenetre cuisine chambre salon bureau ecole cahier crayon livre papier musique guitare piano violon tambour danse chanson theatre cinema acteur chanteur voyage avion train bateau voiture velo moto route pont ville village montagne riviere foret plage soleil lune etoile nuage pluie neige vent feu terre ocean desert ile lac arbre fleur herbe feuille racine branche fruit legume tomate carotte salade fromage pain beurre lait cafe sucre miel chocolat gateau bonbon pizza soupe viande poisson poulet cheval chien chat oiseau lapin souris renard loup ours lion tigre elephant girafe singe panda koala zebre kangourou tortue grenouille papillon abeille fourmi araignee serpent requin baleine dauphin pingouin hibou aigle canard poule cochon vache mouton chevre ane cerf sanglier ecureuil herisson renard'.split(' ').filter(w=>w.length>=5&&w.length<=9);
+const motusEval=(guess,target)=>{const r=Array(target.length).fill('b'),rest={};for(let i=0;i<target.length;i++){if(guess[i]===target[i])r[i]='r';else rest[target[i]]=(rest[target[i]]||0)+1}for(let i=0;i<target.length;i++){if(r[i]!=='r'&&rest[guess[i]]>0){r[i]='j';rest[guess[i]]--}}return r};
+async function miniMotus(ctx){
+ await ctx.announce('MOTUS','Trouve le mot : rouge bien placée, jaune mal placée !','🔴');
+ const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
+ const words=shuffle(MOTUS_WORDS.slice()).slice(0,3);
+ for(let manche=0;manche<3;manche++){
+  const target=words[manche],len=target.length,state={};al.forEach(i=>state[i]={guesses:[],done:false,found:false,fx:''});
+  const render=msg=>{ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Manche '+(manche+1)+'/3 · mot de '+len+' lettres · commence par <b>'+target[0].toUpperCase()+'</b> · 6 propositions</div>'+(msg?'<div class="motus-msg">'+msg+'</div>':'')+'<div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts · '+state[i].guesses.length+'/6'+(state[i].found?' ✔':'')).join('<br>')+'</div></div>','MOTUS');
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',len,first:target[0].toUpperCase(),guesses:state[i].guesses,done:state[i].done,found:state[i].found,fx:state[i].fx,fxn:state[i].guesses.length,id:'motus'+manche,secs:120}));ctx.push()};
+  render('🔴 À toi !');
+  await ctx.collectMulti(al,120000,(i,b,m)=>{
+   const st=state[i];if(!st||st.done)return;
+   let w=normWord(m&&m.text);if(ctx.bot&&ctx.bot(i)){const pool=MOTUS_WORDS.filter(x=>x.length===len&&x[0]===target[0]&&!st.guesses.some(g=>g.w===x));w=pool.length?pick(pool):target}
+   if(!w||w.length!==len||w[0]!==target[0]){st.fx='bleue';render('❌ '+esc(ctx.name(i))+' : '+len+' lettres, commence par '+target[0].toUpperCase());return}
+   if(st.guesses.some(g=>g.w===w))return;
+   const colors=motusEval(w,target);st.guesses.push({w,colors});
+   if(w===target){st.found=true;st.done=true;st.fx='trouve';const gain=Math.max(20,120-(st.guesses.length-1)*20);scores[i]+=gain;ctx.ls(i,scores[i]+' pts');render('🎉 '+esc(ctx.name(i))+' a trouvé '+esc(w.toUpperCase())+' : +'+gain+' pts')}
+   else if(st.guesses.length>=6){st.done=true;st.fx='perdu';render('💀 '+esc(ctx.name(i))+' : plus de propositions')}
+   else{st.fx=colors.includes('r')?'rouge':colors.includes('j')?'jaune':'bleue';render('')}
+  },(i,emit)=>{let k=0;const iv=setInterval(()=>{if(k++>=6||state[i].done){clearInterval(iv);return}emit(0,100)},3500);return()=>clearInterval(iv)},()=>al.every(i=>state[i].done));
+  ctx.noCtl();ctx.push();
+  ctx.stage('<div class="motus-game"><div class="motus-title">MOTUS</div><div class="motus-sub">Le mot était <b>'+esc(target.toUpperCase())+'</b></div><div class="motus-rank">'+al.slice().sort((a,b)=>scores[b]-scores[a]).map(i=>esc(ctx.name(i))+' — '+scores[i]+' pts').join('<br>')+'</div></div>','MOTUS');
+  await ctx.sleep(3500);
+ }
+ await ctx.rank(al,i=>scores[i],i=>scores[i]+' pts');
+ return tieLoser(al,i=>scores[i]);
+}
+const BAC_THEMES=['Prénom','Ville','Animal','Métier','Fruit ou légume','Objet'];
+async function miniBac(ctx){
+ await ctx.announce('PETIT BAC','Une lettre, 6 thèmes, 1 minute !','📝');
+ const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
+ const letters=shuffle('ABCDEFGHLMNPRSTV'.split('')).slice(0,3);
+ for(let manche=0;manche<3;manche++){
+  const letter=letters[manche],answers={};al.forEach(i=>answers[i]=Array(6).fill(''));
+  let stopped=false;
+  const render=msg=>{ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC</div><div class="bac-letter">'+letter+'</div><div class="bac-sub">Manche '+(manche+1)+'/3 · 1 minute · '+BAC_THEMES.join(' · ')+'</div>'+(msg?'<div class="bac-msg">'+msg+'</div>':'')+'</div>','PETIT BAC');
+   al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'bac',letter,themes:BAC_THEMES,answers:answers[i],id:'bac'+manche,secs:60}));ctx.push()};
+  render('📝 À toi, 1 minute !');
+  await ctx.collectMulti(al,60000,(i,b,m)=>{
+   if(m&&m.stop){stopped=true;render('🛑 STOP ! '+esc(ctx.name(i))+' a arrêté la manche');return}
+   if(m&&Array.isArray(m.answers))answers[i]=m.answers.slice(0,6).map(x=>String(x||'').slice(0,40));
+   if(ctx.bot&&ctx.bot(i)&&!answers[i].some(Boolean)){const pool=[...DICT_FR].filter(w=>w[0]===letter.toLowerCase()&&w.length>2);answers[i]=BAC_THEMES.map(()=>pool.length?pick(pool):'')}
+  },(i,emit)=>{const t=setTimeout(()=>emit(0,100),8000);return()=>clearTimeout(t)},()=>stopped);
+  ctx.noCtl();ctx.push();
+  const norm=s=>normWord(s),counts={};al.forEach(i=>answers[i].forEach((a,k)=>{const v=norm(a);if(v&&v[0]===letter.toLowerCase())counts[k+':'+v]=(counts[k+':'+v]||0)+1}));
+  const gains={};al.forEach(i=>{gains[i]=0;answers[i].forEach((a,k)=>{const v=norm(a);if(v&&v[0]===letter.toLowerCase())gains[i]+=counts[k+':'+v]>1?5:10});scores[i]+=gains[i];ctx.ls(i,scores[i]+' pts')});
+  ctx.stage('<div class="bac-game"><div class="bac-title">PETIT BAC · '+letter+'</div><div class="bac-results">'+al.map(i=>'<div><b>'+esc(ctx.name(i))+' +'+gains[i]+' pts</b><br>'+BAC_THEMES.map((t,k)=>t+' : '+esc(answers[i][k]||'—')).join(' · ')+'</div>').join('')+'</div></div>','PETIT BAC');
+  await ctx.sleep(6000);
+ }
+ await ctx.rank(al,i=>scores[i],i=>scores[i]+' pts');
+ return tieLoser(al,i=>scores[i]);
+}
+const PUB_RFN = { motus: (r,n)=>miniMotus(pubCtx(r,n)), bac: (r,n)=>miniBac(pubCtx(r,n)), lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGrimSlideshow(r) { /* v295 : diaporama personne par personne, en boucle, SUIVANT pour tous (elimines compris) */
   const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
   if (!allImgs.length) return;
@@ -5160,7 +5217,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { lettre: n=>miniLettre(famCtx(n)), cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
+const RFN = { motus: n=>miniMotus(famCtx(n)), bac: n=>miniBac(famCtx(n)), lettre: n=>miniLettre(famCtx(n)), cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;

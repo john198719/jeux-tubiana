@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 25 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="25 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
+<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 27 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="27 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
 <meta name="robots" content="index,follow"><link rel="canonical" href="https://genereetjoue.fr/">
 <link rel="manifest" href="/manifest.webmanifest?v=29">
 <meta name="theme-color" content="#17142b">
@@ -1353,7 +1353,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v361';
+const APP_VER='Version 27/12 · v362';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1547,7 +1547,7 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 try{window.matchMedia('(display-mode: standalone)').addEventListener('change',pwaSync)}catch(e){}
 if('serviceWorker' in navigator&&window.isSecureContext){
  const _swHadController=!!navigator.serviceWorker.controller;let _swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v361'))return;sessionStorage.setItem('gj_sw_v361','1')}catch(e){}location.reload()});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_swReloaded||!_swHadController||!navigator.serviceWorker.controller)return;_swReloaded=true;try{if(sessionStorage.getItem('gj_sw_v362'))return;sessionStorage.setItem('gj_sw_v362','1')}catch(e){}location.reload()});
  const _swUpdate=()=>{if(window._swReg)window._swReg.update().catch(()=>{})};
  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js?v=352',{scope:'/',updateViaCache:'none'}).then(reg=>{window._swReg=reg;_swUpdate();setInterval(_swUpdate,60000)}).catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_swUpdate()});
@@ -1727,7 +1727,7 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡'};
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡',motus:'🔴',bac:'📝'};
 const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2};
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'-v352.mp3'));a.volume=.35*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
@@ -2159,8 +2159,8 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
-const GJ_UNIT={lettre:'lettre-en-folie',mime:'mime-express',quidit:'qui-a-dit-ca',chanson:'chanson-fredonnee'};
-const GJ_ILLUS={qui:'illus-qui-v351.jpg',poker:'illus-poker-v351.jpg',grim:'illus-grimaces-v351.jpg',echecs:'illus-echecs-v351.jpg',dames:'illus-dames-v351.jpg',bataille:'illus-bataille-v351.jpg',p4:'illus-puissance4-v351.jpg',imit:'illus-imite-v351.jpg',draw:'illus-dessine-v351.jpg',lettre:'illus-lettre-v2-v351.jpg',mime:'illus-mime-v2-v351.jpg',quidit:'illus-quidit-v2-v351.jpg',chanson:'illus-chanson-v2-v351.jpg',quiz:'illus-quiz-v351.jpg',liste:'illus-liste-v351.jpg',blur:'illus-blur-v351.jpg',cases:'illus-cases-v351.jpg',intrus:'illus-intrus-v351.jpg',morpion:'illus-morpion-v351.jpg',pfc:'illus-pfc-v351.jpg',reflex:'illus-reflex-v351.jpg',tapfast:'illus-tapfast-v351.jpg',memory:'illus-memory-v351.jpg',nombre:'illus-nombre-v351.jpg',mots:'illus-mots-v351.jpg'};
+const GJ_UNIT={lettre:'lettre-en-folie',mime:'mime-express',quidit:'qui-a-dit-ca',chanson:'chanson-fredonnee',motus:'motus',bac:'petit-bac'};
+const GJ_ILLUS={qui:'illus-qui-v351.jpg',poker:'illus-poker-v351.jpg',grim:'illus-grimaces-v351.jpg',echecs:'illus-echecs-v351.jpg',dames:'illus-dames-v351.jpg',bataille:'illus-bataille-v351.jpg',p4:'illus-puissance4-v351.jpg',imit:'illus-imite-v351.jpg',draw:'illus-dessine-v351.jpg',lettre:'illus-lettre-v2-v351.jpg',mime:'illus-mime-v2-v351.jpg',quidit:'illus-quidit-v2-v351.jpg',chanson:'illus-chanson-v2-v351.jpg',quiz:'illus-quiz-v351.jpg',liste:'illus-liste-v351.jpg',blur:'illus-blur-v351.jpg',cases:'illus-cases-v351.jpg',intrus:'illus-intrus-v351.jpg',morpion:'illus-morpion-v351.jpg',pfc:'illus-pfc-v351.jpg',reflex:'illus-reflex-v351.jpg',tapfast:'illus-tapfast-v351.jpg',memory:'illus-memory-v351.jpg',nombre:'illus-nombre-v351.jpg',mots:'illus-mots-v351.jpg',motus:'illus-motus-v362.jpg',bac:'illus-bac-v362.jpg'};
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 const fmtTok=n=>String(Math.max(0,Math.round(+n||0))).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const gjTokens=()=>gjAccount?fmtTok(gjAccount.tokens!=null?gjAccount.tokens:gjAccount.credits):'0'; /* v318 solde en tokens partout */
@@ -2251,6 +2251,8 @@ const GJ_GAME_INFO={
  mime:{t:'Mime express',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Mime le mot secret en webcam, sans parler. Les autres devinent avant la fin du temps.',pts:['🎭 Un mot secret à mimer','📷 Webcam, tout le salon regarde','🏆 Bonne réponse = point']},
  quidit:{t:'Qui a dit ça ?',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une phrase est lue à voix haute. Devine qui l’a dite !',pts:['🎤 Une voix, sans se montrer','🗳 Tout le monde vote','🏆 Bonne réponse = point']},
  chanson:{t:'Chanson fredonnée',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Fredonne un titre connu, sans les paroles. Les autres devinent la chanson.',pts:['🎵 Grands titres connus','🎤 Micro, zéro parole','🏆 Bonne réponse = point']},
+ motus:{t:'Motus',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Trouve le mot de 5 à 9 lettres en 6 propositions. Rouge bien placée, jaune mal placée.',pts:['🔴 Vraies couleurs du jeu','🎵 Sons lettre rouge, trouvé et perdu','🏆 Moins de propositions = plus de points']},
+ bac:{t:'Petit Bac',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases.',pts:['📝 Prénom, ville, animal, métier, fruit ou légume, objet','🛑 Bouton STOP','🏆 Réponse unique 10 pts, partagée 5 pts']},
  qui:{t:'Qui est-ce ?',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'24 visages, un personnage secret. Pose les bonnes questions et trouve avant l’autre.',pts:['👥 Duel 2 joueurs','🎤 Questions à la voix ou en liste']},
  echecs:{t:'Échecs',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les échecs classiques en duel, pendule continue, pièces prises affichées.',pts:['👥 Duel 2 joueurs','⏱ Pendule en direct']},
  dames:{t:'Jeu de dames',badge:'PREMIUM',price:'7,90 €',old:'12,90 €',d:'Les dames classiques : prise obligatoire, rafle, dame couronnée. Sans chrono.',pts:['👥 Duel 2 joueurs']},
@@ -2511,7 +2513,7 @@ function gjBindAccount(){
 function pubEsc(s){return esc(String(s||''))}
 
 /* v341 Ta version de chaque jeu */
-const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison']];
+const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison'],['motus','Motus','Un mot de 5 à 9 lettres par ligne'],['bac','Petit Bac','Un thème par ligne']];
 let gjPersoMedia={};
 const gjPersoOwned=id=>!gjAccount?(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id]):!!(gjAccount.isAdmin||gjAccount.testMode||(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id])||(GJ_PREMIUM.includes(id)&&gjAccount.premium)||(GJ_UNIT[id]&&(gjAccount.licences||[]).includes(GJ_UNIT[id])));
 const gjPersoGames=()=>GJ_PERSO_GAMES.filter(g=>gjPersoOwned(g[0]));
@@ -2619,7 +2621,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjMePillHtml()}</div>
   <div class="gjkicker">GÉNÈRE &amp; JOUE</div>
   <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
-  <p class="gjlead">25 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
+  <p class="gjlead">27 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
   <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button>${(()=>{try{const sv=JSON.parse(localStorage.getItem('gj_salon')||'null');return sv&&sv.id?'<button class="btn alt gjwide" id="goSalon">↩ Retrouver mon salon · '+pubEsc(sv.name||'')+'</button>':''}catch(e){return ''}})()}<p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
@@ -2629,7 +2631,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
    <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-gjgame="${x[0]}" style="cursor:pointer"><img src="/${x[1]}" alt=""><div><small>PREMIUM</small><h3>${x[2]}</h3><p>${x[3]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
   <section class="gjsection"><h2>🟠 À l’unité · 2,90 €</h2><p>Hors premium.</p>
-   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v2-v351.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v2-v351.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v2-v351.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v2-v351.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
+   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v2-v351.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v2-v351.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v2-v351.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v2-v351.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.'],['motus','/jeu/motus','illus-motus-v362.jpg','Motus','Rouge bien placée, jaune mal placée. 6 propositions.'],['bac','/jeu/petit-bac','illus-bac-v362.jpg','Petit Bac','Une lettre, 6 thèmes, 1 minute.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
@@ -3872,6 +3874,15 @@ function mgRender(c){
     rec.onend=()=>{if(window._letRec===rec){window._letRec=null;setTimeout(()=>{if(document.getElementById('letTalk'))startRec()},250)}};
     try{rec.start()}catch(e){window._letRec=null;setTimeout(()=>{if(document.getElementById('letTalk'))startRec()},600)}};
    startRec()},0);
+ }else if(k==='motus'){
+  const guesses=ctl.guesses||[],rows=[];
+  for(let r=0;r<6;r++){const g=guesses[r];let cells='';for(let c=0;c<(ctl.len||5);c++){const ch=g?g.w[c].toUpperCase():(r===guesses.length&&c===0?ctl.first:'·'),col=g?g.colors[c]:'';cells+='<span class="motus-cell '+(col==='r'?'red':col==='j'?'yellow':col==='b'?'blue':'')+'">'+esc(ch)+'</span>'}rows.push('<div class="motus-row">'+cells+'</div>')}
+  h='<div class="motus-ctl"><div class="motus-grid">'+rows.join('')+'</div>'+(ctl.done?'<div class="cmsg">'+(ctl.found?'🎉 Trouvé !':'💀 Plus de propositions')+'</div>':'<div class="lettre-row"><input id="motusIn" maxlength="'+(ctl.len||9)+'" placeholder="Mot en '+esc(ctl.first||'')+'… ('+(ctl.len||5)+' lettres)" autocomplete="off" style="text-transform:uppercase"><button id="motusGo">Valider ✓</button></div>')+'</div>';
+  setTimeout(()=>{const inp=document.getElementById('motusIn'),go=document.getElementById('motusGo');const submit=()=>{const v=(inp.value||'').trim();if(!v)return;inp.value='';try{new Audio('/snd/motus-valider.mp3').play()}catch(e){}send({t:'press',b:0,text:v})};if(go)go.onclick=submit;if(inp)inp.onkeydown=e=>{if(e.key==='Enter')submit()};
+   if(ctl.fx&&window._motusFx!==ctl.id+'/'+ctl.fxn+'/'+ctl.fx){window._motusFx=ctl.id+'/'+ctl.fxn+'/'+ctl.fx;try{new Audio('/snd/motus-'+ctl.fx+'.mp3').play()}catch(e){}}},0);
+ }else if(k==='bac'){
+  h='<div class="bac-ctl"><div class="bac-letter-sm">'+esc(ctl.letter||'')+'</div>'+(ctl.themes||[]).map((t,n)=>'<label class="bac-field"><span>'+esc(t)+'</span><input data-bac="'+n+'" value="'+esc((ctl.answers||[])[n]||'')+'" placeholder="En '+esc(ctl.letter||'')+'…" autocomplete="off"></label>').join('')+'<button id="bacStop" class="bac-stop">🛑 STOP</button></div>';
+  setTimeout(()=>{const sendAns=()=>send({t:'press',b:0,answers:[...document.querySelectorAll('[data-bac]')].map(x=>x.value)});document.querySelectorAll('[data-bac]').forEach(x=>x.oninput=sendAns);const st=document.getElementById('bacStop');if(st)st.onclick=()=>{sendAns();send({t:'press',b:1,stop:true})}},0);
  }else if(k==='nombre'){const lo=ctl.lo||1,hi=ctl.hi||100;if(nbSt.id!==ctl.id)nbSt={id:ctl.id,v:'',sent:false,t0:Date.now()};
   const n=+nbSt.v,ok=nbSt.v!==''&&n>=lo&&n<=hi;
   h='<div class="cmsg">'+esc(ctl.msg||'Choisis un nombre')+'</div>'+(nbSt.sent?'<div class="nbpad"><b class="nbval">'+n+'</b><div class="cmsg">✔ Envoyé</div></div>'
@@ -5042,7 +5053,15 @@ setInterval(function(){document.querySelectorAll('.gjtiles .wtile.illus[data-pga
  t.style.setProperty('padding','0','important');t.style.setProperty('background-image','none','important');var img=document.createElement('img');img.className='gjtileimg';img.src='/'+GJ_ILLUS[id];img.alt='';t.insertBefore(img,t.firstChild);});},400);
 </script>
 
-</body>
+<style>/* v362 Motus + Petit Bac */
+.motus-game{background:linear-gradient(180deg,#071a4d,#0a2a7a);border-radius:18px;padding:18px;color:#fff;text-align:center}
+.motus-title{font-size:42px;font-weight:900;letter-spacing:4px}.motus-sub{font-size:17px}.motus-msg{font-size:19px;font-weight:800;margin:8px}.motus-rank{margin-top:12px;line-height:1.5}
+.motus-ctl{background:#071a4d;border-radius:16px;padding:14px}.motus-grid{display:grid;gap:6px;justify-content:center;margin-bottom:12px}.motus-row{display:flex;gap:6px;justify-content:center}
+.motus-cell{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#123a9e;color:#fff;font-size:26px;font-weight:900;border-radius:6px;border:2px solid #6ea8ff}
+.motus-cell.red{background:#e11d2e}.motus-cell.yellow{border-radius:50%;background:#ffd400;color:#111}.motus-cell.blue{background:#123a9e}
+.bac-game{text-align:center;padding:16px}.bac-title{font-size:34px;font-weight:900}.bac-letter{font-size:84px;font-weight:900;color:#c96f4a;line-height:1}.bac-sub{font-size:16px}.bac-results{text-align:left;line-height:1.5;display:grid;gap:12px}
+.bac-ctl{display:grid;gap:10px}.bac-letter-sm{font-size:44px;font-weight:900;text-align:center;color:#c96f4a}.bac-field{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;font-weight:800}.bac-field input{padding:12px;border-radius:12px;border:2px solid #d8c7a8;font-size:17px}.bac-stop{position:sticky;bottom:8px;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:22px;font-weight:900}
+</style></body>
 </html>
 
 <style>/* v89 : sélection sans décalage */#lanes .lane.turn{transform:none!important}#lanes.on{padding-bottom:4px!important}</style>
@@ -6891,7 +6910,7 @@ function restore(){if(!keep)return;Object.keys(keep).forEach(function(q){if(q===
 function arm(){timers.forEach(clearTimeout);timers=[0,60,180,400,800].map(function(d){return setTimeout(restore,d)});requestAnimationFrame(restore)}
 var sx=0,sy=0;
 document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;sx=e.clientX;sy=e.clientY;snap()},true);
-/* v361 : un geste de defilement annule la garde, elle ne combat plus le scroll */
+/* v362 : un geste de defilement annule la garde, elle ne combat plus le scroll */
 document.addEventListener('pointermove',function(e){if(keep&&Math.hypot(e.clientX-sx,e.clientY-sy)>8){keep=null;timers.forEach(clearTimeout)}},true);
 document.addEventListener('wheel',function(){keep=null;timers.forEach(clearTimeout)},true);
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;if(!keep)snap();if(t.blur)t.blur();arm()},true);
@@ -6935,6 +6954,6 @@ body.pub .lettre-game{color:#241B12!important}
 body.pub .lettre-title,body.pub .lettre-ask,body.pub .lettre-msg{color:#241B12!important}
 body.pub .lettre-title span,body.pub .lettre-ask b{color:#A8431F!important}
 </style>
-<style>/* v361 aucun ecran superpose : une seule etape visible */
+<style>/* v362 aucun ecran superpose : une seule etape visible */
 .wzscr:not(.on){display:none!important}
 </style>
