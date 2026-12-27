@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 27/12 · v393';
+const APP_VER='Version 27/12 · v394';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -7084,4 +7084,15 @@ body:has(.bac-anim) #lanes{display:none!important}
 @keyframes bacRank{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .bac-rank2 h3{font-size:19px;margin:0 0 8px}.bac-rrow{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #efe3c8;font-weight:800}.bac-rrow:last-child{border:0}.bac-rrow .rname{flex:1}.bac-rrow .rs{font-weight:900;font-size:18px}
 body:not(.pub) .bac-top .bac-letterbox{background:#f2b63c;color:#20344d}body:not(.pub) .bac-theme span{background:#20344d}body:not(.pub) .bac-head .t{color:#20344d}body:not(.pub) .bac-dot i{background:#20344d}
+</style>
+<style>/* v394 Petit Bac resultats compacts tout ecran + defilement */
+#stage:has(.bac-anim){overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:14px}
+.bac-anim{padding:2px 0 6px!important}
+.bac-top{gap:8px}.bac-top .bac-letterbox{width:40px;height:40px;border-radius:12px;font-size:26px}.bac-top h2{font-size:19px}.bac-top .bac-sub2{font-size:13px}
+.bac-dots{margin:6px 0}.bac-dot{height:5px}
+.bac-heads{gap:6px;margin-bottom:4px}.bac-head{padding:4px 4px;border-radius:12px}.bac-head .n{font-size:14px}.bac-head .t{font-size:17px;line-height:1.1}
+.bac-theme{margin:5px 0 3px}.bac-theme span{font-size:14px;padding:3px 14px}
+.bac-cells{gap:6px}.bac-cell{min-height:0;padding:5px 6px;border-radius:12px;gap:1px 7px;line-height:1.15;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center}.bac-cell .why{order:3;width:100%}
+.bac-cell .a{font-size:16px}.bac-cell .why{font-size:11px}.bac-cell .p{font-size:17px;line-height:1.1}
+.bac-rank2{margin-top:10px;padding:9px 12px;border-radius:14px}.bac-rank2 h3{font-size:16px;margin-bottom:4px}.bac-rrow{padding:4px 2px}.bac-rrow .rs{font-size:16px}
 </style>
