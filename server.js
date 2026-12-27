@@ -5223,14 +5223,12 @@ const MOTUS_WORDS='maison jardin banane citron orange pomme poire table chaise l
 const MOTUS_STOCK_FILE=path.join(DATA_DIR,'motus-stock.json');
 let motusUsed={};try{motusUsed=JSON.parse(fs.readFileSync(MOTUS_STOCK_FILE,'utf8'))||{}}catch(e){}
 const motusSave=()=>{try{fs.mkdirSync(DATA_DIR,{recursive:true});const t=MOTUS_STOCK_FILE+'.tmp';fs.writeFileSync(t,JSON.stringify(motusUsed));fs.renameSync(t,MOTUS_STOCK_FILE)}catch(e){}};
-/* v405 regles Motus : pas de noms propres, pas de mots composes, pas de verbes conjugues, infinitif seulement (motus-dict.js, Lexique 3.83) */
-let MOTUS_CIBLES=new Set(MOTUS_WORDS),MOTUS_OK=new Set(MOTUS_WORDS);
-try{let _md='./motus-dict.js';try{require.resolve(_md)}catch(e){_md='./public/motus-dict.js'}const _m=require(_md);MOTUS_CIBLES=new Set(_m.cibles.split(' '));MOTUS_OK=new Set(_m.ok.split(' '))}catch(e){console.error('motus-dict absent',e&&e.message)}
-const motusPool=(d,L)=>{const ok=w=>w.length===L&&/^[a-z]+$/.test(w);
- if(d==='facile')return [...new Set([...MOTUS_WORDS,...MOTUS_COMMON])].filter(w=>ok(w)&&MOTUS_CIBLES.has(w));
- const all=[...MOTUS_CIBLES].filter(ok),facile=new Set(motusPool('facile',L)),rest=all.filter(w=>!facile.has(w));
- if(d==='difficile'){const hard=rest.filter(w=>/[kwxyzqj]/.test(w)||/(.)\1/.test(w));return hard.length>20?hard:rest}
- return rest};
+/* v415 vrais mots Motus seulement : lemmes reconnus tries par frequence reelle Lexique 3.83
+   (facile/moyen/difficile dans motus-dict.js), rares/obscurs, noms propres derives, participes
+   en -e et conjugaisons exclus ; verbes a l'infinitif seulement. */
+let MOTUS_CIBLES=new Set(MOTUS_WORDS),MOTUS_OK=new Set(MOTUS_WORDS),MOTUS_TIERS={facile:MOTUS_WORDS,moyen:MOTUS_WORDS,difficile:MOTUS_WORDS};
+try{let _md='./motus-dict.js';try{require.resolve(_md)}catch(e){_md='./public/motus-dict.js'}const _m=require(_md);MOTUS_CIBLES=new Set(_m.cibles.split(' '));MOTUS_OK=new Set(_m.ok.split(' '));MOTUS_TIERS={facile:_m.facile.split(' '),moyen:_m.moyen.split(' '),difficile:_m.difficile.split(' ')}}catch(e){console.error('motus-dict absent',e&&e.message)}
+const motusPool=(d,L)=>(MOTUS_TIERS[d]||MOTUS_TIERS.moyen).filter(w=>w.length===L&&/^[a-z]+$/.test(w));
 const motusDraw=(d,L,exclude=[])=>{const key=d+'-'+L,pool=motusPool(d,L);let used=new Set(motusUsed[key]||[]);
  let avail=pool.filter(w=>!used.has(w)&&!exclude.includes(w));
  if(!avail.length){used=new Set();motusUsed[key]=[];avail=pool.filter(w=>!exclude.includes(w))} /* stock epuise : on remelange tout */
@@ -5258,7 +5256,7 @@ async function miniMotus(ctx){
  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'motus',config:i===host,hostName:ctx.name(host),len:6,first:'',guesses:[],done:false,found:false,turn:false,turnName:'',fx:'',fxn:0,id:'motuscfg',secs:30}));ctx.push();
  await ctx.collectMulti([host],30000,(i,b,m)=>{if(i!==host||(ctx.bot&&ctx.bot(i)))return;if(m&&m.diff)diff=['facile','moyen','difficile','melange'].includes(m.diff)?m.diff:'melange';if(m&&m.nlet)nlet=Math.max(5,Math.min(9,m.nlet|0))},null,()=>nlet>0);
  if(!nlet)nlet=pick([5,6,7,8,9]);
- const words=shuffle([...new Set((ctx.customWords?ctx.customWords('motus'):[]).map(w=>normWord(w)).filter(w=>w.length===nlet&&/^[a-z]+$/.test(w)))]).slice(0,3);while(words.length<3){const d=diff==='melange'?['facile','moyen','difficile'][words.length]:diff;words.push(motusDraw(d,nlet,words))} /* v406 mots Motus du Studio d'abord */ /* v402 tirage sans remise dans tout le dictionnaire, stock persistant par niveau et lettres */
+ const words=shuffle([...new Set((ctx.customWords?ctx.customWords('motus'):[]).map(w=>normWord(w)).filter(w=>w.length===nlet&&MOTUS_CIBLES.has(w)) /* v415 Studio : vrais mots du dictionnaire seulement */)]).slice(0,3);while(words.length<3){const d=diff==='melange'?['facile','moyen','difficile'][words.length]:diff;words.push(motusDraw(d,nlet,words))} /* v406 mots Motus du Studio d'abord */ /* v402 tirage sans remise dans tout le dictionnaire, stock persistant par niveau et lettres */
  ctx.stage('','MOTUS');
  for(let manche=0;manche<3;manche++){
   const target=words[manche],len=target.length,guesses=[];
@@ -5269,7 +5267,7 @@ async function miniMotus(ctx){
   const nextTurn=(delay=0)=>{if(finished)return;turn=al[(al.indexOf(turn)+1)%al.length];armTimer(delay);armBot(delay)};
   const armBot=(delay=0)=>{clearTimeout(botTimer);if(finished||!(ctx.bot&&ctx.bot(turn)))return;botTimer=setTimeout(()=>{if(finished||!alive()||!(ctx.bot&&ctx.bot(turn)))return;
    const seen=new Set(guesses.map(g=>g.w));
-   let pool=[...MOTUS_OK].filter(x=>x.length===len&&x[0]===target[0]&&!seen.has(x)); /* v405 robot : propositions Motus valides seulement */
+   let pool=[...MOTUS_CIBLES].filter(x=>x.length===len&&x[0]===target[0]&&!seen.has(x)); /* v415 robot : vrais mots reconnus seulement */
    const score=x=>{let sc=0;for(const g of guesses)for(let c=0;c<len;c++){if(g.colors[c]==='r')sc+=x[c]===g.w[c]?3:-3;else if(g.colors[c]==='j')sc+=x.includes(g.w[c])&&x[c]!==g.w[c]?2:-1;else sc+=x.includes(g.w[c])?-2:0}return sc};
    pool.sort((a,b)=>score(a)-score(b));
    const n=guesses.length;
