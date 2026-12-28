@@ -18,7 +18,7 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3','musique-menu-v352.mp3','lancer-v352.mp3','suivant-v352.mp3','retour-v352.mp3','qui-face-v351.jpg']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
 const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352','motus-rouge','motus-jaune','motus-bleue','motus-valider','motus-trouve','motus-perdu','motus-poum'].map(n => 'snd/' + n + '.mp3'));
-const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
+const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3|dub-v422-\d\d\.(mp4|jpg))$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
@@ -133,7 +133,7 @@ function notifyPushSalon(pids, exceptPid, name, url){
 
 /* ---------- HTTP (fichiers statiques) ---------- */
 const PUB = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 // Banque de photos intégrée (public/pool.bin + public/pool.json) : aucune connexion internet nécessaire
 let POOL = [], POOLBIN = null, POOLERR = '';
 for (const dir of [PUB, __dirname, path.join(__dirname, 'public')]) { // cherche la banque dans public/ puis à la racine
@@ -279,16 +279,35 @@ const server = http.createServer((req, res) => {
   else {
     const bn0 = path.basename(u).toLowerCase();
     if (['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'studio.json', 'pool.json', 'pool.bin', 'accounts.json', 'dict-fr.js', 'motus-dict.js'].includes(bn0) || bn0.endsWith('.env')) { res.writeHead(404); return res.end('Introuvable'); }
-    const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
+    const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico|mp4)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
     if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
   }
   if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 28 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
-  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
+  if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|mp4|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
+  if (/^dub-v422-\d\d\.(mp4|jpg)$/.test(path.basename(f))) { /* v422 extraits doublage : Range + cache long, lecture immédiate téléphone */
+    fs.stat(f, (se, st) => {
+      if (se) { res.writeHead(404); return res.end('Introuvable'); }
+      const type = f.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg';
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (range && f.endsWith('.mp4')) {
+        let a = range[1] ? +range[1] : 0, b = range[2] ? +range[2] : st.size - 1;
+        if (a > b || a >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+        b = Math.min(b, st.size - 1);
+        res.writeHead(206, { 'Content-Type': type, 'Content-Range': 'bytes ' + a + '-' + b + '/' + st.size, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, 'Cache-Control': 'public, max-age=2592000, immutable' });
+        if (req.method === 'HEAD') return res.end();
+        return fs.createReadStream(f, { start: a, end: b }).pipe(res);
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=2592000, immutable' });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(f).pipe(res);
+    });
+    return;
+  }
   const sendStatic = (d, st) => {
     const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
     if (req.headers['if-none-match'] === etag && !/\.html$/.test(f)) { res.writeHead(304, { ETag: etag }); return res.end(); }
@@ -600,7 +619,7 @@ function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, 
     { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson-v363.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' },
     { id:'motus', slug:'motus', gameId:'motus', title:'Motus', label:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', rules:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', duration:'3 manches', category:'Mots', illus:'/illus-motus-v363.jpg', item:'' },
     { id:'petit-bac', slug:'petit-bac', gameId:'bac', title:'Petit Bac', label:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases !', rules:'Lettre tirée, thèmes prénom, ville, animal, métier, fruit ou légume, objet. 1 minute, bouton STOP. Réponse unique 10 points, partagée 5 points. Jouable en salon complet après achat, invités gratuits.', duration:'3 manches de 1 minute', category:'Mots', illus:'/illus-bac-v363.jpg', item:'Exemple : lettre B — prénom, ville, animal, métier, fruit, objet en B.' },
-    { id:'doublage', slug:'doublage', gameId:'doublage', title:'Doublage', label:'Remplace les voix des acteurs : le fond sonore reste, vos voix prennent la place !', rules:'22 extraits libres de droits, fond sonore d’origine sans voix d’acteur, bande rythmo synchronisée, 2 rôles en couleurs. Enregistre vos voix au micro, réécoute le mix, télécharge le rendu final. Importe ta propre vidéo : moments de parole détectés, voix retirées, fond gardé. Jouable en salon complet après achat, invités gratuits.', duration:'Extraits de 45 secondes', category:'Ambiance', illus:'/illus-doublage-v421.jpg', item:'Exemple : lis ta réplique quand elle passe sur le trait rouge.' }
+    { id:'doublage', slug:'doublage', gameId:'doublage', title:'Doublage', label:'Remplace les voix des acteurs : le fond sonore reste, vos voix prennent la place !', rules:'22 extraits libres de droits, fond sonore d’origine sans voix d’acteur, bande rythmo synchronisée, 2 rôles en couleurs. Chacun enregistre sa voix de son côté sans s’entendre, puis le rendu commun fond + les deux voix est téléchargeable. Import de ta vidéo dans le Studio. Jouable en salon complet après achat, invités gratuits.', duration:'Extraits de 40 secondes', category:'Ambiance', illus:'/illus-doublage-v421.jpg', item:'Exemple : lis ta réplique quand elle passe sur le trait rouge.' }
   ];
   for (const d of defs) {
     let l = GJ.market.listings.find(x => x.id === d.id);
@@ -4328,6 +4347,7 @@ function famCtx(n) {
     customWords: kind => [...studioG.values()].filter(x => x.kind === 'v:' + kind || (kind === 'mime' && x.kind === 'm') || (kind === 'chanson' && x.kind === 'c') || (kind === 'mots' && x.kind === 'x')).map(x => x.w || x.label).filter(Boolean), /* v406 creations Studio famille */
     snap: (kind,a,b,state) => { const snap={space:'family',kind,a,b,state,players:players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||''})),games:[...cfg.rounds],voice:!!cfg.voice}; for(const[ws,c]of conns)if(c.space==='family'&&famTokenOk(c.famTok))send(ws,{t:'snap',snap}); },
     stage: (html, title) => setStage(html, title),
+    send: (i, msg) => { const p = players[i]; if (!p || p.bot) return; for (const [ws, c] of conns) if (c.space === 'family' && c.pid === p.pid && ws.readyState === 1) send(ws, msg); },
     ctl: (i, o) => { if (players[i]) setCtl(i, players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => noCtl(), sleep: ms => sleep(ms),
     champ: (w, l, title) => guardAbort((async () => { bc({ t: 'duelwin', title, n: players[w].name, c: colorOf(w), u: portrait(w), lose: players[l].name, ms: 3200 }); await sleep(3400); })()),
@@ -4354,6 +4374,7 @@ function pubCtx(r, n) {
     name: i => r.players[i] ? r.players[i].name : 'Joueur', player: i => r.players[i], curKind: r.curKind||'', color: i => r.players[i] ? pubColor(r, i) : '#888', bot: i => !r.players[i] || !!r.players[i].bot, online: i => !!r.players[i] && (!!r.players[i].bot || [...conns].some(([w, c]) => c.pid === r.players[i].pid && c.space === 'public' && c.roomId === r.id && w.readyState === 1)), pid: i => r.players[i] ? (r.players[i].pid || '') : '', camKey: i => r.players[i] ? String(r.players[i].rid || '') : '', face: i => { if (!r.players[i]) return {u: '', avatar: '🤖'}; const v = pubVs(r, [i])[0]; return {u: v.u, avatar: v.avatar}; }, customWords: kind => (r.custom[kind] || []).map(x => x.w).filter(w => typeof w === 'string' && w.trim().length >= 2), /* v320 */
     snap: (kind,a,b,state) => { const snap={space:'public',kind,a,b,state,roomName:r.name,players:r.players.map(x=>({k:x.k,pid:x.pid,name:x.name,bot:!!x.bot,alive:!!x.alive,ls:x.ls||'',avatar:x.avatar||'🦊',photo:x.photo||''})),games:r.cfg.games.slice(),voice:!!r.cfg.voice}; pubSendRoom(r,{t:'snap',snap}); },
     stage: (html, title) => pubStage(r, html, title),
+    send: (i, msg) => { const p = r.players[i]; if (!p || p.bot) return; for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id && c.pid === p.pid && ws.readyState === 1) send(ws, msg); },
     ctl: (i, o) => { if (r.players[i]) pubCtl(r, i, r.players[i].bot ? { mode: 'none' } : o); },
     noCtl: () => pubNoCtl(r), sleep: ms => pubSleep(r, ms),
     champ: (w, l, title) => guardAbort((async () => { const [W, L] = pubVs(r, [w, l]); pubSendRoom(r, { t: 'duelwin', title, n: W.n, c: W.c, u: W.u, avatar: W.avatar, lose: L.n, ms: 3200 }); await pubSleep(r, 3400); })()),
@@ -5480,18 +5501,27 @@ async function miniBac(ctx){
  return tieLoser(al,i=>scores[i]);
 }
 
-/* v421 Doublage : extraits libres fond sans voix acteur, bande rythmo, import video cote client */
+/* v422 Doublage : extraits courts hébergés ici, plein écran, chacun enregistre sa voix
+   de son côté sans s'entendre, les pistes sont échangées pour le rendu commun. */
 async function miniDoublage(ctx){
  await ctx.announce('DOUBLAGE','Fond gardé, vos voix à la place des acteurs !','🎙️');
  const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
  const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]);
+ const duo=[host,...al.filter(i=>i!==host)].slice(0,2);
  const studio=(ctx.customWords?ctx.customWords('doublage'):[]).filter(x=>x&&x.length>=3).slice(0,8);
+ let lastClip=-1;
  for(let manche=0;manche<2;manche++){
-  const clip=Math.floor(Math.random()*22),done=new Set();
-  ctx.stage('<div class="bac-game"><div class="bac-title">🎙️ DOUBLAGE</div><div class="bac-sub">Manche '+(manche+1)+'/2 · fond sonore gardé, pas de voix d’acteur · lis ta réplique au passage du trait rouge · casque recommandé</div></div>','DOUBLAGE');
-  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'doublage',clip,manche,host:i===host,hostName:ctx.name(host),studio,id:'dub'+manche+'_'+clip,secs:180}));ctx.push();
+  let clip=Math.floor(Math.random()*22);if(clip===lastClip)clip=(clip+7)%22;lastClip=clip;
+  const done=new Set();
+  ctx.stage('<div class="bac-game"><div class="bac-title">🎙️ DOUBLAGE</div></div>','DOUBLAGE');
+  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'doublage',clip,manche,host:i===host,hostName:ctx.name(host),roleIdx:Math.max(0,duo.indexOf(i)),studio,id:'dub'+manche+'_'+clip+'_'+Date.now(),secs:240}));
+  ctx.push();
   let go=false;
-  await ctx.collectMulti(al,180000,(i,b,m)=>{
+  await ctx.collectMulti(al,240000,(i,b,m)=>{
+   if(m&&m.dubVoice&&typeof m.dubVoice.data==='string'&&m.dubVoice.data.length<=130000){
+    const role=Math.max(0,duo.indexOf(i));
+    al.forEach(j=>{if(j!==i)ctx.send(j,{t:'dubvoice',role,part:m.dubVoice.part|0,total:Math.min(20,m.dubVoice.total|0),mime:String(m.dubVoice.mime||'audio/webm').slice(0,40),data:m.dubVoice.data})});
+   }
    if(m&&m.dubDone&&!done.has(i)){done.add(i);scores[i]+=10;ctx.ls(i,scores[i]+' pts')}
    if(i===host&&m&&m.next)go=true;
   },(i,emit)=>{if(ctx.bot&&ctx.bot(i)){const tm=setTimeout(()=>emit(0,100),1500);return()=>clearTimeout(tm)}return null},()=>go);
