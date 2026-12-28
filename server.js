@@ -18,7 +18,7 @@ const PUB_FILES = new Set(['index.html','data.js','robot.js','sw.js','manifest.w
   'lancer.mp3','suivant.mp3','retour.mp3','sons-jeu.mp3','musique-menu-v347.mp3','lancer-v347.mp3','suivant-v347.mp3','retour-v347.mp3','musique-menu-v350.mp3','lancer-v350.mp3','suivant-v350.mp3','retour-v350.mp3','musique-menu-v352.mp3','lancer-v352.mp3','suivant-v352.mp3','retour-v352.mp3','qui-face-v351.jpg']);
 /* v322 : g_*.jpg = photos grimaces personnelles du propriétaire, famille uniquement, jamais en public */
 const PUB_SND = new Set(['ok','ko','go','slam','boom','fan','pop','tick','whoosh','turn','found','bed','vs','sel','mic','v_boo','vs-v347','sel-v347','mic-v347','vs-v350','sel-v350','mic-v350','vs-v352','sel-v352','mic-v352','motus-rouge','motus-jaune','motus-bleue','motus-valider','motus-trouve','motus-perdu','motus-poum'].map(n => 'snd/' + n + '.mp3'));
-const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3|dub-v422-\d\d\.(mp4|jpg))$/.test(p); };
+const pubFileOk = u => { const p = u.slice(1).toLowerCase(); return PUB_FILES.has(p) || PUB_SND.has(p) || /^(illus-[a-z0-9-]+\.jpg|m2_[a-z0-9]+\.mp3|mus_[a-z]+\.mp3)$/.test(p); };
 let CH = CH0.map(c => ({ ...c, builtin: true, img: '', taunt: '', win: '', v: 0 }));
 
 const PORT = +process.env.PORT || 3000;
@@ -189,7 +189,7 @@ const server = http.createServer((req, res) => {
   if (u.startsWith('/auth/') || u.startsWith('/me/') || u.startsWith('/prompt/') || u.startsWith('/admin') || u.startsWith('/market/') || u.startsWith('/jeu/') || u === '/bug/report' || u.startsWith('/service/') || u === '/polar/webhook' || u === '/merci') { authHttp(req, res, u).then(r => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { try { res.writeHead(500); res.end(); } catch (e) {} }); return; }
   if (u === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(PUBLIC_ONLY ? 'User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://genereetjoue.fr/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n'); }
   if (u === '/sitemap.xml') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'application/xml' }); const urls = ['/', '/confidentialite', '/conditions']; try { if (PUBLIC_ONLY && typeof GJ !== 'undefined' && GJ.market) for (const l of GJ.market.listings) if (l.status === 'approved' && l.slug) urls.push('/jeu/' + l.slug); } catch (e) {} return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.map(x => '<url><loc>https://genereetjoue.fr' + x + '</loc></url>').join('') + '</urlset>'); }
-  if (u === '/llms.txt') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n28 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
+  if (u === '/llms.txt') { if (!PUBLIC_ONLY) { res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('# Génère & Joue\n27 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l’IA, vends-le et garde 70 %. Jeux gratuits et premium (7,90 € une seule fois, offre de lancement). Site : https://genereetjoue.fr\n'); }
   if (u === '/confidentialite' || u === '/conditions') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité et conditions — Génère & Joue</title><style>body{font-family:system-ui;background:#FBF5DC;color:#241B12;max-width:760px;margin:auto;padding:24px;line-height:1.6}h1{font-size:28px}h2{margin-top:28px}a{color:#46604F;font-weight:700}</style></head><body>
@@ -282,32 +282,13 @@ const server = http.createServer((req, res) => {
     const bnA = path.basename(u); const okStatic = ['index.html', 'data.js', 'robot.js', 'sw.js', 'manifest.webmanifest'].includes(bnA) || /^[a-zA-Z0-9_.-]+\.(jpg|png|mp3|ico|mp4)$/.test(bnA) || /^snd\/[a-z0-9_-]+\.mp3$/.test(u.slice(1));
     if (!okStatic) { res.writeHead(404); return res.end('Introuvable'); }
   }
-  if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 28 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
+  if (PUBLIC_ONLY && u === '/manifest.webmanifest') { const man = { name: 'Génère & Joue', short_name: 'Génère & Joue', description: 'Choisis ton thème, l’IA génère tes questions. 27 mini-jeux à jouer en vocal, en famille ou entre amis.', lang: 'fr', id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F4EAD8', theme_color: '#F4EAD8', categories: ['games', 'entertainment'], icons: [{ src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-public.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/badge-public.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' }] }; res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(man)); }
   let f = path.join(PUB, path.normalize(u));
   if (f !== PUB && !f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   // dépôt « à plat » : si le dossier public/ est absent, les fichiers peuvent être à la racine
   if (!fs.existsSync(f)) { const bn = path.basename(u); if (bn === 'data.js' || bn === 'robot.js' || bn === 'sw.js' || /\.(html|jpg|png|mp3|mp4|webmanifest)$/i.test(bn)) f = path.join(__dirname, bn); }
   // si une version plus récente de la page / des scripts a été déposée à la racine, on la sert (évite de servir l’ancienne copie de public/)
   { const bn = path.basename(u), rf = path.join(__dirname, bn); if (/\.(html|js)$/i.test(bn) && rf !== f && fs.existsSync(rf)) { try { if (!fs.existsSync(f) || fs.statSync(rf).mtimeMs > fs.statSync(f).mtimeMs) f = rf; } catch (e) {} } }
-  if (/^dub-v422-\d\d\.(mp4|jpg)$/.test(path.basename(f))) { /* v422 extraits doublage : Range + cache long, lecture immédiate téléphone */
-    fs.stat(f, (se, st) => {
-      if (se) { res.writeHead(404); return res.end('Introuvable'); }
-      const type = f.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg';
-      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-      if (range && f.endsWith('.mp4')) {
-        let a = range[1] ? +range[1] : 0, b = range[2] ? +range[2] : st.size - 1;
-        if (a > b || a >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
-        b = Math.min(b, st.size - 1);
-        res.writeHead(206, { 'Content-Type': type, 'Content-Range': 'bytes ' + a + '-' + b + '/' + st.size, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, 'Cache-Control': 'public, max-age=2592000, immutable' });
-        if (req.method === 'HEAD') return res.end();
-        return fs.createReadStream(f, { start: a, end: b }).pipe(res);
-      }
-      res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=2592000, immutable' });
-      if (req.method === 'HEAD') return res.end();
-      return fs.createReadStream(f).pipe(res);
-    });
-    return;
-  }
   const sendStatic = (d, st) => {
     const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
     if (req.headers['if-none-match'] === etag && !/\.html$/.test(f)) { res.writeHead(304, { ETag: etag }); return res.end(); }
@@ -463,7 +444,7 @@ function scheduleCloud() {
   cloudTm = setTimeout(async () => { if (hashOf() === cloudHash) return; const r = await cloudSave('auto'); if (!r.ok) { cloudInfo.err = r.msg; logH('export-cloud-auto', false, r.msg); } }, 45000);
 }
 if (ghOn() && !studioQ.size && !studioL.size && !studioP.size && !chCustom.size) setTimeout(() => { cloudLoad('boot').then(r => console.log('Restauration cloud :', r.ok ? 'OK' : r.msg)); }, 1500);
-const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', chanson: '🎵 CHANSON FREDONNÉE', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE', motus: '🔴 MOTUS', bac: '📝 PETIT BAC', doublage: '🎙️ DOUBLAGE' };
+const RDEF = { quiz: 'QUESTIONS ÉCLAIR', liste: 'LES 12 COUPS', blur: 'IMAGE FLOUE', cases: 'IMAGE CACHÉE', intrus: '🕵️ L’INTRUS (min. 3 joueurs)', draw: '🎨 DESSINE-MOI (min. 3 joueurs)', imit: '🎤 IMITE LE SON', grim: '🤪 GRIMACES (caméra)', morpion: '⭕ MORPION TOURNOI', pfc: '✊ PIERRE FEUILLE CISEAUX', reflex: '⚡ RÉFLEXE', tapfast: '👆 TAP RAPIDE', memory: '🧠 MÉMOIRE COULEURS', nombre: '🔢 NOMBRE MYSTÈRE', bataille: '🚢 BATAILLE NAVALE', p4: '🔴 PUISSANCE 4', dames: '⚫ JEU DE DAMES (2 joueurs)', echecs: '♞ ÉCHECS (2 joueurs)', poker: '🃏 POKER TEXAS', qui: '🕵️ QUI EST-CE ? (2 joueurs)', mime: '🎭 MIME EXPRESS', quidit: '🗣️ QUI A DIT ÇA ?', chanson: '🎵 CHANSON FREDONNÉE', mots: '✏️ MOTS CROISÉS (solo, sans chrono)', lettre: '🎡 LE PLUS DE MOTS EN 1 MINUTE', motus: '🔴 MOTUS', bac: '📝 PETIT BAC' };
 const cfg = { themes: new Set(BASE_THEMES), rounds: new Set(), voice: false, nq: 5, parties: 1, level: 0, vm: 10, vv: 150, step: 0, drawDur: 60 }; // v281 Dessine-moi : 60/90/120 s au choix de l'hôte
 const proposals = new Map(); // pid -> {name,games:Set,themes:Set}
 let usedQ = new Set();
@@ -612,6 +593,9 @@ function accLoad() { /* v314 : promesse unique, attendue avant ecoute et avant t
       return true;
     } finally { accReadyDone = true; try { ensureLettreListing();
 function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, hors premium, famille gratuite */
+  /* v423 : jeu Doublage retire partout, y compris fiche marketplace/licences/versions deja enregistrees */
+  if (GJ.market && Array.isArray(GJ.market.listings)) GJ.market.listings = GJ.market.listings.filter(l => l.id !== 'doublage' && l.slug !== 'doublage' && l.gameId !== 'doublage');
+  for (const a of accounts.values()) { if (Array.isArray(a.licences)) a.licences = a.licences.filter(x => x !== 'doublage'); if (Array.isArray(a.versions)) a.versions = a.versions.filter(v => v.gameId !== 'doublage'); }
   const adminMail = String(process.env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)[0] || 'plateforme@genereetjoue.fr';
   const defs = [
     { id:'mime-express', slug:'mime-express', gameId:'mime', title:'Mime express', label:'Mime le mot secret en webcam, les autres devinent avant la fin du temps !', rules:'Un joueur mime un mot secret sans parler, en webcam. Les autres votent parmi 4 propositions : bonne réponse = point, puis on change de mimeur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Ambiance', illus:'/illus-mime-v363.jpg', item:'Exemple : mime « kangourou » sans dire un mot.' },
@@ -619,7 +603,6 @@ function ensureUnitListings() { /* v319 les 4 derniers jeux a l'unite 2,90 EUR, 
     { id:'chanson-fredonnee', slug:'chanson-fredonnee', gameId:'chanson', title:'Chanson fredonnée', label:'Fredonne un titre connu sans les paroles, les autres devinent !', rules:'Un joueur fredonne une chanson très connue, sans paroles. Les autres votent parmi 4 titres : bonne réponse = point, puis on change de chanteur. Jouable en salon complet après achat, invités gratuits.', duration:'Manches rapides', category:'Musique', illus:'/illus-chanson-v363.jpg', item:'Exemple : fredonne un grand classique, sans un mot.' },
     { id:'motus', slug:'motus', gameId:'motus', title:'Motus', label:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', rules:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.', duration:'3 manches', category:'Mots', illus:'/illus-motus-v363.jpg', item:'' },
     { id:'petit-bac', slug:'petit-bac', gameId:'bac', title:'Petit Bac', label:'Une lettre, 6 thèmes, 1 minute pour remplir toutes les cases !', rules:'Lettre tirée, thèmes prénom, ville, animal, métier, fruit ou légume, objet. 1 minute, bouton STOP. Réponse unique 10 points, partagée 5 points. Jouable en salon complet après achat, invités gratuits.', duration:'3 manches de 1 minute', category:'Mots', illus:'/illus-bac-v363.jpg', item:'Exemple : lettre B — prénom, ville, animal, métier, fruit, objet en B.' },
-    { id:'doublage', slug:'doublage', gameId:'doublage', title:'Doublage', label:'Remplace les voix des acteurs : le fond sonore reste, vos voix prennent la place !', rules:'22 extraits libres de droits, fond sonore d’origine sans voix d’acteur, bande rythmo synchronisée, 2 rôles en couleurs. Chacun enregistre sa voix de son côté sans s’entendre, puis le rendu commun fond + les deux voix est téléchargeable. Import de ta vidéo dans le Studio. Jouable en salon complet après achat, invités gratuits.', duration:'Extraits de 40 secondes', category:'Ambiance', illus:'/illus-doublage-v421.jpg', item:'Exemple : lis ta réplique quand elle passe sur le trait rouge.' }
   ];
   for (const d of defs) {
     let l = GJ.market.listings.find(x => x.id === d.id);
@@ -889,15 +872,15 @@ const bugReports = GJ.bugs;
 
 const hostAccount = r => { for (const c of conns.values()) if (c.space === 'public' && c.roomId === r.id && c.pid === r.hostPid && c.account) return c.account; return null; };
 const hostPremium = r => { const a = hostAccount(r); return !!(a && (a.premium || isAdminAcc(a))); };
-const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee', motus: 'motus', bac: 'petit-bac', doublage: 'doublage' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
+const UNIT_GAMES = { lettre: 'lettre-en-folie', mime: 'mime-express', quidit: 'qui-a-dit-ca', chanson: 'chanson-fredonnee', motus: 'motus', bac: 'petit-bac' }; // jeux payants à l'unité, hors premium : licence de l'hôte requise
 const hostOwnsUnit = (r, g) => { const a = hostAccount(r); return !!(a && (isAdminAcc(a) || (a.licences || []).includes(UNIT_GAMES[g]))); };
 const gameAllowed = (r, g) => UNIT_GAMES[g] ? hostOwnsUnit(r, g) : (!PREMIUM_GAMES.has(g) || hostPremium(r));
 
 /* v339 Ta version de chaque jeu : contenu personnel du compte, jamais public.
    Droits vérifiés serveur : gratuit libre, premium si pack, unité si licence.
    Manuel gratuit ; IA tokens débit réel plafond 2000, échec 0. */
-const PERSO_KIND={quiz:'q',liste:'l',blur:'photo',cases:'photo',intrus:'intrus',draw:'draw',imit:'sound',grim:'grim',mime:'mime',chanson:'chanson',quidit:'quidit',lettre:'lettre',mots:'mots',qui:'qui',memory:'memory',morpion:'rules',pfc:'rules',reflex:'rules',tapfast:'rules',nombre:'rules',bataille:'rules',p4:'rules',dames:'rules',echecs:'rules',poker:'rules',motus:'motus',bac:'bac',doublage:'doublage'};
-const PERSO_NAMES={quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',mime:'Mime express',chanson:'Chanson fredonnée',quidit:'Qui a dit ça ?',lettre:'Le plus de mots en 1 minute',mots:'Mots croisés',qui:'Qui est-ce ?',memory:'Mémoire couleurs',morpion:'Morpion tournoi',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',motus:'Motus',bac:'Petit Bac',doublage:'Doublage'};
+const PERSO_KIND={quiz:'q',liste:'l',blur:'photo',cases:'photo',intrus:'intrus',draw:'draw',imit:'sound',grim:'grim',mime:'mime',chanson:'chanson',quidit:'quidit',lettre:'lettre',mots:'mots',qui:'qui',memory:'memory',morpion:'rules',pfc:'rules',reflex:'rules',tapfast:'rules',nombre:'rules',bataille:'rules',p4:'rules',dames:'rules',echecs:'rules',poker:'rules',motus:'motus',bac:'bac'};
+const PERSO_NAMES={quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',mime:'Mime express',chanson:'Chanson fredonnée',quidit:'Qui a dit ça ?',lettre:'Le plus de mots en 1 minute',mots:'Mots croisés',qui:'Qui est-ce ?',memory:'Mémoire couleurs',morpion:'Morpion tournoi',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',motus:'Motus',bac:'Petit Bac'};
 const persoAllowed=(a,g)=>!!(a&&PERSO_KIND[g]&&(isAdminAcc(a)||(!PREMIUM_GAMES.has(g)&&!UNIT_GAMES[g])||(PREMIUM_GAMES.has(g)&&a.premium)||(UNIT_GAMES[g]&&(a.licences||[]).includes(UNIT_GAMES[g]))));
 const persoPub=v=>({id:v.id,gameId:v.gameId,game:PERSO_NAMES[v.gameId]||v.gameId,name:v.name,count:(v.items||[]).length,at:v.at});
 function persoClean(gameId,items){
@@ -920,7 +903,6 @@ function persoClean(gameId,items){
   else if(gameId==='mots'){const w=txt(m.w,20).toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ-]/g,''),d=txt(m.d||m.def,120);if(w.length>=3&&d.length>=5)it={w,d,label:w};}
   else if(gameId==='motus'){const w=txt(m.w||m.label,20).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(/^[a-z]{5,9}$/.test(w))it={w,label:w};}
   else if(gameId==='bac'){const w=txt(m.w||m.label,40);if(w.length>=2)it={w,label:w};}
-   else if(gameId==='doublage'){const w=txt(m.w||m.label,140);if(w.length>=3)it={w,label:w};}
   else{const label=txt(m.label,60),rules=txt(m.rules||m.w,240);if(label.length>=2&&rules.length>=5)it={label,rules};}
   if(!it)continue;
   media+=(it.img||'').length+(it.wav||'').length;if(media>700000)break;
@@ -931,7 +913,7 @@ function persoClean(gameId,items){
  return out.length?out:null;
 }
 
-/* v406 Studio famille : les 28 jeux, creations stockees et injectees dans les pools du jeu */
+/* v406 Studio famille : les 27 jeux, creations stockees et injectees dans les pools du jeu */
 function famStore(c,gameId,items){
  const clean=persoClean(gameId,items);if(!clean)return 0;
  if(!studioT.has('Mes créations'))studioT.set('Mes créations',{name:'Mes créations',emoji:'🎨',owner:c.pid});
@@ -1088,7 +1070,7 @@ async function authHttp(req, res, u) {
     const p = verifyTok(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), 'session');
     const a = p && (accById(p.uid) || accGet(p.email)); if (!a) return jsonRes(res, 401, { ok: false, msg: 'Connecte-toi pour voir ton dashboard.' });
     const admin = isAdminAcc(a), premium = !!a.premium || admin;
-    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)',mime:'Mime express (à l’unité)',quidit:'Qui a dit ça ? (à l’unité)',chanson:'Chanson fredonnée (à l’unité)',motus:'Motus (à l’unité)',bac:'Petit Bac (à l’unité)',doublage:'Doublage (à l’unité)' };
+    const NAMES = { quiz:'Questions éclair',liste:'Les 12 coups',blur:'Image floue',cases:'Image cachée',intrus:"L'intrus",draw:'Dessine-moi',imit:'Imite le son',grim:'Grimaces',morpion:'Morpion',pfc:'Pierre feuille ciseaux',reflex:'Réflexe',tapfast:'Tap rapide',memory:'Mémoire couleurs',nombre:'Nombre mystère',bataille:'Bataille navale',p4:'Puissance 4',dames:'Jeu de dames',echecs:'Échecs',poker:'Poker Texas',qui:'Qui est-ce ?',mots:'Mots croisés',lettre:'Le plus de mots en 1 minute (à l’unité)',mime:'Mime express (à l’unité)',quidit:'Qui a dit ça ? (à l’unité)',chanson:'Chanson fredonnée (à l’unité)',motus:'Motus (à l’unité)',bac:'Petit Bac (à l’unité)' };
     const stats = Object.entries(a.stats || {}).map(([kind, v]) => ({ kind, name: NAMES[kind] || kind, wins: v.w | 0, losses: v.l | 0, score: v.score | 0 })).sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
     return jsonRes(res, 200, { ok: true, account: accPub(a), isAdmin: admin, prefs: a.prefs || {},
       library: { common: Object.keys(NAMES).filter(k => !PREMIUM_GAMES.has(k) && !(k in UNIT_GAMES)).map(k => ({ kind: k, name: NAMES[k], action: 'jouer' })),
@@ -3511,7 +3493,7 @@ async function roundGrim(n) {
    sons IMIT. Les messages famille/Studio sont refusés côté serveur aux
    connexions public/home (voir le garde dans le handler WebSocket). */
 const PUB_AVATARS = ['🦊', '🐼', '🤖', '🦁', '🐸', '🦄', '🐙', '🦉'];
-const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mime: 'Mime express', quidit: 'Qui a dit ça ?', chanson: 'Chanson fredonnée', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute', motus: 'Motus', bac: 'Petit Bac', doublage: 'Doublage' };
+const PUB_GAMES = { quiz: 'Questions éclair', liste: 'Les 12 coups', blur: 'Image floue', cases: 'Image cachée', intrus: 'Qui est l’intrus ?', draw: 'Dessine-moi', imit: 'Imite le son', grim: 'Grimaces', morpion: 'Morpion tournoi', pfc: 'Pierre feuille ciseaux', reflex: 'Réflexe', tapfast: 'Tap rapide', memory: 'Mémoire couleurs', nombre: 'Nombre mystère', bataille: 'Bataille navale', p4: 'Puissance 4', dames: 'Jeu de dames', echecs: 'Échecs', poker: 'Poker Texas', qui: 'Qui est-ce ?', mime: 'Mime express', quidit: 'Qui a dit ça ?', chanson: 'Chanson fredonnée', mots: 'Mots croisés (solo, sans chrono)', lettre: 'Le plus de mots en 1 minute', motus: 'Motus', bac: 'Petit Bac' };
 const PUB_MODES = Object.assign({ mix: 'Mix · tous les jeux' }, PUB_GAMES);
 const pubCfgDef = mode => ({ games: PUB_GAMES[mode] ? [mode] : [], parties: 1, nq: 3, level: 0, voice: false, drawDur: 60, themes: new Set(BASE_THEMES) }); // hôte seulement, thèmes génériques de base (jamais les thèmes Studio famille)
 const PUB_SOFT = ['intrus', 'draw'];
@@ -3615,7 +3597,7 @@ function pubDeleteRoom(r, why) {
   const name = r.name;
   r.gid++; r.phase = 'deleted'; r.handler = null; r.ov = null;
   r.draw = { active: false, drawer: -1, strokes: [], hint: '' };
-  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [], doublage: [] };
+  r.custom = { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] };
   r.players = [];
   for (const [ws, c] of conns) if (c.space === 'public' && c.roomId === r.id) {
     c.roomId = ''; c.pubMic = false;
@@ -3677,7 +3659,7 @@ function pubCreate(ws, c, m) {
   if(resumeId&&pubRooms.has(resumeId)){const ex=pubRooms.get(resumeId);ex.emptySince=0;pubJoin(ws,c,ex);if(pubIsOwner(c,ex)||(!ex.ownerPid&&!ex.ownerEmail&&saved&&resumeId===saved.id)){ex.ownerPid=c.pid;if(pubOwnerEmail(c))ex.ownerEmail=pubOwnerEmail(c);ex.hostPid=c.pid;pubSaveSalon(c,ex);pubSyncRoom(ex);}return ex;} /* v413 : reprendre un salon ne donne la main qu'à son créateur */
   const name = pubCleanName(m.name) || ('Salon de ' + c.profile.name);
   const mode = PUB_MODES[m.mode] ? m.mode : 'mix';
-  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [], doublage: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, ownerPid: c.pid, ownerEmail: pubOwnerEmail(c), pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
+  const r = { id: resumeId||('p' + Math.random().toString(36).slice(2, 9)), name: (saved&&resumeId===saved.id&&saved.name)||name, mode, cfg: (saved&&resumeId===saved.id&&saved.cfg)?Object.assign(pubCfgDef(mode),saved.cfg):pubCfgDef(mode), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: c.pid, ownerPid: c.pid, ownerEmail: pubOwnerEmail(c), pass: (saved&&resumeId===saved.id&&saved.pass)||'' /* v308 : mot de passe pose dans le salon par l'hote, jamais a la creation */, phase: 'lobby', players: [], gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set(), emptySince: 0 };
   pubRooms.set(r.id, r); pubJoin(ws, c, r); r.hostSaved=!!c.account;pubSaveSalon(c,r); return r;
 }
 const pubTxt = (x, n) => String(x || '').replace(/[<>&\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -3798,7 +3780,7 @@ function pubHandle(ws, c, m) {
       let room = [...pubRooms.values()].find(x => x.name === name); if (room && pubBanned(room, c)) return send(ws, { t: 'pubErr', msg: 'Tu as été exclu de ce salon.' }); if (room && room.pass && room.hostPid !== c.pid && !room.players.some(x => x.pid === c.pid)) return send(ws, { t: 'pubErr', msg: '🔐 Salon privé : rejoins-le depuis la liste avec son mot de passe.' });
       if (room && room.phase === 'playing' && room.players.some(x => x.pid === c.pid)) { c.roomId = room.id; pubSyncRoom(room); pubPushLanes(room); break; }
       if (!room && snapOk(m.snap) && (!PREMIUM_GAMES.has(m.snap.kind) || (c.account && (c.account.premium || isAdminAcc(c.account))))) { /* partie en cours restaurée telle quelle */
-        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [], doublage: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
+        room = { id: 'p' + Math.random().toString(36).slice(2, 9), name, mode: 'mix', cfg: pubCfgDef('mix'), custom: { q: [], l: [], grim: [], draw: [], intrus: [], photo: [], sound: [], mime: [], chanson: [], quidit: [], lettre: [], mots: [], qui: [], memory: [], rules: [], motus: [], bac: [] }, draw: { active: false, drawer: -1, strokes: [], hint: '' }, hostPid: (m.snap.players.find(x => !x.bot) || {}).pid || c.pid, phase: 'playing', players: m.snap.players.map((x, i) => ({ rid: 'r' + i, pid: x.pid, name: String(x.name || 'Joueur').slice(0, 24), avatar: x.avatar || '🦊', photo: x.photo || '', bot: !!x.bot, alive: x.alive !== false, ls: x.ls || '', k: x.k != null ? x.k : i, ctl: { mode: 'none' } })), gid: 0, stage: '', title: 'SALON PUBLIC', ov: null, handler: null, used: [], usedImg: new Set(), usedC: {}, bannedPids: new Set(), bannedEmails: new Set() };
         if (Array.isArray(m.games)) room.cfg.games = m.games.filter(g => Object.prototype.hasOwnProperty.call(PUB_GAMES, g)).slice(0, 30);
         room.cfg.voice = !!m.voice;
         pubRooms.set(room.id, room); c.roomId = room.id; pubSyncRoom(room);
@@ -5501,36 +5483,7 @@ async function miniBac(ctx){
  return tieLoser(al,i=>scores[i]);
 }
 
-/* v422 Doublage : extraits courts hébergés ici, plein écran, chacun enregistre sa voix
-   de son côté sans s'entendre, les pistes sont échangées pour le rendu commun. */
-async function miniDoublage(ctx){
- await ctx.announce('DOUBLAGE','Fond gardé, vos voix à la place des acteurs !','🎙️');
- const al=ctx.al,scores={};al.forEach(i=>{scores[i]=0;ctx.ls(i,'0 pt')});
- const host=(ctx.hostIdx&&al.includes(ctx.hostIdx()))?ctx.hostIdx():(al.find(i=>!(ctx.bot&&ctx.bot(i)))??al[0]);
- const duo=[host,...al.filter(i=>i!==host)].slice(0,2);
- const studio=(ctx.customWords?ctx.customWords('doublage'):[]).filter(x=>x&&x.length>=3).slice(0,8);
- let lastClip=-1;
- for(let manche=0;manche<2;manche++){
-  let clip=Math.floor(Math.random()*22);if(clip===lastClip)clip=(clip+7)%22;lastClip=clip;
-  const done=new Set();
-  ctx.stage('<div class="bac-game"><div class="bac-title">🎙️ DOUBLAGE</div></div>','DOUBLAGE');
-  al.forEach(i=>ctx.ctl(i,{mode:'mini',kind:'doublage',clip,manche,host:i===host,hostName:ctx.name(host),roleIdx:Math.max(0,duo.indexOf(i)),studio,id:'dub'+manche+'_'+clip+'_'+Date.now(),secs:240}));
-  ctx.push();
-  let go=false;
-  await ctx.collectMulti(al,240000,(i,b,m)=>{
-   if(m&&m.dubVoice&&typeof m.dubVoice.data==='string'&&m.dubVoice.data.length<=130000){
-    const role=Math.max(0,duo.indexOf(i));
-    al.forEach(j=>{if(j!==i)ctx.send(j,{t:'dubvoice',role,part:m.dubVoice.part|0,total:Math.min(20,m.dubVoice.total|0),mime:String(m.dubVoice.mime||'audio/webm').slice(0,40),data:m.dubVoice.data})});
-   }
-   if(m&&m.dubDone&&!done.has(i)){done.add(i);scores[i]+=10;ctx.ls(i,scores[i]+' pts')}
-   if(i===host&&m&&m.next)go=true;
-  },(i,emit)=>{if(ctx.bot&&ctx.bot(i)){const tm=setTimeout(()=>emit(0,100),1500);return()=>clearTimeout(tm)}return null},()=>go);
-  ctx.noCtl();ctx.push();
- }
- await ctx.rank(al,i=>scores[i],i=>scores[i]+' pts');
- return tieLoser(al,i=>scores[i]);
-}
-const PUB_RFN = { doublage: (r,n)=>miniDoublage(pubCtx(r,n)), motus: (r,n)=>miniMotus(pubCtx(r,n)), bac: (r,n)=>miniBac(pubCtx(r,n)), lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
+const PUB_RFN = { motus: (r,n)=>miniMotus(pubCtx(r,n)), bac: (r,n)=>miniBac(pubCtx(r,n)), lettre: (r,n)=>miniLettre(pubCtx(r,n)),  quiz: pubRoundQuiz, liste: pubRoundListe, blur: pubRoundBlur, cases: pubRoundCases, intrus: pubRoundIntrus, draw: pubRoundDraw, imit: pubRoundImit, grim: pubRoundGrim, morpion: (r,n)=>miniMorpion(pubCtx(r,n)), pfc: (r,n)=>miniPfc(pubCtx(r,n)), reflex: (r,n)=>miniReflex(pubCtx(r,n)), tapfast: (r,n)=>miniTapFast(pubCtx(r,n)), memory: (r,n)=>miniMemory(pubCtx(r,n)), nombre: (r,n)=>miniNombre(pubCtx(r,n)), bataille: (r,n)=>miniBataille(pubCtx(r,n)), mime: (r,n)=>miniMime(pubCtx(r,n)), quidit: (r,n)=>miniQuidit(pubCtx(r,n)), p4: (r,n)=>miniP4(pubCtx(r,n)), chanson: (r,n)=>miniChanson(pubCtx(r,n)), dames: (r,n)=>miniDames(pubCtx(r,n)), echecs: (r,n)=>miniEchecs(pubCtx(r,n)), poker: (r,n)=>miniPoker(pubCtx(r,n)), qui: (r,n)=>miniQui(pubCtx(r,n)), mots: (r,n)=>miniMots(pubCtx(r,n)) };
 async function pubGrimSlideshow(r) { /* v295 : diaporama personne par personne, en boucle, SUIVANT pour tous (elimines compris) */
   const alb = r.grimAlbum || {}; const allImgs = Object.entries(alb).flatMap(([n, imgs]) => imgs.map(im => ({ n, im })));
   if (!allImgs.length) return;
@@ -5612,7 +5565,7 @@ async function pubGame(r) {
 }
 
 /* ---------- boucle de partie ---------- */
-const RFN = { doublage: n=>miniDoublage(famCtx(n)), motus: n=>miniMotus(famCtx(n)), bac: n=>miniBac(famCtx(n)), lettre: n=>miniLettre(famCtx(n)), cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
+const RFN = { motus: n=>miniMotus(famCtx(n)), bac: n=>miniBac(famCtx(n)), lettre: n=>miniLettre(famCtx(n)), cases: roundCases, quiz: roundQuiz, liste: roundListe, blur: roundBlur, intrus: roundIntrus, draw: roundDraw, imit: roundImit, grim: roundGrim, morpion: n=>miniMorpion(famCtx(n)), pfc: n=>miniPfc(famCtx(n)), reflex: n=>miniReflex(famCtx(n)), tapfast: n=>miniTapFast(famCtx(n)), memory: n=>miniMemory(famCtx(n)), nombre: n=>miniNombre(famCtx(n)), bataille: n=>miniBataille(famCtx(n)), mime: n=>miniMime(famCtx(n)), quidit: n=>miniQuidit(famCtx(n)), p4: n=>miniP4(famCtx(n)), chanson: n=>miniChanson(famCtx(n)), dames: n=>miniDames(famCtx(n)), echecs: n=>miniEchecs(famCtx(n)), poker: n=>miniPoker(famCtx(n)), qui: n=>miniQui(famCtx(n)), mots: n=>miniMots(famCtx(n)) };
 async function startGame() {
   clientWarm();
   const gid = ++gameId;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 28 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="28 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
+<title>Génère & Joue</title><meta name="description" content="Génère & Joue : 27 mini-jeux en webcam et vocal entre amis ou en famille. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:title" content="Génère & Joue — Joue. Crée. Vends ton jeu."><meta property="og:description" content="27 mini-jeux en webcam et vocal. Crée ton salon, crée ton jeu avec l'IA, vends-le et garde 70 %."><meta property="og:type" content="website"><meta property="og:url" content="https://genereetjoue.fr/">
 <meta name="robots" content="index,follow"><link rel="canonical" href="https://genereetjoue.fr/">
 <link rel="manifest" href="/manifest.webmanifest?v=29">
 <meta name="theme-color" content="#17142b">
@@ -1355,7 +1355,7 @@ if(Q.has('admin'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let ADMIN_TOK='',adminOpen=false; /* jeton éphémère en mémoire seulement, jamais localStorage */
 let space='home',famTok='',pubRooms=[],pubOnline=0,pubRoom=null,pubProfile=null,pubErr='',famNeed=true,famLocked=false,famCodePending='',pubEdit=false,pubCreateOpen=false,pubRoomEdit=false,pubCustomOpen=false,pubCustomKind='q',pcGenMsg='',pcGenThemeDraft='',pcGenBusy=false,pubCustomPhoto='',pubDraft={name:'',avatar:'🦊',photo:''},pubPhotoPending=null,pubPhotoErr='',pubEnsurePending=null,pubRoomShownId=null;try{pubProfile=JSON.parse(localStorage.getItem('fnb_pub_profile')||'null');if(pubProfile)pubDraft={name:pubProfile.name||'',avatar:pubProfile.avatar||'🦊',photo:pubProfile.photo||''};['fnb_family_code','fnb_admin_code','family_code','admin_code'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}})}catch(e){}
 const $=s=>document.querySelector(s);
-const APP_VER='Version 28/12 · v422';
+const APP_VER='Version 28/12 · v423';
 /* v308 : mot de passe pose dans le salon par l'hote, plus dans le formulaire de creation */
 /* v310 : questions quiz salon expliquees, retour visible sur place, theme conserve */
 /* v309 : securite fail-closed famille, allowlist fichiers publics, exclusion durable, badge NOUVEAU JEU, contrastes */
@@ -1729,8 +1729,8 @@ function unlockSpeech(){initAudio();try{if(AC&&AC.state==='suspended')AC.resume(
 
 /* ---------- v49 menu Néon arcade : sons, musique de sélection, assistant 4 étapes ---------- */
 let wzF=0,wzP=0,wzRoomId=null,audioUnlocked=false;
-const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡',motus:'🔴',bac:'📝',doublage:'🎙️'};
-const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2,motus:2,bac:2,doublage:2};
+const WZ_ICON={quiz:'❓',liste:'🏆',blur:'🌫️',cases:'🧩',intrus:'🕵️',draw:'🎨',imit:'🎤',grim:'🤪',morpion:'⭕',pfc:'✊',reflex:'⚡',tapfast:'👆',memory:'🧠',nombre:'🔢',bataille:'🚢',mime:'🎭',quidit:'🗣️',p4:'🔴',chanson:'🎵',dames:'⚫',echecs:'♞',poker:'🃏',qui:'🕵️',mots:'✏️',lettre:'🎡',motus:'🔴',bac:'📝'};
+const WZ_MIN={quiz:2,liste:2,blur:2,cases:2,intrus:3,draw:3,imit:2,grim:2,morpion:2,pfc:2,reflex:2,tapfast:2,memory:2,nombre:2,bataille:2,mime:2,quidit:2,p4:2,chanson:2,dames:2,echecs:2,poker:2,qui:2,mots:1,lettre:2,motus:2,bac:2};
 const WZ_SND={};
 function menuSnd(n){if(muted||pageAway)return;try{const a=WZ_SND[n]||(WZ_SND[n]=new Audio('/'+n+'-v352.mp3'));a.volume=.35*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
 let selMus=null;
@@ -2013,10 +2013,9 @@ function onMsg(m){
   case 'hi':space=m.space||'family';try{if(space==='family')sessionStorage.setItem('tb_session',JSON.stringify({space:'family'}))}catch(e){}if(m.space==='family'&&m.phase==='game'&&m.you<0&&!window._pkSeated&&!window._watchChoice){window._watchChoice=1;setTimeout(showWatchChoice,400)}famTok=m.ft||'';famLocked=false;if(m.at)ADMIN_TOK=m.at;famCodePending='';setChars(m.chars);voiceOn=m.voice===true;isAdmin=m.admin;if(m.role){role=m.role;isMgr=!!m.role.mgr}you=m.you;mk=m.mk;setPhase(m.phase);if(space==='family'){stLoad();if(studio.themes.length||studio.qs.length||studio.pics.length||studio.ls.length)stPushAll()}break;
   case 'cam':camShow(m);break;
   case 'camoff':if(typeof camHide==='function')camHide(m);break;
-  case 'va':if(!(typeof ctl!=='undefined'&&ctl.kind==='doublage')&&voiceOn&&(phase==='game'||phase==='lobby')&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
+  case 'va':if(voiceOn&&(phase==='game'||phase==='lobby')&&(space==='public'||space==='family')&&ctl.mode!=='imit'&&!imPlaying)vPlay(m.i,m.d);break; /* famille attente+jeu, public jeu seulement */ /* réception indépendante du micro personnel */
   case 'judge':judgeBar(m);break;
   case 'intro':introShow(m);break;
-  case 'dubvoice':{try{const P=window._dubParts=window._dubParts||{};const k=m.role;P[k]=P[k]||{total:m.total,parts:[],mime:m.mime};P[k].parts[m.part]=m.data;if(P[k].parts.filter(Boolean).length===m.total){const bin=atob(P[k].parts.join(''));const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);if(window._dubOnVoice)window._dubOnVoice(m.role,new Blob([buf],{type:m.mime||'audio/webm'}));delete P[k]}}catch(e){}break;}
   case 'sfx':if(m.n==='wheel')wheelSfx();else if(m.n==='grimusic'){try{const a=window._grimusic||(window._grimusic=new Audio('/grimaces-musique-complete.mp3'));a.volume=.9*auSons();a.currentTime=0;a.play().catch(()=>{})}catch(e){}}else if(m.n==='found')splay('found',1);else FX(m.n);break;
   case 'genprog':stMsg('✨ IA en cours… '+m.done+'/'+m.total,1);break;
   case 'genres':stAiBusy=false;if(m.ok){if(['i','d','m','c'].includes(m.kind)){stMsg('✔ '+m.n+(m.kind==='i'?' jeu(x) de l’intrus':m.kind==='m'?' mot(s) à mimer':m.kind==='c'?' titre(s) de chanson':' mot(s) à dessiner')+' ajouté(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme';stTheme=m.theme;if(m.manual){const w=$('#gwd');if(w)w.value='';stForm=false;stFth=''}}else if(m.kind==='p'){stAiPics(m.theme,m.subjects||[])}else if(m.kind==='l'||m.kind==='q'&&stView==='theme'&&stAiK){stMsg('✔ '+m.n+(m.kind==='l'?' liste(s)':' question(s)')+' ajoutée(s) dans « '+m.theme+' »'+(m.msg?' · '+m.msg:''),1);send({t:'sget'});stTab=m.kind;stView='theme'}else{stMsg('✔ '+m.n+' questions créées dans « '+m.theme+' »',1);send({t:'sget'});stTheme=m.theme;stView='theme';stTab='q'}}else stMsg('⚠ '+m.msg);break;
@@ -2102,7 +2101,7 @@ const GAME_ONLY_MSGS=new Set(['stage','lanes','ctl','reveal','ov','vs','duelwin'
 function isLateGameMsg(t,ph){return ph!=='game'&&GAME_ONLY_MSGS.has(t)}
 function cleanGameUi(cutMedia){
  phase='lobby';lanes=[];ctl={mode:'none'};rev=null;optTxt=[];dstrokes=[];dDraw=false;clearTimeout(dTm);dTm=0;
- document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb','motusmode','mcmode','quimode','dubmode');nvP=null;nvSeen=''; /* v408 mcmode/quimode oublies : mcmode masque #stage, quitter Mots croises = fond vide famille+public */
+ document.body.classList.remove('game','wiz','grvote','imit','mg','pk','bd','nv','nvme','mpme','qme','tb','motusmode','mcmode','quimode');nvP=null;nvSeen=''; /* v408 mcmode/quimode oublies : mcmode masque #stage, quitter Mots croises = fond vide famille+public */
  const wc=$('#watchchoice');if(wc)wc.remove();window._watchChoice=0;
  const app=$('#app');if(app)app.classList.remove('gray');
  const st=$('#stage');if(st){st.classList.remove('rv','sin2');st.style.justifyContent='flex-start';st.scrollTop=0}
@@ -2172,8 +2171,8 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&space!=='home'){pubErr=''
 /* v239 compte joueur (Google / lien e-mail), premium, crédits */
 let gjAccount=null,gjAuthMsg='',gjEmailOpen=false,gjCfg=null; /* gjCfg null = configuration connexion pas encore connue */
 const GJ_PREMIUM=['qui','echecs','dames','poker','bataille','p4','grim','imit','draw'];
-const GJ_UNIT={lettre:'lettre-en-folie',mime:'mime-express',quidit:'qui-a-dit-ca',chanson:'chanson-fredonnee',motus:'motus',bac:'petit-bac',doublage:'doublage'};
-const GJ_ILLUS={qui:'illus-qui-v363.jpg',poker:'illus-poker-v363.jpg',grim:'illus-grimaces-v363.jpg',echecs:'illus-echecs-v363.jpg',dames:'illus-dames-v363.jpg',bataille:'illus-bataille-v363.jpg',p4:'illus-puissance4-v363.jpg',imit:'illus-imite-v363.jpg',draw:'illus-dessine-v363.jpg',lettre:'illus-lettre-v363.jpg',mime:'illus-mime-v363.jpg',quidit:'illus-quidit-v363.jpg',chanson:'illus-chanson-v363.jpg',quiz:'illus-quiz-v363.jpg',liste:'illus-liste-v363.jpg',blur:'illus-blur-v363.jpg',cases:'illus-cases-v363.jpg',intrus:'illus-intrus-v363.jpg',morpion:'illus-morpion-v363.jpg',pfc:'illus-pfc-v363.jpg',reflex:'illus-reflex-v363.jpg',tapfast:'illus-tapfast-v363.jpg',memory:'illus-memory-v363.jpg',nombre:'illus-nombre-v363.jpg',mots:'illus-mots-v363.jpg',motus:'illus-motus-v363.jpg',bac:'illus-bac-v363.jpg',doublage:'illus-doublage-v421.jpg'};
+const GJ_UNIT={lettre:'lettre-en-folie',mime:'mime-express',quidit:'qui-a-dit-ca',chanson:'chanson-fredonnee',motus:'motus',bac:'petit-bac'};
+const GJ_ILLUS={qui:'illus-qui-v363.jpg',poker:'illus-poker-v363.jpg',grim:'illus-grimaces-v363.jpg',echecs:'illus-echecs-v363.jpg',dames:'illus-dames-v363.jpg',bataille:'illus-bataille-v363.jpg',p4:'illus-puissance4-v363.jpg',imit:'illus-imite-v363.jpg',draw:'illus-dessine-v363.jpg',lettre:'illus-lettre-v363.jpg',mime:'illus-mime-v363.jpg',quidit:'illus-quidit-v363.jpg',chanson:'illus-chanson-v363.jpg',quiz:'illus-quiz-v363.jpg',liste:'illus-liste-v363.jpg',blur:'illus-blur-v363.jpg',cases:'illus-cases-v363.jpg',intrus:'illus-intrus-v363.jpg',morpion:'illus-morpion-v363.jpg',pfc:'illus-pfc-v363.jpg',reflex:'illus-reflex-v363.jpg',tapfast:'illus-tapfast-v363.jpg',memory:'illus-memory-v363.jpg',nombre:'illus-nombre-v363.jpg',mots:'illus-mots-v363.jpg',motus:'illus-motus-v363.jpg',bac:'illus-bac-v363.jpg'};
 const GJ_POLAR={premium:1,credits:1,pack:1}; /* liens servis par le serveur après connexion */
 const fmtTok=n=>String(Math.max(0,Math.round(+n||0))).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const gjTokens=()=>gjAccount?fmtTok(gjAccount.tokens!=null?gjAccount.tokens:gjAccount.credits):'0'; /* v318 solde en tokens partout */
@@ -2268,7 +2267,6 @@ const GJ_GAME_INFO={
  chanson:{t:'Chanson fredonnée',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Fredonne un titre connu, sans les paroles. Les autres devinent la chanson.',pts:['🎵 Grands titres connus','🎤 Micro, zéro parole','🏆 Bonne réponse = point']},
  motus:{t:'Motus',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.',pts:[]},
  bac:{t:'Petit Bac',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Une lettre, 6 thèmes, 1 minute : remplis tout !',pts:['📝 Prénom, ville, animal, métier, fruit ou légume, objet','🛑 Bouton STOP','🏆 Réponse unique 10 pts, partagée 5 pts']},
- doublage:{t:'Doublage',badge:'NOUVEAU JEU · À L’UNITÉ',price:'2,90 €',old:'',unit:1,d:'Remplace les voix des acteurs, le fond sonore reste !',pts:['🎬 22 extraits libres, fond sans voix d’acteur','🎙️ Bande rythmo : lis au bon moment','🔇 Chacun sa voix de son côté, rendu commun à la fin','⬇ Rendu final téléchargeable']},
  qui:{t:'Qui est-ce ?',badge:'PACK PREMIUM · 9 JEUX',price:'7,90 €',old:'12,90 €',d:'24 visages, un personnage secret. Pose les bonnes questions et trouve avant l’autre.',pts:['👥 Duel 2 joueurs','🎤 Questions à la voix ou en liste']},
  echecs:{t:'Échecs',badge:'PACK PREMIUM · 9 JEUX',price:'7,90 €',old:'12,90 €',d:'Les échecs classiques en duel, pendule continue, pièces prises affichées.',pts:['👥 Duel 2 joueurs','⏱ Pendule en direct']},
  dames:{t:'Jeu de dames',badge:'PACK PREMIUM · 9 JEUX',price:'7,90 €',old:'12,90 €',d:'Les dames classiques : prise obligatoire, rafle, dame couronnée. Sans chrono.',pts:['👥 Duel 2 joueurs']},
@@ -2543,42 +2541,10 @@ function gjBindAccount(){
 function pubEsc(s){return esc(String(s||''))}
 
 /* v341 Ta version de chaque jeu */
-const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison'],['motus','Motus','Un mot de 5 à 9 lettres par ligne'],['bac','Petit Bac','Un thème par ligne'],['doublage','Doublage','Une réplique à doubler par ligne']];
+const GJ_PERSO_GAMES=[['quiz','Questions éclair','Question ? | Bonne réponse | Piège 1 | Piège 2 | Piège 3'],['liste','Les 12 coups','Question | Bonne 1, Bonne 2, … (9) | Piège'],['blur','Image floue','Réponse de la photo (photo ci-dessous)'],['cases','Image cachée','Réponse de la photo (photo ci-dessous)'],['intrus',"L'intrus",'Famille A | Famille B | mot A1, mot A2, mot A3, mot A4 | intrus 1, intrus 2, intrus 3'],['draw','Dessine-moi','Un mot à dessiner par ligne'],['imit','Imite le son','Nom du son (son ci-dessous, 6 s max)'],['grim','Grimaces','Nom de la grimace (photo ci-dessous)'],['mime','Mime express','Un mot à mimer par ligne'],['chanson','Chanson fredonnée','Titre — Artiste (musique ci-dessous, extrait 6 s)'],['quidit','Qui a dit ça ?','Une phrase à dire par ligne'],['lettre','Le plus de mots','Un mot accepté par ligne'],['mots','Mots croisés','MOT | définition'],['qui','Qui est-ce ?','Nom du personnage (photo ci-dessous)'],['memory','Mémoire couleurs','Nom de la paire (photo ci-dessous)'],['morpion','Morpion','Nom | règle maison'],['pfc','Pierre feuille ciseaux','Nom | règle maison'],['reflex','Réflexe','Nom | règle maison'],['tapfast','Tap rapide','Nom | règle maison'],['nombre','Nombre mystère','Nom | règle maison'],['bataille','Bataille navale','Nom | règle maison'],['p4','Puissance 4','Nom | règle maison'],['dames','Jeu de dames','Nom | règle maison'],['echecs','Échecs','Nom | règle maison'],['poker','Poker Texas','Nom | règle maison'],['motus','Motus','Un mot de 5 à 9 lettres par ligne'],['bac','Petit Bac','Un thème par ligne']];
 let gjPersoMedia={};
 const gjPersoOwned=id=>isAdmin?true:!gjAccount?(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id]):!!(gjAccount.isAdmin||gjAccount.testMode||(!GJ_PREMIUM.includes(id)&&!GJ_UNIT[id])||(GJ_PREMIUM.includes(id)&&gjAccount.premium)||(GJ_UNIT[id]&&(gjAccount.licences||[]).includes(GJ_UNIT[id])));
 const gjPersoGames=()=>GJ_PERSO_GAMES.filter(g=>gjPersoOwned(g[0]));
-/* v422 Studio Doublage : import vidéo/sous-titres ici, jamais dans la partie */
-async function dubStudioAnalyze(file,ta,msg){
- if(!file)return;msg('Analyse de ta vidéo : moments de parole…');
- try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
-  const buf=await ctx.decodeAudioData(await file.arrayBuffer());
-  const sr=buf.sampleRate,L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):null;
-  const dur=Math.min(60,buf.duration),win=Math.floor(sr*.1),rms=[];
-  for(let t=0;t<dur;t+=.1){const off=Math.floor(t*sr);let s=0,c=0;
-   for(let i=off;i<Math.min(off+win,buf.length);i+=8){const m=R?(L[i]+R[i])/2:L[i];s+=m*m;c++}
-   rms.push(c?Math.sqrt(s/c):0)}
-  const sorted=[...rms].sort((a,b)=>a-b),noise=sorted[Math.floor(sorted.length*.3)]||0,thr=Math.max(noise*2.2,0.012);
-  let segs=[],on=null;rms.forEach((r,i)=>{if(r>thr&&on===null)on=i*.1;if(r<=thr&&on!==null){segs.push([on,i*.1]);on=null}});
-  if(on!==null)segs.push([on,dur]);segs=segs.filter(s=>s[1]-s[0]>=.5);
-  const merged=[];segs.forEach(s=>{const last=merged[merged.length-1];if(last&&s[0]-last[1]<.7)last[1]=s[1];else merged.push([...s])});
-  if(!merged.length){msg('Aucune parole détectée : essaie avec les sous-titres .srt/.vtt.');return}
-  ta.value=merged.slice(0,8).map((s,i)=>'Réplique '+(i+1)+' ('+s[0].toFixed(0)+'s) : écris-la ici').join('\n');
-  ta.dispatchEvent(new Event('input',{bubbles:true}));
-  msg('✔ '+Math.min(8,merged.length)+' moments de parole trouvés. Écris chaque réplique, ou importe les sous-titres pour le texte exact. Film connu = usage privé famille seulement.');
- }catch(e){msg('Analyse impossible pour ce fichier : essaie MP4/WebM, ou les sous-titres.')}
-}
-async function dubStudioSubs(file,ta,msg){
- if(!file)return;const txt=await file.text();
- const parseTime=s=>{const p=s.trim().replace(',','.').split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1]};
- const out=[];txt.replace(/\r/g,'').split(/\n\n+/).forEach(b=>{
-  const lines=b.split('\n').filter(x=>x.trim()&&!/^\d+$/.test(x.trim())&&!x.startsWith('WEBVTT'));
-  const ti=lines.findIndex(x=>x.includes('-->'));if(ti<0)return;
-  const text=lines.slice(ti+1).join(' ').replace(/<[^>]+>/g,'').trim();
-  if(text)out.push(text)});
- if(!out.length){msg('Aucune réplique trouvée dans ce fichier de sous-titres.');return}
- ta.value=out.slice(0,8).join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));
- msg('✔ '+Math.min(8,out.length)+' répliques exactes importées. Enregistrement automatique.');
-}
 function gjPersoHtml(versions){
  return '<div class="gjempty" id="gjPerso"><b>🎨 Ta version de chaque jeu</b><br><small>À la main gratuit, ou IA avec tokens.<br>🔒 Enregistrement automatique · privé : toi et ton salon. Jamais public.</small>'
  +((versions&&versions.length)?'<br>'+versions.map(v=>pubEsc(v.name)+' · '+pubEsc(v.game)+' · '+v.count+' <button class="gjtextlink" data-persodel="'+v.id+'">Supprimer</button>').join('<br>'):'<br>Aucune version pour le moment.')
@@ -2588,7 +2554,6 @@ function gjPersoHtml(versions){
  +'<textarea id="gjPersoText" rows="5" placeholder="Un élément par ligne" style="display:block;width:100%;margin-top:6px"></textarea>'
  +'<label style="display:block;margin-top:6px;font-size:13px">Photo (si le jeu en demande une) <input id="gjPersoPhoto" type="file" accept="image/*"></label>'
  +'<label style="display:block;margin-top:6px;font-size:13px">Son / musique, extrait 6 s max <input id="gjPersoAudio" type="file" accept="audio/*"></label>'
- +'<div id="gjDubImport" style="display:none;margin-top:8px"><b>🎬 Importer ta vidéo (Doublage)</b><br><small>Moments de parole détectés, répliques à écrire ou sous-titres exacts. Film connu = privé famille seulement.</small><label style="display:block;margin-top:6px;font-size:13px">Vidéo <input id="gjDubFile" type="file" accept="video/*,audio/*"></label><label style="display:block;margin-top:6px;font-size:13px">Sous-titres .srt/.vtt <input id="gjDubSubs" type="file" accept=".srt,.vtt,text/plain"></label></div>'
  +'<small>Importe seulement ce que tu as le droit d’utiliser.</small>'
  +'<button class="btn gjwide" id="gjPersoManual">✍️ Enregistrer maintenant · gratuit</button><button class="btn alt gjwide" id="gjPersoNew">➕ Nouvelle version</button>'
  +'<input id="gjPersoTheme" class="nin2" placeholder="Thème pour l’IA, ex. années 80" maxlength="200" style="display:block;width:100%;margin-top:8px">'
@@ -2612,11 +2577,9 @@ function gjPersoParse(game,text){
 }
 function gjBindPerso(){
  const game=$('#gjPersoGame');if(!game)return;
- const hint=()=>{const g=GJ_PERSO_GAMES.find(x=>x[0]===game.value);$('#gjPersoHint').textContent='Format, un par ligne : '+(g?g[2]:'');const di=$('#gjDubImport');if(di)di.style.display=game.value==='doublage'?'block':'none';};
+ const hint=()=>{const g=GJ_PERSO_GAMES.find(x=>x[0]===game.value);$('#gjPersoHint').textContent='Format, un par ligne : '+(g?g[2]:'');};
  game.onchange=hint;hint();
  const msg=t=>{$('#gjPersoMsg').textContent=t};
- const dubF=$('#gjDubFile');if(dubF)dubF.onchange=()=>dubStudioAnalyze(dubF.files[0],$('#gjPersoText'),msg);
- const dubS=$('#gjDubSubs');if(dubS)dubS.onchange=()=>dubStudioSubs(dubS.files[0],$('#gjPersoText'),msg);
  const photo=$('#gjPersoPhoto');if(photo)photo.onchange=async()=>{const f=photo.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);msg('Photo prête.')}catch(e){msg('Photo refusée.')}};
  const audio=$('#gjPersoAudio');if(audio)audio.onchange=async()=>{const f=audio.files[0];if(!f)return;if(f.size>12*1024*1024){msg('Fichier trop gros.');return}try{gjPersoMedia.wav=(await stSndFrom(await f.arrayBuffer())).b64;msg('Extrait prêt (6 s max).')}catch(e){msg('Audio refusé : essaie un autre fichier.')}};
  const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+gjTok()},body:JSON.stringify(body)});return r.json();};
@@ -2687,7 +2650,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
   <div class="gjbrand"><img src="/icon-public.png" alt=""><b>Génère &amp; Joue</b>${gjMePillHtml()}</div>
   <div class="gjkicker">GÉNÈRE &amp; JOUE</div>
   <h1 class="gjtitle">Joue. Crée.<br><span>Vends ton jeu.</span></h1>
-  <p class="gjlead">28 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
+  <p class="gjlead">27 mini-jeux, webcam et vocal.<br>Un salon, tes proches, on joue.</p>
   ${pubErr?`<div class="pubwarn">${pubEsc(pubErr)}</div>`:''}
   ${gjAccountHtml()}
   <button class="btn gjstart gjjouer" id="goPublic">▶&nbsp; Jouer</button>${(()=>{try{const sv=JSON.parse(localStorage.getItem('gj_salon')||'null');return sv&&sv.id?'<button class="btn alt gjwide" id="goSalon">↩ Retrouver mon salon · '+pubEsc(sv.name||'')+'</button>':''}catch(e){return ''}})()}<p class="gjrassure">Sans abonnement · tes invités jouent gratuitement</p>
@@ -2697,7 +2660,7 @@ function buildHome(){document.body.classList.remove('wiz');document.body.classLi
    <div class="gjcarousel">${premium.map(x=>`<article class="gjprem" data-gjgame="${x[0]}" style="cursor:pointer"><img src="/${x[1]}" alt=""><div><small>PREMIUM</small><h3>${x[2]}</h3><p>${x[3]}</p></div></article>`).join('')}<article class="gjprem gjsoon"><div class="gjsoon-ic">✨</div><div><small>PREMIUM</small><h3>Nouveaux jeux à venir</h3><p>Premium = nouveaux jeux inclus.</p></div></article></div>
   </section>
   <section class="gjsection"><h2>🟠 À l’unité · 2,90 €</h2><p>Hors premium.</p>
-   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v363.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v363.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v363.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v363.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.'],['motus','/jeu/motus','illus-motus-v363.jpg','Motus','Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.'],['bac','/jeu/petit-bac','illus-bac-v363.jpg','Petit Bac','Une lettre, 6 thèmes, 1 minute.'],['doublage','/jeu/doublage','illus-doublage-v421.jpg','Doublage','Fond gardé, vos voix à la place des acteurs.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
+   ${[['lettre','/jeu/la-lettre-en-folie','illus-lettre-v363.jpg','Le plus de mots en 1 minute','Une lettre. 1 minute. Le plus de mots !'],['mime','/jeu/mime-express','illus-mime-v363.jpg','Mime express','Mime le mot secret, les autres devinent.'],['quidit','/jeu/qui-a-dit-ca','illus-quidit-v363.jpg','Qui a dit ça ?','Une phrase lue : devine qui l’a dite.'],['chanson','/jeu/chanson-fredonnee','illus-chanson-v363.jpg','Chanson fredonnée','Fredonne sans paroles, les autres trouvent.'],['motus','/jeu/motus','illus-motus-v363.jpg','Motus','Chacun son tour. Tout se fait à la voix : vous dites le mot, puis vous l’épelez.'],['bac','/jeu/petit-bac','illus-bac-v363.jpg','Petit Bac','Une lettre, 6 thèmes, 1 minute.']].map(x=>`<a class="gjnewgame" href="${x[1]}" data-gjgame="${x[0]}"><span class="gjnewbadge">NOUVEAU JEU</span><img src="/${x[2]}" alt=""><span class="gjnewbody"><b>${x[3]}</b><small>${x[4]}</small><span class="gjnewprice">2,90 € · à l’unité</span></span></a>`).join('')}
   </section>
   <section class="gjsection" id="gjOffers"><h2>Les offres</h2><p class="gjlaunch">Offre de lancement jusqu’au 31 janvier 2027</p>
    ${offers.map(offerRow).join('')}
@@ -4025,7 +3988,6 @@ function mgRender(c){
    motusMicAlways();
   },0);
   }
- }else if(k==='doublage'){h=dubHtml(ctl);setTimeout(()=>dubInit(ctl),0);
  }else if(k==='bac'){
   if(ctl.configRounds!==undefined&&ctl.id==='baccfg'){h='<div class="bac-cfg"><div class="bac-cfg-ico">📝</div><h2>Petit Bac</h2><p>'+(ctl.configRounds?'Combien de manches ?':'⏳ '+esc(ctl.hostName||'L’hôte')+' choisit…')+'</p>'+(ctl.configRounds?'<div class="bac-rounds">'+[1,2,3,4,5].map(n=>'<button data-brounds="'+n+'"><b>'+n+'</b><small>'+(n===1?'manche':'manches')+'</small></button>').join('')+'</div>':'')+'</div>';
    setTimeout(()=>document.querySelectorAll('[data-brounds]').forEach(b=>b.onclick=()=>{b.classList.add('on');send({t:'press',b:0,rounds:+b.dataset.brounds})}),0);
@@ -4301,7 +4263,7 @@ function duelBar(mine,title,sub,foeName){
  return '<div class="duelbar"><div class="bd-turn'+(mine?' mine':'')+'">'+av+'<div class="bd-turn-tx"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></div></div>';
 }
 /* ---------- boutons du joueur ---------- */
-function renderCtl(){try{const inGame=phase==='game';document.body.classList.toggle('quimode',inGame&&!!(typeof ctl!=='undefined'&&ctl.kind==='qui'));document.body.classList.toggle('mcmode',inGame&&!!(typeof ctl!=='undefined'&&(ctl.kind==='mots'||ctl.kind==='motschoice')));document.body.classList.toggle('motusmode',inGame&&!!(typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='motus'));document.body.classList.toggle('dubmode',inGame&&!!(typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='doublage'))}catch(e){} /* v408 classes de jeu seulement en partie, jamais sur menu/salon ; v401 Motus epure */
+function renderCtl(){try{const inGame=phase==='game';document.body.classList.toggle('quimode',inGame&&!!(typeof ctl!=='undefined'&&ctl.kind==='qui'));document.body.classList.toggle('mcmode',inGame&&!!(typeof ctl!=='undefined'&&(ctl.kind==='mots'||ctl.kind==='motschoice')));document.body.classList.toggle('motusmode',inGame&&!!(typeof ctl!=='undefined'&&ctl.mode==='mini'&&ctl.kind==='motus'))}catch(e){} /* v408 classes de jeu seulement en partie, jamais sur menu/salon ; v401 Motus epure */
  pttUpdate();document.body.classList.toggle('imit',ctl.mode==='imit');if(ctl.mode!=='imit')imStop();if(ctl.mode!=='grim'){grStop();document.body.classList.remove('grvote');clearInterval(grVoteInt);grVoteInt=null}
  const c=$('#ctl');
  {const mini=phase!=='lobby'&&(you>=0||ctl.watch)&&ctl.mode==='mini'&&!(lanes[you]&&!lanes[you].alive),B=document.body.classList;
@@ -4455,12 +4417,12 @@ function stRender0(){stBase();
  const opt=(k,v,chk)=>`<label class="ar"><input type="radio" name="ok" value="${k}"${chk===k?' checked':''}><b>${SH[k]}</b><input class="an" maxlength="60" placeholder="Réponse ${SH[k]}" value="${esc(v||'')}"></label>`;
  const top=(back)=>`<div class="sttabs">${back?'<button data-a="home">‹ Thèmes</button>':'<button class="on" data-a="home">🎨 Mes thèmes</button>'}${back?'':'<button data-a="save">💾</button>'}<button data-a="close" class="cl">✕</button></div><div id="stmsg"></div>`;
  if(stView==='home'){
-  body=top(false)+`<div class="hint">🔒 Privé : famille seulement. Jamais public.</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Les 28 jeux : choisis un jeu, crée ton contenu adapté, à la main ou par IA avec un thème.</div><div class="tgrid">${GJ_PERSO_GAMES.map(g=>`<button class="tcard" data-a="fgame" data-g="${g[0]}"><span class="te">${WZ_ICON[g[0]]||'🎮'}</span><b>${esc(g[1].toUpperCase())}</b><small>${esc(g[2])}</small></button>`).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
+  body=top(false)+`<div class="hint">🔒 Privé : famille seulement. Jamais public.</div><div class="sth">➕ CRÉER UN CONTENU</div><div class="hint">Les 27 jeux : choisis un jeu, crée ton contenu adapté, à la main ou par IA avec un thème.</div><div class="tgrid">${GJ_PERSO_GAMES.map(g=>`<button class="tcard" data-a="fgame" data-g="${g[0]}"><span class="te">${WZ_ICON[g[0]]||'🎮'}</span><b>${esc(g[1].toUpperCase())}</b><small>${esc(g[2])}</small></button>`).join('')}</div><div class="sth">🎨 MES THÈMES</div><div class="hint">Crée un thème, ajoute-y des questions et des photos. Il apparaît ensuite dans le salon pour jouer avec.</div><div class="tgrid">`+
    studio.themes.map(t=>{const c=stCount(t.name);return `<button class="tcard" data-a="open" data-n="${esc(t.name)}"><span class="te">${esc(t.emoji)}</span><b>${esc(t.name)}</b><small>${c.q} question${c.q>1?'s':''} · ${c.l} liste${c.l>1?'s':''} · ${c.p} photo${c.p>1?'s':''} · ${c.i} intrus · ${c.d} mot${c.d>1?'s':''}</small></button>`}).join('')+
    `<button class="tcard new" data-a="newt"><span class="te">＋</span><b>NOUVEAU THÈME</b></button></div>`+(isAdmin?`<div class="sth">👥 PERSONNAGES</div><div class="hint">Crée, modifie ou supprime les personnages du jeu : photo, nom, couleur néon, phrases.</div><button class="btn alt" data-a="chars" style="width:100%">👥 GÉRER LES PERSONNAGES (${CH.length})</button><div class="sth">☁ SAUVEGARDE DANS LE JEU</div><div class="hint">Garde TOUT (questions, photos, personnages) en ligne, récupérable depuis n’importe quel appareil, même si le serveur redémarre.</div><button class="btn" data-a="csv" style="width:100%;margin:6px 0">☁ SAUVEGARDER</button><button class="btn alt" data-a="cld" style="width:100%">☁ RESTAURER LA SAUVEGARDE</button><div id="clist"></div><div class="hint" id="cstat"></div><div class="sth">🕘 HISTORIQUE DES EXPORTS / IMPORTS</div><div class="hint" id="hist">Chargement…</div><div class="sth">💾 FICHIER</div><button class="btn" data-a="backup" style="width:100%;margin:6px 0">💾 TÉLÉCHARGER LA SAUVEGARDE</button><button class="btn alt" data-a="restore" style="width:100%">📂 RESTAURER UNE SAUVEGARDE</button><input type="file" id="rsf" accept=".json,application/json" style="display:none">`:'<div class="hint">Tes créations sont à toi : les autres joueurs peuvent y jouer mais pas les modifier.</div>');
  }else if(stView==='fgame'){
   const g=GJ_PERSO_GAMES.find(x=>x[0]===stGame)||GJ_PERSO_GAMES[0];const mine=stG.filter(x=>x.kind==='v:'+g[0]);
-  body=top(true)+`<div class="sth">${WZ_ICON[g[0]]||'🎮'} ${esc(g[1].toUpperCase())} — TA VERSION</div><div class="hint">🔒 Privé : famille seulement. Jamais public. Ton contenu est utilisé dans ce jeu.</div><div class="hint">Format, un élément par ligne : <b>${esc(g[2])}</b></div><textarea id="fgtext" class="sin" rows="6" placeholder="Un élément par ligne"></textarea>${g[0]==='doublage'?'<div class="hint">🎬 <b>Importer ta vidéo</b> : moments de parole détectés, répliques à écrire ou sous-titres exacts. Film connu = privé famille seulement.</div><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">🎬 Vidéo<input id="fgdubfile" type="file" accept="video/*,audio/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">💬 Sous-titres .srt/.vtt<input id="fgdubsubs" type="file" accept=".srt,.vtt,text/plain" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label>':''}<label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">📷 Photo (si le jeu en demande une)<input type="file" id="fgphoto" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">🎵 Son / musique, extrait 6 s max<input type="file" id="fgaudio" accept="audio/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><button class="btn" data-a="fadd" style="width:100%;margin:6px 0">✍️ ENREGISTRER · GRATUIT</button><div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div><input id="fgtheme" class="sin" maxlength="80" placeholder="Thème, ex. les animaux, la famille, le foot…"><button class="btn" data-a="fgen" style="width:100%">✨ GÉNÉRER POUR ${esc(g[1].toUpperCase())}</button></div><div class="sth">MES CRÉATIONS (${mine.length})</div>`+(mine.length?mine.map(x=>`<div class="sit"><div class="st"><b>${esc(x.label||x.w||x.q||'Création')}</b><small>${esc(x.rules||x.d||'')}</small></div><div class="rb"><button class="tx dl" data-a="fdel" data-id="${x.id}">${stArm==='f'+x.id?'SÛR ?':'🗑'}</button></div></div>`).join(''):'<div class="hint">Aucune création pour ce jeu pour l’instant.</div>');
+  body=top(true)+`<div class="sth">${WZ_ICON[g[0]]||'🎮'} ${esc(g[1].toUpperCase())} — TA VERSION</div><div class="hint">🔒 Privé : famille seulement. Jamais public. Ton contenu est utilisé dans ce jeu.</div><div class="hint">Format, un élément par ligne : <b>${esc(g[2])}</b></div><textarea id="fgtext" class="sin" rows="6" placeholder="Un élément par ligne"></textarea><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">📷 Photo (si le jeu en demande une)<input type="file" id="fgphoto" accept="image/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><label class="fbtn" style="position:relative;overflow:hidden;display:block;margin:6px 0">🎵 Son / musique, extrait 6 s max<input type="file" id="fgaudio" accept="audio/*" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label><button class="btn" data-a="fadd" style="width:100%;margin:6px 0">✍️ ENREGISTRER · GRATUIT</button><div class="aigen"><div class="sth">✨ GÉNÉRER PAR IA</div><input id="fgtheme" class="sin" maxlength="80" placeholder="Thème, ex. les animaux, la famille, le foot…"><button class="btn" data-a="fgen" style="width:100%">✨ GÉNÉRER POUR ${esc(g[1].toUpperCase())}</button></div><div class="sth">MES CRÉATIONS (${mine.length})</div>`+(mine.length?mine.map(x=>`<div class="sit"><div class="st"><b>${esc(x.label||x.w||x.q||'Création')}</b><small>${esc(x.rules||x.d||'')}</small></div><div class="rb"><button class="tx dl" data-a="fdel" data-id="${x.id}">${stArm==='f'+x.id?'SÛR ?':'🗑'}</button></div></div>`).join(''):'<div class="hint">Aucune création pour ce jeu pour l’instant.</div>');
  }else if(stView==='chars'){
   body=top(true)+`<div class="sth">👥 PERSONNAGES (${CH.length}/10)</div><div class="cgrid">`+CH.map(c=>`<div class="ccard" style="--c:${esc(c.color)}"><img src="${esc(c.u)}" alt=""><b>${esc(c.nick)}</b><div class="cb"><button data-a="ced" data-id="${esc(c.id)}">✎</button><button class="dl" data-a="cdel" data-id="${esc(c.id)}">${stArm==='c'+c.id?'SÛR ?':'🗑'}</button></div></div>`).join('')+`</div><div class="srow"><button class="btn" data-a="cnew"${CH.length>=10?' disabled':''}>＋ NOUVEAU PERSONNAGE</button></div><div class="srow"><button class="btn alt" data-a="creset">↺ RESTAURER LES PERSONNAGES D’ORIGINE</button></div><div class="hint">Il faut garder au moins 2 personnages. Les changements se font dans le salon, pas pendant une partie.</div>`;
  }else if(stView==='char'){
@@ -4527,7 +4489,7 @@ function stRender0(){stBase();
  const sc=o.scrollTop;o.innerHTML=`<div class="stin">${body}</div>`;o.scrollTop=sc;
  if(stView==='char')cPrev();
  if(stView==='snd')stSndInfo();
- if(stView==='fgame'){const fp=$('#fgphoto'),fa=$('#fgaudio');const fd=$('#fgdubfile'),fs=$('#fgdubsubs');if(fd)fd.onchange=()=>dubStudioAnalyze(fd.files[0],$('#fgtext'),t=>stMsg(t,1));if(fs)fs.onchange=()=>dubStudioSubs(fs.files[0],$('#fgtext'),t=>stMsg(t,1));if(fp)fp.onchange=async()=>{const f=fp.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);stMsg('Photo prête.',1)}catch(e){stMsg('Photo refusée.')}};if(fa)fa.onchange=async()=>{const f=fa.files[0];if(!f)return;if(f.size>12*1024*1024){stMsg('Fichier trop gros.');return}try{const r=await stSndFrom(await f.arrayBuffer());gjPersoMedia.wav=r.b64||r;stMsg('Extrait prêt (6 s max).',1)}catch(e){stMsg('Audio refusé.')}}}
+ if(stView==='fgame'){const fp=$('#fgphoto'),fa=$('#fgaudio');if(fp)fp.onchange=async()=>{const f=fp.files[0];if(!f)return;try{gjPersoMedia.img=await readImg(f);stMsg('Photo prête.',1)}catch(e){stMsg('Photo refusée.')}};if(fa)fa.onchange=async()=>{const f=fa.files[0];if(!f)return;if(f.size>12*1024*1024){stMsg('Fichier trop gros.');return}try{const r=await stSndFrom(await f.arrayBuffer());gjPersoMedia.wav=r.b64||r;stMsg('Extrait prêt (6 s max).',1)}catch(e){stMsg('Audio refusé.')}}}
  const ak=$('#aik');if(ak){const up=()=>{stAiN=+$('#ain').value;stAiLv=+$('#ailv').value;stAiInfo()};ak.onchange=()=>{stAiK=ak.value;stAiN=+$('#ain').value;stRender()};$('#ain').onchange=up;$('#ailv').onchange=up;stAiInfo()}
 }
 /* ---------- génération par IA dans un thème ---------- */
@@ -5225,7 +5187,6 @@ setInterval(function(){document.querySelectorAll('.wtile.illus[data-pgame],.wtil
 .motus-ctl{background:#071a4d;border-radius:16px;padding:14px;box-sizing:border-box;max-width:100%}.motus-grid{display:grid;gap:6px;justify-content:center;margin-bottom:12px;width:100%}.motus-row{display:flex;gap:min(6px,1.2vw);justify-content:center;width:100%} /* v399 grille 9 lettres : cases fluides, jamais coupees sur les cotes */
 .motus-cell{flex:1 1 0;min-width:0;max-width:44px;aspect-ratio:1;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#123a9e;color:#fff;font-size:clamp(15px,5.5vw,26px);font-weight:900;border-radius:6px;border:2px solid #6ea8ff}
 .motus-cell.red{background:#e11d2e}.motus-cell.yellow{border-radius:50%;background:#ffd400;color:#111}.motus-cell.blue{background:#123a9e}
-.dubwrap{display:grid;gap:10px;text-align:left}.dubtitle{font-size:22px;font-weight:900}.dubwrap video{width:100%;aspect-ratio:16/9;background:#000;border-radius:16px}.dubrythmo{position:relative;height:104px;overflow:hidden;background:#fff;color:#111;border-radius:12px;border:4px solid #111}.dubhead{position:absolute;left:30%;top:0;bottom:0;width:4px;background:#e11d48;z-index:3}.dubtrack{position:absolute;top:0;bottom:0;left:0;will-change:transform}.dubcue{position:absolute;top:10px;height:80px;padding:8px;border-radius:10px;font-weight:800;line-height:1.15;overflow:hidden}.dubcue small{display:block;font-size:11px;text-transform:uppercase}.dubcue.p1{background:#bfdbfe}.dubcue.p2{background:#fde68a}.dubcue.on{outline:4px solid #e11d48}.dubrow{display:flex;flex-wrap:wrap;gap:8px}.dubbtn{border:0;border-radius:999px;padding:12px 16px;font-weight:800;background:#f59e0b;color:#111;text-decoration:none;cursor:pointer}.dubbtn.alt{background:#e2e8f0}.dubbtn:disabled{opacity:.45}.dubimport{display:grid;gap:8px;background:#fff8;border-radius:12px;padding:10px}.dubimport label{font-weight:700;display:grid;gap:4px}.dubcredit{font-size:12px;opacity:.8}.bac-game{text-align:center;padding:16px}.bac-title{font-size:34px;font-weight:900}.bac-letter{font-size:84px;font-weight:900;color:#c96f4a;line-height:1}.bac-sub{font-size:16px}.bac-results{text-align:left;line-height:1.4;display:grid;gap:12px;margin-top:12px}.bac-card{background:#fffdf6;border:2px solid #e5d3ae;border-radius:16px;padding:12px;color:#241a12}.bac-card-h{display:flex;justify-content:space-between;font-size:20px;margin-bottom:8px}.bac-gain{color:#c96f4a}.bac-line{display:flex;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:10px;margin-top:5px}.bac-line.ok{background:#e2f2df}.bac-line.ko{background:#fbe0dc}.bac-line small{opacity:.75}.bac-rank{margin-top:14px;font-size:18px;font-weight:800;line-height:1.6}
 .bac-cfg{min-height:70dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}.bac-cfg-ico{font-size:64px}.bac-cfg h2{font-size:42px;margin:0}.bac-cfg p{font-size:22px;font-weight:800;margin:0}.bac-rounds{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:min(560px,100%)}.bac-rounds button{border:0;border-radius:20px;padding:20px 4px;background:linear-gradient(180deg,#e08a5f,#c96f4a);color:#fff;box-shadow:0 6px 0 #9c4f30;cursor:pointer}.bac-rounds button b{display:block;font-size:34px}.bac-rounds button small{font-weight:800}.bac-rounds button.on{outline:4px solid #2f9e44;transform:scale(1.06)}@media(max-width:520px){.bac-rounds{grid-template-columns:repeat(3,1fr)}}.bac-ctl{display:grid;gap:10px}.bac-letter-sm{font-size:44px;font-weight:900;text-align:center;color:#c96f4a}.bac-field{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;font-weight:800}.bac-field input{padding:12px;border-radius:12px;border:2px solid #d8c7a8;font-size:17px}.bac-stop{position:sticky;bottom:8px;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:22px;font-weight:900}
 .motus-enonce{color:#fff;font-weight:800;text-align:center;margin-bottom:10px;line-height:1.4}.motus-enonce small{color:#bcd2ff}.motus-ptt{padding:22px 16px!important;font-size:24px!important;cursor:pointer;animation:motusPop .5s both}.motus-ptt.on{background:#2f9e44!important;animation:none}.motus-mic.on{background:#2f9e44!important}.motus-mic{display:block;width:100%;padding:16px;border:0;border-radius:16px;background:#e11d2e;color:#fff;font-size:20px;font-weight:900;margin-bottom:8px}.motus-bravo{font-size:30px;font-weight:900;color:#ffd400;text-align:center;line-height:1.25;animation:motusPop .5s both}.motus-bravo small{font-size:20px;color:#fff}.motus-talk{color:#bcd2ff;text-align:center;font-weight:700;margin-bottom:10px;min-height:22px}@keyframes motusPop{0%{transform:scale(.4);opacity:.2}60%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}.motus-reveal{animation:motusPop .4s both}.motus-players{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}.motus-player{display:flex;flex-direction:column;align-items:center;gap:2px;color:#bcd2ff;opacity:.65;min-width:64px}.motus-player.on{opacity:1;color:#fff;transform:scale(1.12)}.motus-ava{width:44px;height:44px;border-radius:50%;background:#123a9e;border:3px solid #6ea8ff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff}.motus-player.on .motus-ava{border-color:#e11d2e;box-shadow:0 0 0 3px #ffd400}.motus-player b{color:#ffd400;font-size:14px}.motus-turnb{margin:2px auto 10px}.motus-turnb img{animation:motusTurnFlash .55s ease-in-out infinite alternate}.motus-turnemo{font-size:64px;line-height:1;animation:motusTurnFlash .55s ease-in-out infinite alternate}@keyframes motusTurnFlash{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.14);filter:brightness(1.35)}}.motus-gauge{position:relative;height:22px;background:#ffffff2a;border-radius:999px;overflow:hidden;margin:0 auto 12px;max-width:420px}.motus-gauge i{display:block;height:100%;background:#ffd400;transition:width .1s linear}.motus-gauge span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 1px 2px #000}.bac-gauge{display:flex;align-items:center;gap:10px;background:#fff8;border:2px solid #e8d9b8;border-radius:999px;padding:8px 12px;margin-bottom:12px;font-weight:900}.bac-bar{flex:1;height:16px;background:#0002;border-radius:999px;overflow:hidden}.bac-bar i{display:block;height:100%;background:#2f9e44;transition:width .25s linear}</style>
 <style>/* v401 Motus strict necessaire : menu, tour, jauge, grille, statut voix. Avatars/VS/micro/chat du haut masques. */
@@ -5246,31 +5207,6 @@ body.motusmode .motus-enonce{flex:none}
 @media(max-height:640px){body.motusmode .motus-turnb img{width:42px;height:42px}body.motusmode .motus-turnb span{font-size:20px}body.motusmode .motus-mic{padding:9px;font-size:16px}}
 </style>
 <style>
-/* v422 Doublage plein écran : vidéo grande, rien d'inutile, import au Studio seulement */
-body.dubmode #lanes,body.dubmode #ptt,body.dubmode #stage,body.dubmode #cambtn,body.dubmode #pubvoiceb,body.dubmode #mute,body.dubmode #fs{display:none!important}
-body.game.dubmode #ctl{flex:1 1 auto;min-height:0;max-height:none;width:min(100%,760px);margin:0 auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));overflow:hidden;display:flex;flex-direction:column}
-.dubwrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;text-align:left}
-.dubrole{flex:none;display:flex;align-items:center;gap:10px;background:#111827e6;color:#fff;border-radius:16px;padding:9px 14px}
-.dubrole b{font-size:clamp(18px,5vw,24px)}
-.dubrole span{margin-left:auto;font-weight:800;opacity:.85;text-align:right;font-size:14px}
-.dubrole .dot{width:18px;height:18px;border-radius:50%;flex:none}
-.dubwrap video{flex:1 1 auto;min-height:240px;width:100%;object-fit:cover;background:#000;border-radius:16px}
-.dubrythmo{flex:none;position:relative;height:118px;overflow:hidden;background:#fff;color:#111;border-radius:14px;border:4px solid #111}
-.dubhead{position:absolute;left:30%;top:0;bottom:0;width:5px;background:#e11d48;z-index:3}
-.dubtrack{position:absolute;top:0;bottom:0;left:0;will-change:transform}
-.dubcue{position:absolute;top:8px;height:96px;padding:9px;border-radius:12px;font-weight:900;font-size:19px;line-height:1.18;overflow:hidden}
-.dubcue small{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
-.dubcue.p1{background:#bfdbfe}.dubcue.p2{background:#fde68a}
-.dubcue.other{opacity:.42}
-.dubcue.on{outline:5px solid #e11d48;opacity:1}
-.dubstatus{flex:none;min-height:24px;text-align:center;font-weight:900;font-size:17px}
-.dubrow{flex:none;display:flex;gap:8px}
-.dubbtn{flex:1;border:0;border-radius:999px;padding:16px 10px;font-weight:900;font-size:17px;background:#f59e0b;color:#111;text-decoration:none;cursor:pointer;text-align:center}
-.dubbtn.alt{background:#e2e8f0}.dubbtn:disabled{opacity:.4}
-.dubbtn.rec{background:#e11d48;color:#fff;font-size:19px}
-.dubnext{flex:none;width:100%}
-.dubcredit{flex:none;font-size:11px;opacity:.75;text-align:center}
-@media(max-height:700px){.dubrythmo{height:96px}.dubcue{height:76px;font-size:16px}.dubbtn{padding:12px 8px;font-size:15px}}
 </style>
 
 </body>
@@ -7163,124 +7099,6 @@ document.addEventListener('pointermove',function(e){if(keep&&Math.hypot(e.client
 document.addEventListener('wheel',function(){keep=null;timers.forEach(clearTimeout)},true);
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-wgame],[data-pgame],[data-wzg],[data-wtheme],[data-ptheme]');if(!t)return;if(!keep)snap();if(t.blur)t.blur();arm()},true);
 })();
-/* v422 Doublage : 22 extraits courts hébergés ici (mp4 640x360, fond d'origine sans voix d'acteur), plus aucun film entier distant à chercher au milieu = fini l'écran noir */
-const DUB_CLIPS=[
-{title:"Big Buck Bunny — scène 1",src:'/dub-v422-01.mp4',poster:'/dub-v422-01.jpg',dur:40,credit:"© 2008 Blender Foundation, CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lapin','Joueur 2 · Écureuil'],lines:['Ah… quelle belle journée dans la forêt !','Attention, gros lapin, je passe devant toi !','Hé ! Reviens ici tout de suite !','Attrape-moi si tu peux !','Je vais te montrer qui est le plus rapide !','Oh non… il arrive vraiment vite !','Personne ne me dépasse dans ma forêt !','À vous de rejouer la scène !']},
-{title:"Big Buck Bunny — scène 2",src:'/dub-v422-02.mp4',poster:'/dub-v422-02.jpg',dur:40,credit:"© 2008 Blender Foundation, CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lapin','Joueur 2 · Écureuil'],lines:['Ah… quelle belle journée dans la forêt !','Attention, gros lapin, je passe devant toi !','Hé ! Reviens ici tout de suite !','Attrape-moi si tu peux !','Je vais te montrer qui est le plus rapide !','Oh non… il arrive vraiment vite !','Personne ne me dépasse dans ma forêt !','À vous de rejouer la scène !']},
-{title:"Big Buck Bunny — scène 3",src:'/dub-v422-03.mp4',poster:'/dub-v422-03.jpg',dur:40,credit:"© 2008 Blender Foundation, CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lapin','Joueur 2 · Écureuil'],lines:['Ah… quelle belle journée dans la forêt !','Attention, gros lapin, je passe devant toi !','Hé ! Reviens ici tout de suite !','Attrape-moi si tu peux !','Je vais te montrer qui est le plus rapide !','Oh non… il arrive vraiment vite !','Personne ne me dépasse dans ma forêt !','À vous de rejouer la scène !']},
-{title:"Big Buck Bunny — scène 4",src:'/dub-v422-04.mp4',poster:'/dub-v422-04.jpg',dur:40,credit:"© 2008 Blender Foundation, CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lapin','Joueur 2 · Écureuil'],lines:['Ah… quelle belle journée dans la forêt !','Attention, gros lapin, je passe devant toi !','Hé ! Reviens ici tout de suite !','Attrape-moi si tu peux !','Je vais te montrer qui est le plus rapide !','Oh non… il arrive vraiment vite !','Personne ne me dépasse dans ma forêt !','À vous de rejouer la scène !']},
-{title:"Spring — scène 1",src:'/dub-v422-05.mp4',poster:'/dub-v422-05.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Bergère','Joueur 2 · Chien'],lines:['Viens, on traverse la forêt avant la nuit.','Je te suis, mais j’ai entendu un bruit…','Ne t’éloigne pas, reste près de moi !','Là-bas ! Quelque chose bouge !','Doucement… on ne veut pas l’effrayer.','Je suis prêt, je te protège !','On y est presque, courage !','La forêt est à nous ce soir.']},
-{title:"Spring — scène 2",src:'/dub-v422-06.mp4',poster:'/dub-v422-06.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Bergère','Joueur 2 · Chien'],lines:['Viens, on traverse la forêt avant la nuit.','Je te suis, mais j’ai entendu un bruit…','Ne t’éloigne pas, reste près de moi !','Là-bas ! Quelque chose bouge !','Doucement… on ne veut pas l’effrayer.','Je suis prêt, je te protège !','On y est presque, courage !','La forêt est à nous ce soir.']},
-{title:"Spring — scène 3",src:'/dub-v422-07.mp4',poster:'/dub-v422-07.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Bergère','Joueur 2 · Chien'],lines:['Viens, on traverse la forêt avant la nuit.','Je te suis, mais j’ai entendu un bruit…','Ne t’éloigne pas, reste près de moi !','Là-bas ! Quelque chose bouge !','Doucement… on ne veut pas l’effrayer.','Je suis prêt, je te protège !','On y est presque, courage !','La forêt est à nous ce soir.']},
-{title:"Coffee Run — scène 1",src:'/dub-v422-08.mp4',poster:'/dub-v422-08.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Elle','Joueur 2 · Lui'],lines:['Un café, vite, je suis en retard !','Tu cours toujours comme ça le matin ?','Seulement quand la journée commence mal !','Attends-moi, je viens avec toi !','Pas le temps, le bus arrive !','Alors on court ensemble !','Je sens déjà l’odeur du café…','Enfin ! La journée peut commencer.']},
-{title:"Coffee Run — scène 2",src:'/dub-v422-09.mp4',poster:'/dub-v422-09.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Elle','Joueur 2 · Lui'],lines:['Un café, vite, je suis en retard !','Tu cours toujours comme ça le matin ?','Seulement quand la journée commence mal !','Attends-moi, je viens avec toi !','Pas le temps, le bus arrive !','Alors on court ensemble !','Je sens déjà l’odeur du café…','Enfin ! La journée peut commencer.']},
-{title:"Coffee Run — scène 3",src:'/dub-v422-10.mp4',poster:'/dub-v422-10.jpg',dur:40,credit:"© Blender Foundation, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Elle','Joueur 2 · Lui'],lines:['Un café, vite, je suis en retard !','Tu cours toujours comme ça le matin ?','Seulement quand la journée commence mal !','Attends-moi, je viens avec toi !','Pas le temps, le bus arrive !','Alors on court ensemble !','Je sens déjà l’odeur du café…','Enfin ! La journée peut commencer.']},
-{title:"Wing It! — scène 1",src:'/dub-v422-11.mp4',poster:'/dub-v422-11.jpg',dur:40,credit:"© Blender Studio, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Chien','Joueur 2 · Chien'],lines:['Aujourd’hui, on apprend à voler !','Tu es sûr que c’est une bonne idée ?','Bien sûr ! Regarde-moi faire !','Attention, tu vas trop vite !','Je vole ! Je vole vraiment !','Reviens, tu vas te perdre !','Encore un petit tour et j’atterris !','On recommence demain, promis !']},
-{title:"Wing It! — scène 2",src:'/dub-v422-12.mp4',poster:'/dub-v422-12.jpg',dur:40,credit:"© Blender Studio, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Chien','Joueur 2 · Chien'],lines:['Aujourd’hui, on apprend à voler !','Tu es sûr que c’est une bonne idée ?','Bien sûr ! Regarde-moi faire !','Attention, tu vas trop vite !','Je vole ! Je vole vraiment !','Reviens, tu vas te perdre !','Encore un petit tour et j’atterris !','On recommence demain, promis !']},
-{title:"Wing It! — scène 3",src:'/dub-v422-13.mp4',poster:'/dub-v422-13.jpg',dur:40,credit:"© Blender Studio, CC BY 4.0 — extrait, dialogues inventés",roles:['Joueur 1 · Chien','Joueur 2 · Chien'],lines:['Aujourd’hui, on apprend à voler !','Tu es sûr que c’est une bonne idée ?','Bien sûr ! Regarde-moi faire !','Attention, tu vas trop vite !','Je vole ! Je vole vraiment !','Reviens, tu vas te perdre !','Encore un petit tour et j’atterris !','On recommence demain, promis !']},
-{title:"Hero — scène 1",src:'/dub-v422-14.mp4',poster:'/dub-v422-14.jpg',dur:40,credit:"© Blender Foundation, CC BY — extrait, dialogues inventés",roles:['Joueur 1 · Héros','Joueur 2 · Voix'],lines:['Je dois y arriver, coûte que coûte.','Tu n’es pas seul, je suis là.','Alors avançons, pas à pas.','Attention, le danger approche !','Je n’abandonnerai jamais !','C’est maintenant ou jamais !','On a réussi… ensemble.','La légende commence ici.']},
-{title:"Hero — scène 2",src:'/dub-v422-15.mp4',poster:'/dub-v422-15.jpg',dur:40,credit:"© Blender Foundation, CC BY — extrait, dialogues inventés",roles:['Joueur 1 · Héros','Joueur 2 · Voix'],lines:['Je dois y arriver, coûte que coûte.','Tu n’es pas seul, je suis là.','Alors avançons, pas à pas.','Attention, le danger approche !','Je n’abandonnerai jamais !','C’est maintenant ou jamais !','On a réussi… ensemble.','La légende commence ici.']},
-{title:"Hero — scène 3",src:'/dub-v422-16.mp4',poster:'/dub-v422-16.jpg',dur:40,credit:"© Blender Foundation, CC BY — extrait, dialogues inventés",roles:['Joueur 1 · Héros','Joueur 2 · Voix'],lines:['Je dois y arriver, coûte que coûte.','Tu n’es pas seul, je suis là.','Alors avançons, pas à pas.','Attention, le danger approche !','Je n’abandonnerai jamais !','C’est maintenant ou jamais !','On a réussi… ensemble.','La légende commence ici.']},
-{title:"Caminandes : Llama Drama — scène 1",src:'/dub-v422-17.mp4',poster:'/dub-v422-17.jpg',dur:40,credit:"CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lama','Joueur 2 · Tatou'],lines:['Je traverse, tranquillement, comme toujours.','Hé, lama, tu as vu la route ?','La route, c’est moi qui la décide !','Attention, ça arrive vite !','Pas de panique, je gère.','Tu gères ? Vraiment ?','Bon… peut-être pas tout à fait.','On s’en est sortis, c’est l’essentiel !']},
-{title:"Caminandes : Llama Drama — scène 2",src:'/dub-v422-18.mp4',poster:'/dub-v422-18.jpg',dur:40,credit:"CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lama','Joueur 2 · Tatou'],lines:['Je traverse, tranquillement, comme toujours.','Hé, lama, tu as vu la route ?','La route, c’est moi qui la décide !','Attention, ça arrive vite !','Pas de panique, je gère.','Tu gères ? Vraiment ?','Bon… peut-être pas tout à fait.','On s’en est sortis, c’est l’essentiel !']},
-{title:"Caminandes : Llama Drama — scène 3",src:'/dub-v422-19.mp4',poster:'/dub-v422-19.jpg',dur:40,credit:"CC BY 3.0 — extrait, dialogues inventés",roles:['Joueur 1 · Lama','Joueur 2 · Tatou'],lines:['Je traverse, tranquillement, comme toujours.','Hé, lama, tu as vu la route ?','La route, c’est moi qui la décide !','Attention, ça arrive vite !','Pas de panique, je gère.','Tu gères ? Vraiment ?','Bon… peut-être pas tout à fait.','On s’en est sortis, c’est l’essentiel !']},
-{title:"Caminandes : Gran Dillama — scène 1",src:'/dub-v422-20.mp4',poster:'/dub-v422-20.jpg',dur:40,credit:"CC BY-SA 3.0 — extrait, dialogues inventés, adaptation même licence",roles:['Joueur 1 · Lama','Joueur 2 · Pingouin'],lines:['Cette fois, je passe de l’autre côté.','Tu dis ça à chaque fois !','Regarde bien, je réfléchis.','Réfléchis vite, j’ai faim !','Un pas… encore un pas…','Attention à la clôture !','Aïe ! Ça pique !','Bon, on trouvera un autre chemin.']},
-{title:"Caminandes : Gran Dillama — scène 2",src:'/dub-v422-21.mp4',poster:'/dub-v422-21.jpg',dur:40,credit:"CC BY-SA 3.0 — extrait, dialogues inventés, adaptation même licence",roles:['Joueur 1 · Lama','Joueur 2 · Pingouin'],lines:['Cette fois, je passe de l’autre côté.','Tu dis ça à chaque fois !','Regarde bien, je réfléchis.','Réfléchis vite, j’ai faim !','Un pas… encore un pas…','Attention à la clôture !','Aïe ! Ça pique !','Bon, on trouvera un autre chemin.']},
-{title:"Caminandes : Gran Dillama — scène 3",src:'/dub-v422-22.mp4',poster:'/dub-v422-22.jpg',dur:40,credit:"CC BY-SA 3.0 — extrait, dialogues inventés, adaptation même licence",roles:['Joueur 1 · Lama','Joueur 2 · Pingouin'],lines:['Cette fois, je passe de l’autre côté.','Tu dis ça à chaque fois !','Regarde bien, je réfléchis.','Réfléchis vite, j’ai faim !','Un pas… encore un pas…','Attention à la clôture !','Aïe ! Ça pique !','Bon, on trouvera un autre chemin.']}];
-/* v422 Doublage : extraits courts hébergés ici, plein écran, voix séparées puis rendu commun.
-   L'import vidéo vit dans le Studio, jamais dans la partie. */
-function dubHtml(ctl){
- const c=DUB_CLIPS[(ctl.clip||0)%DUB_CLIPS.length];
- const me=ctl.roleIdx||0;
- return '<div class="dubwrap">'
- +'<div class="dubrole"><i class="dot" style="background:'+(me?'#f59e0b':'#3b82f6')+'"></i><b>🎙️ Toi : '+esc(c.roles[me])+'</b><span>Manche '+(ctl.manche+1)+'/2</span></div>'
- +'<video id="dubV" src="'+c.src+'" poster="'+c.poster+'" playsinline preload="auto"></video>'
- +'<audio id="dubVoice0" hidden></audio><audio id="dubVoice1" hidden></audio>'
- +'<div class="dubrythmo" id="dubRythmo"><div class="dubhead"></div><div class="dubtrack" id="dubTrack"></div></div>'
- +'<div class="dubstatus" id="dubStatus">Chargement de l’extrait…</div>'
- +'<div class="dubrow"><button id="dubPreview" class="dubbtn alt">▶ Fond seul</button><button id="dubRecord" class="dubbtn rec">🔴 ENREGISTRER MA VOIX</button></div>'
- +'<div class="dubrow"><button id="dubReplay" class="dubbtn alt" disabled>▶ Réécouter le rendu</button><button id="dubRender" class="dubbtn" disabled>🎬 Rendu final</button>'
- +'<a id="dubDownload" class="dubbtn" hidden download="doublage.webm">⬇ Télécharger</a></div>'
- +(ctl.host?'<button id="dubNext" class="bac-stop dubnext">MANCHE SUIVANTE →</button>':'<div class="dubstatus">⏳ '+esc(ctl.hostName||'L’hôte')+' passe à la suite…</div>')
- +'<div class="dubcredit">'+esc(c.credit)+' · Vocal du salon coupé pendant le doublage : chacun enregistre sa voix de son côté.</div>'
- +'<canvas id="dubCanvas" width="640" height="360" hidden></canvas></div>';
-}
-function dubInit(ctl){
- if(window._dubId===ctl.id)return;window._dubId=ctl.id;
- const PX=110,v=document.getElementById('dubV'),track=document.getElementById('dubTrack'),status=document.getElementById('dubStatus');
- if(!v)return;
- try{micManualCut()}catch(e){} /* v422 on ne s'entend pas pendant l'enregistrement */
- const cur=DUB_CLIPS[(ctl.clip||0)%DUB_CLIPS.length],me=ctl.roleIdx||0;
- let lines=cur.lines.slice();if(ctl.studio&&ctl.studio.length>=2)lines=ctl.studio.slice(0,8);
- const cues=lines.map((t,i)=>({s:i*5,e:Math.min(cur.dur,i*5+5),role:cur.roles[i%2],text:t,cls:i%2?'p2':'p1',mine:i%2===me}));
- let els=[],raf=0,mode='',recorder=null,chunks=[],sent=false,retried=false;
- window._dubVoices={};window._dubParts={};
- const voices=[document.getElementById('dubVoice0'),document.getElementById('dubVoice1')];
- const say=t=>{status.textContent=t};
- const ready=()=>{document.getElementById('dubReplay').disabled=!window._dubVoices[me];document.getElementById('dubRender').disabled=!window._dubVoices[me]};
- window._dubOnVoice=(role,blob)=>{window._dubVoices[role]=blob;voices[role].src=URL.createObjectURL(blob);ready();
-  if(role!==me)say('✔ Voix de l’autre reçue. Réécoute le rendu !')};
- track.innerHTML='';els=cues.map(c=>{const d=document.createElement('div');d.className='dubcue '+c.cls+(c.mine?'':' other');
-  d.style.left=(c.s*PX)+'px';d.style.width=Math.max(90,(c.e-c.s)*PX-8)+'px';
-  d.innerHTML='<small></small><span></span>';d.querySelector('small').textContent=c.mine?'🎙️ À TOI · '+c.role:'🤫 '+c.role+' (silence)';
-  d.querySelector('span').textContent=c.text;track.appendChild(d);return d});
- function draw(){const t=Math.max(0,Math.min(cur.dur,v.currentTime)),box=document.getElementById('dubRythmo');if(!box)return;
-  track.style.transform='translateX('+(box.clientWidth*.3-t*PX)+'px)';
-  cues.forEach((c,i)=>els[i]&&els[i].classList.toggle('on',t>=c.s&&t<c.e));
-  if(!v.paused&&t<cur.dur)raf=requestAnimationFrame(draw)}
- async function playClip(){v.pause();v.currentTime=0;v.muted=false;v.volume=.4;await v.play();cancelAnimationFrame(raf);draw()}
- function finish(){v.pause();cancelAnimationFrame(raf);draw();
-  if(mode==='record'&&recorder&&recorder.state==='recording')recorder.stop();
-  if(mode==='render'&&window._dubRR&&window._dubRR.state==='recording')setTimeout(()=>window._dubRR.stop(),250);
-  if(mode==='preview')say('Extrait terminé. À toi d’enregistrer ta voix.');
-  if(mode==='replay')say('Rendu terminé : fond + les deux voix.');
-  mode=''}
- v.addEventListener('timeupdate',()=>{if(v.currentTime>=cur.dur)finish()});
- v.addEventListener('ended',finish);
- v.addEventListener('canplay',()=>{if(!mode)say('Prêt : écoute le fond, ou enregistre ta voix. Tes répliques sont en couleur pleine.')});
- v.addEventListener('error',()=>{if(!retried){retried=true;say('Extrait lent à charger, nouvel essai…');v.src=cur.src+'?r=1';v.load()}
-  else say('Extrait impossible à charger : vérifie ta connexion, puis manche suivante.')});
- draw();
- document.getElementById('dubPreview').onclick=async()=>{mode='preview';say('Lecture : fond d’origine, sans voix d’acteur.');try{await playClip()}catch(e){say('Lecture bloquée : appuie encore une fois.')}};
- document.getElementById('dubRecord').onclick=async()=>{try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-  chunks=[];recorder=new MediaRecorder(stream,{audioBitsPerSecond:48000});
-  recorder.ondataavailable=e=>chunks.push(e.data);
-  recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());
-   const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size<800){say('Rien entendu : réenregistre ta voix.');return}
-   window._dubOnVoice(me,blob);
-   say('✔ Ta voix est enregistrée. Envoi à l’autre…');
-   const buf=new Uint8Array(await blob.arrayBuffer());let bin='';
-   for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
-   const b64=btoa(bin),total=Math.ceil(b64.length/120000);
-   for(let p=0;p<total;p++)send({t:'press',b:0,dubVoice:{part:p,total,mime:blob.type,data:b64.slice(p*120000,(p+1)*120000)}});
-   if(!sent){sent=true;send({t:'press',b:0,dubDone:true})}
-   say(window._dubVoices[1-me]?'✔ Les deux voix sont là : réécoute le rendu !':'✔ Ta voix est envoyée. En attente de l’autre voix…')};
-  for(let n=3;n>0;n--){say('Prépare-toi… '+n+' · parle seulement sur tes répliques');await new Promise(r=>setTimeout(r,700))}
-  mode='record';recorder.start(500);say('🔴 À toi ! Lis tes répliques au trait rouge, silence sur celles de l’autre.');
-  await playClip();
- }catch(e){say('Micro refusé : autorise le micro, puis réessaie.')}};
- document.getElementById('dubReplay').onclick=async()=>{mode='replay';say('Rendu : fond + les deux voix.');
-  voices.forEach(a=>{a.currentTime=0});try{await playClip();voices.forEach(a=>{if(a.src)a.play().catch(()=>{})})}catch(e){say('Lecture bloquée : appuie encore une fois.')}};
- let actx=null,dest=null,vidGain=null;
- const route=()=>{if(actx)return dest;actx=new (window.AudioContext||window.webkitAudioContext)();dest=actx.createMediaStreamDestination();
-  const vs=actx.createMediaElementSource(v);vidGain=actx.createGain();vidGain.gain.value=.4;
-  vs.connect(vidGain);vidGain.connect(actx.destination);vidGain.connect(dest);
-  voices.forEach(a=>{const s=actx.createMediaElementSource(a),g=actx.createGain();s.connect(g);g.connect(actx.destination);g.connect(dest)});
-  return dest};
- document.getElementById('dubRender').onclick=async()=>{mode='render';const d=route();await actx.resume();
-  const canvas=document.getElementById('dubCanvas'),ctx=canvas.getContext('2d');
-  const out=new MediaStream([...canvas.captureStream(25).getVideoTracks(),...d.stream.getAudioTracks()]);
-  const rc=[];window._dubRR=new MediaRecorder(out,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm'});
-  window._dubRR.ondataavailable=e=>rc.push(e.data);
-  window._dubRR.onstop=()=>{clearInterval(window._dubDrawT);const a=document.getElementById('dubDownload');
-   a.href=URL.createObjectURL(new Blob(rc,{type:'video/webm'}));a.hidden=false;say('🎬 Rendu final prêt : télécharge-le !')};
-  voices.forEach(a=>{a.currentTime=0});say('Rendu final en temps réel, '+cur.dur+' secondes…');
-  await playClip();window._dubDrawT=setInterval(()=>ctx.drawImage(v,0,0,canvas.width,canvas.height),40);
-  window._dubRR.start();voices.forEach(a=>{if(a.src)a.play().catch(()=>{})})};
- const nx=document.getElementById('dubNext');if(nx)nx.onclick=()=>send({t:'press',b:0,next:true});
-}
-
 </script>
 
 <style>
